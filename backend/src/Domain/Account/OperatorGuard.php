@@ -41,6 +41,9 @@ final class OperatorGuard
     {
         $this->requireOperator($actor, $reason);
         $this->db->transaction(function (Database $db) use ($actor, $target, $reason): void {
+            if ($db->scalar('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [$target]) === null) {
+                throw HttpException::notFound('Account nicht gefunden.');
+            }
             $db->run('UPDATE accounts SET role_id = ? WHERE id = ?', [self::RANK_GAME_MASTER, $target]);
             $db->run('INSERT IGNORE INTO account_operators (account_id, created_at, created_by) VALUES (?, UTC_TIMESTAMP(3), ?)', [$target, $actor]);
             $this->audit->record($actor, 'operator.add', 'account', (string) $target, $reason);
@@ -53,6 +56,9 @@ final class OperatorGuard
         $this->requireOperator($actor, $reason);
         $this->db->transaction(function (Database $db) use ($actor, $target, $reason): void {
             $count = (int) $db->scalar('SELECT COUNT(*) FROM account_operators FOR UPDATE');
+            if ($db->scalar('SELECT account_id FROM account_operators WHERE account_id = ?', [$target]) === null) {
+                throw HttpException::notFound('Dieser Account ist kein Betreiber.');
+            }
             if ($count <= 1) {
                 throw HttpException::conflict('last_operator', 'Der letzte Betreiberaccount kann nicht entfernt werden.');
             }
@@ -74,6 +80,13 @@ final class OperatorGuard
         }
         if ($rankId === self::RANK_GAME_MASTER && !$this->authorizer->isOperator($actor)) {
             throw HttpException::forbidden('Nur ein Betreiber kann den Rang Game Master vergeben.');
+        }
+        $current = (int) $this->db->scalar('SELECT role_id FROM accounts WHERE id = ?', [$target]);
+        if ($current === 0) {
+            throw HttpException::notFound('Account nicht gefunden.');
+        }
+        if ($current === self::RANK_GAME_MASTER && !$this->authorizer->isOperator($actor)) {
+            throw HttpException::forbidden('Nur ein Betreiber kann einem Game Master den Rang entziehen.');
         }
         if ($this->authorizer->isOperator($target) && $rankId !== self::RANK_GAME_MASTER) {
             throw HttpException::conflict('operator_rank', 'Betreiberaccounts tragen öffentlich den Rang Game Master.');
@@ -106,7 +119,7 @@ final class OperatorGuard
         $this->authorizer->forget($target);
     }
 
-    /** Status ändern (Sperre). Der letzte Betreiber kann nicht gesperrt werden. */
+    /** Status ändern (Sperre). Betreiber sind geschützt; Game Master sperrt nur ein Betreiber; keine Selbstsperre. */
     public function setStatus(int $actor, int $target, string $status, string $reason): void
     {
         $this->requireReason($reason);
@@ -118,6 +131,16 @@ final class OperatorGuard
         }
         if ($this->authorizer->isOperator($target)) {
             throw HttpException::conflict('operator_protected', 'Betreiberaccounts können nicht gesperrt werden.');
+        }
+        if ($actor === $target) {
+            throw HttpException::conflict('self_status', 'Der eigene Account kann nicht gesperrt werden.');
+        }
+        $targetRank = $this->db->scalar('SELECT role_id FROM accounts WHERE id = ?', [$target]);
+        if ($targetRank === null) {
+            throw HttpException::notFound('Account nicht gefunden.');
+        }
+        if ((int) $targetRank === self::RANK_GAME_MASTER && !$this->authorizer->isOperator($actor)) {
+            throw HttpException::forbidden('Einen Game Master kann nur ein Betreiber sperren.');
         }
         $this->db->run('UPDATE accounts SET status = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?', [$status, $target]);
         if ($status !== 'active') {

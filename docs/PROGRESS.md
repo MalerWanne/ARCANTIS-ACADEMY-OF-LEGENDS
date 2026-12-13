@@ -9,7 +9,7 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 60 Tests, 135 Assertions |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 64 Tests, 150 Assertions |
 | PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler |
 | TypeScript `tsc --noEmit` (strict) | 0 Fehler |
 | ESLint | 0 Fehler |

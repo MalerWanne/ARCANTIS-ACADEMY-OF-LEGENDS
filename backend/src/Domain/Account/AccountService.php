@@ -42,6 +42,9 @@ final class AccountService
         if (!$this->settings->bool('registration.open')) {
             throw new HttpException(403, 'registration_closed', 'Die Registrierung ist derzeit geschlossen.');
         }
+        if ($this->settings->bool('maintenance.enabled')) {
+            throw new HttpException(503, 'maintenance', (string) $this->settings->get('maintenance.message'));
+        }
         $this->limiter->hit('register:' . $ip, 5, 3600);
         $email = self::normalizeEmail($email);
         $errors = [];
@@ -129,7 +132,15 @@ final class AccountService
             $this->audit->security('totp_failed', $accountId, $ipHash);
             throw new HttpException(401, 'totp_invalid', 'Der Code ist ungültig oder wurde bereits verwendet.');
         }
-        $this->db->run('UPDATE accounts SET totp_last_step = ? WHERE id = ?', [$step, $accountId]);
+        // Bedingtes Update schließt den Wettlauf zweier gleichzeitiger Anmeldungen mit demselben Code.
+        $claimed = $this->db->run(
+            'UPDATE accounts SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)',
+            [$step, $accountId, $step],
+        )->rowCount();
+        if ($claimed !== 1) {
+            $this->audit->security('totp_failed', $accountId, $ipHash);
+            throw new HttpException(401, 'totp_invalid', 'Der Code ist ungültig oder wurde bereits verwendet.');
+        }
     }
 
     /** @return array<string, mixed> öffentlich sichere Accountdaten für den eigenen Client */

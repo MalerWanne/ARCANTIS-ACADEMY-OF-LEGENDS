@@ -101,11 +101,11 @@ Jede Methode außer `createFirstOperator` verlangt eine **Begründung von mindes
 
 | Methode | Regeln |
 |---|---|
-| `addOperator` | nur Betreiber; setzt Ziel auf Rang Game Master; Audit `operator.add` |
-| `removeOperator` | nur Betreiber; in Transaktion mit `FOR UPDATE`: **der letzte Betreiber kann nicht entfernt werden** (`409 last_operator`); Audit `operator.remove` |
-| `setRank` | Rang-ID 1–6 (`400 invalid_rank`); braucht `account.rank`; **Game Master vergibt nur ein Betreiber** (`403`); Betreiber können nicht von Game Master weg degradiert werden (`409 operator_rank`); Audit `account.rank` |
+| `addOperator` | nur Betreiber; Zielaccount muss existieren (`404`); setzt Ziel auf Rang Game Master; Audit `operator.add` |
+| `removeOperator` | nur Betreiber; in Transaktion mit `FOR UPDATE`: Ziel muss Betreiber sein (`404`); **der letzte Betreiber kann nicht entfernt werden** (`409 last_operator`); der Rang Game Master bleibt danach bestehen und ist bei Bedarf durch einen Betreiber separat zu ändern; Audit `operator.remove` |
+| `setRank` | Rang-ID 1–6 (`400 invalid_rank`); braucht `account.rank`; **Game Master vergibt und entzieht nur ein Betreiber** (`403`); unbekanntes Ziel `404`; Betreiber können nicht von Game Master weg degradiert werden (`409 operator_rank`); Audit `account.rank` |
 | `grantPermission` | Effekt `grant`/`deny`; nicht-kritisch braucht `perm.grant`, kritisch braucht `perm.grant.critical` **und** Betreiberstatus (`403`); Audit `permission.grant` / `permission.deny` |
-| `setStatus` | `active`/`suspended`/`banned`; braucht `player.ban`; **Betreiber können nicht gesperrt werden** (`409 operator_protected`); bei Sperre werden alle Sessions widerrufen; Audit `account.status` |
+| `setStatus` | `active`/`suspended`/`banned`; braucht `player.ban`; **Betreiber können nicht gesperrt werden** (`409 operator_protected`); keine Selbstsperre (`409 self_status`); Game Master sperrt nur ein Betreiber (`403`); unbekanntes Ziel `404`; bei Sperre werden alle Sessions widerrufen; Audit `account.status` |
 
 Wichtig: `OperatorGuard` ist in M1 **nur** im Installer (`createFirstOperator`) und in den Integrationstests aufrufbar. Es gibt noch keinen HTTP-Endpunkt und keinen CLI-Befehl für Rang-, Rechte- oder Statusänderungen.
 

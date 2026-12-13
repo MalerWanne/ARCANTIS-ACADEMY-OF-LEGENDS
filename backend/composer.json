@@ -9,7 +9,8 @@
     "ext-pdo_mysql": "*",
     "ext-mbstring": "*",
     "ext-json": "*",
-    "ext-sodium": "*"
+    "ext-sodium": "*",
+    "ext-intl": "*"
   },
   "autoload": {
     "psr-4": {

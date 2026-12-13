@@ -19,6 +19,21 @@
 10. Service Worker nur im Produktionsbuild aktiv und dort ungetestet.
 11. Der Browser meldet beim Start ohne Sitzung einen 401 von `/api/v1/auth/me` in der Konsole. Das ist erwartetes Verhalten, sieht aber nach einem Fehler aus.
 
+## Technische Schulden (aus dem Code-Review vom 13.12.2026)
+
+Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atomarer Installer, Origin-Prüfung bei leerer Liste, `router.php` im DocumentRoot, Lücken in `OperatorGuard`, Rollenrechte-Drift im Seeder, fest verdrahtete Datenbankangabe im Status. Offen:
+
+- **Aussperren per E-Mail-Limit:** 8 Login-Versuche pro 15 min je E-Mail-Adresse werden vor der Passwortprüfung gezählt. Wer die Adresse kennt, kann den Login 15 Minuten blockieren. Abwägung gegen Passwort-Raten; ein abgestuftes Verfahren (z. B. Limit je E-Mail+IP-Netz) ist offen.
+- **Wartungsmodus-Ausnahme:** `admin.access` (auch Helper und Game Assistent) umgeht den Wartungsmodus. Bewusst gewählt, damit das Team testen kann; ggf. auf eigenes Recht umstellen.
+- **Migrationen sind nicht transaktional:** MySQL/MariaDB committen DDL implizit. Eine Migration, die mittendrin scheitert, hinterlässt einen Teilzustand. Daher vor Produktionsmigrationen immer Backup.
+- `app.key` dient für HMAC und Verschlüsselung; getrennte, abgeleitete Schlüssel wären sauberer.
+- `admin_audit_logs` ist nur per Konvention unveränderlich (keine DB-Rechte/Trigger).
+- `beta.only`, `feature_flags`, `idempotency_keys` sind angelegt, aber noch ungenutzt; `accounts.last_character_id` hat keinen Fremdschlüssel.
+- Charakternamen sind durch die Kollation akzent- und groß/kleinschreibungsunabhängig eindeutig („Élan“ = „elan“). Das ist gewollt (Schutz vor Verwechslung), aber dokumentationswürdig.
+- Der Vite-Build leert `public/` nicht (`emptyOutDir: false`, weil dort auch `api/` und `.htaccess` liegen); alte gehashte Assets sammeln sich an. Das Release-Paket muss sauber gebaut werden.
+- PHPStan prüft `backend/tests/` nicht. `phaser` ist installiert, wird aber erst ab M2 verwendet.
+- Unveränderliche Cache-Header gelten auch für ungehashte Dateien wie `icons/icon.svg`.
+
 ## Grafik und UX
 
 12. Die SVG-Paperdoll ist einfach und kindlich proportioniert, nur Frontalansicht, ohne Laufanimation. Ein hochwertigerer Figurenstil mit 8 Richtungen ist für M2 nötig.

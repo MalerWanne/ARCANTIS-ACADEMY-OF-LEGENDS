@@ -30,7 +30,8 @@ final class Csrf
             throw new HttpException(403, 'csrf_origin', 'Anfrage von fremder Herkunft abgelehnt.');
         }
         $origin = $request->header('origin');
-        if ($origin !== null && $this->allowedOrigins !== [] && !in_array($origin, $this->allowedOrigins, true)) {
+        // Fail closed: ohne konfigurierte Origins wird jede Anfrage mit Origin-Header abgelehnt.
+        if ($origin !== null && !in_array($origin, $this->allowedOrigins, true)) {
             throw new HttpException(403, 'csrf_origin', 'Anfrage von fremder Herkunft abgelehnt.');
         }
         $cookie = $request->cookies[self::COOKIE] ?? '';

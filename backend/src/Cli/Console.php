@@ -132,7 +132,7 @@ final class Console
         foreach (['memory_limit', 'max_execution_time', 'post_max_size', 'upload_max_filesize', 'opcache.enable'] as $ini) {
             $this->line(sprintf('  %-22s %s', $ini, (string) ini_get($ini)));
         }
-        $this->line('  APCu                   ' . (function_exists('apcu_fetch') && (bool) ini_get('apc.enabled') ? 'verfügbar' : 'nicht verfügbar (Datei-Cache wird genutzt)'));
+        $this->line('  APCu                   ' . (function_exists('apcu_fetch') && (bool) ini_get('apc.enabled') ? 'verfügbar' : 'nicht verfügbar (derzeit nicht benötigt)'));
         $this->line('  Argon2id               ' . (defined('PASSWORD_ARGON2ID') ? 'verfügbar' : 'nicht verfügbar (bcrypt)'));
         $problems = $this->requirements();
         try {
@@ -176,6 +176,9 @@ final class Console
         $dbPass = $this->ask('Datenbank-Passwort', 'ARCANTIS_INSTALL_DB_PASSWORD', null, true);
         $secure = str_starts_with($url, 'https://');
 
+        if (is_file($configFile)) {
+            throw new \RuntimeException('config/config.php existiert bereits. Bitte prüfen und ggf. manuell entfernen.');
+        }
         $db = Database::connect(['host' => $dbHost, 'port' => $dbPort, 'name' => $dbName, 'user' => $dbUser, 'password' => $dbPass]);
         $this->line('  ✓ Datenbankverbindung: ' . (string) $db->scalar('SELECT VERSION()'));
 
@@ -197,12 +200,18 @@ final class Console
             'mail' => ['smtp_host' => '', 'smtp_port' => 587, 'smtp_user' => '', 'smtp_password' => '', 'from' => ''],
             'discord' => ['webhooks' => []],
         ];
-        if (is_file($configFile)) {
-            throw new \RuntimeException('config/config.php existiert bereits. Bitte prüfen und ggf. manuell entfernen.');
+        // Konfiguration zuerst in eine Temp-Datei mit Rechten 0600 schreiben (kein Fenster mit Standardrechten)
+        // und erst nach erfolgreicher Installation an ihren Platz verschieben. Scheitert ein Schritt,
+        // bleibt keine halbe config.php zurück, die einen neuen Versuch blockiert.
+        $tmpConfig = $configFile . '.installing';
+        $oldUmask = umask(0077);
+        $written = file_put_contents($tmpConfig, "<?php\n\n// Erzeugt durch den ARCANTIS-Installer am " . gmdate('Y-m-d H:i') . " UTC. Nicht einchecken.\nreturn " . var_export($config, true) . ";\n");
+        umask($oldUmask);
+        if ($written === false) {
+            throw new \RuntimeException('Konfiguration konnte nicht geschrieben werden (Schreibrechte für config/ prüfen).');
         }
-        file_put_contents($configFile, "<?php\n\n// Erzeugt durch den ARCANTIS-Installer am " . gmdate('Y-m-d H:i') . " UTC. Nicht einchecken.\nreturn " . var_export($config, true) . ";\n");
-        chmod($configFile, 0600);
-        $this->line('  ✓ Konfiguration geschrieben (Rechte 0600)');
+        chmod($tmpConfig, 0600);
+        try {
 
         $applied = $this->migrator($db)->migrate();
         $this->line('  ✓ Migrationen: ' . (count($applied) > 0 ? implode(', ', $applied) : 'keine ausstehend'));
@@ -227,6 +236,14 @@ final class Console
         $this->line('  Geheimnis: ' . $secret);
         $this->line('  URI:       ' . Totp::uri($secret, $email));
         $this->line('  Bitte jetzt in einer Authenticator-App hinterlegen. Das Geheimnis wird nicht erneut angezeigt.');
+        } catch (\Throwable $e) {
+            @unlink($tmpConfig);
+            throw $e;
+        }
+        if (!rename($tmpConfig, $configFile)) {
+            throw new \RuntimeException('Konfiguration konnte nicht aktiviert werden: ' . $tmpConfig . ' manuell nach config.php verschieben.');
+        }
+        $this->line('  ✓ Konfiguration geschrieben (Rechte 0600)');
 
         file_put_contents($lock, gmdate('c') . "\n");
         (new Logger(ARCANTIS_ROOT . '/storage/logs'))->info('installed', ['account' => $accountId]);

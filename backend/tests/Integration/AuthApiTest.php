@@ -108,6 +108,23 @@ final class AuthApiTest extends DbTestCase
         $status = $this->request('GET', '/api/v1/status');
         self::assertSame(200, $status->status);
         self::assertTrue(self::body($status)['data']['maintenance']);
+
+        // Während der Wartung entsteht auch kein neuer Account
+        $reg = $this->request('POST', '/api/v1/auth/register', ['email' => 'neu-wartung@arcantis.test', 'password' => 'sternenstaub42', 'acceptTerms' => true]);
+        self::assertSame(503, $reg->status);
+        self::assertNull(self::connection()->scalar("SELECT id FROM accounts WHERE email = 'neu-wartung@arcantis.test'"));
+    }
+
+    public function testOriginIsRejectedWhenNoOriginsAreConfigured(): void
+    {
+        $app = new \Arcantis\Kernel\App(new \Arcantis\Infra\Config([
+            'app' => ['key' => base64_encode(str_repeat('k', 32)), 'allowed_origins' => []],
+            'session' => ['secure' => false],
+        ]), self::connection());
+        $this->app = $app;
+        $res = $this->request('POST', '/api/v1/auth/login', ['email' => 'x@arcantis.test', 'password' => 'egal egal egal']);
+        self::assertSame(403, $res->status);
+        self::assertSame('csrf_origin', self::body($res)['error']['code']);
     }
 
     public function testStatusReportsRealOnlineCount(): void

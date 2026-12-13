@@ -128,4 +128,66 @@ final class RanksAndPermissionsTest extends DbTestCase
         $this->expectException(HttpException::class);
         $guard->setRank($op, $this->createAccount('x@arcantis.test'), 4, '');
     }
+
+    public function testNonOperatorGameMasterCannotDemoteOrBanOtherGameMastersOrSelf(): void
+    {
+        $op = $this->createAccount('op@arcantis.test');
+        $guard = new OperatorGuard(self::connection(), $this->app->authorizer, $this->app->audit);
+        $guard->createFirstOperator($op);
+        $gmA = $this->createAccount('gm-a@arcantis.test');
+        $gmB = $this->createAccount('gm-b@arcantis.test');
+        $guard->grantPermission($op, $gmA, 'account.rank', 'grant', 'Rangverwaltung delegiert');
+        self::connection()->run('UPDATE accounts SET role_id = 1 WHERE id IN (?, ?)', [$gmA, $gmB]);
+        $this->app->authorizer->forget($gmA);
+        $this->app->authorizer->forget($gmB);
+
+        $attempts = [
+            'demote' => [fn () => $guard->setRank($gmA, $gmB, 6, 'Degradierung'), 403],
+            'ban_gm' => [fn () => $guard->setStatus($gmA, $gmB, 'banned', 'Sperrversuch'), 403],
+            'ban_self' => [fn () => $guard->setStatus($gmA, $gmA, 'banned', 'Selbstsperre'), 409],
+            'missing' => [fn () => $guard->setStatus($gmA, 999999, 'banned', 'Unbekannt'), 404],
+        ];
+        foreach ($attempts as $name => [$attempt, $status]) {
+            try {
+                $attempt();
+                self::fail('Muss scheitern: ' . $name);
+            } catch (HttpException $e) {
+                self::assertSame($status, $e->status, $name);
+            }
+        }
+        self::assertSame(1, (int) self::connection()->scalar('SELECT role_id FROM accounts WHERE id = ?', [$gmB]));
+        self::assertSame('active', self::connection()->scalar('SELECT status FROM accounts WHERE id = ?', [$gmB]));
+
+        // Der Betreiber darf beides
+        $guard->setRank($op, $gmB, 6, 'Rückstufung durch Betreiber');
+        self::assertSame(6, (int) self::connection()->scalar('SELECT role_id FROM accounts WHERE id = ?', [$gmB]));
+    }
+
+    public function testOperatorChangesValidateTargets(): void
+    {
+        $op = $this->createAccount('op@arcantis.test');
+        $guard = new OperatorGuard(self::connection(), $this->app->authorizer, $this->app->audit);
+        $guard->createFirstOperator($op);
+        $second = $this->createAccount('zwei@arcantis.test');
+        $player = $this->createAccount('spieler2@arcantis.test');
+        $guard->addOperator($op, $second, 'Zweiter Betreiber');
+
+        foreach ([fn () => $guard->addOperator($op, 999999, 'Unbekannt'), fn () => $guard->removeOperator($op, $player, 'Kein Betreiber')] as $attempt) {
+            try {
+                $attempt();
+                self::fail('Muss scheitern');
+            } catch (HttpException $e) {
+                self::assertSame(404, $e->status);
+            }
+        }
+        self::assertSame(2, (int) self::connection()->scalar('SELECT COUNT(*) FROM account_operators'));
+    }
+
+    public function testSeederRemovesStaleRolePermissions(): void
+    {
+        $permId = (int) self::connection()->scalar("SELECT id FROM permissions WHERE perm_key = 'world.spawn'");
+        self::connection()->run('INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (6, ?)', [$permId]);
+        (new \Arcantis\Domain\System\Seeder(self::connection()))->run();
+        self::assertNull(self::connection()->scalar('SELECT role_id FROM role_permissions WHERE role_id = 6 AND permission_id = ?', [$permId]));
+    }
 }

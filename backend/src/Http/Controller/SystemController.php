@@ -17,6 +17,8 @@ final class SystemController
 
     public function status(Request $request): Response
     {
+        // Echte Prüfung statt fester Angabe; ein Ausfall der Datenbank würde bereits vorher als 503 enden.
+        $database = (int) $this->app->db->scalar('SELECT 1') === 1 ? 'ok' : 'error';
         $response = Response::json([
             'version' => (string) $this->app->settings->get('game.version'),
             'serverTime' => gmdate('Y-m-d\TH:i:s\Z', $this->app->clock->timestamp()),
@@ -24,7 +26,7 @@ final class SystemController
             'maintenanceMessage' => $this->app->settings->bool('maintenance.enabled') ? (string) $this->app->settings->get('maintenance.message') : null,
             'registrationOpen' => $this->app->settings->bool('registration.open'),
             'onlineAccounts' => $this->app->sessions->onlineAccounts(),
-            'database' => 'ok',
+            'database' => $database,
         ]);
         $this->app->ensureCsrfCookie($request, $response);
         return $response;

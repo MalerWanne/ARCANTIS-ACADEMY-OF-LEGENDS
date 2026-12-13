@@ -33,7 +33,7 @@ Empfohlen ist `~/arcantis/` mit genau diesen Ordnern:
 ```
 
 Nicht hochladen: `node_modules/`, `client/`, `e2e/` (inkl. `e2e/fixtures/`), `assets-src/`, `screenshots/`, `test-results/`, eine lokale `config/config.php`, `storage/installed.lock`.
-`public/router.php` wird nur für `php -S` gebraucht und sollte auf dem Server **gelöscht** werden (siehe `KNOWN_ISSUES`-Hinweis am Ende).
+`public/router.php` wird nur für `php -S` gebraucht ist per `.htaccess` gesperrt und kann auf dem Server gelöscht werden (siehe Hinweis am Ende).
 
 ### 3. DocumentRoot setzen
 
@@ -74,7 +74,7 @@ Ablauf des Installers:
 1. Abbruch, falls `storage/installed.lock` existiert.
 2. Prüft PHP-Version, Erweiterungen und legt `storage/logs|cache|uploads|backups` sowie `config/` an (0750).
 3. Testet die DB-Verbindung.
-4. Schreibt `config/config.php` (neuer 32-Byte-`app.key`, `allowed_origins = [URL]`, `session.secure = true` nur bei `https://`-URL) mit Rechten **0600**. Bricht ab, wenn die Datei schon existiert.
+4. Schreibt `config/config.php` (neuer 32-Byte-`app.key`, `allowed_origins = [URL]`, `session.secure = true` nur bei `https://`-URL) mit Rechten **0600** – zuerst als `config.php.installing` (umask 0077), erst nach erfolgreicher Migration und Betreiber-Anlage umbenannt. Scheitert ein Schritt, bleibt keine `config.php` zurück. Bricht ab, wenn die Datei schon existiert.
 5. Führt alle Migrationen aus und spielt Stammdaten ein (6 Ränge, Berechtigungen, Einstellungen).
 6. Legt den Betreiberaccount an (öffentlicher Rang Game Master) und erzeugt ein **TOTP-Geheimnis**, das einmalig angezeigt wird – sofort in einer Authenticator-App speichern, ab jetzt verlangt der Login einen Code.
 7. Schreibt `storage/installed.lock`.
@@ -148,4 +148,4 @@ Hinweis: DDL wird von MariaDB/MySQL implizit committet; eine fehlgeschlagene Mig
 
 PHP- und MariaDB-Version, APCu, `memory_limit`, `max_execution_time`, Limit gleichzeitiger PHP-Prozesse, Symlink-Unterstützung, ob `stty` für die verdeckte Passworteingabe verfügbar ist, und ob Apache `mod_headers` aktiv ist (sonst fehlen CSP und Sicherheitsheader).
 
-Bekannter Hinweis: `public/router.php` liegt im DocumentRoot und wäre unter `/router.php` per Apache ausführbar (liefert nur `index.html` bzw. die API, aber unnötige Angriffsfläche) – auf dem Server löschen.
+Hinweis: `public/router.php` liegt im DocumentRoot, ist aber per `.htaccess` (`<Files "router.php"> Require all denied`) gesperrt. Zusätzlich darf die Datei auf dem Server gelöscht werden.

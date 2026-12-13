@@ -15,7 +15,7 @@
 - Gesperrte Accounts (`suspended`/`banned`) können sich nicht anmelden; bestehende Sessions werden bei der Sperre widerrufen und von `resolve()` ohnehin abgewiesen.
 - **Zweiter Faktor (TOTP, RFC 6238, SHA-1, 6 Ziffern, 30 s):** Hat ein Account `totp_secret_enc`, verlangt `POST /auth/login` das Feld `totp`.
   - Ohne Code → `401 totp_required`; falscher Code → `401 totp_invalid` + Sicherheitsereignis `totp_failed`.
-  - Toleranz ±1 Zeitschritt. **Einmalverwendung:** der akzeptierte Zeitschritt wird in `accounts.totp_last_step` (Migration 0002) gespeichert; gleiche oder ältere Schritte werden abgelehnt.
+  - Toleranz ±1 Zeitschritt. **Einmalverwendung:** der akzeptierte Zeitschritt wird in `accounts.totp_last_step` (Migration 0002) gespeichert; gleiche oder ältere Schritte werden abgelehnt. Das Speichern geschieht per bedingtem `UPDATE … WHERE totp_last_step IS NULL OR totp_last_step < ?`, sodass zwei gleichzeitige Anmeldungen mit demselben Code nicht beide durchkommen.
   - Der zweite Faktor wird erst nach korrektem Passwort geprüft – ein falsches Passwort verrät nicht, ob 2FA aktiv ist.
   - Lässt sich das Geheimnis nicht entschlüsseln (z. B. falscher `app.key`), gilt **fail closed**: `500 totp_unavailable`, kein Login.
   - Brute-Force-Grenze: jeder Versuch zählt gegen die Login-Limits (8 pro 15 min je E-Mail).
@@ -29,7 +29,7 @@
 
 ### CSRF und Herkunft
 - Double-Submit: Cookie `arc_csrf` (32 Byte, `SameSite=Strict`, lesbar für den eigenen Client) muss im Header `X-CSRF-Token` zeitkonstant übereinstimmen.
-- Zusätzlich: `Sec-Fetch-Site` muss `same-origin` oder `none` sein; `Origin` muss in `app.allowed_origins` stehen (der Installer setzt dort die öffentliche URL).
+- Zusätzlich: `Sec-Fetch-Site` muss `same-origin` oder `none` sein; `Origin` muss in `app.allowed_origins` stehen (der Installer setzt dort die öffentliche URL). Ist die Liste leer, wird jede Anfrage mit `Origin`-Header abgelehnt (fail closed).
 - Gilt für alle Nicht-GET-Requests, vor der Anmeldeprüfung. Tests: `testCsrfIsRequiredForWrites`, `testForeignOriginIsRejected`, `e2e/security.spec.ts`.
 
 ### Ratenbegrenzung (Tabelle `rate_limits`, festes Zeitfenster)

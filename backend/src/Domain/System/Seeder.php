@@ -44,6 +44,9 @@ final class Seeder
             foreach ($db->all('SELECT id, role_key FROM roles') as $row) {
                 $roleIds[(string) $row['role_key']] = (int) $row['id'];
             }
+            // Rollen-Standardrechte stammen ausschließlich aus shared/data/permissions.json: vollständig abgleichen,
+            // damit entfernte Zuordnungen nicht in der Datenbank weiterleben. Account-Ausnahmen liegen getrennt.
+            $db->run('DELETE FROM role_permissions');
             foreach (SharedData::permissions() as $p) {
                 $db->run(
                     'INSERT INTO permissions (perm_key, description, is_critical) VALUES (?, ?, ?)

@@ -11,7 +11,7 @@
 | `npm run typecheck` (tsc strict) | sauber |
 | `npm run lint` (ESLint) | sauber |
 | `npm test` (Vitest) | 5 Tests in 3 Dateien grün |
-| PHPUnit 11 | 60 Tests / 135 Assertions grün (inkl. `TwoFactorLoginTest`) |
+| PHPUnit 11 | 64 Tests / 150 Assertions grün (inkl. `TwoFactorLoginTest`, OperatorGuard-Lücken, Seeder-Abgleich, Origin fail closed, Registrierung im Wartungsmodus) |
 | PHPStan 2, Level 8 | keine Fehler |
 | `npm run e2e` (Playwright) | 9 Tests grün |
 

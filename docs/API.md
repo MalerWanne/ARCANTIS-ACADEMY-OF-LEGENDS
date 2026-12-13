@@ -30,7 +30,7 @@ Fehler:
 Gilt für alle Methoden außer GET/HEAD/OPTIONS, **vor** der Anmeldeprüfung (`Csrf::verify`):
 
 1. Ist `Sec-Fetch-Site` gesetzt und nicht `same-origin` oder `none` → `403 csrf_origin`.
-2. Ist `Origin` gesetzt, `app.allowed_origins` nicht leer und `Origin` nicht in der Liste → `403 csrf_origin`.
+2. Ist `Origin` gesetzt und nicht in `app.allowed_origins` → `403 csrf_origin` (bei leerer Liste immer; fail closed).
 3. Cookie `arc_csrf` (mind. 32 Zeichen) muss zeitkonstant gleich dem Header `X-CSRF-Token` sein, sonst `403 csrf_invalid`.
 
 Ablauf im Client: Fehlt das Cookie, ruft `ensureCsrf()` einmal `GET /api/v1/auth/csrf` auf (auch `GET /status` setzt es) und spiegelt den Cookie-Wert danach in `X-CSRF-Token`.
@@ -70,7 +70,7 @@ Setzt `arc_csrf`, falls nicht vorhanden. Antwort `{ "ready": true }`.
 
 #### `POST /api/v1/auth/register` – Auth: nein · CSRF: ja
 Body: `{ "email": string, "password": string, "acceptTerms": true }`. Bei Erfolg wird direkt angemeldet; Antwort und Cookie wie bei Login (Status 200).
-Fehler: `403 registration_closed` (Einstellung `registration.open`), `429 rate_limited` (**5 pro Stunde je IP**, gezählt vor der Validierung), `400 validation` mit `details.email` / `details.password` / `details.terms`. Bereits vergebene E-Mail ergibt dieselbe neutrale `validation`-Antwort (keine Account-Enumeration). Danach alle Fehler des Logins.
+Fehler: `403 registration_closed` (Einstellung `registration.open`), `503 maintenance` (Wartungsmodus – es wird kein Account angelegt), `429 rate_limited` (**5 pro Stunde je IP**, gezählt vor der Validierung), `400 validation` mit `details.email` / `details.password` / `details.terms`. Bereits vergebene E-Mail ergibt dieselbe neutrale `validation`-Antwort (keine Account-Enumeration). Danach alle Fehler des Logins.
 Passwortregel: 10–128 Zeichen, nicht nur ein wiederholtes Zeichen.
 
 #### `POST /api/v1/auth/login` – Auth: nein · CSRF: ja
