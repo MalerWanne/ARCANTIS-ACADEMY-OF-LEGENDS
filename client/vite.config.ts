@@ -24,7 +24,8 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     rollupOptions: {
-      input: { main: r('./index.html'), design: r('./design.html') },
+      // design.html (Showcase) wird nur vom Dev-Server ausgeliefert, nicht gebaut.
+      input: { main: r('./index.html') },
     },
   },
   test: {

@@ -9,7 +9,7 @@
     "dev:api": "php -S 127.0.0.1:8080 -t public public/router.php",
     "build": "tsc -p tsconfig.json --noEmit && vite build --config client/vite.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint client shared e2e",
+    "lint": "eslint .",
     "test": "vitest run --config client/vite.config.ts",
     "e2e": "playwright test --trace off",
     "check": "npm run typecheck && npm run lint && npm run test"
