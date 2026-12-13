@@ -1,0 +1,10 @@
+{
+  "ranks": [
+    { "id": 1, "key": "game_master",    "name": "Game Master",    "primary": "#E6BF63", "secondary": "#A96C23", "symbol": "crown",  "staff": true,  "sort": 1 },
+    { "id": 2, "key": "game_assistant", "name": "Game Assistent", "primary": "#C393F4", "secondary": "#6944B6", "symbol": "wand",   "staff": true,  "sort": 2 },
+    { "id": 3, "key": "helper",         "name": "Helper",         "primary": "#6BD6B1", "secondary": "#258D78", "symbol": "shield", "staff": true,  "sort": 3 },
+    { "id": 4, "key": "beta_tester",    "name": "BETA TESTER",    "primary": "#F4A866", "secondary": "#BD5E32", "symbol": "crystal","staff": false, "sort": 4 },
+    { "id": 5, "key": "premium",        "name": "Premium",        "primary": "#70C9FF", "secondary": "#3566C2", "symbol": "sapphire","staff": false, "sort": 5 },
+    { "id": 6, "key": "player",         "name": "Spieler",        "primary": "#D5D9E3", "secondary": "#737B93", "symbol": "hat",    "staff": false, "sort": 6 }
+  ]
+}

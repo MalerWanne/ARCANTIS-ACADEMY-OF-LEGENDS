@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arcantis\Kernel;
+
+use Arcantis\Domain\Account\AccountService;
+use Arcantis\Domain\Character\CharacterService;
+use Arcantis\Domain\Security\Authorizer;
+use Arcantis\Domain\Security\Csrf;
+use Arcantis\Domain\Security\PasswordHasher;
+use Arcantis\Domain\Security\RateLimiter;
+use Arcantis\Domain\Security\SessionManager;
+use Arcantis\Domain\System\Audit;
+use Arcantis\Domain\System\Settings;
+use Arcantis\Http\Controller\AuthController;
+use Arcantis\Http\Controller\CharacterController;
+use Arcantis\Http\Controller\SystemController;
+use Arcantis\Infra\Clock;
+use Arcantis\Infra\Config;
+use Arcantis\Infra\Crypto;
+use Arcantis\Infra\Database;
+use Arcantis\Infra\Logger;
+
+/**
+ * Zusammenbau aller Dienste (ein Request = eine App-Instanz) und Request-Pipeline:
+ * Sicherheitsheader → Routing → Wartungsmodus → CSRF → Session → Controller → Fehlerabbildung.
+ */
+final class App
+{
+    public readonly Database $db;
+    public readonly Clock $clock;
+    public readonly Crypto $crypto;
+    public readonly Logger $logger;
+    public readonly Settings $settings;
+    public readonly Authorizer $authorizer;
+    public readonly SessionManager $sessions;
+    public readonly RateLimiter $limiter;
+    public readonly Audit $audit;
+    public readonly AccountService $accounts;
+    public readonly CharacterService $characters;
+    private readonly Csrf $csrf;
+    private readonly Router $router;
+
+    public function __construct(public readonly Config $config, ?Database $db = null, ?Clock $clock = null)
+    {
+        $this->clock = $clock ?? new Clock();
+        $this->db = $db ?? Database::connect([
+            'host' => $config->string('db.host', 'localhost'),
+            'port' => (int) $config->get('db.port', 3306),
+            'name' => $config->string('db.name'),
+            'user' => $config->string('db.user'),
+            'password' => $config->string('db.password'),
+        ]);
+        $this->crypto = Crypto::fromBase64($config->string('app.key'));
+        $this->logger = new Logger(ARCANTIS_ROOT . '/storage/logs');
+        $this->settings = new Settings($this->db);
+        $this->authorizer = new Authorizer($this->db);
+        $secure = $config->bool('session.secure', true);
+        $this->sessions = new SessionManager($this->db, $this->crypto, $this->clock, $secure ? '__Host-arc_sid' : 'arc_sid', $secure);
+        $this->limiter = new RateLimiter($this->db, $this->clock);
+        $this->audit = new Audit($this->db);
+        $this->accounts = new AccountService($this->db, new PasswordHasher(), $this->sessions, $this->limiter, $this->settings, $this->authorizer, $this->audit);
+        $this->characters = new CharacterService($this->db, $this->settings);
+        /** @var list<string> $origins */
+        $origins = (array) $config->get('app.allowed_origins', []);
+        $this->csrf = new Csrf($origins);
+        $this->router = new Router();
+        $this->routes();
+    }
+
+    private function routes(): void
+    {
+        $system = new SystemController($this);
+        $auth = new AuthController($this);
+        $chars = new CharacterController($this);
+        $r = $this->router;
+        $r->add('GET', '/api/v1/status', $system->status(...));
+        $r->add('GET', '/api/v1/news', $system->news(...));
+        $r->add('GET', '/api/v1/auth/csrf', $auth->csrf(...));
+        $r->add('POST', '/api/v1/auth/register', $auth->register(...));
+        $r->add('POST', '/api/v1/auth/login', $auth->login(...));
+        $r->add('POST', '/api/v1/auth/logout', $auth->logout(...), true);
+        $r->add('GET', '/api/v1/auth/me', $auth->me(...), true);
+        $r->add('GET', '/api/v1/characters', $chars->list(...), true);
+        $r->add('POST', '/api/v1/characters', $chars->create(...), true);
+        $r->add('POST', '/api/v1/characters/{id}/select', $chars->select(...), true);
+        $r->add('POST', '/api/v1/characters/{id}/delete', $chars->delete(...), true);
+    }
+
+    public function handle(Request $request): Response
+    {
+        $started = hrtime(true);
+        try {
+            $route = $this->router->match($request->method, $request->path);
+            $request->params = $route['params'];
+            $this->csrf->verify($request);
+            if ($route['auth']) {
+                $session = $this->sessions->resolve($request->cookies[$this->sessions->cookieName] ?? null);
+                if ($session === null) {
+                    throw HttpException::unauthorized();
+                }
+                $request->attributes['session'] = $session;
+                if ($this->settings->bool('maintenance.enabled') && !$this->authorizer->can($session['account_id'], 'admin.access')) {
+                    throw new HttpException(503, 'maintenance', (string) $this->settings->get('maintenance.message'));
+                }
+            }
+            $response = ($route['handler'])($request);
+        } catch (HttpException $e) {
+            $response = Response::error($e->status, $e->errorCode, $e->getMessage(), $e->details);
+            if ($e->status === 429 && isset($e->details['retryAfter'])) {
+                $response->headers['Retry-After'] = (string) $e->details['retryAfter'];
+            }
+        } catch (\Throwable $e) {
+            $ref = substr(bin2hex(random_bytes(4)), 0, 8);
+            $this->logger->error('unhandled', ['ref' => $ref, 'type' => $e::class, 'msg' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
+            $response = Response::error(500, 'server_error', 'Ein unerwarteter Fehler ist aufgetreten. Referenz: ' . $ref);
+        }
+        $response->headers['Cache-Control'] = 'no-store';
+        $response->headers['X-Content-Type-Options'] = 'nosniff';
+        $response->headers['Server-Timing'] = 'app;dur=' . round((hrtime(true) - $started) / 1e6, 1);
+        return $response;
+    }
+
+    /** Stellt sicher, dass der Client ein CSRF-Cookie besitzt. */
+    public function ensureCsrfCookie(Request $request, Response $response): string
+    {
+        $token = $request->cookies[Csrf::COOKIE] ?? '';
+        if (strlen($token) < 32) {
+            $token = Crypto::token(32);
+            $response->withCookie(Csrf::COOKIE, $token, [
+                'httpOnly' => false,
+                'sameSite' => 'Strict',
+                'secure' => $this->sessions->secureCookie,
+                'expires' => $this->clock->timestamp() + SessionManager::LIFETIME,
+            ]);
+        }
+        return $token;
+    }
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+         failOnWarning="true"
+         failOnRisky="true">
+  <testsuites>
+    <testsuite name="unit"><directory>tests/Unit</directory></testsuite>
+    <testsuite name="integration"><directory>tests/Integration</directory></testsuite>
+  </testsuites>
+  <php>
+    <env name="ARCANTIS_TEST_DB_HOST" value="127.0.0.1"/>
+    <env name="ARCANTIS_TEST_DB_NAME" value="arcantis_test"/>
+    <env name="ARCANTIS_TEST_DB_USER" value="arcantis"/>
+    <env name="ARCANTIS_TEST_DB_PASSWORD" value="devonly-local"/>
+  </php>
+</phpunit>

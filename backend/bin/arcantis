@@ -1,0 +1,18 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * ARCANTIS Kommandozeile (per SSH auf dem Hetzner-Webhosting oder lokal).
+ *   install | doctor | migrate | migrate:rollback | seed | cron:run | maintenance on|off | news:add
+ */
+
+require dirname(__DIR__) . '/bootstrap.php';
+
+use Arcantis\Cli\Console;
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+exit((new Console())->run(array_slice($argv, 1)));

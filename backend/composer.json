@@ -1,0 +1,35 @@
+{
+  "name": "arcantis/backend",
+  "description": "ARCANTIS – Academy of Legends: autoritativer Spielserver",
+  "type": "project",
+  "license": "GPL-3.0-or-later",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "ext-mbstring": "*",
+    "ext-json": "*",
+    "ext-sodium": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Arcantis\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Arcantis\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "tools": "sh tools/fetch-tools.sh",
+    "test": "php tools/phpunit.phar",
+    "stan": "php tools/phpstan.phar analyse --memory-limit=1G"
+  },
+  "config": {
+    "sort-packages": true,
+    "platform": {
+      "php": "8.2.0"
+    }
+  }
+}

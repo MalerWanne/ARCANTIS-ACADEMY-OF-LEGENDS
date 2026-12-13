@@ -1,0 +1,37 @@
+# ARCANTIS – öffentlicher DocumentRoot (Apache / Hetzner Webhosting)
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "DENY"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  # HSTS erst aktivieren, wenn HTTPS dauerhaft eingerichtet ist (siehe docs/DEPLOYMENT.md):
+  # Header always set Strict-Transport-Security "max-age=31536000"
+  <FilesMatch "\.(js|css|woff2|webp|avif|png|svg)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # HTTPS erzwingen (nach Aktivierung des Zertifikats einkommentieren)
+  # RewriteCond %{HTTPS} !=on
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # API → Front Controller
+  RewriteRule ^api/ api/index.php [L,QSA]
+
+  # Versteckte Dateien sperren
+  RewriteRule (^|/)\. - [F]
+
+  # SPA-Fallback
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
