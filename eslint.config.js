@@ -16,4 +16,6 @@ export default tseslint.config(
       '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
+  { files: ['client/public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
+  { files: ['tools/**/*.{js,mjs}', '*.config.{js,mjs}'], languageOptions: { globals: { ...globals.node } } },
 );

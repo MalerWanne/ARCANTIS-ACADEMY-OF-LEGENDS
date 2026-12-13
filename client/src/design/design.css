@@ -1,0 +1,19 @@
+.ds { max-width: 1180px; margin: 0 auto; padding: 48px 24px 96px; display: grid; gap: 56px; user-select: text; }
+.ds-head { text-align: center; display: grid; gap: 8px; color: var(--c-ink-dim); }
+.ds-logo { font-family: var(--f-logo); font-size: var(--t-3xl); color: var(--c-gold); letter-spacing: 0.12em; }
+.ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 56px 32px; }
+.ds-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.ds-stack { display: grid; gap: 14px; }
+.ds-palette { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
+.ds-palette li { display: grid; gap: 4px; font-size: var(--t-sm); }
+.ds-palette span { height: 56px; border: 1px solid var(--c-line-faint); }
+.ds-palette code { color: var(--c-ink-dim); font-size: var(--t-xs); }
+.ds-type { display: grid; gap: 12px; }
+.ds-type-logo { font-family: var(--f-logo); font-size: var(--t-2xl); color: var(--c-gold); }
+.ds-body { max-width: 64ch; }
+.ds-schools { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 18px; text-align: center; }
+.ds-schools li { display: grid; justify-items: center; gap: 4px; }
+.ds-schools span { font-size: var(--t-sm); color: var(--c-ink-dim); }
+.ds-dolls { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.ds-dolls li { height: 220px; }
+.ds-cards { gap: 24px; padding-top: 8px; }

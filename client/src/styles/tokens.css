@@ -1,0 +1,70 @@
+/* ARCANTIS Design-Tokens – „Arkane Buchmalerei“ */
+:root {
+  /* Kernpalette (verbindlich) */
+  --c-abyss: #0b1020;
+  --c-royal: #33245e;
+  --c-violet: #8056cc;
+  --c-gold: #ddb66b;
+  --c-light: #fff1cf;
+  --c-cyan: #59cbe8;
+  --c-crimson: #b63754;
+  --c-emerald: #3baa82;
+
+  /* Abgeleitete Flächen */
+  --c-night-1: #0e1428;      /* Panelgrund */
+  --c-night-2: #151d38;      /* erhöhte Fläche */
+  --c-night-3: #1d2647;      /* Eingabefeld */
+  --c-ink: #e9e2d0;          /* Fließtext auf Nacht */
+  --c-ink-dim: #a9a4b8;      /* sekundärer Text */
+  --c-ink-faint: #6f6c85;
+  --c-gold-deep: #a9823f;
+  --c-gold-bright: #f3d891;
+  --c-line: rgba(221, 182, 107, 0.55);
+  --c-line-faint: rgba(221, 182, 107, 0.22);
+
+  /* Typografie */
+  --f-logo: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  --f-display: 'Cinzel', Georgia, serif;
+  --f-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --t-xs: 0.78rem;
+  --t-sm: 0.88rem;
+  --t-md: 1rem;
+  --t-lg: 1.2rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 2rem;
+  --t-3xl: 2.8rem;
+
+  /* Raster & Form */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --r-tight: 2px;            /* Rahmen sind gefasst, nicht weich */
+  --touch: 44px;             /* minimale Tippfläche */
+
+  /* Licht */
+  --glow-gold: 0 0 0 1px rgba(221, 182, 107, 0.35), 0 0 18px rgba(221, 182, 107, 0.18);
+  --glow-violet: 0 0 24px rgba(128, 86, 204, 0.45);
+  --shadow-deep: 0 18px 40px rgba(3, 5, 14, 0.65);
+
+  /* Bewegung */
+  --m-fast: 140ms;
+  --m-med: 260ms;
+  --m-slow: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Safe Area */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+
+:root[data-reduced-motion='true'] {
+  --m-fast: 0ms;
+  --m-med: 0ms;
+  --m-slow: 0ms;
+}

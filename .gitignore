@@ -7,6 +7,7 @@ dist/
 /public/sw.js
 /public/fonts/
 /public/art/
+/public/icons/
 /config/config.php
 /storage/**
 !/storage/**/.gitkeep

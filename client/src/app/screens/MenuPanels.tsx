@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import { Api, ApiError, type NewsItem, type ServerStatus } from '../../net/api';
+import { useSettings, type Settings } from '../../state/settings';
+import { Modal } from '../../ui/Modal';
+import { Button } from '../../ui/components';
+import { CREDITS } from '../content';
+
+const KIND_LABEL: Record<NewsItem['kind'], string> = { news: 'Neuigkeit', event: 'Event', maintenance: 'Wartung', patch: 'Update' };
+
+function formatDate(iso: string): string {
+  const d = new Date(iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z'));
+  return d.toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+export function NewsPanel({ onClose }: { onClose: () => void }) {
+  const [items, setItems] = useState<NewsItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { Api.news().then((d) => setItems(d.items)).catch((e: ApiError) => setError(e.message)); }, []);
+  return (
+    <Modal title="Neuigkeiten" onClose={onClose} wide>
+      {error && <p className="panel-error" role="alert">{error}</p>}
+      {!error && items === null && <p className="panel-muted">Neuigkeiten werden geladen …</p>}
+      {items?.length === 0 && <p className="panel-muted">Noch keine Neuigkeiten veröffentlicht. Sobald das Team etwas ankündigt, erscheint es hier.</p>}
+      <ul className="news-list">
+        {items?.map((n) => (
+          <li key={n.id} className={`news news--${n.kind}`}>
+            <p className="news-meta"><span className="news-kind">{KIND_LABEL[n.kind]}</span> <time dateTime={n.publishedAt}>{formatDate(n.publishedAt)}</time></p>
+            <h3>{n.title}</h3>
+            <p className="news-body">{n.body}</p>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
+export function StatusPanel({ onClose }: { onClose: () => void }) {
+  const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [latency, setLatency] = useState<number | null>(null);
+  const fetchStatus = () => {
+    const t = performance.now();
+    Api.status()
+      .then((s) => { setError(null); setStatus(s); setLatency(Math.round(performance.now() - t)); })
+      .catch((e: ApiError) => { setStatus(null); setError(e.message); });
+  };
+  const load = () => { setError(null); setStatus(null); fetchStatus(); };
+  useEffect(fetchStatus, []);
+  const state = error ? 'offline' : status?.maintenance ? 'maintenance' : status ? 'online' : 'checking';
+  const label = { offline: 'Nicht erreichbar', maintenance: 'Wartungsarbeiten', online: 'Online', checking: 'Wird geprüft …' }[state];
+  return (
+    <Modal title="Serverstatus" onClose={onClose}>
+      <div className={`status-orb status-orb--${state}`}><span />{label}</div>
+      {error && <p className="panel-error" role="alert">{error}</p>}
+      {status?.maintenanceMessage && <p className="panel-note">{status.maintenanceMessage}</p>}
+      {status && (
+        <dl className="status-grid">
+          <dt>Angemeldete Magier (5 Min.)</dt><dd>{status.onlineAccounts.toLocaleString('de-DE')}</dd>
+          <dt>Antwortzeit</dt><dd>{latency} ms</dd>
+          <dt>Registrierung</dt><dd>{status.registrationOpen ? 'Geöffnet' : 'Geschlossen'}</dd>
+          <dt>Spielversion</dt><dd>{status.version}</dd>
+          <dt>Serverzeit (UTC)</dt><dd>{new Date(status.serverTime).toLocaleTimeString('de-DE', { timeZone: 'UTC' })}</dd>
+        </dl>
+      )}
+      <Button variant="secondary" size="sm" onClick={load}>Erneut prüfen</Button>
+    </Modal>
+  );
+}
+
+function Segmented<K extends string>({ label, value, options, onChange }: { label: string; value: K; options: [K, string][]; onChange: (v: K) => void }) {
+  return (
+    <fieldset className="segmented">
+      <legend>{label}</legend>
+      <div>
+        {options.map(([k, text]) => (
+          <label key={k} className={value === k ? 'is-on' : ''}>
+            <input type="radio" name={label} value={k} checked={value === k} onChange={() => onChange(k)} />{text}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="toggle-track" aria-hidden="true" />
+      <span><strong>{label}</strong><small>{hint}</small></span>
+    </label>
+  );
+}
+
+export function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const s = useSettings();
+  const quality: [Settings['graphics'], string][] = [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
+  const canFullscreen = typeof document !== 'undefined' && !!document.documentElement.requestFullscreen;
+  return (
+    <Modal title="Einstellungen" onClose={onClose} wide>
+      <div className="settings">
+        <section>
+          <h3>Klang</h3>
+          <label className="slider">Musik <input type="range" min={0} max={100} value={s.musicVolume} onChange={(e) => s.update({ musicVolume: Number(e.target.value) })} /><output>{s.musicVolume}</output></label>
+          <label className="slider">Effekte <input type="range" min={0} max={100} value={s.sfxVolume} onChange={(e) => s.update({ sfxVolume: Number(e.target.value) })} /><output>{s.sfxVolume}</output></label>
+        </section>
+        <section>
+          <h3>Grafik</h3>
+          <Segmented label="Grafikqualität" value={s.graphics} options={quality} onChange={(v) => s.update({ graphics: v })} />
+          <Segmented label="Effektqualität" value={s.effects} options={quality} onChange={(v) => s.update({ effects: v })} />
+        </section>
+        <section>
+          <h3>Komfort</h3>
+          <Toggle label="Reduzierte Bewegung" hint="Schaltet Partikel, Kamerafahrten und intensive Effekte ab." checked={s.reducedMotion} onChange={(v) => s.update({ reducedMotion: v })} />
+          <Toggle label="Energiesparmodus" hint="Halbiert die Bildrate und reduziert Effekte – schont den Akku." checked={s.powerSaver} onChange={(v) => s.update({ powerSaver: v })} />
+          <Toggle label="Verkürzte Zauberanimationen" hint="Kämpfe laufen schneller ab (ab Meilenstein M3 wirksam)." checked={s.shortAnimations} onChange={(v) => s.update({ shortAnimations: v })} />
+          {canFullscreen && <Button variant="secondary" size="sm" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>Vollbild umschalten</Button>}
+        </section>
+      </div>
+      <Button variant="ghost" size="sm" onClick={s.reset}>Auf Standard zurücksetzen</Button>
+    </Modal>
+  );
+}
+
+export function CreditsPanel({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Mitwirkende" onClose={onClose}>
+      <dl className="credits">
+        {CREDITS.map((c) => (
+          <div key={c.role}><dt>{c.role}</dt>{c.names.map((n) => <dd key={n}>{n}</dd>)}</div>
+        ))}
+      </dl>
+    </Modal>
+  );
+}
+
+export function HelpPanel({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Hilfe" onClose={onClose} wide>
+      <div className="help">
+        <section>
+          <h3>Erste Schritte</h3>
+          <p>Lege einen Account an, erschaffe deinen Magier und wähle eine der acht Magieschulen. Unsicher? Das Schulquiz im Charaktereditor gibt dir eine Empfehlung.</p>
+        </section>
+        <section>
+          <h3>Steuerung</h3>
+          <ul>
+            <li><strong>Smartphone & Tablet:</strong> Querformat empfohlen. Virtueller Joystick links, Aktionen rechts, Tippen zum Bewegen.</li>
+            <li><strong>Maus & Tastatur:</strong> WASD oder Pfeiltasten zum Laufen, E zum Interagieren, Mausrad zum Zoomen.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Sicherheit</h3>
+          <p>Das Team fragt dich niemals nach deinem Passwort. Teammitglieder erkennst du an ihren Rangabzeichen: Game Master, Game Assistent und Helper.</p>
+        </section>
+        <section>
+          <h3>Probleme melden</h3>
+          <p>Das Support-Center mit Tickets folgt mit Meilenstein M7. Bis dahin erreichst du das Team über die offiziellen Kanäle, die in den Neuigkeiten veröffentlicht werden.</p>
+        </section>
+      </div>
+    </Modal>
+  );
+}
