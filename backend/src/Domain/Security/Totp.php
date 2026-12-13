@@ -35,15 +35,24 @@ final class Totp
 
     public static function verify(string $secret, string $code, int $timestamp, int $window = 1): bool
     {
+        return self::matchStep($secret, $code, $timestamp, $window) !== null;
+    }
+
+    /**
+     * Liefert den 30-Sekunden-Zeitschritt, zu dem der Code passt (für Wiederverwendungsschutz), sonst null.
+     */
+    public static function matchStep(string $secret, string $code, int $timestamp, int $window = 1): ?int
+    {
         if (preg_match('/^\d{6}$/', $code) !== 1) {
-            return false;
+            return null;
         }
         for ($i = -$window; $i <= $window; $i++) {
-            if (hash_equals(self::code($secret, $timestamp + $i * 30), $code)) {
-                return true;
+            $t = $timestamp + $i * 30;
+            if (hash_equals(self::code($secret, $t), $code)) {
+                return intdiv($t, 30);
             }
         }
-        return false;
+        return null;
     }
 
     public static function uri(string $secret, string $label): string

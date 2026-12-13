@@ -8,8 +8,11 @@ use Arcantis\Domain\Security\Authorizer;
 use Arcantis\Domain\Security\PasswordHasher;
 use Arcantis\Domain\Security\RateLimiter;
 use Arcantis\Domain\Security\SessionManager;
+use Arcantis\Domain\Security\Totp;
 use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Settings;
+use Arcantis\Infra\Clock;
+use Arcantis\Infra\Crypto;
 use Arcantis\Infra\Database;
 use Arcantis\Kernel\HttpException;
 
@@ -23,6 +26,8 @@ final class AccountService
         private readonly Settings $settings,
         private readonly Authorizer $authorizer,
         private readonly Audit $audit,
+        private readonly Crypto $crypto,
+        private readonly Clock $clock,
     ) {
     }
 
@@ -69,14 +74,14 @@ final class AccountService
     }
 
     /** @return array{account_id: int, token: string, expires: int} */
-    public function login(string $email, string $password, string $ip, string $userAgent): array
+    public function login(string $email, string $password, string $ip, string $userAgent, string $totpCode = ''): array
     {
         $email = self::normalizeEmail($email);
         $ipHash = $this->sessions->ipHash($ip);
         $this->limiter->hit('login-ip:' . $ip, 20, 900);
         $this->limiter->hit('login-email:' . $email, 8, 900);
 
-        $row = $this->db->one('SELECT id, password_hash, status FROM accounts WHERE email = ?', [$email]);
+        $row = $this->db->one('SELECT id, password_hash, status, totp_secret_enc, totp_last_step FROM accounts WHERE email = ?', [$email]);
         // Konstante Arbeit auch für unbekannte Accounts (Timing-Schutz).
         $hash = $row !== null ? (string) $row['password_hash'] : '$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHRzb21lc2FsdA$QmFzZTY0RHVtbXlIYXNoVmFsdWVGb3JUaW1pbmc';
         $valid = $this->hasher->verify($password, $hash);
@@ -90,6 +95,9 @@ final class AccountService
                 : 'Dieser Account ist vorübergehend gesperrt.');
         }
         $accountId = (int) $row['id'];
+        if ($row['totp_secret_enc'] !== null) {
+            $this->verifySecondFactor($accountId, (string) $row['totp_secret_enc'], $row['totp_last_step'] !== null ? (int) $row['totp_last_step'] : null, $totpCode, $ipHash);
+        }
         if ($this->hasher->needsRehash($hash)) {
             $this->db->run('UPDATE accounts SET password_hash = ? WHERE id = ?', [$this->hasher->hash($password), $accountId]);
         }
@@ -99,6 +107,29 @@ final class AccountService
         $session = $this->sessions->create($accountId, $userAgent, $ip);
         $this->db->run('UPDATE accounts SET last_login_at = UTC_TIMESTAMP(3) WHERE id = ?', [$accountId]);
         return ['account_id' => $accountId] + $session;
+    }
+
+    /**
+     * Zweiter Faktor (TOTP, RFC 6238). Ein Code gilt nur einmal: der zuletzt verwendete Zeitschritt
+     * wird gespeichert, ältere oder gleiche Schritte werden abgelehnt (Replay-Schutz).
+     */
+    private function verifySecondFactor(int $accountId, string $secretEnc, ?int $lastStep, string $code, string $ipHash): void
+    {
+        $code = preg_replace('/\s+/', '', $code) ?? '';
+        if ($code === '') {
+            throw new HttpException(401, 'totp_required', 'Bitte gib den Code aus deiner Authenticator-App ein.');
+        }
+        $secret = $this->crypto->decrypt($secretEnc);
+        if ($secret === null) {
+            // Schlüssel passt nicht zum gespeicherten Geheimnis: nicht stillschweigend durchlassen.
+            throw new HttpException(500, 'totp_unavailable', 'Die Zwei-Faktor-Prüfung ist derzeit nicht möglich. Bitte wende dich an den Betreiber.');
+        }
+        $step = Totp::matchStep($secret, $code, $this->clock->timestamp());
+        if ($step === null || ($lastStep !== null && $step <= $lastStep)) {
+            $this->audit->security('totp_failed', $accountId, $ipHash);
+            throw new HttpException(401, 'totp_invalid', 'Der Code ist ungültig oder wurde bereits verwendet.');
+        }
+        $this->db->run('UPDATE accounts SET totp_last_step = ? WHERE id = ?', [$step, $accountId]);
     }
 
     /** @return array<string, mixed> öffentlich sichere Accountdaten für den eigenen Client */

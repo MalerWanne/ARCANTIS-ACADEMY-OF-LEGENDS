@@ -41,6 +41,7 @@ final class AuthController
             (string) ($body['password'] ?? ''),
             $request->ip,
             (string) ($request->header('user-agent') ?? ''),
+            (string) ($body['totp'] ?? ''),
         );
         $response = Response::json(['account' => $this->app->accounts->profile($result['account_id'])]);
         $response->withCookie($this->app->sessions->cookieName, $result['token'], [

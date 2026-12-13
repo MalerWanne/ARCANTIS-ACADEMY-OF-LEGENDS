@@ -60,7 +60,7 @@ final class App
         $this->sessions = new SessionManager($this->db, $this->crypto, $this->clock, $secure ? '__Host-arc_sid' : 'arc_sid', $secure);
         $this->limiter = new RateLimiter($this->db, $this->clock);
         $this->audit = new Audit($this->db);
-        $this->accounts = new AccountService($this->db, new PasswordHasher(), $this->sessions, $this->limiter, $this->settings, $this->authorizer, $this->audit);
+        $this->accounts = new AccountService($this->db, new PasswordHasher(), $this->sessions, $this->limiter, $this->settings, $this->authorizer, $this->audit, $this->crypto, $this->clock);
         $this->characters = new CharacterService($this->db, $this->settings);
         /** @var list<string> $origins */
         $origins = (array) $config->get('app.allowed_origins', []);

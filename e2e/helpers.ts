@@ -41,3 +41,18 @@ export const APPEARANCE = {
   body: 'average', skin: 's2', face: 'round', eyes: 'bright', eyeColor: 'amber',
   hair: 'tousled', hairColor: 'chestnut', outfit: 'novice', robeColor: 'midnight',
 };
+
+/** TOTP nach RFC 6238 (SHA-1, 6 Stellen, 30 s) – Gegenstück zu backend/src/Domain/Security/Totp.php. */
+export async function totpCode(secretBase32: string, timestamp = Math.floor(Date.now() / 1000)): Promise<string> {
+  const { createHmac } = await import('node:crypto');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of secretBase32.replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(timestamp / 30)));
+  const h = createHmac('sha1', key).update(counter).digest();
+  const off = h[h.length - 1]! & 0xf;
+  const bin = ((h[off]! & 0x7f) << 24) | (h[off + 1]! << 16) | (h[off + 2]! << 8) | h[off + 3]!;
+  return String(bin % 1_000_000).padStart(6, '0');
+}
