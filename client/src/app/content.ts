@@ -1,18 +1,16 @@
 // Redaktionelle Texte der Startphase (Story-Bibel: docs/STORY_BIBLE.md).
 
 export const LOADING_TIPS = [
-  'Arkane Energie wächst jede Runde um eins. Große Zauber wollen geduldig vorbereitet werden.',
-  'Zauber derselben Schule hintereinander erzeugen Resonanz – auch über Gruppenmitglieder hinweg.',
-  'Die Konstellation über der Arena wechselt. Sie wird eine Runde vorher angekündigt.',
+  'Der sprechende Kompass im Charakter-Editor verrät dir, welche Magieschule zu dir passt.',
+  'In den Einstellungen kannst du Bewegungen reduzieren und Effekte für schwächere Geräte sparen.',
   'Im Verbotenen Garten wächst mehr als Unkraut. Geh nicht allein, wenn der Nebel violett wird.',
   'Bibliothekarin Wenna Quill verleiht Bücher nur gegen ein Rätsel. Sie verliert nicht gern.',
-  'Jede Magieschule ist gegen eine andere stark – und gegen eine andere verwundbar.',
   'Der Ring über der Portalhalle verbindet acht Welten. Sieben davon schlafen noch.',
   'Niemand vom Team wird dich je nach deinem Passwort fragen.',
 ];
 
 export const LETTER = {
-  salutation: 'Junger Magier,',
+  salutation: 'Zukünftige Legende,',
   body: [
     'die Magie hat dich erwählt. Die Tore von Arcantis stehen dir offen.',
     'Doch sei gewarnt: Nicht jede Macht, die dich ruft, ist dein Verbündeter.',

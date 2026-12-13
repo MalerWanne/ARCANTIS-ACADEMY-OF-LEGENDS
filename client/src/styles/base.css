@@ -34,3 +34,13 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   :root { --m-fast: 0ms; --m-med: 0ms; --m-slow: 0ms; }
 }
+
+/* Spieleinstellung „Bewegungen reduzieren“ wirkt wie die Systemeinstellung auf alle Animationen. */
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

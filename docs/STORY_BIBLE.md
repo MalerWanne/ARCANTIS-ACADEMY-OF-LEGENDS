@@ -141,7 +141,7 @@ Handlungsmotor: Der Namenlose sucht sie, Vaelorian hütet sie.
 Quelle: `client/src/app/content.ts` (`LETTER`). Er erscheint als Pergament nach dem Öffnen eines
 versiegelten Umschlags mit der Aufschrift „An {name}, zu Händen“.
 
-> Junger Magier,
+> Zukünftige Legende,
 >
 > die Magie hat dich erwählt. Die Tore von Arcantis stehen dir offen.
 >
@@ -151,9 +151,7 @@ versiegelten Umschlags mit der Aufschrift „An {name}, zu Händen“.
 >
 > – Erzmagister Vaelorian
 
-Anmerkung: Die Anrede „Junger Magier“ ist nicht genderneutral (widerspricht Dialogregel 4).
-Vorschlag für eine Überarbeitung: „Junge Magierin, junger Magier,“ oder „An die Erwählte, den
-Erwählten,“ – bzw. die Anrede mit `{name}` personalisieren.
+Anmerkung: Die Anrede war ursprünglich „Junger Magier,“ und wurde für Genderneutralität (Dialogregel 4) auf „Zukünftige Legende,“ geändert.
 
 ## 6 · Ladebildschirm-Tipps (implementiert)
 

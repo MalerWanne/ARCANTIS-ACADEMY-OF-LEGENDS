@@ -112,7 +112,7 @@ export function CharacterCreate() {
         <section className="create-preview" aria-label="Vorschau">
           <div className="preview-circle" aria-hidden="true" />
           <Paperdoll appearance={look} school={school} />
-          <p className="preview-caption">{name.trim() || 'Namenloser Novize'} · {s.name}</p>
+          <p className="preview-caption">{name.trim() || 'Noch ohne Namen'} · {s.name}</p>
         </section>
 
         <section className="create-panel">

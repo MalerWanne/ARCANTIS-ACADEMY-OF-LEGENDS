@@ -40,7 +40,7 @@ export function DesignPage() {
           <p className="ds-type-logo">Academy of Legends</p>
           <h1>Die Tore von Arcantis</h1>
           <h2 style={{ position: 'static', transform: 'none' }}>Kapitel I · Das Erwachen</h2>
-          <p className="ds-body">Junger Magier, die Magie hat dich erwählt. Doch sei gewarnt: Nicht jede Macht, die dich ruft, ist dein Verbündeter. – Fließtext in Alegreya Sans, Überschriften in Cinzel, Logo in Cinzel Decorative.</p>
+          <p className="ds-body">Zukünftige Legende, die Magie hat dich erwählt. Doch sei gewarnt: Nicht jede Macht, die dich ruft, ist dein Verbündeter. – Fließtext in Alegreya Sans, Überschriften in Cinzel, Logo in Cinzel Decorative.</p>
         </div>
       </Frame>
 
