@@ -35,6 +35,7 @@ final class Console
                 'seed' => $this->seed(),
                 'cron:run' => $this->cron(),
                 'maintenance' => $this->maintenance($args[1] ?? ''),
+                'ratelimit:clear' => $this->rateLimitClear(),
                 'news:add' => $this->newsAdd($args[1] ?? '', $args[2] ?? '', $args[3] ?? 'news'),
                 default => $this->help(),
             };
@@ -55,6 +56,7 @@ final class Console
           seed                    Stammdaten (Ränge, Berechtigungen, Einstellungen) idempotent einspielen
           cron:run                Wartung (für Cronjob: * * * * *)
           maintenance on|off      Wartungsmodus schalten
+          ratelimit:clear         Alle aktiven Ratenbegrenzungen aufheben (z. B. nach Fehlalarm bei geteilter IP)
           news:add TITEL TEXT [news|event|maintenance|patch]   Neuigkeit veröffentlichen
         TXT);
         return 0;
@@ -262,6 +264,15 @@ final class Console
         $idem = $db->run('DELETE FROM idempotency_keys WHERE created_at < (UTC_TIMESTAMP(3) - INTERVAL 1 DAY)')->rowCount();
         $logs = (new Logger(ARCANTIS_ROOT . '/storage/logs'))->prune(14);
         $this->line(sprintf('cron: sessions=%d rate_limits=%d idempotency=%d logs=%d', $sessions, $limits, $idem, $logs));
+        return 0;
+    }
+
+    private function rateLimitClear(): int
+    {
+        $db = $this->db();
+        $n = $db->run('DELETE FROM rate_limits')->rowCount();
+        (new Audit($db))->record(null, 'system.ratelimit_clear', null, null, 'CLI', ['buckets' => $n]);
+        $this->line('Ratenbegrenzungen aufgehoben: ' . $n);
         return 0;
     }
 
