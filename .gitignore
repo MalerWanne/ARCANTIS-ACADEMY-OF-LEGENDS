@@ -8,6 +8,7 @@ dist/
 /public/fonts/
 /public/art/
 /public/icons/
+/public/world/
 /config/config.php
 /storage/**
 !/storage/**/.gitkeep

@@ -190,4 +190,12 @@ final class RanksAndPermissionsTest extends DbTestCase
         (new \Arcantis\Domain\System\Seeder(self::connection()))->run();
         self::assertNull(self::connection()->scalar('SELECT role_id FROM role_permissions WHERE role_id = 6 AND permission_id = ?', [$permId]));
     }
+
+    public function testSeederRefreshesGameVersion(): void
+    {
+        self::connection()->run("UPDATE system_settings SET setting_value = '\"0.1.0-m1\"' WHERE setting_key = 'game.version'");
+        (new \Arcantis\Domain\System\Seeder(self::connection()))->run();
+        self::assertSame('"0.3.0-m2q"', (string) self::connection()->scalar("SELECT setting_value FROM system_settings WHERE setting_key = 'game.version'"));
+        self::assertSame('0.3.0-m2q', ARCANTIS_VERSION);
+    }
 }

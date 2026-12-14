@@ -92,7 +92,7 @@ PK `(bucket_key CHAR(64), window_start INT UNSIGNED)` · `hits` INT UNSIGNED · 
 Index `ix_characters_account (account_id, deleted_at)`.
 
 ### `system_settings`
-`setting_key` VARCHAR(64) PK · `setting_value` JSON · `updated_at` · `updated_by` NULL. Standardwerte (`Seeder::DEFAULT_SETTINGS`): `registration.open`=true, `beta.only`=false, `maintenance.enabled`=false, `maintenance.message`, `character.slots`=3, `character.slots.premium_bonus`=2, `level.max`=20, `game.version`=`0.1.0-m1`. Der Seeder überschreibt bestehende Werte nicht (`INSERT IGNORE`).
+`setting_key` VARCHAR(64) PK · `setting_value` JSON · `updated_at` · `updated_by` NULL. Standardwerte (`Seeder::DEFAULT_SETTINGS`): `registration.open`=true, `beta.only`=false, `maintenance.enabled`=false, `maintenance.message`, `character.slots`=3, `character.slots.premium_bonus`=2, `level.max`=20, `game.version`=`ARCANTIS_VERSION` (derzeit `0.3.0-m2q`). Der Seeder überschreibt bestehende Werte nicht (`INSERT IGNORE`) – außer `game.version`: Die Spielversion gehört zum Code und wird bei jedem `seed` aus `ARCANTIS_VERSION` (`backend/bootstrap.php`) nachgezogen (seit 0.3.0-m2q; vorher blieb eine bestehende Installation auf der zuerst eingespielten Version stehen).
 
 ### `feature_flags`
 `flag_key` PK · `enabled` · `description` · `updated_at`. Angelegt, im Code noch nicht verwendet.

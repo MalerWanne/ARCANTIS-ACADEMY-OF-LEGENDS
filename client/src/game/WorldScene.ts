@@ -97,6 +97,10 @@ export interface SceneHandle {
   interactAt(x: number, y: number): void;
   /** Funkeln der Karte mit Fundzustand (DEV-Testschnittstelle). */
   discoveryState(): { key: string; found: boolean; particles: boolean }[];
+  /** Seitenkoordinaten (CSS-Pixel) eines Kachelpunkts (DEV-Testschnittstelle: Antippen in E2E-Tests). */
+  pagePoint(x: number, y: number): { x: number; y: number };
+  /** Seitenkoordinaten der Robenmitte der Spielfigur (DEV-Testschnittstelle: Pixelprobe der Robenfarbe). */
+  robePoint(): { x: number; y: number } | null;
 }
 
 /** Dunkelblau der Abblende (wie der Hintergrund der Außenkarten). */
@@ -1142,5 +1146,23 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
 
   position(): { map: string; x: number; y: number; dir: Dir } {
     return { map: this.map.key, x: this.px, y: this.py, dir: this.dir };
+  }
+
+  /** Weltpunkt der Szene → CSS-Pixel der Seite (Kamera-Ausschnitt, Zoom, Pixeldichte der Leinwand). */
+  private worldToPage(wx: number, wy: number): { x: number; y: number } {
+    const cam = this.cameras.main;
+    const rect = this.game.canvas.getBoundingClientRect();
+    const k = rect.width / this.scale.width;
+    return { x: rect.left + (wx - cam.worldView.x) * cam.zoom * k, y: rect.top + (wy - cam.worldView.y) * cam.zoom * k };
+  }
+
+  pagePoint(x: number, y: number): { x: number; y: number } {
+    const s = toScreen(x, y);
+    return this.worldToPage(s.x, s.y);
+  }
+
+  robePoint(): { x: number; y: number } | null {
+    const c = this.player.rig.partCenter('robe');
+    return c ? this.worldToPage(c.x, c.y) : null;
   }
 }

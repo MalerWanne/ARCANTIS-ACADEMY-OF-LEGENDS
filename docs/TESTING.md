@@ -1,6 +1,6 @@
 # Tests
 
-> Status: Grundfassung – Stand M1. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+> Status: Stand M2-Quality-Abnahme (Task 15, 0.3.0-m2q, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
 
 ## Implementiert (M1)
 
@@ -10,10 +10,11 @@
 |---|---|
 | `npm run typecheck` (tsc strict) | sauber |
 | `npm run lint` (ESLint) | sauber |
-| `npm test` (Vitest) | 5 Tests in 3 Dateien grün |
-| PHPUnit 11 | 64 Tests / 150 Assertions grün (inkl. `TwoFactorLoginTest`, OperatorGuard-Lücken, Seeder-Abgleich, Origin fail closed, Registrierung im Wartungsmodus) |
+| `npm test` (Vitest) | 170 Tests in 20 Dateien grün |
+| PHPUnit 11 | 128 Tests / 3984 Assertions grün |
 | PHPStan 2, Level 8 | keine Fehler |
-| `npm run e2e` (Playwright) | 9 Tests grün |
+| `npx playwright test --trace off` | 30 von 30 Tests grün (Desktop + **simuliertes** Smartphone 844×390) |
+| `npm run build` | erfolgreich; Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |
 
 Diese Ergebnisse stammen aus der lokalen Cloud-Entwicklungsumgebung (PHP 8.3, lokale MariaDB, Chromium). Eine Verifikation auf echten Geräten und auf Hetzner steht aus.
 
@@ -87,18 +88,22 @@ Projekte:
 | Projekt | Viewport | Tests |
 |---|---|---|
 | `desktop` | Desktop Chrome, 1280×800 | alle Specs |
-| `phone-landscape-sim` | 844×390, `isMobile`, `hasTouch` – **simuliert** | nur `journey.spec.ts` |
+| `phone-landscape-sim` | 844×390, `isMobile`, `hasTouch` – **simuliert** (Browser-Emulation, kein echtes Gerät) | `journey.spec.ts`, `world.spec.ts` |
 
 | Datei | Tests |
 |---|---|
 | `e2e/journey.spec.ts` (2, in beiden Projekten) | Spielerweg Registrieren → Charakter erschaffen → Prolog → Abmelden → Anmelden → Löschen; Titelmenü-Panels mit echten Serverdaten |
 | `e2e/security.spec.ts` (4) | Schreibzugriff ohne CSRF → 403 `csrf_invalid`; fremde Origin trotz Token → 403 `csrf_origin`; ohne Anmeldung keine Charaktere (401); IDOR (fremde Charaktere weder wählbar noch löschbar, manipulierte Erscheinung → 400) |
 | `e2e/two-factor.spec.ts` (1) | Login verlangt Code, falscher Code wird abgelehnt, richtiger akzeptiert. Das Geheimnis setzt das CLI-Fixture `e2e/fixtures/enable-totp.php`, das nur Accounts `e2e-…@arcantis.test` akzeptiert und nur per Shell läuft |
+| `e2e/hud.spec.ts` (3, nur Desktop-Projekt; die Layoutprüfungen stellen selbst 740×360 und 667×375 mit Touch-Emulation ein) | HUD-Plakette = Serverwerte, Gold 0, Minimap, Zoom (Knöpfe, Mausrad, Zwei-Finger-Geste per CDP), kontextabhängiger Interaktionsknopf, keine Menüknöpfe ohne Funktion; Layout kleiner Querformate ohne Überlappung |
+| `e2e/world.spec.ts` (9, in beiden Projekten) | Ankunft (überspringbar, `arrival_seen` genau einmal, Neuladen mitten in der Sequenz); vollständiges Tutorial bis „Willkommen in Arcantis“ inkl. versperrter Barriere und Weltklang je Karte; wandernde NPCs; Entdeckung; Trainingsarena; Anti-Cheat-Korrektur; **seit Task 15:** Robenfarbe per Pixelprobe am Figurenmittelpunkt (Licht über eine Elfenbein-Robe an derselben Stelle geeicht, Rot/Grün/Violett müssen jeweils die nächste Palettenfarbe sein), Kollision per echtem Antippen hinter die Nordmauer (Gegenprobe: Antippen einer freien Kachel bewegt), Position nach Abmelden im Weltmenü und erneutem Anmelden. Jeder Test prüft die Browser-Konsole: erlaubt ist nur der dokumentierte 401 von `/auth/me` (KNOWN_ISSUES #11), im Tutorial zusätzlich der gewollte 403 an der Gartenbarriere |
 
-Summe: 2 × 2 + 4 + 1 = **9 Tests**.
+Summe: 2 × 2 + 4 + 1 + 3 + 9 × 2 = **30 Tests** (Lauf vom 14.12.2026: 30 von 30 grün).
+
+Die Welt-Tests steuern die Figur über die DEV-Testschnittstelle `window.__arcantisTest` (nur `import.meta.env.DEV`, nicht im Produktions-Build): `walkTo` nutzt dieselbe Wegfindung wie das Antippen, `pagePoint(x, y)` liefert die Seitenkoordinaten einer Kachel für echtes Antippen/Klicken, `robePoint()` die Robenmitte der Spielfigur für die Pixelprobe.
 
 ### Screenshots
-`node tools/screenshot.mjs <url> <datei> [breite] [höhe]` – für die visuelle Prüfung auf 667×375, 844×390, 1180×820, 1920×1080 (Ausgabe in `screenshots/`, gitignored).
+`node tools/screenshot.mjs <url> <datei> [breite] [höhe]` – für die visuelle Prüfung auf 667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430 (Ausgabe in `screenshots/`, gitignored). Die Abnahme-Screenshots von Task 15 (`screenshots/t15-*`) entstanden mit einem Ablaufskript außerhalb des Repos (Headless-Chromium, Gerätefaktor 1, Touch-Emulation unter 1000 px Breite) – **simuliert**.
 
 ## Geplant
 

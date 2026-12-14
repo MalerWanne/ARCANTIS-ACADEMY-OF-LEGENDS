@@ -1,7 +1,7 @@
 {
   "name": "arcantis",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0-m2q",
   "type": "module",
   "description": "ARCANTIS – Academy of Legends",
   "scripts": {

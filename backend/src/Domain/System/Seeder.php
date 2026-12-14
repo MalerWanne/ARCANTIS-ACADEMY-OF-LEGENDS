@@ -21,7 +21,7 @@ final class Seeder
         'character.slots' => 3,
         'character.slots.premium_bonus' => 2,
         'level.max' => 20,
-        'game.version' => '0.2.0-m2',
+        'game.version' => ARCANTIS_VERSION,
     ];
 
     public function __construct(private readonly Database $db)
@@ -67,6 +67,11 @@ final class Seeder
                     [$key, json_encode($value, JSON_UNESCAPED_UNICODE)],
                 );
             }
+            // Die Spielversion gehört zum Code, nicht zur Betreiberkonfiguration: `seed` zieht sie bei jedem Update nach.
+            $db->run(
+                "UPDATE system_settings SET setting_value = ?, updated_at = UTC_TIMESTAMP(3) WHERE setting_key = 'game.version'",
+                [json_encode(ARCANTIS_VERSION)],
+            );
         });
     }
 }

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLimits } from './helpers';
 
 // Die Figur wird über die DEV-Testschnittstelle (window.__arcantisTest) mit derselben Wegfindung
@@ -97,6 +98,29 @@ async function travel(page: Page): Promise<void> {
 
 test.beforeEach(() => clearRateLimits());
 
+/**
+ * Browser-Konsole ohne Fehler: jeder Test sammelt Konsolenfehler und Seitenausnahmen. Erlaubt ist nur der
+ * dokumentierte 401 von /api/v1/auth/me beim Start ohne Sitzung (KNOWN_ISSUES #11).
+ */
+const consoleErrors = new WeakMap<Page, { errors: string[]; allowed: RegExp[] }>();
+/** Erwartete Serverablehnung, die der Browser als Ladefehler meldet (z. B. 403 an einer versperrten Barriere). */
+const allowConsole = (page: Page, re: RegExp) => consoleErrors.get(page)?.allowed.push(re);
+test.beforeEach(({ page }) => {
+  const log = { errors: [] as string[], allowed: [] as RegExp[] };
+  consoleErrors.set(page, log);
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const line = `${m.text()} @ ${m.location().url ?? ''}`;
+    if (/status of 401 .* @ \S+\/api\/v1\/auth\/me$/.test(line)) return;
+    if (log.allowed.some((re) => re.test(line))) return;
+    log.errors.push(line);
+  });
+  page.on('pageerror', (e) => log.errors.push(`pageerror: ${e.message}`));
+});
+test.afterEach(({ page }) => {
+  expect(consoleErrors.get(page)?.errors ?? [], 'Browser-Konsole ohne Fehler (außer dem dokumentierten 401)').toEqual([]);
+});
+
 test('Ankunft: überspringbar und nur einmal', async ({ page }) => {
   test.setTimeout(120_000);
   const api = await apiSession(page.request);
@@ -160,6 +184,8 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await expect.poll(() => sound(page)).toMatchObject({ music: 'plaza', ambient: 'outdoor', recipe: 'plaza' });
 
   // Versperrter Bereich: Runenbarriere zum Verbotenen Garten – Text vom Server, kein Teleport.
+  // Die gewollte Ablehnung (403 mit Sperrtext) meldet der Browser als Ladefehler; nur diese eine ist erlaubt.
+  allowConsole(page, /status of 403 .* @ \S+\/api\/v1\/world\/portal$/);
   await walk(page, 24.5, 2.6);
   await enter(page, 24.5, 1.5);
   await expect(page.locator('.hud-toast')).toContainText('Kapitel 1 (Meilenstein M5)');
@@ -367,4 +393,151 @@ test('Bewegung außerhalb der Regeln wird korrigiert', async ({ page }) => {
   expect(wall.data.position).toMatchObject({ map: 'arcantis.plaza' });
   const portal = await api.post('/api/v1/world/portal', { portal: 'to_entrance' });
   expect(portal.status()).toBe(409);
+});
+
+/* ------------------------------------------------------------------ Abnahme (Task 15) */
+
+type Point = { x: number; y: number };
+type ProbeHooks = { pagePoint(x: number, y: number): Point | null; robePoint(): Point | null; position(): { map: string; x: number; y: number } | null };
+const probe = (page: Page) => ({
+  pagePoint: (x: number, y: number) => page.evaluate(([a, b]) => (window as unknown as { __arcantisTest: ProbeHooks }).__arcantisTest.pagePoint(a!, b!), [x, y]),
+  robePoint: () => page.evaluate(() => (window as unknown as { __arcantisTest: ProbeHooks }).__arcantisTest.robePoint()),
+  position: () => page.evaluate(() => (window as unknown as { __arcantisTest: ProbeHooks }).__arcantisTest.position()),
+});
+
+/** Wartet, bis die Figur seit `ms` nicht mehr läuft. */
+async function settle(page: Page, ms = 600): Promise<void> {
+  let last = await probe(page).position();
+  await expect.poll(async () => {
+    const p = await probe(page).position();
+    const still = !!p && !!last && p.x === last.x && p.y === last.y;
+    last = p;
+    return still;
+  }, { timeout: 15_000, intervals: [ms] }).toBe(true);
+}
+
+/** Mittlere Farbe eines 5×5-Ausschnitts der Seite (Bildschirmfoto, im Browser dekodiert). */
+async function sampleColor(page: Page, at: Point): Promise<[number, number, number]> {
+  const png = await page.screenshot({ clip: { x: Math.round(at.x) - 2, y: Math.round(at.y) - 2, width: 5, height: 5 } });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let r = 0, gr = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]!; gr += d[i + 1]!; b += d[i + 2]!; }
+    const n = d.length / 4;
+    return [r / n, gr / n, b / n] as [number, number, number];
+  }, png.toString('base64'));
+}
+
+const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) as [number, number, number];
+
+test('Individualisierung sichtbar: Robenfarbe am Figurenmittelpunkt entspricht der Wahl', async ({ page }) => {
+  test.setTimeout(150_000);
+  // Robenfarben aus shared/data/character-options.json. Die Nachtbeleuchtung färbt alles ein; deshalb misst der Test
+  // zuerst eine fast weiße Robe (Elfenbein) an derselben Stelle und schätzt daraus das Licht je Farbkanal.
+  const options = JSON.parse(readFileSync('shared/data/character-options.json', 'utf8')) as { robeColor: { key: string; color: string }[] };
+  const palette = Object.fromEntries(options.robeColor.map((r) => [r.key, hex(r.color)]));
+  let light: [number, number, number] | null = null;
+  for (const robe of ['ivory', 'crimson', 'emerald', 'violet']) {
+    await page.context().clearCookies();
+    const s = await apiSession(page.request);
+    expect((await s.post('/api/v1/auth/register', { email: uniqueEmail(`robe-${robe}`), password: PASSWORD, acceptTerms: true })).ok()).toBe(true);
+    const created = await (await s.post('/api/v1/characters', { name: uniqueName('Robe'), school: 'nature', appearance: { ...APPEARANCE, robeColor: robe } })).json();
+    await s.post(`/api/v1/characters/${created.data.character.id}/select`);
+    await s.post('/api/v1/world/arrival-complete');
+    await travel(page);
+    await expect(page.locator('.hud-top')).toBeVisible();
+    // Freie Stelle ohne NPCs, Funkeln oder Aufbauten in der Nähe; immer dieselbe Laufrichtung (gleiche Ansicht).
+    await walk(page, 10.5, 12.5);
+    await walk(page, 10.5, 13.5);
+    await settle(page);
+    await page.waitForTimeout(800);
+    const at = await probe(page).robePoint();
+    expect(at, 'Robe der Figur gezeichnet').not.toBeNull();
+    const rgb = await sampleColor(page, at!);
+    if (robe === 'ivory') {
+      light = rgb.map((v, i) => v / palette.ivory![i]!) as [number, number, number];
+      continue;
+    }
+    const lit = (c: readonly number[]) => c.map((v, i) => v * light![i]!);
+    const dist = (c: readonly number[]) => Math.hypot(...lit(c).map((v, i) => v - rgb[i]!));
+    const ranked = Object.entries(palette).sort((a, b) => dist(a[1]) - dist(b[1]));
+    const msg = `Pixel ${rgb.map(Math.round).join(',')} – erwartet ${robe} unter Licht ${light!.map((v) => v.toFixed(2)).join('/')}: ${lit(palette[robe]!).map(Math.round).join(',')}`;
+    expect(ranked[0]![0], msg).toBe(robe);
+    expect(dist(palette[robe]!), msg).toBeLessThan(20);
+  }
+});
+
+test('Kollision: Tippen hinter die Mauer – die Figur bleibt diesseits', async ({ page }) => {
+  test.setTimeout(90_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'tempest', 'wall');
+  await api.post('/api/v1/world/arrival-complete');
+  await travel(page);
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await walk(page, 10.5, 2.5);
+  await settle(page);
+
+  const tap = async (x: number, y: number) => {
+    const p = (await probe(page).pagePoint(x, y))!;
+    // Die Stelle muss frei auf der Spielfläche liegen (kein HUD darüber), sonst prüft der Test nichts.
+    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.tagName, [p.x, p.y])).toBe('CANVAS');
+    if ((page.viewportSize()?.width ?? 0) < 1000) await page.touchscreen.tap(p.x, p.y);
+    else await page.mouse.click(p.x, p.y);
+  };
+  // Gegenprobe: echtes Antippen einer freien Kachel bewegt die Figur.
+  await tap(12.5, 3.5);
+  await expect.poll(() => probe(page).position(), { timeout: 10_000 }).toMatchObject({ x: expect.closeTo(12.5, 0), y: expect.closeTo(3.5, 0) });
+  await settle(page);
+
+  // Nordmauer (Reihe 0) – dahinter liegt nichts Begehbares. Die Figur läuft höchstens bis an die Mauer.
+  await tap(12.5, -0.6);
+  await page.waitForTimeout(2500);
+  await settle(page);
+  const pos = (await probe(page).position())!;
+  expect(pos.map).toBe('arcantis.plaza');
+  expect(pos.y, 'diesseits der Mauer').toBeGreaterThanOrEqual(1);
+  // Auch der Server hat die Figur diesseits (nach dem nächsten Sync, höchstens 1×/s).
+  await expect.poll(async () => (await (await api.get('/api/v1/world/state')).json()).data.position.y as number, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+});
+
+test('Position bleibt nach Ab- und Anmelden erhalten', async ({ page }) => {
+  test.setTimeout(120_000);
+  const api = await apiSession(page.request);
+  const email = uniqueEmail('relog');
+  expect((await api.post('/api/v1/auth/register', { email, password: PASSWORD, acceptTerms: true })).ok()).toBe(true);
+  const created = await (await api.post('/api/v1/characters', { name: uniqueName('Relog'), school: 'chronos', appearance: APPEARANCE })).json();
+  await api.post(`/api/v1/characters/${created.data.character.id}/select`);
+  await api.post('/api/v1/world/arrival-complete');
+  await travel(page);
+  await expect(page.locator('.hud-top')).toBeVisible();
+
+  await walk(page, 20.5, 11.5);
+  await settle(page);
+  // Der Server kennt die Position (Sync höchstens 1×/s).
+  await expect.poll(async () => (await (await api.get('/api/v1/world/state')).json()).data.position, { timeout: 5000 })
+    .toMatchObject({ map: 'arcantis.plaza', x: expect.closeTo(20.5, 0.6), y: expect.closeTo(11.5, 0.6) });
+
+  // Abmelden über das Weltmenü.
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  await page.getByRole('dialog', { name: 'Menü' }).getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible();
+
+  // Anmelden → Charakterauswahl → Spielen.
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await page.getByLabel('E-Mail-Adresse').fill(email);
+  await page.getByLabel('Passwort').fill(PASSWORD);
+  await page.getByRole('dialog').getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Wähle deinen Magier' })).toBeVisible();
+  await page.getByRole('button', { name: 'Spielen' }).click();
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Überspringen' })).toHaveCount(0);
+  await expect.poll(() => probe(page).position(), { timeout: 10_000 })
+    .toMatchObject({ map: 'arcantis.plaza', x: expect.closeTo(20.5, 0.6), y: expect.closeTo(11.5, 0.6) });
 });

@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 
 define('ARCANTIS_ROOT', dirname(__DIR__));
-define('ARCANTIS_VERSION', '0.2.0-m2');
+define('ARCANTIS_VERSION', '0.3.0-m2q');
 
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Arcantis\\';

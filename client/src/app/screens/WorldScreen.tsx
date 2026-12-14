@@ -336,6 +336,10 @@ export function WorldScreen() {
       discoveries: () => gameRef.current?.scene()?.discoveryState() ?? [],
       /** Gewünschter Weltklang: { music, ambient, recipe, playing }. */
       sound: () => audio.worldState(),
+      /** Seitenkoordinaten eines Kachelpunkts (zum echten Antippen). */
+      pagePoint: (x: number, y: number) => gameRef.current?.scene()?.pagePoint(x, y) ?? null,
+      /** Seitenkoordinaten der Robenmitte der Spielfigur (Pixelprobe). */
+      robePoint: () => gameRef.current?.scene()?.robePoint() ?? null,
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);

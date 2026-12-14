@@ -173,6 +173,14 @@ export class RigActor {
     this.applyPose();
   }
 
+  /** Weltmitte eines sichtbaren Teils (DEV-Testschnittstelle: Pixelprobe); null, wenn das Teil fehlt. */
+  partCenter(part: RigPart): { x: number; y: number } | null {
+    const img = this.parts.get(part);
+    if (!img || img.parentContainer !== this.body) return null;
+    const b = img.getBounds();
+    return { x: b.centerX, y: b.centerY };
+  }
+
   /** Aktueller Zustand. */
   get state(): AnimState {
     return this.cur;

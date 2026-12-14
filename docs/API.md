@@ -56,10 +56,10 @@ Legende: **Auth** = Session-Cookie nötig, **CSRF** = Token + Herkunftsprüfung 
 #### `GET /api/v1/status` – Auth: nein · CSRF: nein
 Serverstatus aus echten Daten; setzt bei Bedarf das `arc_csrf`-Cookie.
 ```json
-{ "version": "0.1.0-m1", "serverTime": "2026-12-13T20:00:00Z", "maintenance": false,
+{ "version": "0.3.0-m2q", "serverTime": "2026-12-13T20:00:00Z", "maintenance": false,
   "maintenanceMessage": null, "registrationOpen": true, "onlineAccounts": 3, "database": "ok" }
 ```
-`onlineAccounts` = verschiedene Accounts mit nicht widerrufener Session und `last_seen_at` in den letzten 300 s. `database` ist konstant `"ok"` (bei DB-Ausfall antwortet bereits der Front Controller mit 503).
+`version` = Einstellung `game.version`, die `php backend/bin/arcantis seed` aus `ARCANTIS_VERSION` nachzieht. `onlineAccounts` = verschiedene Accounts mit nicht widerrufener Session und `last_seen_at` in den letzten 300 s. `database` ist konstant `"ok"` (bei DB-Ausfall antwortet bereits der Front Controller mit 503).
 
 #### `GET /api/v1/news` – Auth: nein · CSRF: nein
 Bis zu 10 veröffentlichte, nicht abgelaufene Einträge, neueste zuerst:
@@ -118,7 +118,7 @@ Body: `{ "confirmName": string }` (Vergleich ohne Groß-/Kleinschreibung). Weich
 
 ## Implementiert (M2) – Welt
 
-Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Steht die Figur in einem Kampf (`character_combat_state`, Vorbereitung M3 – in M2 beginnt kein Endpunkt einen Kampf), antworten `sync`, `portal`, `talk`, `choose`, `discover`, `arrival-complete` und `prolog-complete` mit `409 in_combat` (vor jeder Bewegungsprüfung, ohne Anti-Cheat-Meldung); `GET state` bleibt erreichbar und versetzt eine Figur im Kampf nie (auch nicht zum Ankunftspunkt). Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
+Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Steht die Figur in einem Kampf (`character_combat_state`, Vorbereitung M3 – in M2 beginnt kein Endpunkt einen Kampf), antworten `sync`, `portal`, `talk`, `choose`, `discover`, `arrival-complete` und `prolog-complete` mit `409 in_combat` (vor jeder Bewegungsprüfung, ohne Anti-Cheat-Meldung); `GET state` bleibt erreichbar und versetzt eine Figur im Kampf nicht (auch nicht zum Ankunftspunkt) – einzige Ausnahme ist die Reparatur ungültiger Positionen in `lockPosition`: Liegt die gespeicherte Position (z. B. nach einem Kartenumbau) auf einer Blockkachel oder fehlt sie, setzt der Server die Figur auch im Kampf auf den nächsten bzw. den Startpunkt. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
 
 **Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`, `discover`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
 
