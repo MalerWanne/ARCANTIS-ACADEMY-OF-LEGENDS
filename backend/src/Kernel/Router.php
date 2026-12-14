@@ -23,6 +23,12 @@ final class Router
         $this->routes[] = ['method' => $method, 'regex' => '#^' . $regex . '$#', 'names' => $names, 'handler' => $handler, 'auth' => $auth];
     }
 
+    /** @return list<string> Pfadmuster aller Routen (für Tests und Dokumentation). */
+    public function patterns(): array
+    {
+        return array_map(static fn (array $r): string => $r['method'] . ' ' . $r['regex'], $this->routes);
+    }
+
     /** @return array{handler: callable, auth: bool, params: array<string, string>} */
     public function match(string $method, string $path): array
     {

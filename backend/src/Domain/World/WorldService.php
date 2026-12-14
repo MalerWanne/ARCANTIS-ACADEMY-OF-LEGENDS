@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Domain\World;
 
+use Arcantis\Domain\Character\CharacterStats;
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Infra\Clock;
 use Arcantis\Infra\Database;
@@ -43,11 +44,11 @@ final class WorldService
 
     /**
      * Ausgewählter, nicht gelöschter Charakter des Accounts (Besitz über die Session).
-     * @return array{id: int, name: string, school: string, level: int, appearance: mixed, map_key: string} */
+     * @return array{id: int, name: string, school: string, level: int, xp: int, appearance: mixed, map_key: string} */
     public function selectedCharacter(int $accountId): array
     {
         $row = $this->db->one(
-            'SELECT c.id, c.name, c.school, c.level, c.appearance, c.map_key
+            'SELECT c.id, c.name, c.school, c.level, c.xp, c.appearance, c.map_key
                FROM accounts a JOIN characters c ON c.id = a.last_character_id AND c.account_id = a.id
               WHERE a.id = ? AND c.deleted_at IS NULL',
             [$accountId],
@@ -60,6 +61,7 @@ final class WorldService
             'name' => (string) $row['name'],
             'school' => (string) $row['school'],
             'level' => (int) $row['level'],
+            'xp' => (int) $row['xp'],
             'appearance' => json_decode((string) $row['appearance'], true),
             'map_key' => (string) $row['map_key'],
         ];
@@ -200,6 +202,17 @@ final class WorldService
         return ['flags' => $this->flags($char['id'])];
     }
 
+    /**
+     * Ankunftssequenz gesehen oder übersprungen; idempotent (INSERT IGNORE).
+     * @return array<string, mixed>
+     */
+    public function completeArrival(int $accountId): array
+    {
+        $char = $this->selectedCharacter($accountId);
+        $this->setFlag($char['id'], 'arrival_seen');
+        return ['flags' => $this->flags($char['id'])];
+    }
+
     // ---------------------------------------------------------------- Bewegung
 
     /**
@@ -330,6 +343,13 @@ final class WorldService
     }
 
     // ---------------------------------------------------------------- Flags & Dialoge
+
+    /** Gold des Charakters; fehlende Zeile wird lazy mit 0 angelegt. */
+    private function gold(int $characterId): int
+    {
+        $this->db->run('INSERT IGNORE INTO character_wallets (character_id, gold, updated_at) VALUES (?, 0, UTC_TIMESTAMP(3))', [$characterId]);
+        return (int) $this->db->scalar('SELECT gold FROM character_wallets WHERE character_id = ?', [$characterId]);
+    }
 
     /** @return list<string> */
     public function flags(int $characterId): array
@@ -465,7 +485,7 @@ final class WorldService
     }
 
     /**
-     * @param array{id: int, name: string, school: string, level: int, appearance: mixed} $char
+     * @param array{id: int, name: string, school: string, level: int, xp: int, appearance: mixed} $char
      * @param array{map: string, x: float, y: float, dir: string} $pos
      * @return array<string, mixed>
      */
@@ -479,6 +499,8 @@ final class WorldService
             'position' => self::presentPos($pos),
             'flags' => $flags,
             'tutorial' => $this->tutorialState($flags),
+            'stats' => CharacterStats::for($char['level'], $char['xp'], $char['school']),
+            'gold' => $this->gold($char['id']),
             'serverTime' => $this->clock->micro(),
         ];
     }

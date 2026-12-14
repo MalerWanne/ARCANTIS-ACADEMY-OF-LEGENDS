@@ -293,4 +293,40 @@ final class WorldApiTest extends DbTestCase
         self::assertSame([], $state['flags']);
         self::assertSame(10.5, $state['position']['x']);
     }
+
+    public function testStateIncludesStatsAndZeroGold(): void
+    {
+        $this->player();
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(0, $state['gold']);
+        $stats = (array) $state['stats'];
+        self::assertSame(['hp', 'hpMax', 'mana', 'manaMax', 'xp', 'xpLevelStart', 'xpNext'], array_keys($stats));
+        self::assertSame($stats['hpMax'], $stats['hp']);
+        self::assertSame(0, $stats['xp']);
+        $this->data($this->call('GET', 'state'));
+        self::assertSame(1, (int) self::$db?->scalar('SELECT COUNT(*) FROM character_wallets WHERE character_id = ?', [$this->charId]));
+    }
+
+    public function testArrivalFlagIsIdempotent(): void
+    {
+        $this->player();
+        self::assertNotContains('arrival_seen', (array) $this->data($this->call('GET', 'state'))['flags']);
+        $first = $this->data($this->call('POST', 'arrival-complete', []));
+        $second = $this->data($this->call('POST', 'arrival-complete', []));
+        self::assertSame($first['flags'], $second['flags']);
+        self::assertSame(1, count(array_keys((array) $second['flags'], 'arrival_seen', true)));
+        self::assertContains('arrival_seen', (array) $this->data($this->call('GET', 'state'))['flags']);
+    }
+
+    public function testArrivalRequiresLogin(): void
+    {
+        self::assertSame(401, $this->request('POST', '/api/v1/world/arrival-complete', [])->status);
+    }
+
+    public function testNoEndpointGrantsGold(): void
+    {
+        foreach ($this->app->routePaths() as $path) {
+            self::assertDoesNotMatchRegularExpression('/gold|wallet|currency/i', $path);
+        }
+    }
 }

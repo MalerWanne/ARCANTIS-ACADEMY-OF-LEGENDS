@@ -82,4 +82,9 @@ final class WorldController
     {
         return Response::json($this->app->world->completeProlog($this->limit($request, 'action', 120)));
     }
+
+    public function arrivalComplete(Request $request): Response
+    {
+        return Response::json($this->app->world->completeArrival($this->limit($request, 'action', 120)));
+    }
 }

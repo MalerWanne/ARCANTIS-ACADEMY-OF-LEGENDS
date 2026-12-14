@@ -118,7 +118,7 @@ Body: `{ "confirmName": string }` (Vergleich ohne Groß-/Kleinschreibung). Weich
 
 ## Implementiert (M2) – Welt
 
-Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `prolog-complete`) zusammen 120 → `429 rate_limited`.
+Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
 
 **Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
 
@@ -126,8 +126,9 @@ Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldete
 
 #### `GET /api/v1/world/state` – Auth: ja · CSRF: nein
 ```json
-{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "serverTime": 1797227980.123 }
+{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "stats": Stats, "gold": 0, "serverTime": 1797227980.123 }
 ```
+`Stats`: `{ "hp", "hpMax", "mana", "manaMax", "xp", "xpLevelStart", "xpNext" }`, berechnet aus Level, XP und Schule (`shared/data/stats.json`; HP/Mana außerhalb von Kämpfen voll; auf Level 20 gilt `xpNext = xpLevelStart`). `gold` stammt aus `character_wallets` (fehlende Zeile wird lazy mit 0 angelegt). Es gibt **keinen** Endpunkt, der Gold vergibt; Gold entsteht später nur in Server-Transaktionen.
 Beim ersten Aufruf wird die Position am Startpunkt der Charakterkarte angelegt.
 
 #### `POST /api/v1/world/sync` – Auth: ja · CSRF: ja
@@ -144,6 +145,9 @@ Body: `{ "npc": string, "node": string, "choice": int }`. Antwort `{ "dialogue":
 
 #### `POST /api/v1/world/prolog-complete` – Auth: ja · CSRF: ja
 Setzt `prolog_seen`. Antwort `{ "flags": [string] }`.
+
+#### `POST /api/v1/world/arrival-complete` – Auth: ja · CSRF: ja
+Setzt `arrival_seen` (Ankunftssequenz gesehen oder übersprungen). Idempotent: ein zweiter Aufruf ändert nichts. Antwort `{ "flags": [string] }`. Zählt zum Aktions-Limit (120/min).
 
 ### Nicht ratenbegrenzt
 

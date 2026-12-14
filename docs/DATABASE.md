@@ -126,6 +126,14 @@ PK `(account_id, idem_key CHAR(36))` · `endpoint` · `response_status` · `resp
 
 Die Down-Migration entfernt alle vier Tabellen. Getestet über `MigrationTest` (up → down → up) und `WorldApiTest`.
 
+## Migration 0004 `character_progress` (Implementiert)
+
+| Tabelle | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_wallets` | Gold je Charakter (`gold` `BIGINT UNSIGNED`, Start 0, `updated_at`); Zeile wird beim ersten `GET /world/state` lazy angelegt. Kein API-Endpunkt vergibt Gold. | PK `character_id`, FK → `characters` (CASCADE) |
+
+Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stats.json` berechnet, nicht gespeichert. `arrival_seen` ist ein Eintrag in `character_flags`. Down: `DROP TABLE character_wallets`.
+
 ## Migrations-Workflow (Implementiert)
 
 - Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`.

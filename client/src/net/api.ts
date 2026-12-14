@@ -115,12 +115,15 @@ export interface NewsItem { id: number; kind: 'news' | 'event' | 'maintenance' |
 
 export interface WorldPosition { map: string; x: number; y: number; dir: string }
 export interface TutorialState { current: string | null; done: string[] }
+export interface CharacterStats { hp: number; hpMax: number; mana: number; manaMax: number; xp: number; xpLevelStart: number; xpNext: number }
 export interface WorldState {
   character: { id: number; name: string; school: string; level: number; appearance: Record<string, string> };
   map: { key: string; name: string };
   position: WorldPosition;
   flags: string[];
   tutorial: TutorialState;
+  stats: CharacterStats;
+  gold: number;
   serverTime: number;
 }
 export interface DialogueNode { npc: string; speaker: string; title: string; node: string; text: string; choices: { id: number; text: string; ends: boolean }[] }
@@ -144,4 +147,5 @@ export const Api = {
   worldChoose: (npc: string, node: string, choice: number) =>
     api<{ dialogue: DialogueNode | null; flags: string[]; tutorial: TutorialState }>('POST', '/world/choose', { npc, node, choice }),
   prologComplete: () => api<{ flags: string[] }>('POST', '/world/prolog-complete'),
+  arrivalComplete: () => api<{ flags: string[] }>('POST', '/world/arrival-complete'),
 };
