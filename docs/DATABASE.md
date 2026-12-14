@@ -136,7 +136,7 @@ Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stat
 
 ## Migrations-Workflow (Implementiert)
 
-- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`.
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`.
 - Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
 - `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
 - `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).
