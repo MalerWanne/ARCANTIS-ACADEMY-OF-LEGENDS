@@ -10,7 +10,7 @@ import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
 import { FOOT_Y, RIGS_REGISTRY } from './rig/views';
-import { RIG_SCALE, RigActor } from './rig/animator';
+import { ONE_SHOT_MS, RIG_SCALE, RigActor, type AnimState } from './rig/animator';
 import type { SchoolKey } from '@shared/data';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
@@ -44,6 +44,13 @@ export interface SceneHandle {
   setTarget(npc: string | null): void;
   position(): { map: string; x: number; y: number; dir: Dir };
   walkTo(x: number, y: number, npc?: string): boolean;
+  /**
+   * Portalwechsel vom Server bestätigt: Teleport abspielen. Erfüllt sich nach ONE_SHOT_MS.teleport, spätestens
+   * beim Szenenende oder nach einer Sicherheitsfrist – hält den Kartenwechsel nie länger auf.
+   */
+  teleport(): Promise<void>;
+  /** Animationszustand der Spielfigur (DEV-Testschnittstelle). */
+  playerAnim(): { state: AnimState; alpha: number };
   /** Gespräch beginnt: Spielfigur hebt den Arm, beide wenden sich einander zu (nur Darstellung). */
   interact(npc: string): void;
 }
@@ -325,7 +332,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
     // Reduzierte Bewegung (particles = 0): keine Funken, keine Lichtsäule, kein Atmen – Zustände laufen weiter.
-    const rig = new RigActor(this, owner, { school, motion: this.cfg.particles > 0 });
+    // NPCs atmen nur; Funken im magischen Leerlauf hat die Spielfigur (Energiesparmodus halbiert sie).
+    const rig = new RigActor(this, owner, { school, motion: this.cfg.particles > 0, sparks: !isNpc, quality: this.cfg.quality });
     const actor: Actor = { rig, shadow, cast };
     if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
     return actor;
@@ -504,8 +512,6 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.portalLock = portal.name;
     this.cancelPath();
     this.recorder.mark(this.px, this.py);
-    // Teleport läuft nur als Darstellung; der Kartenwechsel wartet nicht darauf.
-    this.player.rig.play('teleport');
     bus.emit('enteredPortal', portal.name);
     return true;
   }
@@ -615,7 +621,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.py = this.lastOutside.y;
     this.cancelPath();
     this.recorder.mark(this.px, this.py);
-    // Portalwechsel abgelehnt (gesperrt, Fehler): die verschwundene Figur erscheint wieder.
+    // Teleport spielt erst nach der Serverzusage; scheitert danach der Kartenwechsel, wird die Figur wieder sichtbar.
     if (this.player.rig.state === 'teleport' || this.player.rig.hidden) this.player.rig.play('appear');
     this.placeActor(this.player, this.px, this.py);
     // Portal bleibt gesperrt, bis die Figur das Feld wirklich verlassen hat.
@@ -638,6 +644,27 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const s = toScreen(a.def.x, a.def.y);
     this.marker = this.add.image(s.x, s.y - 92, 'fx:marker').setScale(0.5).setDepth(7100);
     this.tweens.add({ targets: this.marker, y: s.y - 98, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  teleport(): Promise<void> {
+    this.player.rig.play('teleport');
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        this.events.off(Phaser.Scenes.Events.SHUTDOWN, finish);
+        resolve();
+      };
+      // Echte Zeit statt Szenenuhr: auch bei pausierter/abgebauter Szene garantiert erfüllt.
+      const timer = window.setTimeout(finish, ONE_SHOT_MS.teleport + 30);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, finish);
+    });
+  }
+
+  playerAnim(): { state: AnimState; alpha: number } {
+    return { state: this.player.rig.state, alpha: this.player.rig.presence };
   }
 
   interact(npc: string): void {

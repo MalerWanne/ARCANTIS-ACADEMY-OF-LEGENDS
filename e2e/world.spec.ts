@@ -48,6 +48,14 @@ test('Tutorial: Portalhalle → Akademieplatz → Bibliothek, serverseitig gepr�
   await walk(page, 10.5, 14.5);
   await page.evaluate(() => (window as unknown as { __arcantisTest: { walkTo(x: number, y: number): boolean } }).__arcantisTest.walkTo(10.5, 15.5));
   await expect(page.locator('.hud-toast')).toContainText('nicht so schnell');
+  const anim = () => page.evaluate(() => (window as unknown as { __arcantisTest: { anim(): { state: string; alpha: number } | null } }).__arcantisTest.anim());
+  // Abgelehntes Portal: weder Teleport noch Wiedererscheinen, die Figur bleibt durchgehend sichtbar.
+  for (let i = 0; i < 4; i++) {
+    const a = await anim();
+    expect(a?.alpha, 'Figur sichtbar nach gesperrtem Portal').toBe(1);
+    expect(['teleport', 'appear']).not.toContain(a?.state);
+    await page.waitForTimeout(150);
+  }
 
   await walk(page, 11.5, 5.0);
   await converse(page, 'Liora Feywick', ['Hallo, Liora. Wo bin ich hier genau?', 'Und was mache ich jetzt?', 'Danke, Liora!']);

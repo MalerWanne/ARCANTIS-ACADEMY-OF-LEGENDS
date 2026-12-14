@@ -97,4 +97,12 @@ describe('Laufzyklus', () => {
     // Schwung bleibt klein genug, dass keine Lücken am Rumpf aufgehen.
     expect(maxLeg).toBeLessThan(0.5);
   });
+
+  it('walkPose schreibt in einen wiederverwendeten Puffer (keine Zuweisung pro Bild)', () => {
+    const out = { legL: 0, legR: 0, armL: 0, armR: 0, bob: 0 };
+    for (let f = 0; f < 2 * WALK_PHASES; f++) {
+      expect(walkPose(f, out)).toBe(out);
+      expect(out).toEqual(walkPose(f));
+    }
+  });
 });

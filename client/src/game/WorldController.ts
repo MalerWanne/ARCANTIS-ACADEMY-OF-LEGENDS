@@ -59,6 +59,8 @@ export class WorldController {
       useWorld.getState().setBusy(true);
       try {
         const state = await Api.worldPortal(name, move);
+        // Erst nach der Zusage des Servers verschwindet die Figur (kurz, < 0,5 s); abgelehnte Portale zeigen keinen Teleport.
+        await scene.teleport();
         useWorld.getState().setState(state);
         await this.hooks.changeMap(state);
       } catch (e) {

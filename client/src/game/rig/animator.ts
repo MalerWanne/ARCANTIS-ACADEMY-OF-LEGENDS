@@ -1,6 +1,6 @@
 // Animationszustände der Figuren: reine Zustandslogik (nextAnimState, Laufzyklus) und RigActor, der die
 // Rig-Teile einer Figur in einem Container hält und pro Bild Pose, Atmen und Effekte setzt.
-// Keine Zuweisung neuer Objekte pro Bild; Phaser wird nur als Typ importiert (Tests laufen ohne Phaser).
+// update/applyPose legen pro Bild keine neuen Objekte oder Arrays an (wiederverwendete Puffer); Phaser wird nur als Typ importiert (Tests laufen ohne Phaser).
 import type Phaser from 'phaser';
 import type { SchoolKey } from '@shared/data';
 import type { Dir } from '../iso';
@@ -65,12 +65,18 @@ export function walkFrame(phaseSteps: number): number {
 
 export interface WalkPose { legL: number; legR: number; armL: number; armR: number; bob: number }
 
-/** Pose eines Bildes: Beine gegenphasig, jeder Arm gegen das Bein seiner Seite; Hub beim Durchschwingen. */
-export function walkPose(frame: number): WalkPose {
+/**
+ * Pose eines Bildes: Beine gegenphasig, jeder Arm gegen das Bein seiner Seite; Hub beim Durchschwingen.
+ * out = wiederverwendeter Puffer (pro Bild keine Zuweisung).
+ */
+export function walkPose(frame: number, out: WalkPose = { legL: 0, legR: 0, armL: 0, armR: 0, bob: 0 }): WalkPose {
   const swing = Math.sin((frame / CYCLE) * Math.PI * 2);
-  const legL = swing * LEG_SWING;
-  const armL = -swing * ARM_SWING;
-  return { legL, legR: -legL, armL, armR: -armL, bob: (1 - Math.abs(swing)) * BOB_PX };
+  out.legL = swing * LEG_SWING;
+  out.legR = -out.legL;
+  out.armL = -swing * ARM_SWING;
+  out.armR = -out.armL;
+  out.bob = (1 - Math.abs(swing)) * BOB_PX;
+  return out;
 }
 
 /* ------------------------------------------------------------------ RigActor */
@@ -92,9 +98,17 @@ const LEG_LIFT = 7;
 export interface RigActorOptions {
   /** Schule der Figur: Farbe der Funken im magischen Leerlauf. */
   school?: SchoolKey;
-  /** false = reduzierte Bewegung: keine Partikel, keine Lichtsäule, kein Atmen; Zustände laufen weiter. */
+  /** false = reduzierte Bewegung: keine Partikel, keine Lichtsäule, kein Atmen, Teleport nur Ausblenden; Zustände laufen weiter. */
   motion?: boolean;
+  /** Funken im magischen Leerlauf (Standard: an; NPCs: aus – sie atmen nur). */
+  sparks?: boolean;
+  /** 'low' (Energiesparmodus) halbiert die Funken wie die Umgebung. */
+  quality?: 'low' | 'high';
 }
+
+/** Teile ohne eigene Pose (Ruhelage) – als Konstante, damit pro Bild kein Array entsteht. */
+const STILL_PARTS: readonly RigPart[] = ['body', 'robe', 'head', 'hair', 'extras'];
+const SPARKS_MAX = 10;
 
 const smooth = (a: number, b: number, t: number) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -125,6 +139,10 @@ export class RigActor {
   private sparks: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private burst: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private column: Phaser.GameObjects.Image | null = null;
+  private readonly tint: number[];
+  /** Wiederverwendete Puffer für nextAnimState und walkPose. */
+  private readonly ev: AnimEvent = { moving: false, idleMs: 0, interacting: false, oneShotDone: false };
+  private readonly walkOut: WalkPose = { legL: 0, legR: 0, armL: 0, armR: 0, bob: 0 };
 
   constructor(private readonly scene: Phaser.Scene, readonly ownerKey: string, opts: RigActorOptions = {}) {
     this.motion = opts.motion ?? true;
@@ -132,24 +150,17 @@ export class RigActor {
     this.body = scene.add.container(0, 0);
     this.container.add(this.body);
     this.clock = Math.random() * BREATH_MS;
-    if (this.motion && scene.textures.exists('fx:mote')) {
-      const tint = [parseInt(schoolColor(opts.school ?? 'inferno').slice(1), 16), 0xffffff];
+    this.tint = [parseInt(schoolColor(opts.school ?? 'inferno').slice(1), 16), 0xffffff];
+    if (this.motion && (opts.sparks ?? true) && scene.textures.exists('fx:mote')) {
       this.sparks = scene.add.particles(0, 0, 'fx:mote', {
         x: { min: -3, max: 3 }, y: { min: -3, max: 3 },
         lifespan: { min: 500, max: 900 }, speed: { min: 4, max: 16 }, gravityY: -24,
-        scale: { start: 0.32, end: 0 }, alpha: { start: 1, end: 0 }, tint,
-        blendMode: 'ADD', frequency: 110, maxAliveParticles: 10, emitting: false,
-      });
-      this.burst = scene.add.particles(0, 0, 'fx:mote', {
-        x: { min: -8, max: 8 }, y: { min: -34, max: 0 },
-        lifespan: { min: 400, max: 750 }, speed: { min: 18, max: 64 }, gravityY: -40,
-        scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, tint,
-        blendMode: 'ADD', emitting: false,
+        scale: { start: 0.32, end: 0 }, alpha: { start: 1, end: 0 }, tint: this.tint,
+        blendMode: 'ADD', frequency: 110, emitting: false,
+        maxAliveParticles: opts.quality === 'low' ? SPARKS_MAX / 2 : SPARKS_MAX,
       });
     }
-    if (this.motion && scene.textures.exists('fx:column')) {
-      this.column = scene.add.image(0, 0, 'fx:column').setOrigin(0.5, 1).setBlendMode('ADD').setAlpha(0).setVisible(false);
-    }
+    // Partikelstoß (Teleport) und Lichtsäule (Erscheinen) entstehen erst, wenn sie gebraucht werden.
     // Teile außerhalb eines Containers und Effekte zerstört Phaser beim Szenenende nicht zuverlässig selbst.
     scene.events.once('shutdown', () => this.destroy());
   }
@@ -205,11 +216,30 @@ export class RigActor {
     this.enter(s);
     if (s === 'appear') {
       this.vanished = false;
-      this.column?.setVisible(true);
+      this.ensureColumn()?.setVisible(true);
     } else if (s === 'teleport') {
-      this.burst?.explode(18, this.container.x, this.container.y);
+      this.ensureBurst()?.explode(18, this.container.x, this.container.y);
     }
     this.applyPose();
+  }
+
+  private ensureColumn(): Phaser.GameObjects.Image | null {
+    if (!this.column && this.motion && this.scene.textures.exists('fx:column')) {
+      this.column = this.scene.add.image(0, 0, 'fx:column').setOrigin(0.5, 1).setBlendMode('ADD').setAlpha(0).setVisible(false);
+    }
+    return this.column;
+  }
+
+  private ensureBurst(): Phaser.GameObjects.Particles.ParticleEmitter | null {
+    if (!this.burst && this.motion && this.scene.textures.exists('fx:mote')) {
+      this.burst = this.scene.add.particles(0, 0, 'fx:mote', {
+        x: { min: -8, max: 8 }, y: { min: -34, max: 0 },
+        lifespan: { min: 400, max: 750 }, speed: { min: 18, max: 64 }, gravityY: -40,
+        scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, tint: this.tint,
+        blendMode: 'ADD', emitting: false,
+      });
+    }
+    return this.burst;
   }
 
   /** Pro Bild: dtMs echte Zeit, movedTiles tatsächlich gelaufene Strecke (koppelt den Laufzyklus an die Geschwindigkeit). */
@@ -221,8 +251,11 @@ export class RigActor {
     if (isOneShot(this.cur)) this.oneShotMs += dtMs;
     const done = isOneShot(this.cur) && this.oneShotMs >= ONE_SHOT_MS[this.cur];
     const prev = this.cur;
-    const next = nextAnimState(prev, { moving, idleMs: this.idleMs, interacting: this.interactRequested, oneShotDone: done });
-    this.interactRequested = false;
+    const ev = this.ev;
+    ev.moving = moving; ev.idleMs = this.idleMs; ev.interacting = this.interactRequested; ev.oneShotDone = done;
+    const next = nextAnimState(prev, ev);
+    // Anfrage bleibt bestehen (z. B. während appear), bis sie greift oder die Figur sich bewegt.
+    if (next === 'interact' || moving) this.interactRequested = false;
     if (next !== prev) {
       if (prev === 'teleport') this.vanished = true;
       this.enter(next);
@@ -262,7 +295,7 @@ export class RigActor {
     const k = isOneShot(this.cur) ? Math.min(1, this.oneShotMs / ONE_SHOT_MS[this.cur]) : 0;
 
     if (this.cur === 'walk') {
-      const p = walkPose(walkFrame(this.walk));
+      const p = walkPose(walkFrame(this.walk), this.walkOut);
       legL = p.legL; armL = p.armL; bob = p.bob;
       lift = (p.legL / LEG_SWING) * LEG_LIFT * front;
       tilt = (p.legL / LEG_SWING) * 0.03;
@@ -280,8 +313,12 @@ export class RigActor {
       sy *= 0.9 + 0.1 * smooth(0, 0.8, k);
     } else if (this.cur === 'teleport') {
       const e = smooth(0, 1, k);
-      sx = 1 - 0.85 * e; sy = 1 + 0.25 * e;
-      alpha = 1 - smooth(0.55, 1, k);
+      if (this.motion) {
+        sx = 1 - 0.85 * e; sy = 1 + 0.25 * e;
+        alpha = 1 - smooth(0.55, 1, k);
+      } else {
+        alpha = 1 - e; // reduzierte Bewegung: nur ausblenden
+      }
     }
     if (this.vanished) alpha = 0;
 
@@ -290,7 +327,7 @@ export class RigActor {
     this.pose('legR', -legL * legK, Math.min(0, lift));
     this.pose('armL', armL * armK + wand, 0);
     this.pose('armR', -armL * armK + raise, 0);
-    for (const part of ['body', 'robe', 'head', 'hair', 'extras'] as const) this.pose(part, 0, 0);
+    for (const part of STILL_PARTS) this.pose(part, 0, 0);
 
     this.body.setScale(sx * (this.flip ? -1 : 1), sy).setPosition(0, -bob).setRotation(tilt);
     this.container.setAlpha(alpha);

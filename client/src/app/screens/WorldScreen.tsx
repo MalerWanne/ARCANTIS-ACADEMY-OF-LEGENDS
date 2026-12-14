@@ -174,6 +174,7 @@ export function WorldScreen() {
     (window as unknown as { __arcantisTest?: unknown }).__arcantisTest = {
       walkTo: (x: number, y: number, npc?: string) => gameRef.current?.scene()?.walkTo(x, y, npc) ?? false,
       position: () => gameRef.current?.scene()?.position() ?? null,
+      anim: () => gameRef.current?.scene()?.playerAnim() ?? null,
       fps: () => (gameRef.current?.scene() as unknown as { fps(): number } | null)?.fps() ?? 0,
       talk: (npc: string) => ctrlRef.current?.talk(npc),
     };
