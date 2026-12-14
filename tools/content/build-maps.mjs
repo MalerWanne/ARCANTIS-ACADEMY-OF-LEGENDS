@@ -45,6 +45,7 @@ const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
  * @param {string} def.name
  * @param {string} def.floor  ASCII-Zeichen des Standardbodens unter Blöcken
  * @param {string[]} def.rows ASCII-Grundriss, Zeile = y, Spalte = x
+ * @param {{name: string, sprite: string, x: number, y: number, w: number, h: number}[]} [def.props] mehrfeldrige Props
  */
 function buildMap(def) {
   const height = def.rows.length;
@@ -74,6 +75,14 @@ function buildMap(def) {
       target: p.target, targetSpawn: p.targetSpawn, label: p.label, ...(p.requiresFlag ? { requiresFlag: p.requiresFlag, lockedText: p.lockedText } : {}),
     }, p.w, p.h)),
     ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius })),
+    // Mehrfeldrige Props: ein Sprite (Schlüssel aus client/public/world/manifest.json) über dem Fußabdruck.
+    // Die Blockkacheln darunter bleiben für die Kollision bestehen; der Client zeichnet sie nicht einzeln.
+    ...(def.props ?? []).map((p) => {
+      for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) {
+        if (x >= width || y >= height) throw new Error(`${def.key}: Prop ${p.name} ragt aus der Karte`);
+      }
+      return obj('prop', p.name, p.x, p.y, { sprite: p.sprite }, p.w, p.h);
+    }),
   ];
   return {
     compressionlevel: -1,
@@ -141,6 +150,9 @@ const portalHall = buildMap({
     'RRRRRRRR..=..RRRRR',
     '        ..=..     ',
   ],
+  props: [
+    { name: 'portal_dais', sprite: 'dais', x: 8, y: 1, w: 4, h: 2 },
+  ],
   spawns: [
     { name: 'start', x: 10.5, y: 4.5, dir: 's' },
     { name: 'from_plaza', x: 10.5, y: 13.5, dir: 'n' },
@@ -185,6 +197,11 @@ const plaza = buildMap({
     'WT""""""""""":::""""""""""""T',
     'HHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
   ],
+  props: [
+    // Brunnenbecken samt Wasserring (Ecken des 5×5-Felds sind Pflaster) und Bibliothekstor in der Mauer.
+    { name: 'fountain', sprite: 'fountain', x: 12, y: 7, w: 5, h: 5 },
+    { name: 'library_gate', sprite: 'gate', x: 18, y: 0, w: 3, h: 1 },
+  ],
   spawns: [
     { name: 'from_hall', x: 7.5, y: 1.5, dir: 'se' },
     { name: 'from_library', x: 19.5, y: 2.5, dir: 's' },
@@ -226,6 +243,9 @@ const library = buildMap({
     'WL_________==_________L',
     'RRRRRRRRRR_==_RRRRRRRRR',
     '          _==_         ',
+  ],
+  props: [
+    { name: 'orrery', sprite: 'orrery', x: 11, y: 8, w: 2, h: 2 },
   ],
   spawns: [
     { name: 'from_plaza', x: 12, y: 15.5, dir: 'n' },

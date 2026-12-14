@@ -3,15 +3,20 @@ import type { MovePayload, WorldPosition } from '../net/api';
 import { bus } from './bus';
 import type { NpcDef } from './content';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
-import { isWalkable, portalAt, type MapData } from './map';
+import { isWalkable, portalAt, type MapData, type MapProp } from './map';
 import { MoveRecorder } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
+import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { OCCLUDES, blockCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
 /** Laufgeschwindigkeit in Kacheln/s – der Server erlaubt bis 4,725 (inkl. Toleranz). */
 export const WALK_SPEED = 3.2;
 const NPC_TALK_RANGE = 1.9;
 const SPRITE_SCALE = 0.24;
+/** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
+const GROUND_GRID = 4;
+/** Props mit eigenem Lichtschein (Aura entsteht hier statt im Bild). */
+const PROP_GLOW: Record<string, number> = { crystal: 0x9a6ce0 };
 
 export interface SceneInit {
   map: MapData;
@@ -55,12 +60,19 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private lastOutside = { x: 0, y: 0 };
   private nearNpc: string | null = null;
   private walkPhase = 0;
-  private occluders: { img: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+  /** Verdeckende Aufbauten; size = halbe Fußabdruck-Summe (1×1 → 1). */
+  private occluders: { img: Phaser.GameObjects.Image; x: number; y: number; size: number }[] = [];
   private marker: Phaser.GameObjects.Image | null = null;
   private tapRing!: Phaser.GameObjects.Image;
   private offBus: (() => void)[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private lastFrameAt = 0;
+  /** Geladene Weltgrafiken: Schlüssel → Eintrag, Block-/Bodenkachel → Eintrag. */
+  private sprites = new Map<string, SpriteEntry>();
+  private blockSprites = new Map<string, SpriteEntry>();
+  private groundSprites = new Map<string, SpriteEntry>();
+  /** Fußabdrücke mehrfeldriger Props mit ihrer Tiefe (für die Sortierung von Figuren davor). */
+  private propBoxes: { x: number; y: number; w: number; h: number; depth: number }[] = [];
 
   constructor() {
     super('world');
@@ -83,6 +95,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.labels = [];
     this.lastFrameAt = 0;
     this.recorder = new MoveRecorder(this.map, this.px, this.py);
+    this.indexSprites();
+    this.propBoxes = [];
     this.ensureTextures();
 
     const outdoor = this.map.ambient === 'outdoor';
@@ -114,6 +128,27 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
 
   /* ---------------------------------------------------------------- Aufbau */
 
+  private indexSprites(): void {
+    this.sprites.clear(); this.blockSprites.clear(); this.groundSprites.clear();
+    const list = (this.registry.get(SPRITES_REGISTRY) as SpriteEntry[] | undefined) ?? [];
+    for (const e of list) {
+      if (!this.textures.exists(spriteTextureKey(e.key))) continue;
+      this.sprites.set(e.key, e);
+      if (e.tile && e.kind === 'ground') this.groundSprites.set(e.tile, e);
+      else if (e.tile) this.blockSprites.set(e.tile, e);
+    }
+  }
+
+  /** Props, deren Sprite geladen ist; nur deren Blockkacheln entfallen beim Zeichnen. */
+  private drawnProps(): { prop: MapProp; entry: SpriteEntry }[] {
+    const out: { prop: MapProp; entry: SpriteEntry }[] = [];
+    for (const prop of this.map.props) {
+      const entry = this.sprites.get(prop.sprite);
+      if (entry) out.push({ prop, entry });
+    }
+    return out;
+  }
+
   private ensureTextures(): void {
     const tex = this.textures;
     const add = (key: string, make: () => HTMLCanvasElement) => { if (!tex.exists(key)) tex.addCanvas(key, make()); };
@@ -126,9 +161,9 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     for (let y = 0; y < this.map.height; y++) {
       for (let x = 0; x < this.map.width; x++) {
         const g = this.map.ground[y]![x]!;
-        if (g) add(`g:${g}:${(x * 7 + y * 13) % 4}`, () => groundCanvas(g, (x * 7 + y * 13) % 4));
+        if (g && !this.groundSprites.has(g)) add(`g:${g}:${(x * 7 + y * 13) % 4}`, () => groundCanvas(g, (x * 7 + y * 13) % 4));
         const b = this.map.blocks[y]![x]!;
-        if (b && !tex.exists(`b:${b}:${(x + y) % 2}`)) {
+        if (b && !this.blockSprites.has(b) && !tex.exists(`b:${b}:${(x + y) % 2}`)) {
           const { canvas, originY } = blockCanvas(b, (x + y) % 2);
           tex.addCanvas(`b:${b}:${(x + y) % 2}`, canvas);
           this.blockOrigins.set(`b:${b}:${(x + y) % 2}`, originY);
@@ -143,19 +178,66 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private buildMap(): void {
+    const props = this.drawnProps();
+    const covered = new Set<string>();
+    for (const { prop } of props) {
+      for (let y = prop.y; y < prop.y + prop.h; y++) for (let x = prop.x; x < prop.x + prop.w; x++) covered.add(`${x},${y}`);
+    }
     for (let y = 0; y < this.map.height; y++) {
       for (let x = 0; x < this.map.width; x++) {
         const s = toScreen(x + 0.5, y + 0.5);
         const g = this.map.ground[y]![x]!;
-        if (g) this.add.image(s.x, s.y, `g:${g}:${(x * 7 + y * 13) % 4}`).setScale(0.5).setDepth(-10000);
-        const b = this.map.blocks[y]![x]!;
-        if (b) {
-          const key = `b:${b}:${(x + y) % 2}`;
-          const img = this.add.image(s.x, s.y, key).setOrigin(0.5, this.blockOrigins.get(key) ?? 0.8).setScale(0.5).setDepth(x + y + 1);
-          if (OCCLUDES.has(b)) this.occluders.push({ img, x: x + 0.5, y: y + 0.5 });
+        const gs = g ? this.groundSprites.get(g) : undefined;
+        if (gs) {
+          // Benachbarte Kacheln lesen benachbarte Texturbereiche → Muster laufen nahtlos weiter.
+          this.add.image(s.x, s.y, spriteTextureKey(gs.key), (x % GROUND_GRID) + GROUND_GRID * (y % GROUND_GRID)).setScale(0.5).setDepth(-10000);
+        } else if (g) {
+          this.add.image(s.x, s.y, `g:${g}:${(x * 7 + y * 13) % 4}`).setScale(0.5).setDepth(-10000);
         }
+        const b = this.map.blocks[y]![x]!;
+        if (!b || covered.has(`${x},${y}`)) continue;
+        const bs = this.blockSprites.get(b);
+        let img: Phaser.GameObjects.Image;
+        if (bs) {
+          img = this.placeSprite(bs, x, y, 1, 1);
+        } else {
+          const key = `b:${b}:${(x + y) % 2}`;
+          img = this.add.image(s.x, s.y, key).setOrigin(0.5, this.blockOrigins.get(key) ?? 0.8).setScale(0.5).setDepth(x + y + 1);
+        }
+        if (OCCLUDES.has(b)) this.occluders.push({ img, x: x + 0.5, y: y + 0.5, size: 1 });
       }
     }
+    for (const { prop, entry } of props) {
+      const img = this.placeSprite(entry, prop.x, prop.y, prop.w, prop.h);
+      this.propBoxes.push({ x: prop.x, y: prop.y, w: prop.w, h: prop.h, depth: img.depth });
+      let occludes = false;
+      for (let y = prop.y; y < prop.y + prop.h; y++) for (let x = prop.x; x < prop.x + prop.w; x++) occludes ||= OCCLUDES.has(this.map.blocks[y]![x]!);
+      if (occludes) this.occluders.push({ img, x: prop.x + prop.w / 2, y: prop.y + prop.h / 2, size: (prop.w + prop.h) / 2 });
+    }
+  }
+
+  /** Zeichnet ein Sprite, verankert an der vorderen (unteren) Ecke des Fußabdrucks; Tiefe nach dessen Vorderkante. */
+  private placeSprite(e: SpriteEntry, x: number, y: number, w: number, h: number): Phaser.GameObjects.Image {
+    const front = toScreen(x + w, y + h);
+    const depth = x + y + w + h - 1;
+    const key = spriteTextureKey(e.key);
+    let img: Phaser.GameObjects.Image;
+    if ((e.frames ?? 1) > 1 && e.fps && this.cfg.particles > 0) {
+      const anim = `anim:${e.key}`;
+      if (!this.anims.exists(anim)) this.anims.create({ key: anim, frames: this.anims.generateFrameNumbers(key, {}), frameRate: e.fps, repeat: -1 });
+      img = this.add.sprite(front.x, front.y, key).play({ key: anim, startFrame: (x * 3 + y) % (e.frames ?? 1) });
+    } else {
+      img = this.add.image(front.x, front.y, key, 0);
+    }
+    img.setOrigin(e.anchorX, e.anchorY).setScale(0.5).setDepth(depth);
+    const glow = PROP_GLOW[e.key];
+    if (glow !== undefined) {
+      const c = toScreen(x + w / 2, y + h / 2);
+      const halo = this.add.image(c.x, c.y - (e.h * e.anchorY) * 0.3, 'fx:light').setTint(glow).setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(0.5).setAlpha(0.5).setDepth(depth + 0.01);
+      if (this.cfg.particles > 0) this.tweens.add({ targets: halo, alpha: { from: 0.35, to: 0.65 }, scale: { from: 0.45, to: 0.55 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    return img;
   }
 
   private mapBounds(): { x: number; y: number; w: number; h: number } {
@@ -230,8 +312,11 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const ring = this.map.lights.find((l) => l.name === 'portal');
     if (ring) {
       const s = toScreen(ring.x + 0.5, ring.y + 0.5);
-      const back = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.5).setDepth(ring.x + ring.y + 0.5).setBlendMode(Phaser.BlendModes.ADD);
-      const front = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.42, 0.5).setDepth(ring.x + ring.y + 0.6).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
+      // Steht der Ring auf einem Prop (Podest), muss er vor dessen Sprite liegen.
+      const base = this.drawnProps().find(({ prop: p }) => ring.x >= p.x && ring.x < p.x + p.w && ring.y >= p.y && ring.y < p.y + p.h);
+      const d = base ? base.prop.x + base.prop.y + base.prop.w + base.prop.h - 1 : ring.x + ring.y;
+      const back = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.5).setDepth(d + 0.5).setBlendMode(Phaser.BlendModes.ADD);
+      const front = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.42, 0.5).setDepth(d + 0.6).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
       if (this.cfg.particles > 0) {
         this.tweens.add({ targets: front, scaleX: { from: 0.18, to: 0.5 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: back, alpha: { from: 0.7, to: 1 }, duration: 1300, yoyo: true, repeat: -1 });
@@ -251,9 +336,23 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
   }
 
+  /**
+   * Tiefe einer Figur. Vor einem großen Prop (östlich oder südlich seines Fußabdrucks) liegt sie immer
+   * darüber, auch wenn x+y kleiner ist als die Tiefe der Vorderkante – sonst verschwände sie hinter dem Bild.
+   */
+  private actorDepth(x: number, y: number): number {
+    let depth = x + y + 0.02;
+    for (const b of this.propBoxes) {
+      const inFront = x >= b.x + b.w || y >= b.y + b.h;
+      const near = x > b.x - 1.5 && y > b.y - 1.5 && x < b.x + b.w + 2 && y < b.y + b.h + 2;
+      if (inFront && near && depth <= b.depth) depth = b.depth + 0.02;
+    }
+    return depth;
+  }
+
   private placeActor(a: Actor, x: number, y: number, bob = 0): void {
     const s = toScreen(x, y);
-    const depth = x + y + 0.02;
+    const depth = this.actorDepth(x, y);
     a.shadow.setPosition(s.x, s.y).setDepth(depth - 0.01);
     a.sprite.setPosition(s.x, s.y - bob).setDepth(depth);
     a.label?.setPosition(s.x, s.y - 74 - bob).setDepth(7000);
@@ -461,7 +560,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const ps = this.px + this.py, pd = this.px - this.py;
     for (const o of this.occluders) {
       const ahead = o.x + o.y - ps;
-      const hidden = ahead > 0.4 && ahead < 5 && Math.abs(o.x - o.y - pd) < 1.6 + ahead * 0.15;
+      const hidden = ahead > 0.4 && ahead < 4 + o.size && Math.abs(o.x - o.y - pd) < o.size + 0.6 + ahead * 0.15;
       const target = hidden ? 0.42 : 1;
       if (o.img.alpha !== target) {
         const next = Phaser.Math.Linear(o.img.alpha, target, 0.25);

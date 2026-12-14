@@ -175,23 +175,88 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }
 
-const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: () => number) => void> = {
-  wall(ctx, by) {
-    box(ctx, by, BLOCK_HEIGHT.wall!, { top: '#4b4566', left: '#2e2a42', right: '#24213a' });
-    // Fensterbögen mit warmem Licht
-    const hh = BLOCK_HEIGHT.wall! * RES;
-    for (const [x0, slope] of [[W * 0.25, 0.5], [W * 0.75, -0.5]] as const) {
-      const yb = by - H / 2 + (x0 < W / 2 ? 0 : 0) - hh * 0.28;
-      ctx.save();
-      ctx.translate(x0, yb + (x0 < W / 2 ? H * 0.25 : H * 0.25));
-      ctx.transform(1, slope, 0, 1, 0, 0);
-      ctx.fillStyle = 'rgba(255,196,110,0.55)';
-      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-7, -30); ctx.quadraticCurveTo(0, -42, 7, -30); ctx.lineTo(7, 0); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(221,182,107,0.6)'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.restore();
+type Pt = [number, number];
+
+/** Punkt auf einer senkrechten Seitenfläche: t entlang der Grundkante a→b (0..1), z = Höhe in Bildpixeln. */
+function onFace(a: Pt, b: Pt, t: number, z: number): Pt {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - z];
+}
+
+/** Mauerwerk auf einer Seitenfläche: Steinlagen mit versetzten Fugen, leicht variierende Steinfarbe. */
+function masonry(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, z0: number, z1: number, base: string, r: () => number, course = 11 * RES): void {
+  const rows = Math.max(1, Math.round((z1 - z0) / course));
+  const rh = (z1 - z0) / rows;
+  for (let row = 0; row < rows; row++) {
+    const za = z0 + row * rh, zb = za + rh;
+    const n = 3 + (row % 2);
+    const off = row % 2 ? 0.5 / n : 0;
+    for (let k = -1; k < n; k++) {
+      const t0 = Math.max(0, k / n + off), t1 = Math.min(1, (k + 1) / n + off);
+      if (t1 <= t0) continue;
+      const p = [onFace(a, b, t0, za), onFace(a, b, t1, za), onFace(a, b, t1, zb), onFace(a, b, t0, zb)];
+      ctx.beginPath(); ctx.moveTo(p[0]![0], p[0]![1]); for (const q of p.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath();
+      ctx.fillStyle = mix(base, (r() - 0.5) * 0.22); ctx.fill();
+      // Fuge (dunkel) unten und links, Lichtkante (hell) oben
+      ctx.strokeStyle = 'rgba(8,6,18,0.55)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(p[0]![0], p[0]![1]); ctx.lineTo(p[1]![0], p[1]![1]); ctx.moveTo(p[0]![0], p[0]![1]); ctx.lineTo(p[3]![0], p[3]![1]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(200,190,240,0.10)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p[3]![0], p[3]![1] + 1); ctx.lineTo(p[2]![0], p[2]![1] + 1); ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(221,182,107,0.45)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, by - H / 2 - hh); ctx.lineTo(W / 2, by - hh); ctx.lineTo(W, by - H / 2 - hh); ctx.stroke();
+  }
+}
+
+/** Waagrechtes Band auf einer Seitenfläche (Sockel, Gesims). */
+function band(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, z0: number, z1: number, fill: string): void {
+  const p = [onFace(a, b, 0, z0), onFace(a, b, 1, z0), onFace(a, b, 1, z1), onFace(a, b, 0, z1)];
+  ctx.beginPath(); ctx.moveTo(p[0]![0], p[0]![1]); for (const q of p.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+}
+
+/** Spitzbogenfenster mit warmem Licht, flach auf eine Seitenfläche projiziert. */
+function faceWindow(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, t: number, z: number, hw: number, hgt: number): void {
+  const pts: Pt[] = [];
+  const steps = 10;
+  pts.push(onFace(a, b, t - hw, z), onFace(a, b, t - hw, z + hgt * 0.7));
+  for (let i = 0; i <= steps; i++) {
+    const ang = Math.PI - (i / steps) * Math.PI;
+    pts.push(onFace(a, b, t + Math.cos(ang) * hw, z + hgt * 0.7 + Math.sin(ang) * hgt * 0.3));
+  }
+  pts.push(onFace(a, b, t + hw, z));
+  const path = () => { ctx.beginPath(); ctx.moveTo(pts[0]![0], pts[0]![1]); for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); };
+  path();
+  const c = onFace(a, b, t, z + hgt * 0.5);
+  const g = ctx.createRadialGradient(c[0], c[1], 1, c[0], c[1], hgt * 0.7);
+  g.addColorStop(0, 'rgba(255,226,150,0.95)'); g.addColorStop(1, 'rgba(214,140,60,0.75)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(221,182,107,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+  // Sprosse
+  ctx.strokeStyle = 'rgba(60,40,30,0.7)'; ctx.lineWidth = 1.5;
+  const m0 = onFace(a, b, t, z), m1 = onFace(a, b, t, z + hgt * 0.95);
+  ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke();
+}
+
+const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: () => number) => void> = {
+  wall(ctx, by, r) {
+    // Steinmauer: Sockel, Quaderlagen, Fenster mit Kerzenlicht, Gesims mit Goldkante, Deckplatte.
+    const hh = BLOCK_HEIGHT.wall! * RES, cx = W / 2;
+    const L: Pt = [0, by - H / 2], B: Pt = [cx, by], R: Pt = [W, by - H / 2], T: Pt = [cx, by - H];
+    box(ctx, by, BLOCK_HEIGHT.wall!, { top: '#4b4566', left: '#2e2a42', right: '#24213a' });
+    masonry(ctx, L, B, 10, hh - 14, '#353050', r);
+    masonry(ctx, B, R, 10, hh - 14, '#29253e', r);
+    band(ctx, L, B, 0, 10, '#1f1b30'); band(ctx, B, R, 0, 10, '#191628');
+    faceWindow(ctx, L, B, 0.5, hh * 0.3, 0.13, hh * 0.38);
+    faceWindow(ctx, B, R, 0.5, hh * 0.3, 0.13, hh * 0.38);
+    // Gesims (überstehend) und Deckplatte
+    band(ctx, L, B, hh - 14, hh - 4, '#4a4466'); band(ctx, B, R, hh - 14, hh - 4, '#3a3554');
+    ctx.strokeStyle = 'rgba(221,182,107,0.75)'; ctx.lineWidth = 2;
+    const g0 = onFace(L, B, 0, hh - 14), g1 = onFace(L, B, 1, hh - 14), g2 = onFace(B, R, 1, hh - 14);
+    ctx.beginPath(); ctx.moveTo(g0[0], g0[1]); ctx.lineTo(g1[0], g1[1]); ctx.lineTo(g2[0], g2[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(T[0], T[1] - hh); ctx.lineTo(R[0], R[1] - hh); ctx.lineTo(B[0], B[1] - hh); ctx.lineTo(L[0], L[1] - hh); ctx.closePath();
+    const tg = ctx.createLinearGradient(0, T[1] - hh, 0, B[1] - hh);
+    tg.addColorStop(0, '#5d5680'); tg.addColorStop(1, '#4a4468');
+    ctx.fillStyle = tg; ctx.fill();
+    ctx.strokeStyle = 'rgba(221,182,107,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(L[0], L[1] - hh); ctx.lineTo(B[0], B[1] - hh); ctx.lineTo(R[0], R[1] - hh); ctx.stroke();
   },
   bookshelf(ctx, by, r) {
     box(ctx, by, BLOCK_HEIGHT.bookshelf!, { top: '#6b4a2f', left: '#4a2f1c', right: '#3c2616' }, 0.08);
@@ -208,10 +273,31 @@ const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: (
     }
   },
   hedge(ctx, by, r) {
-    box(ctx, by, BLOCK_HEIGHT.hedge!, { top: '#3a7a46', left: '#245232', right: '#1c4228' }, 0.04);
-    for (let i = 0; i < 26; i++) {
-      ctx.fillStyle = r() > 0.5 ? 'rgba(110,180,100,0.45)' : 'rgba(10,40,20,0.4)';
-      ctx.beginPath(); ctx.arc(10 + r() * (W - 20), by - H / 2 - r() * BLOCK_HEIGHT.hedge! * RES, 2 + r() * 3, 0, Math.PI * 2); ctx.fill();
+    // Gestutzte Hecke: dunkler Fuß, Blattbüschel mit Licht von oben, einzelne violette Blüten.
+    const hh = BLOCK_HEIGHT.hedge! * RES;
+    box(ctx, by, BLOCK_HEIGHT.hedge!, { top: '#3a7a52', left: '#1f4a34', right: '#183c2a' }, 0.04);
+    const L: Pt = [W * 0.02, by - H / 2], B: Pt = [W / 2, by - H * 0.02], R: Pt = [W * 0.98, by - H / 2];
+    for (const [a, b, dark] of [[L, B, 0], [B, R, 1]] as const) {
+      for (let i = 0; i < 34; i++) {
+        const t = r(), z = 4 + r() * (hh - 6);
+        const p = onFace(a, b, t, z);
+        const lift = z / hh; // oben heller
+        ctx.fillStyle = mix(dark ? '#1d4a30' : '#25603e', -0.25 + lift * 0.45 + (r() - 0.5) * 0.15);
+        ctx.beginPath(); ctx.ellipse(p[0], p[1], 4 + r() * 3, 3 + r() * 2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // Deckfläche: gerundete Büschel
+    const topY = by - H / 2 - hh;
+    for (let i = 0; i < 30; i++) {
+      const u = r() - 0.5, v = r() - 0.5;
+      const x = W / 2 + (u - v) * (W * 0.9), y = topY + (u + v) * (H * 0.9);
+      ctx.fillStyle = mix('#3f8a58', (r() - 0.3) * 0.35);
+      ctx.beginPath(); ctx.ellipse(x, y, 5 + r() * 4, 3 + r() * 2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; band(ctx, L, B, 0, 3, 'rgba(0,0,0,0.35)'); band(ctx, B, R, 0, 3, 'rgba(0,0,0,0.4)');
+    for (let i = 0; i < 4; i++) {
+      const u = r() - 0.5, v = r() - 0.5;
+      glow(ctx, W / 2 + (u - v) * W * 0.8, topY + (u + v) * H * 0.8, 5, 'rgba(200,150,255,0.8)');
     }
   },
   pillar(ctx, by) {
@@ -243,15 +329,25 @@ const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: (
     ctx.strokeStyle = '#2a2433'; ctx.lineWidth = 2; ctx.strokeRect(cx - 7, base - hh - 16, 14, 18);
   },
   railing(ctx, by) {
-    // Niedrige Balustrade entlang der vorderen Kante: Sockel, Docken, Handlauf.
+    // Steinbalustrade entlang der vorderen Kanten: Sockelleiste, gedrechselte Docken, Handlauf mit Goldkante.
     const top = by - H / 2, hh = BLOCK_HEIGHT.railing! * RES;
-    const edge = (t: number) => ({ x: 6 + t * (W - 12), y: top + (t <= 0.5 ? t : 1 - t) * H * 0.9 });
-    ctx.strokeStyle = '#4a3b24'; ctx.lineWidth = 5;
-    ctx.beginPath(); for (let i = 0; i <= 10; i++) { const p = edge(i / 10); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); } ctx.stroke();
-    ctx.strokeStyle = '#8a7550'; ctx.lineWidth = 3;
-    for (let i = 0; i <= 8; i++) { const p = edge(i / 8); ctx.beginPath(); ctx.moveTo(p.x, p.y - 2); ctx.lineTo(p.x, p.y - hh + 4); ctx.stroke(); }
-    ctx.strokeStyle = '#c9a85e'; ctx.lineWidth = 4;
-    ctx.beginPath(); for (let i = 0; i <= 10; i++) { const p = edge(i / 10); if (i) ctx.lineTo(p.x, p.y - hh); else ctx.moveTo(p.x, p.y - hh); } ctx.stroke();
+    const edge = (t: number): Pt => [4 + t * (W - 8), top + (t <= 0.5 ? t : 1 - t) * H * 0.92];
+    const line = (z: number, width: number, color: string) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
+      ctx.beginPath(); for (let i = 0; i <= 10; i++) { const p = edge(i / 10); if (i) ctx.lineTo(p[0], p[1] - z); else ctx.moveTo(p[0], p[1] - z); } ctx.stroke();
+    };
+    line(2, 7, '#2a2540'); line(4, 4, '#4a4466');
+    for (let i = 0; i <= 8; i++) {
+      const [x, y] = edge(i / 8);
+      // Docke: schmaler Hals, bauchige Mitte
+      ctx.fillStyle = '#6d6790';
+      ctx.beginPath();
+      ctx.moveTo(x - 2, y - 5); ctx.quadraticCurveTo(x - 5, y - hh * 0.45, x - 2, y - hh + 6);
+      ctx.lineTo(x + 2, y - hh + 6); ctx.quadraticCurveTo(x + 5, y - hh * 0.45, x + 2, y - 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x - 2, y - hh * 0.6, 1.5, hh * 0.3);
+    }
+    line(hh - 2, 7, '#3a3554'); line(hh, 4, '#7a74a0');
+    line(hh + 2, 1.5, 'rgba(221,182,107,0.9)');
   },
   fountain(ctx, by) {
     box(ctx, by, BLOCK_HEIGHT.fountain!, { top: '#2a6a92', left: '#5a5670', right: '#47435c' });

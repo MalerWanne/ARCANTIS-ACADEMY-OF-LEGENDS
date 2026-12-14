@@ -1,6 +1,38 @@
 // Wird per dynamischem Import geladen, damit Phaser nicht im Start-Bundle landet.
 import Phaser from 'phaser';
 import { WorldScene, type SceneHandle, type SceneInit } from './WorldScene';
+import { SPRITES_REGISTRY, loadManifest, spriteTextureKey, type SpriteEntry } from './spriteManifest';
+
+function loadImg(url: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+/**
+ * Lädt Manifest und Weltgrafiken und legt sie als Texturen `sprite:<key>` an. Erst nach READY aufrufen
+ * (Phaser 4 stürzt ab, wenn vorher Texturen hinzugefügt werden). Fehlende Dateien (404) werden
+ * übersprungen; die Szene zeichnet dann prozedural.
+ */
+async function loadWorldSprites(game: Phaser.Game): Promise<SpriteEntry[]> {
+  const entries = await loadManifest();
+  const loaded = await Promise.all(entries.map(async (e) => ({ e, img: await loadImg(`/world/${e.file}`) })));
+  const ok: SpriteEntry[] = [];
+  for (const { e, img } of loaded) {
+    if (!img || game.textures === null) continue;
+    const key = spriteTextureKey(e.key);
+    if (!game.textures.exists(key)) {
+      if ((e.frames ?? 1) > 1) game.textures.addSpriteSheet(key, img, { frameWidth: e.w, frameHeight: e.h });
+      else game.textures.addImage(key, img);
+    }
+    ok.push(e);
+  }
+  return ok;
+}
 
 export interface GameHandle {
   scene(): SceneHandle | null;
@@ -30,16 +62,21 @@ export function createGame(parent: HTMLElement, init: SceneInit, images: Record<
     const s = size();
     if (s.w !== game.scale.width || s.h !== game.scale.height) game.scale.resize(s.w, s.h);
   };
+  let destroyed = false;
   game.events.once(Phaser.Core.Events.READY, () => {
     for (const [key, img] of Object.entries(images)) if (!game.textures.exists(key)) game.textures.addImage(key, img);
     fitCanvas();
-    game.scene.add('world', WorldScene, true, init);
+    void loadWorldSprites(game).catch(() => []).then((sprites) => {
+      if (destroyed) return;
+      game.registry.set(SPRITES_REGISTRY, sprites);
+      game.scene.add('world', WorldScene, true, init);
+    });
   });
   const observer = new ResizeObserver(fitCanvas);
   observer.observe(parent);
   return {
     scene: () => (game.scene.isActive('world') ? (game.scene.getScene('world') as WorldScene) : null),
     restart: (next) => { game.scene.getScene('world')?.scene.restart(next); },
-    destroy: () => { observer.disconnect(); game.destroy(true); },
+    destroy: () => { destroyed = true; observer.disconnect(); game.destroy(true); },
   };
 }

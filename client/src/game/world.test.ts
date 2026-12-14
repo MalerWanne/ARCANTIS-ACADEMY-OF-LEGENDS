@@ -80,6 +80,16 @@ describe('Inhalte (Referenzen)', () => {
       expect(nearestWalkable(map, npc.x, npc.y, 2.0), `${npc.key} erreichbar`).not.toBeNull();
     }
   });
+  it('Props liegen auf Blockkacheln und innerhalb der Karte', () => {
+    expect(MAPS['arcantis.plaza']!.props).toContainEqual({ name: 'fountain', sprite: 'fountain', x: 12, y: 7, w: 5, h: 5 });
+    for (const map of Object.values(MAPS)) {
+      for (const p of map.props) {
+        expect(p.x + p.w <= map.width && p.y + p.h <= map.height, `${map.key}/${p.name}`).toBe(true);
+        // Props ändern die Kollision nicht, sie überdecken Blöcke: die Mittelkachel ist ein Block.
+        expect(map.blocks[p.y + Math.floor(p.h / 2)]![p.x + Math.floor(p.w / 2)], `${map.key}/${p.name}`).not.toBe('');
+      }
+    }
+  });
   it('Tutorialziele sind erreichbar', () => {
     for (const step of TUTORIAL.steps) {
       expect(MAPS[step.target.map], step.key).toBeDefined();

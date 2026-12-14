@@ -4,6 +4,8 @@
 export interface Portal { name: string; x: number; y: number; w: number; h: number; target: string; targetSpawn: string; label: string; requiresFlag: string | null }
 export interface Spawn { x: number; y: number; dir: string }
 export interface Light { name: string; x: number; y: number; color: string; radius: number }
+/** Mehrfeldriges Objekt mit einem Sprite; x/y = hintere (obere) Ecke, w/h = Fußabdruck in Kacheln. */
+export interface MapProp { name: string; sprite: string; x: number; y: number; w: number; h: number }
 
 export interface MapData {
   key: string;
@@ -20,6 +22,7 @@ export interface MapData {
   portals: Portal[];
   spawns: Record<string, Spawn>;
   lights: Light[];
+  props: MapProp[];
 }
 
 interface TiledProp { name: string; value: unknown }
@@ -56,6 +59,7 @@ export function parseTiled(json: TiledMap): MapData {
   const portals: Portal[] = [];
   const spawns: Record<string, Spawn> = {};
   const lights: Light[] = [];
+  const mapProps: MapProp[] = [];
   for (const layer of json.layers) {
     if (layer.type === 'tilelayer' && layer.data) {
       if (layer.data.length !== width * height) throw new Error(`Ebene ${layer.name} passt nicht zur Kartengröße`);
@@ -83,13 +87,16 @@ export function parseTiled(json: TiledMap): MapData {
             requiresFlag: op.requiresFlag ? String(op.requiresFlag) : null,
           });
         } else if (o.type === 'light') lights.push({ name: o.name, x, y, color: String(op.color ?? '#FFD27A'), radius: Number(op.radius ?? 3) });
+        else if (o.type === 'prop' && op.sprite) {
+          mapProps.push({ name: o.name, sprite: String(op.sprite), x: Math.round(x), y: Math.round(y), w: Math.max(1, Math.round(o.width / unit)), h: Math.max(1, Math.round(o.height / unit)) });
+        }
       }
     }
   }
   return {
     key: String(mp.key ?? ''), name: String(mp.name ?? ''), music: String(mp.music ?? ''),
     ambient: mp.ambient === 'outdoor' ? 'outdoor' : 'indoor',
-    width, height, ground, blocks, walkable, portals, spawns, lights,
+    width, height, ground, blocks, walkable, portals, spawns, lights, props: mapProps,
   };
 }
 
