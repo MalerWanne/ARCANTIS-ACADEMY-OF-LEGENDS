@@ -1,0 +1,396 @@
+{
+ "version": 1,
+ "generatedBy": "tools/assets/build-world-sprites.mjs",
+ "sprites": [
+  {
+   "key": "bookshelf",
+   "file": "bookshelf.webp",
+   "w": 84,
+   "h": 191,
+   "anchorX": 0.5752,
+   "anchorY": 0.991,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "bookshelf"
+  },
+  {
+   "key": "pillar",
+   "file": "pillar.webp",
+   "w": 79,
+   "h": 260,
+   "anchorX": 0.4844,
+   "anchorY": 0.9955,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "pillar"
+  },
+  {
+   "key": "tree",
+   "file": "tree.webp",
+   "w": 243,
+   "h": 296,
+   "anchorX": 0.5662,
+   "anchorY": 0.9943,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "tree"
+  },
+  {
+   "key": "lamp",
+   "file": "lamp.webp",
+   "w": 79,
+   "h": 242,
+   "anchorX": 0.2845,
+   "anchorY": 0.9922,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "lamp"
+  },
+  {
+   "key": "statue",
+   "file": "statue.webp",
+   "w": 102,
+   "h": 261,
+   "anchorX": 0.5122,
+   "anchorY": 0.9929,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "statue"
+  },
+  {
+   "key": "desk",
+   "file": "desk.webp",
+   "w": 118,
+   "h": 131,
+   "anchorX": 0.5806,
+   "anchorY": 0.988,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "desk"
+  },
+  {
+   "key": "crates",
+   "file": "crates.webp",
+   "w": 118,
+   "h": 151,
+   "anchorX": 0.5932,
+   "anchorY": 0.9889,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "crates"
+  },
+  {
+   "key": "flowerbed",
+   "file": "flowerbed.webp",
+   "w": 128,
+   "h": 93,
+   "anchorX": 0.4975,
+   "anchorY": 0.9787,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop",
+   "tile": "flowerbed"
+  },
+  {
+   "key": "crystal",
+   "file": "crystal.webp",
+   "w": 102,
+   "h": 229,
+   "anchorX": 0.4982,
+   "anchorY": 0.9955,
+   "footprint": [
+    1,
+    1
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "fountain",
+   "file": "fountain.webp",
+   "w": 550,
+   "h": 609,
+   "anchorX": 0.5173,
+   "anchorY": 0.9968,
+   "footprint": [
+    5,
+    5
+   ],
+   "kind": "prop",
+   "frames": 4,
+   "fps": 6
+  },
+  {
+   "key": "orrery",
+   "file": "orrery.webp",
+   "w": 218,
+   "h": 312,
+   "anchorX": 0.4529,
+   "anchorY": 0.9936,
+   "footprint": [
+    2,
+    2
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "dais",
+   "file": "dais.webp",
+   "w": 384,
+   "h": 270,
+   "anchorX": 0.6567,
+   "anchorY": 0.9953,
+   "footprint": [
+    4,
+    2
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "gate",
+   "file": "gate.webp",
+   "w": 224,
+   "h": 273,
+   "anchorX": 0.9029,
+   "anchorY": 0.9958,
+   "footprint": [
+    3,
+    1
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "facade_hall",
+   "file": "facade_hall.webp",
+   "w": 410,
+   "h": 564,
+   "anchorX": 0.1388,
+   "anchorY": 0.9978,
+   "footprint": [
+    2,
+    4
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "facade_library",
+   "file": "facade_library.webp",
+   "w": 410,
+   "h": 470,
+   "anchorX": 0.5723,
+   "anchorY": 0.9962,
+   "footprint": [
+    3,
+    3
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "arena_arch",
+   "file": "arena_arch.webp",
+   "w": 320,
+   "h": 325,
+   "anchorX": 0.8092,
+   "anchorY": 0.9949,
+   "footprint": [
+    4,
+    1
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "stall_potions",
+   "file": "stall_potions.webp",
+   "w": 256,
+   "h": 310,
+   "anchorX": 0.3115,
+   "anchorY": 0.9946,
+   "footprint": [
+    2,
+    2
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "stall_books",
+   "file": "stall_books.webp",
+   "w": 256,
+   "h": 319,
+   "anchorX": 0.3248,
+   "anchorY": 0.9943,
+   "footprint": [
+    2,
+    2
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "barrier_arch",
+   "file": "barrier_arch.webp",
+   "w": 154,
+   "h": 239,
+   "anchorX": 0.7038,
+   "anchorY": 0.9924,
+   "footprint": [
+    2,
+    1
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "locked_door",
+   "file": "locked_door.webp",
+   "w": 142,
+   "h": 204,
+   "anchorX": 0.7254,
+   "anchorY": 0.9942,
+   "footprint": [
+    2,
+    1
+   ],
+   "kind": "prop"
+  },
+  {
+   "key": "ground_marble",
+   "file": "ground_marble.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "marble",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_stone",
+   "file": "ground_stone.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "stone",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_grass",
+   "file": "ground_grass.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "grass",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_path",
+   "file": "ground_path.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "path",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_carpet",
+   "file": "ground_carpet.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "carpet",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_wood",
+   "file": "ground_wood.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "wood",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_water",
+   "file": "ground_water.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "water",
+   "kind": "ground"
+  },
+  {
+   "key": "ground_rune",
+   "file": "ground_rune.webp",
+   "w": 132,
+   "h": 68,
+   "anchorX": 0.5,
+   "anchorY": 0.5,
+   "footprint": [
+    1,
+    1
+   ],
+   "frames": 16,
+   "tile": "rune",
+   "kind": "ground"
+  }
+ ]
+}
