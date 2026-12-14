@@ -19,11 +19,15 @@ export interface NpcSpec { home: { x: number; y: number; dir: Dir }; wander?: Ar
 export interface NpcContext {
   /** Zeit in ms (monoton). */
   now: number;
-  player: { x: number; y: number };
+  /** null = Spielfigur nicht anwesend (z. B. vor ihrem Erscheinen in der Ankunftssequenz): kein Hinschauen. */
+  player: { x: number; y: number } | null;
   map: MapData;
   rng: () => number;
-  /** Ohne Angabe: Heimat = aktuelle Position und Blickrichtung, kein Wanderbereich. */
-  npc?: NpcSpec;
+  /**
+   * Heimatpunkt mit Ruherichtung und optionaler Wanderbereich. Pflicht (Erweiterung der Brief-Signatur): NpcState trägt
+   * keine Heimat, und ohne sie würde ein NPC nach dem Hinschauen nie in seine Ruherichtung zurückfinden.
+   */
+  npc: NpcSpec;
 }
 
 /** Näher als so viele Kacheln: Der NPC bleibt stehen und schaut zur Spielfigur. */
@@ -80,7 +84,7 @@ function pickTarget(s: NpcState, r: Area, map: MapData, rng: () => number): { x:
  */
 export function npcStep(state: NpcState, ctx: NpcContext): NpcState {
   const { now, player, map, rng } = ctx;
-  const spec: NpcSpec = ctx.npc ?? { home: { x: state.x, y: state.y, dir: state.dir } };
+  const spec = ctx.npc;
   let x = state.x, y = state.y;
   const { mode, dir, until } = state;
   let target = state.target;
@@ -97,8 +101,7 @@ export function npcStep(state: NpcState, ctx: NpcContext): NpcState {
     }
   }
 
-  const near = Math.hypot(player.x - x, player.y - y) < FACE_RANGE;
-  if (near) {
+  if (player && Math.hypot(player.x - x, player.y - y) < FACE_RANGE) {
     return { x, y, dir: dirFromDelta(player.x - x, player.y - y, dir), mode: 'face', until: now + FACE_LINGER_MS };
   }
 

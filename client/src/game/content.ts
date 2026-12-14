@@ -32,6 +32,7 @@ export function npcsForMap(mapKey: string): NpcDef[] {
 /**
  * target.teacher = die Lehrkraft der eigenen Schule (hängt von der Figur ab, siehe stepTarget).
  * turnInFlag = ab diesem Flag wartet beim Ziel ein Abschluss-Dialog (Questmarker „?“ statt „!“).
+ * Beim Rätsel ist es der Abschluss des Vorschritts (Wenna stellt das Rätsel beim Annehmen des Briefs): dort gilt „?“ immer.
  */
 export interface TutorialStep {
   key: string; title: string; hint: string; doneFlag: string; turnInFlag?: string;

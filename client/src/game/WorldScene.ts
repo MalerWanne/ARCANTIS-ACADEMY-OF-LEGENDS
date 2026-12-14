@@ -744,7 +744,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
    * platziert; ihre Positionen gehen gedrosselt (NPC_REPORT_MS) über den Bus an die Minimap.
    */
   private updateNpcs(now: number, deltaMs: number): void {
-    const player = { x: this.px, y: this.py };
+    // Vor dem Erscheinen (Ankunftssequenz) ist die Figur nicht da: niemand dreht sich zu einem leeren Fleck.
+    const player = this.player.rig.hidden ? null : { x: this.px, y: this.py };
     for (const a of this.npcActors.values()) {
       const prev = a.brain;
       const next = npcStep(prev, { now, player, map: this.map, rng: Math.random, npc: a.spec });

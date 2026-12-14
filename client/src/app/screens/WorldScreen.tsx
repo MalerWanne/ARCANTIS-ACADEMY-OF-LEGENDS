@@ -304,7 +304,26 @@ export function WorldScreen() {
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
 
-  const target = useMemo(() => (stepGoal && mapKey ? routeTarget(mapKey, stepGoal) : null), [stepGoal, mapKey]);
+  // Ziel-NPC auf dieser Karte: Pfeil (und Minimap-Raute) folgen seiner aktuellen Position statt dem Heimatpunkt.
+  const targetNpcKey = stepGoal && stepGoal.map === mapKey ? stepGoal.npc ?? null : null;
+  const [liveNpc, setLiveNpc] = useState<{ map: string; key: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!targetNpcKey) return;
+    // Gedrosselt wie die Spielerposition (≥ 120 ms); die Szene meldet ohnehin nur bei Bewegung (≤ 1× je 150 ms).
+    let last = 0;
+    return bus.on('npcsMoved', (list) => {
+      const n = list.find((e) => e.key === targetNpcKey);
+      const now = performance.now();
+      if (!n || now - last < 120) return;
+      last = now;
+      setLiveNpc({ map: mapKey, key: n.key, x: n.x, y: n.y });
+    });
+  }, [targetNpcKey, mapKey]);
+  const target = useMemo(() => {
+    const t = stepGoal && mapKey ? routeTarget(mapKey, stepGoal) : null;
+    if (!t || !liveNpc || liveNpc.map !== mapKey || liveNpc.key !== targetNpcKey) return t;
+    return { ...t, x: liveNpc.x, y: liveNpc.y };
+  }, [stepGoal, mapKey, liveNpc, targetNpcKey]);
   const arrow = useMemo(() => {
     if (!target || !pos) return null;
     const a = toScreen(pos.x, pos.y), b = toScreen(target.x, target.y);
@@ -357,7 +376,7 @@ export function WorldScreen() {
               stats={world.state.stats}
               gold={world.state.gold}
             />
-            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} targetNpc={stepGoal && stepGoal.map === mapKey ? stepGoal.npc ?? null : null} start={minimapStart} width={minimapWidth} />}
+            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} targetNpc={targetNpcKey} start={minimapStart} width={minimapWidth} />}
           </div>
 
           <section className="hud-quest" aria-label="Aktuelles Ziel" aria-live="polite">

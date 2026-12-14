@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FACE_RANGE, initialNpcState, npcStep, wanderDistance, type NpcState } from './npcBrain';
-import { MAPS, NPCS, questMarker } from './content';
+import { MAPS, NPCS, TUTORIAL, questMarker } from './content';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { isWalkable, parseTiled, portalAt, type MapData } from './map';
 import { dirFromDelta } from './iso';
 
@@ -113,6 +115,20 @@ describe('npcBrain', () => {
     expect({ x: s.x, y: s.y }).toEqual({ x: 3.5, y: 4.5 });
   });
 
+  it('ohne anwesende Spielfigur (player null, z. B. vor dem Erscheinen in der Ankunft) kein Hinschauen', () => {
+    const map = testMap();
+    const npc = { home: { x: 3.5, y: 4.5, dir: 'e' as const } };
+    let s = initialNpcState(npc.home, 0);
+    for (let t = 0; t < 5000; t += 100) {
+      s = npcStep(s, { now: t, player: null, map, rng: seeded(5), npc });
+      expect(s.mode).not.toBe('face');
+      expect(s.dir).toBe('e');
+    }
+    // Erscheint die Figur daneben, schaut er hin.
+    s = npcStep(s, { now: 5100, player: { x: 3.5, y: 2.5 }, map, rng: seeded(5), npc });
+    expect(s.mode).toBe('face');
+  });
+
   it('hält beim Näherkommen des Spielers mitten auf dem Weg an', () => {
     const map = testMap();
     const npc = { home: { x: 3.5, y: 4.5, dir: 's' as const }, wander: { x: 2, y: 2, w: 7, h: 6 } };
@@ -178,5 +194,44 @@ describe('Questmarker (nur aus Serverzustand: aktueller Schritt + Flags)', () =>
     // Ohne Brief (Altstand) gibt es bei Wenna nichts abzugeben.
     expect(questMarker('deliver_letter', ['met_teacher'], 'frost', 'arcantis.library')).toEqual({ npc: 'wenna', kind: '!' });
     expect(questMarker('riddle', ['has_letter', 'letter_delivered'], 'frost', 'arcantis.library')).toEqual({ npc: 'wenna', kind: '?' });
+  });
+  /**
+   * „?“ ist ehrlich: Mit turnInFlag (und allen früheren Schritten erledigt) beginnt das Gespräch des Ziel-NPCs an einem
+   * Knoten, von dem aus der Schritt abgeschlossen werden kann (doneFlag erreichbar); ohne turnInFlag nicht.
+   * Beim Rätsel ist turnInFlag (letter_delivered) zugleich Voraussetzung des Schritts: Wenna stellt das Rätsel im selben
+   * Gespräch, in dem sie den Brief annimmt – ist der Schritt aktuell, wartet immer die Antwort („?“).
+   */
+  it('„?“ nur, wenn beim Ziel wirklich ein Abschluss-Dialog wartet', () => {
+    type Cond = { flag?: string; notFlag?: string; school?: string; all?: Cond[] } | undefined;
+    type Dlg = { entries: { if?: Cond; node: string }[]; nodes: Record<string, { choices?: { next?: string | null; effects?: { setFlag?: string }[] }[] }> };
+    const met = (c: Cond, flags: Set<string>): boolean => !c || (c.flag ? flags.has(c.flag) : c.notFlag ? !flags.has(c.notFlag) : c.all ? c.all.every((x) => met(x, flags)) : !c.school);
+    const completes = (step: (typeof TUTORIAL.steps)[number], flags: Set<string>): boolean => {
+      const dlg = JSON.parse(readFileSync(resolve(__dirname, `../../../content/dialogues/${step.target.npc}.json`), 'utf8')) as Dlg;
+      const start = dlg.entries.find((e) => met(e.if, flags))!.node;
+      const seen = new Set<string>(), queue = [start];
+      while (queue.length) {
+        const k = queue.shift()!;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        for (const c of dlg.nodes[k]?.choices ?? []) {
+          if (c.effects?.some((e) => e.setFlag === step.doneFlag)) return true;
+          if (c.next) queue.push(c.next);
+        }
+      }
+      return false;
+    };
+    const withTurnIn = TUTORIAL.steps.filter((st) => st.turnInFlag);
+    expect(withTurnIn.map((st) => st.key)).toEqual(['deliver_letter', 'riddle']);
+    for (const step of withTurnIn) {
+      const before = TUTORIAL.steps.slice(0, TUTORIAL.steps.indexOf(step)).map((st) => st.doneFlag);
+      // Frühere Schritte erledigt, ihre Abgabe-Flags (z. B. has_letter) liegen vor.
+      const earlier = TUTORIAL.steps.slice(0, TUTORIAL.steps.indexOf(step)).flatMap((st) => (st.turnInFlag ? [st.turnInFlag] : []));
+      const flags = new Set(['arrival_seen', ...before, ...earlier, step.turnInFlag!]);
+      expect(completes(step, flags), `${step.key} mit ${step.turnInFlag}`).toBe(true);
+      expect(questMarker(step.key, [...flags], 'frost', step.target.map)?.kind).toBe('?');
+      const without = new Set([...flags].filter((f) => f !== step.turnInFlag));
+      if (step.key === 'deliver_letter') expect(completes(step, without), 'ohne Brief nichts abzugeben').toBe(false);
+      else expect(before, 'Rätsel: turnInFlag ist der Abschluss des Vorschritts').toContain(step.turnInFlag);
+    }
   });
 });
