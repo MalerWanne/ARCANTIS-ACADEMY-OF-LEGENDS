@@ -6,6 +6,7 @@ import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './i
 import { isWalkable, portalAt, type MapData, type MapProp } from './map';
 import { MoveRecorder } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
+import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { OCCLUDES, blockCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
@@ -72,7 +73,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private blockSprites = new Map<string, SpriteEntry>();
   private groundSprites = new Map<string, SpriteEntry>();
   /** Fußabdrücke mehrfeldriger Props mit ihrer Tiefe (für die Sortierung von Figuren davor). */
-  private propBoxes: { x: number; y: number; w: number; h: number; depth: number }[] = [];
+  private propBoxes: PropBox[] = [];
 
   constructor() {
     super('world');
@@ -209,17 +210,17 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
     for (const { prop, entry } of props) {
       const img = this.placeSprite(entry, prop.x, prop.y, prop.w, prop.h);
-      this.propBoxes.push({ x: prop.x, y: prop.y, w: prop.w, h: prop.h, depth: img.depth });
+      this.propBoxes.push({ x: prop.x, y: prop.y, w: prop.w, h: prop.h });
       let occludes = false;
       for (let y = prop.y; y < prop.y + prop.h; y++) for (let x = prop.x; x < prop.x + prop.w; x++) occludes ||= OCCLUDES.has(this.map.blocks[y]![x]!);
       if (occludes) this.occluders.push({ img, x: prop.x + prop.w / 2, y: prop.y + prop.h / 2, size: (prop.w + prop.h) / 2 });
     }
   }
 
-  /** Zeichnet ein Sprite, verankert an der vorderen (unteren) Ecke des Fußabdrucks; Tiefe nach dessen Vorderkante. */
+  /** Zeichnet ein Sprite, verankert an der vorderen (unteren) Ecke des Fußabdrucks; Tiefe = Mitte des Fußabdrucks (depth.ts). */
   private placeSprite(e: SpriteEntry, x: number, y: number, w: number, h: number): Phaser.GameObjects.Image {
     const front = toScreen(x + w, y + h);
-    const depth = x + y + w + h - 1;
+    const depth = spriteDepth(x, y, w, h);
     const key = spriteTextureKey(e.key);
     let img: Phaser.GameObjects.Image;
     if ((e.frames ?? 1) > 1 && e.fps && this.cfg.particles > 0) {
@@ -314,7 +315,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       const s = toScreen(ring.x + 0.5, ring.y + 0.5);
       // Steht der Ring auf einem Prop (Podest), muss er vor dessen Sprite liegen.
       const base = this.drawnProps().find(({ prop: p }) => ring.x >= p.x && ring.x < p.x + p.w && ring.y >= p.y && ring.y < p.y + p.h);
-      const d = base ? base.prop.x + base.prop.y + base.prop.w + base.prop.h - 1 : ring.x + ring.y;
+      const d = base ? spriteDepth(base.prop.x, base.prop.y, base.prop.w, base.prop.h) : ring.x + ring.y;
       const back = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.5).setDepth(d + 0.5).setBlendMode(Phaser.BlendModes.ADD);
       const front = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.42, 0.5).setDepth(d + 0.6).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
       if (this.cfg.particles > 0) {
@@ -336,23 +337,9 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
   }
 
-  /**
-   * Tiefe einer Figur. Vor einem großen Prop (östlich oder südlich seines Fußabdrucks) liegt sie immer
-   * darüber, auch wenn x+y kleiner ist als die Tiefe der Vorderkante – sonst verschwände sie hinter dem Bild.
-   */
-  private actorDepth(x: number, y: number): number {
-    let depth = x + y + 0.02;
-    for (const b of this.propBoxes) {
-      const inFront = x >= b.x + b.w || y >= b.y + b.h;
-      const near = x > b.x - 1.5 && y > b.y - 1.5 && x < b.x + b.w + 2 && y < b.y + b.h + 2;
-      if (inFront && near && depth <= b.depth) depth = b.depth + 0.02;
-    }
-    return depth;
-  }
-
   private placeActor(a: Actor, x: number, y: number, bob = 0): void {
     const s = toScreen(x, y);
-    const depth = this.actorDepth(x, y);
+    const depth = actorDepth(x, y, this.propBoxes);
     a.shadow.setPosition(s.x, s.y).setDepth(depth - 0.01);
     a.sprite.setPosition(s.x, s.y - bob).setDepth(depth);
     a.label?.setPosition(s.x, s.y - 74 - bob).setDepth(7000);
@@ -557,10 +544,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private updateOcclusion(): void {
-    const ps = this.px + this.py, pd = this.px - this.py;
     for (const o of this.occluders) {
-      const ahead = o.x + o.y - ps;
-      const hidden = ahead > 0.4 && ahead < 4 + o.size && Math.abs(o.x - o.y - pd) < o.size + 0.6 + ahead * 0.15;
+      const hidden = occludes(o, this.px, this.py);
       const target = hidden ? 0.42 : 1;
       if (o.img.alpha !== target) {
         const next = Phaser.Math.Linear(o.img.alpha, target, 0.25);
