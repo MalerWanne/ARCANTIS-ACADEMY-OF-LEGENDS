@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld } from './iso';
 import { isWalkable, portalAt, segmentClear } from './map';
 import { findPath, nearestWalkable } from './pathfinding';
-import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget } from './content';
+import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget, stepTarget } from './content';
 import { APPEARANCE_FIELDS, CHARACTER_OPTIONS, SCHOOLS } from '@shared/data';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -57,8 +57,9 @@ describe('Wegfindung', () => {
   });
   it('findet freie Plätze neben Personen', () => {
     const liora = NPCS.find((n) => n.key === 'liora')!;
-    const spot = nearestWalkable(hall, liora.x, liora.y)!;
-    expect(isWalkable(hall, spot.x, spot.y)).toBe(true);
+    const map = MAPS[liora.map]!;
+    const spot = nearestWalkable(map, liora.x, liora.y)!;
+    expect(isWalkable(map, spot.x, spot.y)).toBe(true);
     expect(Math.hypot(spot.x - liora.x, spot.y - liora.y)).toBeLessThan(2.2);
   });
 });
@@ -129,12 +130,29 @@ describe('Inhalte (Referenzen)', () => {
     }
     expect(MAPS['arcantis.plaza']!.creatureArea).toEqual({ x: 0, y: 0, w: 29, h: 20 });
   });
+  it('Tutorial: Vaelorian → Liora (Eingangshalle) → eigene Lehrkraft → Brief → Rätsel', () => {
+    expect(TUTORIAL.steps.map((s) => s.key)).toEqual(['greet_vaelorian', 'meet_liora', 'meet_teacher', 'deliver_letter', 'riddle']);
+    expect(TUTORIAL.steps.map((s) => s.target.map)).toEqual(['arcantis.plaza', 'arcantis.entrance_hall', 'arcantis.school_hall', 'arcantis.library', 'arcantis.library']);
+    expect(NPCS.find((n) => n.key === 'liora')!.map).toBe('arcantis.entrance_hall');
+    // Die eigene Lehrkraft hängt von der Schule ab: für jede Schule genau eine Person in der Halle der Schulen.
+    const teacherStep = TUTORIAL.steps.find((s) => s.key === 'meet_teacher')!;
+    expect(teacherStep.doneFlag).toBe('met_teacher');
+    for (const school of SCHOOLS) {
+      const t = stepTarget(teacherStep, school.key);
+      const npc = NPCS.find((n) => n.key === t.npc)!;
+      expect(npc.school, school.key).toBe(school.key);
+      expect(npc.name).toBe(school.teacher);
+      expect(npc.map).toBe('arcantis.school_hall');
+    }
+    expect(stepTarget(TUTORIAL.steps[0]!, 'frost')).toEqual({ map: 'arcantis.plaza', npc: 'vaelorian' });
+  });
   it('Tutorialziele sind erreichbar', () => {
     for (const step of TUTORIAL.steps) {
-      expect(MAPS[step.target.map], step.key).toBeDefined();
-      if (step.target.npc) expect(NPCS.find((n) => n.key === step.target.npc)?.map).toBe(step.target.map);
+      const target = stepTarget(step, 'tempest');
+      expect(MAPS[target.map], step.key).toBeDefined();
+      if (target.npc) expect(NPCS.find((n) => n.key === target.npc)?.map).toBe(target.map);
       for (const from of Object.keys(MAPS)) {
-        if (from !== step.target.map || step.target.npc) expect(routeTarget(from, step.target), `${from} → ${step.key}`).not.toBeNull();
+        if (from !== target.map || target.npc) expect(routeTarget(from, target), `${from} → ${step.key}`).not.toBeNull();
       }
     }
   });
@@ -173,7 +191,7 @@ describe('Inhalte (Referenzen)', () => {
 });
 
 const MAP_KEYS = ['arcantis.arena', 'arcantis.entrance_hall', 'arcantis.library', 'arcantis.market', 'arcantis.plaza', 'arcantis.portal_hall', 'arcantis.school_hall'];
-const START = 'arcantis.portal_hall';
+const START = 'arcantis.plaza';
 const CHAPTER1_TEXT = 'Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).';
 const WORLDS_TEXT = 'Andere Welten folgen nach Kapitel 1.';
 
@@ -205,7 +223,7 @@ describe('Zehn Gebiete: sieben Karten und drei versperrte Bereiche', () => {
       }
     }
     expect([...seen].sort()).toEqual(MAP_KEYS);
-    expect(MAPS[START]!.spawns.start).toBeDefined();
+    expect(MAPS[START]!.spawns.arrival).toBeDefined();
   });
 
   it('jedes Portal zielt auf eine existierende Karte mit Zielpunkt; Barrieren auf keine', () => {
@@ -273,7 +291,8 @@ describe('Zehn Gebiete: sieben Karten und drei versperrte Bereiche', () => {
 
 describe('npcsForMap', () => {
   it('liefert genau die NPCs der Karte (nur deren Figuren werden geladen)', () => {
-    expect(npcsForMap('arcantis.portal_hall').map((n) => n.key)).toEqual(['liora']);
+    expect(npcsForMap('arcantis.entrance_hall').map((n) => n.key)).toEqual(['liora']);
+    expect(npcsForMap('arcantis.portal_hall')).toEqual([]);
     expect(npcsForMap('arcantis.plaza').map((n) => n.key).sort()).toEqual(['cassian', 'mirela', 'vaelorian']);
     expect(npcsForMap('arcantis.library').map((n) => n.key)).toEqual(['wenna']);
     expect(npcsForMap('gibt.es.nicht')).toEqual([]);

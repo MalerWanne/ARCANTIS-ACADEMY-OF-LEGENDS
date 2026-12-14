@@ -216,8 +216,8 @@ const portalHall = buildMap({
     { name: 'from_entrance', x: 10.5, y: 13.5, dir: 'n' },
   ],
   portals: [
-    { name: 'to_entrance', x: 8, y: 15, w: 5, h: 1, target: 'arcantis.entrance_hall', targetSpawn: 'from_portal_hall', label: 'Eingangshalle',
-      requiresFlag: 'met_liora', lockedText: 'Liora winkt dir zu: „He, nicht so schnell! Erst ein Hallo, dann die große Welt.“' },
+    // Seit der Ankunft auf dem Akademieplatz (Task 7) wartet Liora in der Eingangshalle: der Ausgang ist frei.
+    { name: 'to_entrance', x: 8, y: 15, w: 5, h: 1, target: 'arcantis.entrance_hall', targetSpawn: 'from_portal_hall', label: 'Eingangshalle' },
     worldWest.portal, worldEast.portal,
   ],
   lights: [
@@ -377,6 +377,8 @@ const plaza = buildMap({
     garden.prop,
   ],
   spawns: [
+    // Ankunft neuer Figuren (Ankunftssequenz): Blick nach Westen auf Vaelorian (5.5|8.5, content/npcs.json) und die Fassade.
+    { name: 'arrival', x: 7.5, y: 8.5, dir: 'w' },
     { name: 'from_entrance', x: 4.5, y: 9.5, dir: 'se' },
     { name: 'from_market', x: 19.5, y: 2.5, dir: 's' },
     { name: 'from_arena', x: 5.5, y: 2.5, dir: 's' },

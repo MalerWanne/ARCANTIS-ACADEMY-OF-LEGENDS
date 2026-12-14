@@ -43,7 +43,7 @@ Ladebildschirm-Tipps. Alles Weitere ist Planung für M2–M5.
 | # | Beat | Ort | Level | Inhalt |
 |---|---|---|---|---|
 | 1 | **Der Brief** | – | 1 | Ein versiegelter Brief von Erzmagister Vaelorian erreicht die Spielerfigur. *(implementiert)* |
-| 2 | **Ankunft** | Portalhalle | 1 | Reise durch den Portalring; Vaelorian empfängt. *(erste Begegnung als Dialog implementiert, begehbar ab M2)* |
+| 2 | **Ankunft** | Akademieplatz | 1 | Ein Portal öffnet sich vor der Akademie, die Figur tritt heraus; Vaelorian empfängt sie vor der Eingangshalle, übergibt den Siegelbrief für Wenna und schickt sie zu ihrer Lehrkraft. *(implementiert als überspringbare Ankunftssequenz, M2)* |
 | 3 | **Schulwahl / Aufnahme** | Halle der Orden | 1–3 | Aufnahme in den Orden, Begegnung mit der Lehrkraft. |
 | 4 | **Begleiterin** | Akademieplatz | 3 | Liora Feywick stolpert buchstäblich in die Spielerfigur und bleibt. |
 | 5 | **Rivale** | Trainingsarena | 5 | Cassian Drey fordert zum ersten Duell. |
@@ -57,6 +57,11 @@ Ladebildschirm-Tipps. Alles Weitere ist Planung für M2–M5.
 **Hinweis zur Reihenfolge:** Im Plan steht die Schulwahl nach der Ankunft. In der Umsetzung von M1
 wird die Schule bereits im Charakter-Editor gewählt. Beat 3 wird daher als **Aufnahmezeremonie**
 erzählt (die Schule ist bekannt, der Orden heißt willkommen).
+
+**Tutorial in M2 (Beats 2–3 und der Anfang von 6):** Ankunft und Begrüßung durch Vaelorian (`greet_vaelorian`) →
+Liora erwartet die Figur in der Eingangshalle (`meet_liora`) → Meldung bei der eigenen Lehrkraft in der Halle der
+Schulen (`meet_teacher`) → Siegelbrief zu Wenna Quill in die Bibliothek (`deliver_letter`) → Wennas Rätsel (`riddle`).
+Liora tritt damit früher auf als in Beat 4 vorgesehen; das „Stolpern“ auf dem Akademieplatz bleibt für Kapitel 1 offen.
 
 ### 3.1 Wer ist der kompromittierte Lehrer?
 

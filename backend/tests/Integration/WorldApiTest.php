@@ -26,7 +26,8 @@ final class WorldApiTest extends DbTestCase
         $this->app = $this->makeApp($this->clock);
     }
 
-    private function player(string $email = 'welt@arcantis.test', string $name = 'Mira Sternwind', bool $select = true): void
+    /** $arrived = Ankunftssequenz schon gesehen (Flag arrival_seen), sonst holt der Server die Figur zum Ankunftspunkt. */
+    private function player(string $email = 'welt@arcantis.test', string $name = 'Mira Sternwind', bool $select = true, bool $arrived = true): void
     {
         $res = $this->request('POST', '/api/v1/auth/register', ['email' => $email, 'password' => 'sternenstaub42', 'acceptTerms' => true]);
         $this->sid = self::sessionCookie($res);
@@ -34,6 +35,9 @@ final class WorldApiTest extends DbTestCase
         $this->charId = (int) self::body($res)['data']['character']['id'];
         if ($select) {
             self::assertSame(200, $this->request('POST', '/api/v1/characters/' . $this->charId . '/select', [], ['arc_sid' => $this->sid])->status);
+            if ($arrived) {
+                $this->data($this->call('POST', 'arrival-complete', []));
+            }
         }
     }
 
@@ -113,20 +117,28 @@ final class WorldApiTest extends DbTestCase
         self::assertSame(401, $this->request('GET', '/api/v1/world/state')->status);
     }
 
-    public function testInitialStateStartsInPortalHall(): void
+    public function testNewCharacterArrivesOnThePlaza(): void
     {
-        $this->player();
+        $this->player(arrived: false);
+        self::assertSame('arcantis.plaza', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
         $state = $this->data($this->call('GET', 'state'));
-        self::assertSame('arcantis.portal_hall', $state['map']['key']);
-        self::assertSame(['map' => 'arcantis.portal_hall', 'x' => 10.5, 'y' => 4.5, 'dir' => 's'], $state['position']);
+        self::assertSame('arcantis.plaza', $state['map']['key']);
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 7.5, 'y' => 8.5, 'dir' => 'w'], $state['position']);
         self::assertSame([], $state['flags']);
-        self::assertSame(['current' => 'meet_liora', 'done' => []], $state['tutorial']);
+        self::assertSame(['current' => 'greet_vaelorian', 'done' => []], $state['tutorial']);
         self::assertSame('Mira Sternwind', $state['character']['name']);
+    }
+
+    /** Bewegungstests laufen in der Portalhalle (feste Säulen, bekannte Maße). */
+    private function inPortalHall(): void
+    {
+        $this->placeAt('arcantis.portal_hall', 10.5, 4.5);
     }
 
     public function testValidMoveIsAccepted(): void
     {
         $this->player();
+        $this->inPortalHall();
         $res = $this->sync('arcantis.portal_hall', [[11.0, 4.8], [11.5, 5.0]], 'se');
         self::assertFalse($res['corrected']);
         self::assertEquals(['map' => 'arcantis.portal_hall', 'x' => 11.5, 'y' => 5.0, 'dir' => 'se'], $res['position']);
@@ -136,6 +148,7 @@ final class WorldApiTest extends DbTestCase
     public function testSpeedHackIsCorrectedAndReported(): void
     {
         $this->player();
+        $this->inPortalHall();
         self::assertFalse($this->sync('arcantis.portal_hall', [[10.5, 13.5]])['corrected']);
         $this->clock->advance(0.2);
         $res = $this->sync('arcantis.portal_hall', [[10.5, 9.0], [10.5, 4.5]]);
@@ -147,6 +160,7 @@ final class WorldApiTest extends DbTestCase
     public function testMovementBudgetCannotBeBanked(): void
     {
         $this->player();
+        $this->inPortalHall();
         $this->sync('arcantis.portal_hall', [[10.5, 3.5], [1.5, 3.5]]);
         $this->clock->advance(120);
         $res = $this->sync('arcantis.portal_hall', [[16.5, 3.5]]);
@@ -157,9 +171,10 @@ final class WorldApiTest extends DbTestCase
     public function testWallsCannotBeCrossed(): void
     {
         $this->player();
+        $this->inPortalHall();
         $res = $this->sync('arcantis.portal_hall', [[10.5, 1.5]]);
         self::assertTrue($res['corrected']);
-        self::assertSame(['map' => 'arcantis.portal_hall', 'x' => 10.5, 'y' => 4.5, 'dir' => 's'], $res['position']);
+        self::assertSame(['map' => 'arcantis.portal_hall', 'x' => 10.5, 'y' => 4.5], array_slice($res['position'], 0, 3));
 
         // Ziel begehbar, aber die Strecke führt durch eine Säule.
         $res = $this->sync('arcantis.portal_hall', [[2.5, 4.5]]);
@@ -174,6 +189,7 @@ final class WorldApiTest extends DbTestCase
     public function testRejectsWrongMapAndMalformedPaths(): void
     {
         $this->player();
+        $this->inPortalHall();
         self::assertSame('wrong_map', $this->data($this->call('POST', 'sync', ['map' => 'arcantis.plaza', 'path' => [[7.5, 2.5]], 'dir' => 's']), 409)['code']);
         $tooLong = array_fill(0, 41, [10.5, 4.5]);
         self::assertSame(400, $this->call('POST', 'sync', ['map' => 'arcantis.portal_hall', 'path' => $tooLong, 'dir' => 's'])->status);
@@ -181,31 +197,30 @@ final class WorldApiTest extends DbTestCase
         self::assertSame(400, $this->call('POST', 'sync', ['map' => 'arcantis.portal_hall', 'path' => 'x', 'dir' => 's'])->status);
     }
 
-    public function testPortalRequiresProximityAndFlag(): void
+    public function testPortalRequiresProximity(): void
     {
         $this->player();
         self::assertSame('portal_far', $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']), 409)['code']);
         self::assertSame(404, $this->call('POST', 'portal', ['portal' => 'to_nowhere'])->status);
 
-        $this->walk('arcantis.portal_hall', [[10.5, 14.5]]);
-        $locked = $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']), 403);
-        self::assertSame('portal_locked', $locked['code']);
-        self::assertStringContainsString('Liora', $locked['message']);
-
-        // Mit Liora sprechen (Weg zurück), dann klappt der Durchgang.
-        $this->walk('arcantis.portal_hall', [[11.5, 5.5]]);
-        $last = $this->converse('liora');
-        self::assertContains('met_liora', $last['flags']);
-        self::assertSame('reach_plaza', $last['tutorial']['current']);
-
-        $this->clock->advance(2.5);
-        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance', 'map' => 'arcantis.portal_hall', 'path' => [[10.5, 14.5]], 'dir' => 's']));
+        // Vom Ankunftspunkt an Vaelorian vorbei zur Tür der Eingangshalle.
+        $this->clock->advance(self::PAUSE);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance', 'map' => 'arcantis.plaza', 'path' => [[5.5, 10.5], [2.5, 9.5]], 'dir' => 'w']));
         self::assertSame('arcantis.entrance_hall', $state['map']['key']);
-        self::assertSame(['map' => 'arcantis.entrance_hall', 'x' => 10.5, 'y' => 12.5, 'dir' => 'n'], $state['position']);
+        self::assertSame(['map' => 'arcantis.entrance_hall', 'x' => 18.5, 'y' => 7.5, 'dir' => 'nw'], $state['position']);
         self::assertContains('visited:arcantis.entrance_hall', $state['flags']);
-        self::assertSame('reach_plaza', $state['tutorial']['current']);
         self::assertSame('arcantis.entrance_hall', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
         self::assertSame('arcantis.entrance_hall', $this->data($this->call('GET', 'state'))['map']['key']);
+    }
+
+    public function testPortalHallExitIsNoLongerLocked(): void
+    {
+        // Liora steht jetzt in der Eingangshalle: wer ohne sie in der Portalhalle steht, darf nicht festsitzen.
+        $this->player();
+        $this->placeAt('arcantis.portal_hall', 10.5, 14.5);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']));
+        self::assertSame('arcantis.entrance_hall', $state['map']['key']);
+        self::assertNotContains('met_liora', $state['flags']);
     }
 
     /** Setzt die Position direkt (Testaufbau), als wäre die Figur dorthin gelaufen. */
@@ -294,12 +309,14 @@ final class WorldApiTest extends DbTestCase
     public function testTalkRequiresNpcNearbyOnSameMap(): void
     {
         $this->player();
+        $this->placeAt('arcantis.entrance_hall', 10.5, 12.5);
         self::assertSame('npc_far', $this->data($this->call('POST', 'talk', ['npc' => 'liora']), 409)['code']);
         self::assertSame(404, $this->call('POST', 'talk', ['npc' => 'vaelorian'])->status);
         self::assertSame(404, $this->call('POST', 'talk', ['npc' => '../../config/config'])->status);
 
         // Bewegung im selben Request mitschicken.
-        $res = $this->data($this->call('POST', 'talk', ['npc' => 'liora', 'map' => 'arcantis.portal_hall', 'path' => [[11.5, 5.0]], 'dir' => 'e']));
+        $this->clock->advance(self::PAUSE);
+        $res = $this->data($this->call('POST', 'talk', ['npc' => 'liora', 'map' => 'arcantis.entrance_hall', 'path' => [[10.5, 7.5], [16.5, 7.5]], 'dir' => 'e']));
         self::assertSame('intro', $res['dialogue']['node']);
         self::assertSame('Liora Feywick', $res['dialogue']['speaker']);
         self::assertStringNotContainsString('{name}', $res['dialogue']['text']);
@@ -308,13 +325,13 @@ final class WorldApiTest extends DbTestCase
     public function testDialogueNodesCannotBeSkipped(): void
     {
         $this->player();
-        $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
+        $this->placeAt('arcantis.entrance_hall', 16.5, 7.5);
         $this->data($this->call('POST', 'talk', ['npc' => 'liora']));
         // Direkt zum Knoten mit dem Flag-Effekt springen.
         self::assertSame('dialogue_state', $this->data($this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'next', 'choice' => 0]), 409)['code']);
         self::assertSame(400, $this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'intro', 'choice' => 7])->status);
         self::assertSame(400, $this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'intro', 'choice' => '0'])->status);
-        self::assertSame([], $this->data($this->call('GET', 'state'))['flags']);
+        self::assertSame(['arrival_seen'], $this->data($this->call('GET', 'state'))['flags']);
 
         // Nach dem Gespräch ist der Zustand weg: erneutes Wählen geht nicht.
         $this->converse('liora');
@@ -325,7 +342,7 @@ final class WorldApiTest extends DbTestCase
     {
         $this->player();
         $this->setFlag('met_liora');
-        $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
+        $this->placeAt('arcantis.entrance_hall', 16.5, 7.5);
         $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'liora']))['dialogue'];
         self::assertSame('idle', $dialogue['node']);
         self::assertSame([1], array_column($dialogue['choices'], 'id'));
@@ -340,27 +357,41 @@ final class WorldApiTest extends DbTestCase
 
     public function testFullTutorialProgression(): void
     {
-        $this->player();
-        $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
-        $this->converse('liora');
-        $this->walk('arcantis.portal_hall', [[10.5, 5.0], [10.5, 14.5]]);
+        $this->player(arrived: false); // Tempest → Professor Voltrix
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame('greet_vaelorian', $state['tutorial']['current']);
+
+        // Ankunft: Vaelorian steht vor dem Ankunftspunkt, das Gespräch beginnt ohne Laufen.
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'vaelorian']))['dialogue'];
+        self::assertSame('arrival_welcome', $dialogue['node']);
+        $last = $this->converse('vaelorian');
+        self::assertContains('met_vaelorian', $last['flags']);
+        self::assertContains('has_letter', $last['flags']);
+        self::assertSame('meet_liora', $last['tutorial']['current']);
+        $this->data($this->call('POST', 'arrival-complete', []));
+
+        $this->walk('arcantis.plaza', [[5.5, 10.5], [2.5, 9.5]]);
         $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']));
 
-        // Eingangshalle: vom Südeingang zum Tor auf den Platz (Osten).
-        $this->walk('arcantis.entrance_hall', [[10.5, 7.5], [19.5, 7.5]]);
-        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']));
-        self::assertSame('arcantis.plaza', $state['map']['key']);
-        self::assertSame('meet_vaelorian', $state['tutorial']['current']);
+        // Eingangshalle: Liora steht gleich hinter dem Tor vom Platz.
+        $this->walk('arcantis.entrance_hall', [[17.0, 7.5]]);
+        $last = $this->converse('liora');
+        self::assertContains('met_liora', $last['flags']);
+        self::assertSame('meet_teacher', $last['tutorial']['current']);
 
-        $this->walk('arcantis.plaza', [[7.5, 12.5], [13.5, 12.5]]);
-        $last = $this->converse('vaelorian');
-        self::assertContains('has_letter', $last['flags']);
+        // Halle der Schulen: Tor hinten links; die eigene Lehrkraft steht an der Station der Schule.
+        $this->walk('arcantis.entrance_hall', [[12.5, 7.5], [6.5, 7.5], [6.5, 1.5]]);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_school_hall']));
+        self::assertSame('arcantis.school_hall', $state['map']['key']);
+        $this->walk('arcantis.school_hall', [[12.5, 8.5], [12.5, 4.5], [10.5, 3.5]]);
+        $last = $this->converse('voltrix');
+        self::assertContains('met_teacher', $last['flags']);
         self::assertSame('deliver_letter', $last['tutorial']['current']);
 
-        // Zurück durch die Eingangshalle in die Bibliothek.
-        $this->walk('arcantis.plaza', [[7.5, 12.5], [3.5, 9.5], [2.5, 9.5]]);
+        // Zurück in die Eingangshalle und durch das rechte hintere Tor in die Bibliothek.
+        $this->walk('arcantis.school_hall', [[12.5, 8.5], [16.5, 8.5], [16.5, 10.5]]);
         $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']));
-        $this->walk('arcantis.entrance_hall', [[14.5, 7.5], [14.5, 1.5]]);
+        $this->walk('arcantis.entrance_hall', [[6.5, 7.5], [14.5, 7.5], [14.5, 1.5]]);
         $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_library']));
         self::assertSame('arcantis.library', $state['map']['key']);
 
@@ -369,6 +400,54 @@ final class WorldApiTest extends DbTestCase
         $last = $this->converse('wenna', ['riddle' => 1]);
         self::assertContains('letter_delivered', $last['flags']);
         self::assertContains('riddle_solved', $last['flags']);
+        self::assertNull($last['tutorial']['current']);
+        self::assertSame(['greet_vaelorian', 'meet_liora', 'meet_teacher', 'deliver_letter', 'riddle'], $last['tutorial']['done']);
+    }
+
+    public function testArrivalBringsCharacterToThePlazaUntilSeen(): void
+    {
+        // Bestandsfigur ohne arrival_seen, gespeichert in der Bibliothek: die Ankunft holt sie einmal auf den Platz.
+        $this->player(arrived: false);
+        $this->placeAt('arcantis.library', 12.5, 12.5);
+        self::connection()->run("INSERT INTO character_dialogue_state (character_id, npc_key, node_key, updated_at) VALUES (?, 'wenna', 'riddle', UTC_TIMESTAMP(3))", [$this->charId]);
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 7.5, 'y' => 8.5, 'dir' => 'w'], $state['position']);
+        self::assertSame('arcantis.plaza', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
+        self::assertSame(0, (int) self::connection()->scalar('SELECT COUNT(*) FROM character_dialogue_state WHERE character_id = ?', [$this->charId]));
+
+        // Neuladen mitten in der Sequenz (Flag fehlt weiter): wieder am Ankunftspunkt, keine Doppelung.
+        $this->walk('arcantis.plaza', [[8.5, 10.5]]);
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 7.5, 'y' => 8.5, 'dir' => 'w'], $this->data($this->call('GET', 'state'))['position']);
+
+        // Mit Flag nie wieder: die Position bleibt, wo sie ist.
+        $this->data($this->call('POST', 'arrival-complete', []));
+        $this->placeAt('arcantis.library', 12.5, 12.5);
+        self::assertSame(['map' => 'arcantis.library', 'x' => 12.5, 'y' => 12.5], array_slice($this->data($this->call('GET', 'state'))['position'], 0, 3));
+        self::assertSame(['map' => 'arcantis.library', 'x' => 12.5, 'y' => 12.5], array_slice($this->data($this->call('GET', 'state'))['position'], 0, 3));
+    }
+
+    public function testOldTutorialProgressMapsToTheNewSteps(): void
+    {
+        // Alter Stand „Liora begrüßt, Platz besucht“ (alte Schritte meet_liora/reach_plaza): weiter bei Vaelorian.
+        $this->player(arrived: false);
+        foreach (['prolog_seen', 'met_liora', 'visited:arcantis.entrance_hall', 'visited:arcantis.plaza', 'reach_plaza'] as $flag) {
+            $this->setFlag($flag);
+        }
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['current' => 'greet_vaelorian', 'done' => ['meet_liora']], $state['tutorial']);
+        // Die Ankunft führt zu Vaelorian; danach geht es bei der Lehrkraft weiter (Liora ist erledigt).
+        $last = $this->converse('vaelorian');
+        self::assertSame(['current' => 'meet_teacher', 'done' => ['greet_vaelorian', 'meet_liora']], $last['tutorial']);
+
+        // Alter Endstand (alle alten Schritte erledigt, aber nie bei der Lehrkraft): nur meet_teacher bleibt offen.
+        $this->player('alt@arcantis.test', 'Tamo Weide');
+        foreach (['met_liora', 'visited:arcantis.plaza', 'met_vaelorian', 'has_letter', 'letter_delivered', 'riddle_solved'] as $flag) {
+            $this->setFlag($flag);
+        }
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['current' => 'meet_teacher', 'done' => ['greet_vaelorian', 'meet_liora', 'deliver_letter', 'riddle']], $state['tutorial']);
+        $this->placeAt('arcantis.school_hall', 10.5, 3.5);
+        $last = $this->converse('voltrix');
         self::assertNull($last['tutorial']['current']);
         self::assertCount(5, $last['tutorial']['done']);
     }
@@ -392,15 +471,15 @@ final class WorldApiTest extends DbTestCase
 
     public function testPrologFlagAndIsolationBetweenAccounts(): void
     {
-        $this->player();
+        $this->player(arrived: false);
         $this->data($this->call('POST', 'prolog-complete', []));
-        $this->sync('arcantis.portal_hall', [[11.5, 5.0]]);
+        $this->sync('arcantis.plaza', [[8.5, 10.0]]);
         self::assertSame(['prolog_seen'], $this->data($this->call('GET', 'state'))['flags']);
 
-        $this->player('zweite@arcantis.test', 'Tamo Weide');
+        $this->player('zweite@arcantis.test', 'Tamo Weide', arrived: false);
         $state = $this->data($this->call('GET', 'state'));
         self::assertSame([], $state['flags']);
-        self::assertSame(10.5, $state['position']['x']);
+        self::assertSame(7.5, $state['position']['x']);
     }
 
     public function testStateIncludesStatsAndZeroGold(): void
@@ -418,7 +497,7 @@ final class WorldApiTest extends DbTestCase
 
     public function testArrivalFlagIsIdempotent(): void
     {
-        $this->player();
+        $this->player(arrived: false);
         self::assertNotContains('arrival_seen', (array) $this->data($this->call('GET', 'state'))['flags']);
         $first = $this->data($this->call('POST', 'arrival-complete', []));
         $second = $this->data($this->call('POST', 'arrival-complete', []));
@@ -434,15 +513,27 @@ final class WorldApiTest extends DbTestCase
 
     public function testVaelorianNamesTheTeacherOfThePlayersSchool(): void
     {
-        $this->player();
-        $this->placeAt('arcantis.plaza', 13.5, 12.5);
+        // Ankunftsdialog: nennt die Lehrkraft der eigenen Schule.
+        $this->player(arrived: false);
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'vaelorian']))['dialogue'];
+        $texts = [];
+        while ($dialogue !== null) {
+            $texts[] = $dialogue['text'];
+            $dialogue = $this->data($this->call('POST', 'choose', ['npc' => 'vaelorian', 'node' => $dialogue['node'], 'choice' => $dialogue['choices'][0]['id']]))['dialogue'];
+        }
+        self::assertStringContainsString('Professor Voltrix', implode(' ', $texts));
+        self::assertStringNotContainsString('{teacher}', implode(' ', $texts));
+
+        // Gespräch ohne Ankunftsdialog (z. B. vorzeitig geschlossen): der bisherige Weg nennt sie ebenfalls.
+        $this->player('zweite@arcantis.test', 'Tamo Weide');
+        $this->placeAt('arcantis.plaza', 6.5, 9.5);
         $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'vaelorian']))['dialogue'];
         foreach (['intro', 'why'] as $node) {
             self::assertSame($node, $dialogue['node']);
             $dialogue = $this->data($this->call('POST', 'choose', ['npc' => 'vaelorian', 'node' => $node, 'choice' => 0]))['dialogue'];
         }
         self::assertSame('school', $dialogue['node']);
-        self::assertStringContainsString('Du trägst die Farben von Tempest. Professor Voltrix wird dich unterrichten', $dialogue['text']);
+        self::assertStringContainsString('Du trägst die Farben von Tempest. Professor Voltrix erwartet dich', $dialogue['text']);
         self::assertStringNotContainsString('{teacher}', $dialogue['text']);
     }
 

@@ -99,7 +99,7 @@ Der Client bewegt die Figur sofort (A*-Wegfindung mit 8 Richtungen und Glättung
 
 Licht und Schatten: Jede Lichtquelle wird zweimal gezeichnet – ein Lichtfleck knapp über dem Boden (unter Figuren) und ein schwächerer Schein über allem. Dadurch decken die Schlagschatten der Figuren (`shadowFor`: Keil weg von der nächsten Lichtquelle innerhalb 1,6 × Radius, sonst kurzer Mondschatten) das Bodenlicht sichtbar ab.
 
-Bildschirmfolge: `loading → title → characters → create → enter → world`. `EnterScreen` zeigt den Prolog nur, solange das Flag `prolog_seen` fehlt.
+Bildschirmfolge: `loading → title → characters → create → enter → world`. `EnterScreen` zeigt den Prolog nur, solange das Flag `prolog_seen` fehlt. In der Welt spielt `WorldScreen` die Ankunftssequenz, solange `arrival_seen` fehlt: `client/src/game/cutscene.ts` ist reine Ablaufsteuerung (`runCutscene(host, steps, onDone, signal)`, `onDone` genau einmal mit `completed`/`aborted`); die Bildschritte spielt `WorldScene.playCut` (Kamera `pan`/`zoomTo`, Abblende, Partikel, Portalring, `RigActor.play('appear')`), den Dialog führt der Bildschirm über das normale Server-Gespräch. Erst nach dem Dialog ruft der Client `arrival-complete` (genau einmal); Abbruch durch Verlassen setzt kein Flag. Die Szene bekommt `arrival: true` und spielt dann beim Start kein eigenes `appear`.
 
 ## Geplant
 

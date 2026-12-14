@@ -129,7 +129,7 @@ Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldete
 { "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "stats": Stats, "gold": 0, "serverTime": 1797227980.123 }
 ```
 `Stats`: `{ "hp", "hpMax", "mana", "manaMax", "xp", "xpLevelStart", "xpNext" }`, berechnet aus Level, XP und Schule (`shared/data/stats.json`; HP/Mana außerhalb von Kämpfen voll; auf Level 20 gilt `xpNext = xpLevelStart`). `gold` stammt aus `character_wallets` (fehlende Zeile wird lazy mit 0 angelegt). Es gibt **keinen** Endpunkt, der Gold vergibt; Gold entsteht später nur in Server-Transaktionen.
-Beim ersten Aufruf wird die Position am Startpunkt der Charakterkarte angelegt.
+Beim ersten Aufruf wird die Position am Startpunkt der Charakterkarte angelegt (neue Figuren: `arcantis.plaza`, Spawn `arrival`). Solange `arrival_seen` fehlt, stellt `state` die Figur an diesen Ankunftspunkt (Ankunftssequenz; gilt einmalig auch für Bestandsfiguren mit gespeicherter Position) und verwirft offene Gespräche.
 
 #### `POST /api/v1/world/sync` – Auth: ja · CSRF: ja
 Body: `MovePayload`. Antwort `{ "position": Position, "corrected": bool }`. Der Client meldet höchstens einmal pro Sekunde.

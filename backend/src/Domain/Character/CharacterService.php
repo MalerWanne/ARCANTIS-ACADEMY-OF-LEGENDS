@@ -6,6 +6,7 @@ namespace Arcantis\Domain\Character;
 
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Domain\System\Settings;
+use Arcantis\Domain\World\WorldService;
 use Arcantis\Infra\Database;
 use Arcantis\Kernel\HttpException;
 
@@ -87,8 +88,8 @@ final class CharacterService
             }
             try {
                 $db->run(
-                    'INSERT INTO characters (account_id, name, school, appearance, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3))',
-                    [$accountId, $name, $school, json_encode($cleanAppearance, JSON_THROW_ON_ERROR)],
+                    'INSERT INTO characters (account_id, name, school, appearance, map_key, created_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(3))',
+                    [$accountId, $name, $school, json_encode($cleanAppearance, JSON_THROW_ON_ERROR), WorldService::START_MAP],
                 );
             } catch (\PDOException $e) {
                 if ((int) ($e->errorInfo[1] ?? 0) === 1062) {

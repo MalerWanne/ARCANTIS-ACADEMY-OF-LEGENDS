@@ -179,12 +179,15 @@ Rang (Anzeige) und Berechtigungen sind getrennte Ebenen.
 | Charakter-Editor: Paperdoll-Vorschau, 9 Aussehensfelder, Schulwahl + Quiz, Name | **implementiert (M1)** |
 | Charakterauswahl und Löschen mit Namensbestätigung, Slot-Limit | **implementiert (M1)** |
 | Prolog: versiegelter Brief des Erzmagisters + Dialog mit Vaelorian | **implementiert (M1)** |
-| Begehbare Akademie, Bewegung, NPCs, Tutorial | geplant (M2) |
+| Begehbare Akademie, Bewegung, NPCs, Tutorial | **implementiert (M2)** – Ankunftssequenz auf dem Akademieplatz, Tutorial Vaelorian → Liora → eigene Lehrkraft → Bibliothek → Rätsel |
 | Kampfsystem, Karten, Gegner-KI | geplant (M3) |
 | Alle acht Schulen spielbar, Inventar, Deckbuilder | geplant (M4) |
 | Kapitel 1 vollständig (Quests, Dungeons, Bosse) | geplant (M5) |
 | Multiplayer, Chat, Gruppen | geplant (M6) |
 | Haustiere, Reittiere, Housing, Berufe, Handel, Gilden, PvP | geplant (M9) |
 
-Nach dem Prolog zeigt der Client offen an, dass die Portalhalle erst mit M2 begehbar wird.
+Nach dem Prolog („Zur Akademie reisen“) beginnt die Welt mit der **Ankunftssequenz** (Abblende, Funken, Portal,
+Kamerafahrt über die Fassade zum Eingang, Erscheinen der Figur, Begrüßung durch Vaelorian). Sie ist jederzeit
+überspringbar (Knopf „Überspringen“ oder Escape) – Vaelorians Begrüßung folgt trotzdem –, setzt danach das Flag
+`arrival_seen` und wird nie wieder erzwungen. Bei reduzierter Bewegung entfallen Partikel und Kamerafahrten.
 Der tagesaktuelle Status steht in `docs/PROGRESS.md`.

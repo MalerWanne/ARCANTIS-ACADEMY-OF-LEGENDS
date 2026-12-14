@@ -2,13 +2,13 @@
   "npcs": [
     {
       "key": "liora", "short": "Liora", "name": "Liora Feywick", "title": "Tempest, zweites Jahr",
-      "map": "arcantis.portal_hall", "x": 12.5, "y": 5.5, "dir": "sw", "school": "tempest",
+      "map": "arcantis.entrance_hall", "x": 16.5, "y": 6.5, "dir": "se", "school": "tempest",
       "appearance": { "body": "slender", "skin": "s2", "face": "freckled", "eyes": "bright", "eyeColor": "green", "hair": "ponytail", "hairColor": "copper", "outfit": "apprentice", "robeColor": "violet" },
       "extras": {}
     },
     {
       "key": "vaelorian", "short": "Vaelorian", "name": "Erzmagister Vaelorian", "title": "Leiter der Akademie",
-      "map": "arcantis.plaza", "x": 14.5, "y": 12.5, "dir": "s", "school": "celestial", "portrait": "/art/portrait-vaelorian-512.webp",
+      "map": "arcantis.plaza", "x": 5.5, "y": 8.5, "dir": "e", "school": "celestial", "portrait": "/art/portrait-vaelorian-512.webp",
       "appearance": { "body": "average", "skin": "s2", "face": "long", "eyes": "calm", "eyeColor": "grey", "hair": "long", "hairColor": "white", "outfit": "scholar", "robeColor": "midnight" },
       "extras": { "beard": "long", "staff": true }
     },

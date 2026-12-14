@@ -19,40 +19,108 @@ async function enter(page: Page, x: number, y: number): Promise<void> {
   await page.evaluate(([tx, ty]) => (window as unknown as { __arcantisTest: { walkTo(x: number, y: number): boolean } }).__arcantisTest.walkTo(tx!, ty!), [x, y]);
 }
 
-async function converse(page: Page, npc: string, answers: (string | RegExp)[]): Promise<void> {
-  await page.locator('.hud-interact').click();
+async function answer(page: Page, npc: string, answers: (string | RegExp)[]): Promise<void> {
   const dialog = page.getByRole('dialog', { name: `Gespräch mit ${npc}` });
   await expect(dialog).toBeVisible();
-  for (const answer of answers) {
+  for (const a of answers) {
     await dialog.locator('.npc-text').click(); // Schreibmaschineneffekt überspringen
-    await dialog.getByRole('button', { name: answer }).click();
+    await dialog.getByRole('button', { name: a }).click();
   }
   await expect(dialog).toBeHidden();
 }
 
-test.beforeEach(() => clearRateLimits());
+async function converse(page: Page, npc: string, answers: (string | RegExp)[]): Promise<void> {
+  await page.locator('.hud-interact').click();
+  await answer(page, npc, answers);
+}
 
-test('Tutorial: Portalhalle → Eingangshalle → Akademieplatz → Bibliothek, serverseitig geprüft', async ({ page }) => {
-  test.setTimeout(150_000);
-  const api = await apiSession(page.request);
-  expect((await api.post('/api/v1/auth/register', { email: uniqueEmail('world'), password: PASSWORD, acceptTerms: true })).ok()).toBe(true);
-  const created = await (await api.post('/api/v1/characters', { name: uniqueName('Wanda'), school: 'frost', appearance: APPEARANCE })).json();
+const ARRIVAL_ANSWERS = ['Wo bin ich hier?', 'Was soll ich als Erstes tun?', 'Ich mache mich auf den Weg.'];
+
+type Api = Awaited<ReturnType<typeof apiSession>>;
+async function newCharacter(api: Api, school: string, tag: string): Promise<void> {
+  expect((await api.post('/api/v1/auth/register', { email: uniqueEmail(tag), password: PASSWORD, acceptTerms: true })).ok()).toBe(true);
+  const created = await (await api.post('/api/v1/characters', { name: uniqueName('Wanda'), school, appearance: APPEARANCE })).json();
   await api.post(`/api/v1/characters/${created.data.character.id}/select`);
+}
+async function flags(api: Api): Promise<string[]> {
+  return (await (await api.get('/api/v1/world/state')).json()).data.flags as string[];
+}
+const cutStep = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest?: { cutStep(): string | null } }).__arcantisTest?.cutStep() ?? null);
 
+/** Vom Titel über den Prolog-Brief in die Welt (ohne Vorwissen, ob die Ankunft folgt). */
+async function travel(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: /Fortsetzen/ }).click();
   await page.locator('.envelope').click({ force: true });
   await page.getByRole('button', { name: 'Zur Akademie reisen' }).click();
-  await page.locator('.npc-text').click();
-  await page.getByRole('button', { name: 'Ich bin bereit.' }).click();
+}
 
+test.beforeEach(() => clearRateLimits());
+
+test('Ankunft: überspringbar und nur einmal', async ({ page }) => {
+  test.setTimeout(120_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'nature', 'arrival');
+
+  await travel(page);
+  const skip = page.getByRole('button', { name: 'Überspringen' });
+  await expect(skip).toBeVisible();
+  await expect(skip).toBeFocused();
+  await expect(page.locator('.hud-top'), 'HUD ruht während der Sequenz').toHaveCount(0);
+  await expect.poll(() => cutStep(page)).not.toBeNull();
+  await skip.click();
+  // Übersprungen: Vaelorians Begrüßung kommt trotzdem, der Knopf ist weg.
+  await expect(page.getByRole('dialog', { name: 'Gespräch mit Erzmagister Vaelorian' })).toBeVisible();
+  await expect(skip).toHaveCount(0);
+  expect(await flags(api), 'Flag erst nach dem Dialog').not.toContain('arrival_seen');
+  await answer(page, 'Erzmagister Vaelorian', ARRIVAL_ANSWERS);
+  await expect.poll(async () => (await flags(api)).filter((f) => f === 'arrival_seen').length).toBe(1);
+  await expect(page.getByRole('region', { name: 'Aktuelles Ziel' })).toContainText('Triff Liora');
+  await expect(skip).toHaveCount(0);
+
+  // Nach dem Neuladen keine Sequenz mehr.
+  await page.goto('/');
+  await page.getByRole('button', { name: /Fortsetzen/ }).click();
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(skip).toHaveCount(0);
+  expect(await cutStep(page)).toBeNull();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Neuer Account, ohne Überspringen: Neuladen mitten in der Sequenz → die Sequenz kommt wieder.
+  await page.context().clearCookies();
+  const api2 = await apiSession(page.request);
+  await newCharacter(api2, 'astral', 'arrival2');
+  await travel(page);
+  await expect(skip).toBeVisible();
+  await expect.poll(() => cutStep(page), { timeout: 10_000 }).toBe('pan');
+  await page.goto('/');
+  await page.getByRole('button', { name: /Fortsetzen/ }).click();
+  await expect(skip).toBeVisible();
+  expect(await flags(api2)).not.toContain('arrival_seen');
+  // Escape überspringt ebenfalls.
+  await page.keyboard.press('Escape');
+  await answer(page, 'Erzmagister Vaelorian', ARRIVAL_ANSWERS);
+  await expect.poll(async () => (await flags(api2)).filter((f) => f === 'arrival_seen').length).toBe(1);
+  await expect(page.getByRole('dialog', { name: 'Menü' }), 'Escape öffnet nicht zusätzlich das Menü').toHaveCount(0);
+});
+
+test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, serverseitig geprüft', async ({ page }) => {
+  test.setTimeout(180_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'frost', 'world');
+
+  await travel(page);
+  await page.getByRole('button', { name: 'Überspringen' }).click();
+  await answer(page, 'Erzmagister Vaelorian', ARRIVAL_ANSWERS);
   const quest = page.getByRole('region', { name: 'Aktuelles Ziel' });
-  await expect(quest).toContainText('Sprich mit Liora');
+  await expect(quest).toContainText('Triff Liora in der Eingangshalle');
 
-  // Der Ausgang ist gesperrt, bis Liora begrüßt wurde.
-  await walk(page, 10.5, 14.5);
-  await enter(page, 10.5, 15.5);
-  await expect(page.locator('.hud-toast')).toContainText('nicht so schnell');
+  // Versperrter Bereich: Runenbarriere zum Verbotenen Garten – Text vom Server, kein Teleport.
+  await walk(page, 24.5, 2.6);
+  await enter(page, 24.5, 1.5);
+  await expect(page.locator('.hud-toast')).toContainText('Kapitel 1 (Meilenstein M5)');
+  expect((await (await api.get('/api/v1/world/state')).json()).data.map.key).toBe('arcantis.plaza');
   const anim = () => page.evaluate(() => (window as unknown as { __arcantisTest: { anim(): { state: string; alpha: number } | null } }).__arcantisTest.anim());
   // Abgelehntes Portal: weder Teleport noch Wiedererscheinen, die Figur bleibt durchgehend sichtbar.
   for (let i = 0; i < 4; i++) {
@@ -62,34 +130,26 @@ test('Tutorial: Portalhalle → Eingangshalle → Akademieplatz → Bibliothek, 
     await page.waitForTimeout(150);
   }
 
-  await walk(page, 11.5, 5.0);
-  await converse(page, 'Liora Feywick', ['Hallo, Liora. Wo bin ich hier genau?', 'Und was mache ich jetzt?', 'Danke, Liora!']);
-  await expect(quest).toContainText('Betritt den Akademieplatz');
-
-  await walk(page, 10.5, 14.5);
-  await enter(page, 10.5, 15.5);
-  await expect(page.locator('.hud-banner')).toHaveText('Eingangshalle');
-  await expect(quest).toContainText('Betritt den Akademieplatz');
-
-  // Eingangshalle: das Tor auf den Platz liegt rechts vorne.
-  await walk(page, 18.5, 7.5);
-  await enter(page, 20.5, 7.5);
-  await expect(page.locator('.hud-banner')).toHaveText('Akademieplatz');
-  await expect(quest).toContainText('Erzmagister Vaelorian');
-
-  await walk(page, 13.5, 12.6);
-  await converse(page, 'Erzmagister Vaelorian', [/Rechtzeitig/, /Was habe ich/, /Welche Bitte/, 'Ich bin unterwegs.']);
-  await expect(quest).toContainText('Wenna Quill');
-
-  // Versperrter Bereich: Runenbarriere zum Verbotenen Garten – Text vom Server, kein Teleport.
-  await walk(page, 24.5, 2.6);
-  await enter(page, 24.5, 1.5);
-  await expect(page.locator('.hud-toast')).toContainText('Kapitel 1 (Meilenstein M5)');
-  expect((await (await api.get('/api/v1/world/state')).json()).data.map.key).toBe('arcantis.plaza');
-
-  // Zurück durch die Fassade der Eingangshalle, dann durch das rechte hintere Tor in die Bibliothek.
+  // Durch die Tür hinter Vaelorian in die Eingangshalle; Liora wartet gleich hinter dem Tor.
   await walk(page, 3.6, 9.5);
   await enter(page, 2.5, 9.5);
+  await expect(page.locator('.hud-banner')).toHaveText('Eingangshalle');
+  await walk(page, 17.0, 7.5);
+  await converse(page, 'Liora Feywick', ['Hallo, Liora. Wo bin ich hier genau?', 'Und was mache ich jetzt?', 'Danke, Liora!']);
+  await expect(quest).toContainText('Melde dich bei deiner Lehrkraft');
+
+  // Halle der Schulen (Tor hinten links): Meister Cryon unterrichtet Frost.
+  await walk(page, 6.5, 2.6);
+  await enter(page, 6.5, 1.5);
+  await expect(page.locator('.hud-banner')).toHaveText('Halle der Schulen');
+  await expect(quest.locator('.hud-quest-target')).toContainText('Meister Cryon');
+  await walk(page, 6.5, 3.5);
+  await converse(page, 'Meister Cryon', ['Ich bin bereit, Meister.']);
+  await expect(quest).toContainText('Wenna Quill');
+
+  // Zurück in die Eingangshalle, dann durch das rechte hintere Tor in die Bibliothek.
+  await walk(page, 16.5, 10.2);
+  await enter(page, 16.5, 11.5);
   await expect(page.locator('.hud-banner')).toHaveText('Eingangshalle');
   await walk(page, 14.5, 2.6);
   await enter(page, 14.5, 1.5);
@@ -99,13 +159,14 @@ test('Tutorial: Portalhalle → Eingangshalle → Akademieplatz → Bibliothek, 
   await converse(page, 'Wenna Quill', ['Stell mich auf die Probe.', 'Ein Baum.', 'Noch einmal.', 'Ein Buch.', 'Was bedeutet das?', 'Bis bald, Wenna.']);
   await expect(quest).toContainText('Willkommen in Arcantis');
 
-  // Fortschritt liegt auf dem Server: nach dem Neuladen geht es direkt in die Bibliothek.
+  // Fortschritt liegt auf dem Server: nach dem Neuladen geht es direkt in die Bibliothek, ohne Ankunft.
   const state = await (await api.get('/api/v1/world/state')).json();
   expect(state.data.map.key).toBe('arcantis.library');
   expect(state.data.tutorial.current).toBeNull();
   await page.goto('/');
   await page.getByRole('button', { name: /Fortsetzen/ }).click();
   await expect(page.locator('.hud-banner')).toHaveText('Bibliothek');
+  await expect(page.getByRole('button', { name: 'Überspringen' })).toHaveCount(0);
 });
 
 test('Bewegung außerhalb der Regeln wird korrigiert', async ({ page }) => {
@@ -113,12 +174,13 @@ test('Bewegung außerhalb der Regeln wird korrigiert', async ({ page }) => {
   await api.post('/api/v1/auth/register', { email: uniqueEmail('cheat'), password: PASSWORD, acceptTerms: true });
   const created = await (await api.post('/api/v1/characters', { name: uniqueName('Tamo'), school: 'umbra', appearance: APPEARANCE })).json();
   await api.post(`/api/v1/characters/${created.data.character.id}/select`);
-  const tele = await (await api.post('/api/v1/world/sync', { map: 'arcantis.portal_hall', path: [[16.5, 13.5], [1.5, 13.5]], dir: 's' })).json();
+  // Neue Figuren beginnen auf dem Akademieplatz am Ankunftspunkt (7.5|8.5).
+  const tele = await (await api.post('/api/v1/world/sync', { map: 'arcantis.plaza', path: [[9.5, 12.5], [25.5, 12.5]], dir: 's' })).json();
   expect(tele.data.corrected).toBe(true);
-  expect(tele.data.position).toMatchObject({ x: 16.5, y: 13.5 });
-  const wall = await (await api.post('/api/v1/world/sync', { map: 'arcantis.portal_hall', path: [[10.5, 0.5]], dir: 'n' })).json();
+  expect(tele.data.position).toMatchObject({ x: 9.5, y: 12.5 });
+  const wall = await (await api.post('/api/v1/world/sync', { map: 'arcantis.plaza', path: [[7.5, 0.5]], dir: 'n' })).json();
   expect(wall.data.corrected).toBe(true);
-  expect(wall.data.position).toMatchObject({ map: 'arcantis.portal_hall' });
+  expect(wall.data.position).toMatchObject({ map: 'arcantis.plaza' });
   const portal = await api.post('/api/v1/world/portal', { portal: 'to_entrance' });
   expect(portal.status()).toBe(409);
 });

@@ -708,16 +708,6 @@
        "name": "label",
        "type": "string",
        "value": "Eingangshalle"
-      },
-      {
-       "name": "requiresFlag",
-       "type": "string",
-       "value": "met_liora"
-      },
-      {
-       "name": "lockedText",
-       "type": "string",
-       "value": "Liora winkt dir zu: „He, nicht so schnell! Erst ein Hallo, dann die große Welt.“"
       }
      ]
     },

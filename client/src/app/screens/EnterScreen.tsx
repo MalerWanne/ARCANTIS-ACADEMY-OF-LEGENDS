@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
-import { schoolByKey } from '@shared/data';
 import { Api, ApiError } from '../../net/api';
 import { useSession } from '../../state/session';
 import { useSettings } from '../../state/settings';
-import { Button, Frame, NpcDialog } from '../../ui/components';
+import { Button, Frame } from '../../ui/components';
 import { LETTER } from '../content';
 
 /**
- * Prolog nach der Charakterwahl: der versiegelte Brief des Erzmagisters, danach die erste Begegnung.
- * Wer den Prolog schon gesehen hat (Server-Flag „prolog_seen“), betritt direkt die Akademie.
+ * Prolog nach der Charakterwahl: der versiegelte Brief des Erzmagisters. „Zur Akademie reisen“ setzt „prolog_seen“
+ * und führt in die Welt, wo die Ankunftssequenz mit Vaelorians Begrüßung folgt (WorldScreen).
+ * Wer den Prolog schon gesehen hat, betritt direkt die Akademie.
  */
 export function EnterScreen() {
   const { characters, selectedId, go } = useSession();
   const reduced = useSettings((s) => s.reducedMotion);
-  const [phase, setPhase] = useState<'check' | 'sealed' | 'letter' | 'meet'>('check');
+  const [phase, setPhase] = useState<'check' | 'sealed' | 'letter' | 'travel'>('check');
   const [error, setError] = useState<string | null>(null);
   const c = characters.find((x) => x.id === selectedId);
   useEffect(() => { if (!c) go('characters'); }, [c, go]);
@@ -29,10 +29,10 @@ export function EnterScreen() {
     return () => { cancelled = true; };
   }, [go]);
   const enterWorld = () => {
-    Api.prologComplete().then(() => go('world')).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Unbekannter Fehler.'));
+    setPhase('travel');
+    Api.prologComplete().then(() => go('world')).catch((e: unknown) => { setPhase('letter'); setError(e instanceof Error ? e.message : 'Unbekannter Fehler.'); });
   };
   if (!c) return null;
-  const school = schoolByKey(c.school);
   return (
     <div className="enter">
       <div className="enter-bg" aria-hidden="true" />
@@ -54,18 +54,8 @@ export function EnterScreen() {
           <p className="letter-salutation">{LETTER.salutation}</p>
           {LETTER.body.map((p) => <p key={p}>{p}</p>)}
           <p className="letter-signature">{LETTER.signature}</p>
-          <div className="row-end"><Button onClick={() => setPhase('meet')}>Zur Akademie reisen</Button></div>
+          <div className="row-end"><Button onClick={enterWorld}>Zur Akademie reisen</Button></div>
         </Frame>
-      )}
-      {phase === 'meet' && (
-        <div className="enter-meet">
-          <NpcDialog speaker="Erzmagister Vaelorian" title="Leiter der Akademie" portrait="/art/portrait-vaelorian-512.webp" reducedMotion={reduced}
-            text={`${c.name}. Der Brief hat dich also gefunden – das tun sie nicht bei jedem. Und du trägst die Farben von ${school.name}. ${school.teacher} wird sich freuen … oder fürchten. Komm, die Portalhalle wartet nicht gern.`}
-            choices={[
-              { label: 'Wer hat mir den Brief wirklich geschickt?', onSelect: enterWorld },
-              { label: 'Ich bin bereit.', onSelect: enterWorld },
-            ]} />
-        </div>
       )}
           </div>
   );

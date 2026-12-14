@@ -8,7 +8,8 @@ import { Button, NpcDialog, SchoolSigil } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
 import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
-import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget } from '../../game/content';
+import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget, stepTarget } from '../../game/content';
+import { arrivalSteps, runCutscene, type CutStep, type CutsceneHost, type CutsceneResult } from '../../game/cutscene';
 import { toScreen } from '../../game/iso';
 import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
 import { WorldController } from '../../game/WorldController';
@@ -33,6 +34,10 @@ export function WorldScreen() {
   const [menu, setMenu] = useState<null | 'main' | 'settings'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  /** Ankunftssequenz: 'playing' = Bilder laufen (überspringbar), 'dialogue' = Vaelorians Begrüßung. */
+  const [arrival, setArrival] = useState<'off' | 'playing' | 'dialogue'>('off');
+  const skipRef = useRef<(() => void) | null>(null);
+  const cutStepRef = useRef<CutStep['kind'] | null>(null);
 
   const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const particles = particleBudget(settings);
@@ -40,6 +45,7 @@ export function WorldScreen() {
 
   const sceneInit = useCallback((state: WorldState): SceneInit => {
     const step = currentStep(state.tutorial.current);
+    const target = step ? stepTarget(step, state.character.school) : null;
     return {
       map: MAPS[state.map.key]!,
       position: state.position,
@@ -47,7 +53,7 @@ export function WorldScreen() {
       playerRig: 'player',
       playerSchool: state.character.school as SchoolKey,
       npcs: npcsForMap(state.map.key),
-      targetNpc: step && step.target.map === state.map.key ? step.target.npc ?? null : null,
+      targetNpc: target && target.map === state.map.key ? target.npc ?? null : null,
       particles,
       quality,
       pixelRatio,
@@ -60,6 +66,9 @@ export function WorldScreen() {
     const store = useWorld.getState();
     store.reset();
     let lastPosAt = 0;
+    /** Aufräumen offener Warteschleifen der Ankunft beim Verlassen. */
+    const waits: (() => void)[] = [];
+    let arrivalAbort: AbortController | null = null;
     const offs = [
       bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
@@ -75,6 +84,58 @@ export function WorldScreen() {
       const now = performance.now();
       if (now - lastPosAt > 120) { lastPosAt = now; setPos({ x: p.x, y: p.y }); }
     }));
+
+    /** Vaelorians Begrüßung (Server-Gespräch); true, wenn sie gezeigt und bis zum Ende geführt bzw. geschlossen wurde. */
+    const arrivalDialogue = async (ctrl: WorldController): Promise<boolean> => {
+      setArrival('dialogue');
+      await ctrl.talk('vaelorian');
+      if (cancelled || !useWorld.getState().dialogue) return false;
+      await new Promise<void>((resolve) => {
+        const unsub = useWorld.subscribe((s) => { if (!s.dialogue) { unsub(); resolve(); } });
+        waits.push(() => { unsub(); resolve(); });
+      });
+      return !cancelled;
+    };
+
+    /**
+     * Ankunftssequenz: Bilder (überspringbar per Knopf oder Escape) → Vaelorian-Dialog → arrival-complete (genau einmal).
+     * Verlassen oder Neuladen vorher setzt kein Flag: die Sequenz kommt beim nächsten Betreten wieder.
+     */
+    const playArrival = async (ctrl: WorldController): Promise<void> => {
+      const scene = gameRef.current?.scene();
+      if (!scene) { setArrival('off'); return; }
+      scene.setFrozen(true);
+      const abort = new AbortController();
+      arrivalAbort = abort;
+      skipRef.current = () => abort.abort();
+      let dialogue: Promise<boolean> | null = null;
+      const host: CutsceneHost = {
+        play: (step) => {
+          cutStepRef.current = step.kind;
+          if (step.kind === 'dialogue') { dialogue = arrivalDialogue(ctrl); return dialogue.then(() => undefined); }
+          return scene.playCut(step);
+        },
+        cancel: () => scene.cancelCut(),
+      };
+      const result = await new Promise<CutsceneResult>((resolve) => {
+        void runCutscene(host, arrivalSteps(useSettings.getState().reducedMotion), resolve, abort.signal);
+      });
+      skipRef.current = null;
+      cutStepRef.current = null;
+      if (cancelled) return;
+      // Übersprungen: der Dialog kommt trotzdem (läuft er schon, wird er zu Ende geführt).
+      const shown = await (dialogue ?? (result === 'aborted' ? arrivalDialogue(ctrl) : Promise.resolve(false)));
+      if (cancelled) return;
+      if (shown) {
+        try {
+          const res = await Api.arrivalComplete();
+          if (!cancelled) useWorld.getState().setProgress(res.flags, useWorld.getState().tutorial);
+        } catch (e) {
+          if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Die Ankunft konnte nicht gespeichert werden.');
+        }
+      }
+      if (!cancelled) setArrival('off');
+    };
 
     (async () => {
       try {
@@ -106,8 +167,16 @@ export function WorldScreen() {
           lost: (reason) => { if (reason === 'session') { void logout(); } else { go('characters'); } },
         });
         ctrlRef.current = ctrl;
-        gameRef.current = createGame(hostRef.current, sceneInit(state), rigs);
+        // Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz (der Server hat die Figur an den Ankunftspunkt gestellt).
+        const needsArrival = !state.flags.includes('arrival_seen');
+        const sceneReady = needsArrival ? new Promise<void>((resolve) => { const off = bus.on('sceneReady', () => { off(); resolve(); }); offs.push(off); }) : null;
+        if (needsArrival) setArrival('playing');
+        gameRef.current = createGame(hostRef.current, { ...sceneInit(state), arrival: needsArrival }, rigs);
         ctrl.start();
+        if (sceneReady) {
+          await sceneReady;
+          if (!cancelled) await playArrival(ctrl);
+        }
       } catch (e) {
         if (cancelled) return;
         if (e instanceof ApiError && e.code === 'no_character') { go('characters'); return; }
@@ -118,6 +187,8 @@ export function WorldScreen() {
 
     return () => {
       cancelled = true;
+      arrivalAbort?.abort();
+      waits.forEach((w) => w());
       offs.forEach((off) => off());
       void ctrlRef.current?.flush();
       ctrlRef.current?.stop();
@@ -131,10 +202,12 @@ export function WorldScreen() {
   // Zielmarkierung nachführen, wenn sich der Tutorialschritt ändert.
   const step = currentStep(world.tutorial.current);
   const mapKey = world.state?.map.key ?? '';
+  const school = world.state?.character.school ?? '';
+  const stepGoal = useMemo(() => (step ? stepTarget(step, school) : null), [step, school]);
   useEffect(() => {
-    const target = step && step.target.map === mapKey ? step.target.npc ?? null : null;
+    const target = stepGoal && stepGoal.map === mapKey ? stepGoal.npc ?? null : null;
     gameRef.current?.scene()?.setTarget(target);
-  }, [step, mapKey]);
+  }, [stepGoal, mapKey]);
 
   useEffect(() => {
     if (!banner) return;
@@ -152,6 +225,11 @@ export function WorldScreen() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (menu || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      // Während der Ankunft: Escape überspringt die Bilder; Menü und Ansprechen ruhen.
+      if (arrival !== 'off') {
+        if (e.key === 'Escape' && arrival === 'playing') { e.preventDefault(); skipRef.current?.(); }
+        return;
+      }
       const w = useWorld.getState();
       if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && w.nearNpc && !w.dialogue && !w.busy) {
         e.preventDefault();
@@ -161,12 +239,12 @@ export function WorldScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menu]);
+  }, [menu, arrival]);
 
   // Menü und Gespräche halten die Figur an.
   useEffect(() => {
-    gameRef.current?.scene()?.setFrozen(!!menu || !!world.dialogue);
-  }, [menu, world.dialogue]);
+    gameRef.current?.scene()?.setFrozen(!!menu || !!world.dialogue || arrival !== 'off');
+  }, [menu, world.dialogue, arrival]);
 
   // DEV-Testschnittstelle für Playwright (nicht im Produktions-Build).
   useEffect(() => {
@@ -177,11 +255,13 @@ export function WorldScreen() {
       anim: () => gameRef.current?.scene()?.playerAnim() ?? null,
       fps: () => (gameRef.current?.scene() as unknown as { fps(): number } | null)?.fps() ?? 0,
       talk: (npc: string) => ctrlRef.current?.talk(npc),
+      /** Laufender Schritt der Ankunftssequenz (null = keine Sequenz). */
+      cutStep: () => cutStepRef.current,
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
 
-  const target = useMemo(() => (step && mapKey ? routeTarget(mapKey, step.target) : null), [step, mapKey]);
+  const target = useMemo(() => (stepGoal && mapKey ? routeTarget(mapKey, stepGoal) : null), [stepGoal, mapKey]);
   const arrow = useMemo(() => {
     if (!target || !pos) return null;
     const a = toScreen(pos.x, pos.y), b = toScreen(target.x, target.y);
@@ -208,7 +288,14 @@ export function WorldScreen() {
 
       {!world.state && !error && <p className="world-loading" role="status">Die Akademie erwacht …</p>}
 
-      {character && (
+      {arrival === 'playing' && <div className="arrival-bars" aria-hidden="true" />}
+      {arrival === 'playing' && (
+        <button className="arrival-skip" onClick={() => skipRef.current?.()} autoFocus>
+          Überspringen<span className="arrival-skip-key" aria-hidden="true">Esc</span>
+        </button>
+      )}
+
+      {character && arrival === 'off' && (
         <header className="hud-top">
           <div className="hud-plaque">
             <SchoolSigil school={character.school as SchoolKey} size={36} />
@@ -247,14 +334,14 @@ export function WorldScreen() {
       {banner && <p className="hud-banner" key={banner}>{banner}</p>}
       {world.toast && <p className="hud-toast" role="status">{world.toast}</p>}
 
-      {world.nearNpc && !dialogue && !menu && (
+      {world.nearNpc && !dialogue && !menu && arrival === 'off' && (
         <button className="hud-interact" disabled={world.busy} onClick={() => { void ctrlRef.current?.talk(world.nearNpc!.key); }}>
           <span className="hud-interact-key" aria-hidden="true">{coarsePointer ? '' : 'E'}</span>
           Mit {NPCS.find((n) => n.key === world.nearNpc!.key)?.short ?? world.nearNpc.name} sprechen
         </button>
       )}
 
-      {coarsePointer && world.state && !dialogue && !menu && <Joystick />}
+      {coarsePointer && world.state && !dialogue && !menu && arrival === 'off' && <Joystick />}
 
       {dialogue && npcDef && (
         <div className="world-dialog">

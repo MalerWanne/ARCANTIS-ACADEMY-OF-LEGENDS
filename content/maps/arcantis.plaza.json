@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 30,
+ "nextobjectid": 31,
  "properties": [
   {
    "name": "key",
@@ -1233,6 +1233,24 @@
    "objects": [
     {
      "id": 1,
+     "name": "arrival",
+     "type": "spawn",
+     "x": 240,
+     "y": 272,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "w"
+      }
+     ]
+    },
+    {
+     "id": 2,
      "name": "from_entrance",
      "type": "spawn",
      "x": 144,
@@ -1250,7 +1268,7 @@
      ]
     },
     {
-     "id": 2,
+     "id": 3,
      "name": "from_market",
      "type": "spawn",
      "x": 624,
@@ -1268,7 +1286,7 @@
      ]
     },
     {
-     "id": 3,
+     "id": 4,
      "name": "from_arena",
      "type": "spawn",
      "x": 176,
@@ -1286,7 +1304,7 @@
      ]
     },
     {
-     "id": 4,
+     "id": 5,
      "name": "to_entrance",
      "type": "portal",
      "x": 64,
@@ -1314,7 +1332,7 @@
      ]
     },
     {
-     "id": 5,
+     "id": 6,
      "name": "to_arena",
      "type": "portal",
      "x": 128,
@@ -1342,7 +1360,7 @@
      ]
     },
     {
-     "id": 6,
+     "id": 7,
      "name": "to_market",
      "type": "portal",
      "x": 576,
@@ -1370,7 +1388,7 @@
      ]
     },
     {
-     "id": 7,
+     "id": 8,
      "name": "to_garden",
      "type": "portal",
      "x": 768,
@@ -1413,33 +1431,10 @@
      ]
     },
     {
-     "id": 8,
-     "name": "light8",
-     "type": "light",
-     "x": 432,
-     "y": 48,
-     "width": 32,
-     "height": 32,
-     "rotation": 0,
-     "visible": true,
-     "properties": [
-      {
-       "name": "color",
-       "type": "string",
-       "value": "#FFD27A"
-      },
-      {
-       "name": "radius",
-       "type": "int",
-       "value": 3
-      }
-     ]
-    },
-    {
      "id": 9,
      "name": "light9",
      "type": "light",
-     "x": 720,
+     "x": 432,
      "y": 48,
      "width": 32,
      "height": 32,
@@ -1462,8 +1457,8 @@
      "id": 10,
      "name": "light10",
      "type": "light",
-     "x": 48,
-     "y": 144,
+     "x": 720,
+     "y": 48,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1486,7 +1481,7 @@
      "name": "light11",
      "type": "light",
      "x": 48,
-     "y": 496,
+     "y": 144,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1506,6 +1501,29 @@
     },
     {
      "id": 12,
+     "name": "light12",
+     "type": "light",
+     "x": 48,
+     "y": 496,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 13,
      "name": "fountain",
      "type": "light",
      "x": 464,
@@ -1528,7 +1546,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 14,
      "name": "entrance_door",
      "type": "light",
      "x": 83.2,
@@ -1551,7 +1569,7 @@
      ]
     },
     {
-     "id": 14,
+     "id": 15,
      "name": "arena_braziers",
      "type": "light",
      "x": 192,
@@ -1574,7 +1592,7 @@
      ]
     },
     {
-     "id": 15,
+     "id": 16,
      "name": "garden_barrier",
      "type": "light",
      "x": 800,
@@ -1597,7 +1615,7 @@
      ]
     },
     {
-     "id": 16,
+     "id": 17,
      "name": "crystal_gate_west",
      "type": "light",
      "x": 560,
@@ -1625,7 +1643,7 @@
      ]
     },
     {
-     "id": 17,
+     "id": 18,
      "name": "crystal_gate_east",
      "type": "light",
      "x": 688,
@@ -1653,7 +1671,7 @@
      ]
     },
     {
-     "id": 18,
+     "id": 19,
      "name": "banner_arena_west",
      "type": "flag",
      "x": 64,
@@ -1676,7 +1694,7 @@
      ]
     },
     {
-     "id": 19,
+     "id": 20,
      "name": "banner_arena_east",
      "type": "flag",
      "x": 288,
@@ -1699,7 +1717,7 @@
      ]
     },
     {
-     "id": 20,
+     "id": 21,
      "name": "banner_market",
      "type": "flag",
      "x": 480,
@@ -1722,7 +1740,7 @@
      ]
     },
     {
-     "id": 21,
+     "id": 22,
      "name": "banner_garden",
      "type": "flag",
      "x": 864,
@@ -1745,7 +1763,7 @@
      ]
     },
     {
-     "id": 22,
+     "id": 23,
      "name": "banner_west_wall",
      "type": "flag",
      "x": 0,
@@ -1768,7 +1786,7 @@
      ]
     },
     {
-     "id": 23,
+     "id": 24,
      "name": "banner_west_wall_2",
      "type": "flag",
      "x": 0,
@@ -1791,7 +1809,7 @@
      ]
     },
     {
-     "id": 24,
+     "id": 25,
      "name": "sky",
      "type": "creature_path",
      "x": 0,
@@ -1803,7 +1821,7 @@
      "properties": []
     },
     {
-     "id": 25,
+     "id": 26,
      "name": "fountain",
      "type": "prop",
      "x": 384,
@@ -1821,7 +1839,7 @@
      ]
     },
     {
-     "id": 26,
+     "id": 27,
      "name": "entrance_facade",
      "type": "prop",
      "x": 0,
@@ -1839,7 +1857,7 @@
      ]
     },
     {
-     "id": 27,
+     "id": 28,
      "name": "arena_gate",
      "type": "prop",
      "x": 128,
@@ -1857,7 +1875,7 @@
      ]
     },
     {
-     "id": 28,
+     "id": 29,
      "name": "market_gate",
      "type": "prop",
      "x": 576,
@@ -1875,7 +1893,7 @@
      ]
     },
     {
-     "id": 29,
+     "id": 30,
      "name": "to_garden_barrier",
      "type": "prop",
      "x": 768,

@@ -37,7 +37,7 @@ die Fenster; im Verbotenen Garten glimmen Pflanzen; unter der Stadt liegen älte
 
 | Gebiet | Funktion | Highlights |
 |---|---|---|
-| Portalhalle | Spawn/Tutorialstart, Weltportale (gesperrt → Teaser) | animierte Portalringe |
+| Portalhalle | Weltportale (gesperrt → Teaser) | animierte Portalringe |
 | Akademieplatz | Hub, Brunnen, Questgeber, Event-Bühne | öffentliche Instanz (Spieler sichtbar) |
 | Halle der Orden | 8 Schulräume mit Lehrern | Schulquests, Zauberlehrer |
 | Bibliothek | Story, Rätselquests, Dungeon „Die vergessene Bibliothek“ | schwebende Bücher |
@@ -58,10 +58,10 @@ Orden“ heißt im Spiel **Halle der Schulen**.
 
 | Karte (Schlüssel) | Verbindungen | Versperrt (Barriere-Portal) | Inhalt heute |
 |---|---|---|---|
-| Portalhalle (`arcantis.portal_hall`) | vorne → Eingangshalle (erst nach Lioras Gruß) | zwei schlafende Weltportale (Runenbögen): „Andere Welten folgen nach Kapitel 1.“ | Startpunkt, Portalring, Liora |
-| Eingangshalle (`arcantis.entrance_hall`) | hinten links → Halle der Schulen, hinten rechts → Bibliothek, rechts vorne → Akademieplatz, vorne → Portalhalle | – | Gründerstatue, Kristalle, Säulen |
+| Portalhalle (`arcantis.portal_hall`) | vorne → Eingangshalle | zwei schlafende Weltportale (Runenbögen): „Andere Welten folgen nach Kapitel 1.“ | Portalring |
+| Eingangshalle (`arcantis.entrance_hall`) | hinten links → Halle der Schulen, hinten rechts → Bibliothek, rechts vorne → Akademieplatz, vorne → Portalhalle | – | Gründerstatue, Kristalle, Säulen, Liora (gleich hinter dem Tor vom Platz) |
 | Halle der Schulen (`arcantis.school_hall`) | vorne → Eingangshalle | – | acht Stationen an der Rückwand (Fahne in Schulfarbe, Pult, farbiges Runenfeld), auf jedem Runenfeld die Lehrkraft der Schule |
-| Akademieplatz (`arcantis.plaza`) | Fassade im Westen → Eingangshalle, Arenabogen → Trainingsarena, Markttor → Marktplatz | Runenwand → **Verbotener Garten** | Brunnen, Vaelorian, Cassian, Mirela |
+| Akademieplatz (`arcantis.plaza`) | Fassade im Westen → Eingangshalle, Arenabogen → Trainingsarena, Markttor → Marktplatz | Runenwand → **Verbotener Garten** | Startpunkt `arrival` (Ankunftssequenz), davor Vaelorian; Brunnen, Cassian, Mirela |
 | Bibliothek (`arcantis.library`) | vorne → Eingangshalle | verschlossene Tür → **Katakomben-Eingang** | Regale, Orrery, Wenna |
 | Marktplatz (`arcantis.market`) | vorne → Akademieplatz | verschlossenes Tor → **Wohnviertel** | vier Stände (Tränke, Bücher), Laternen, Pflanzinsel – Händlerfunktionen folgen später |
 | Trainingsarena (`arcantis.arena`) | Arenabogen → Akademieplatz | – | Kampffläche im Geländerring, Sternbild-Runen, Fahnen aller acht Schulen – Kämpfe folgen mit M3 |

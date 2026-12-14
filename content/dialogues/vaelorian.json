@@ -1,6 +1,13 @@
 {
  "npc": "vaelorian",
+ "comment": "Erzmagister Vaelorian: ruhig, knapp, wägt jedes Wort. Die Knoten arrival_* gehören zur Ankunftssequenz (nur solange arrival_seen fehlt).",
  "entries": [
+  {
+   "if": {
+    "notFlag": "arrival_seen"
+   },
+   "node": "arrival_welcome"
+  },
   {
    "if": {
     "notFlag": "met_vaelorian"
@@ -18,8 +25,77 @@
   }
  ],
  "nodes": {
+  "arrival_welcome": {
+   "text": "{name}. Willkommen in Arcantis. Das Portal hat dich sicher hergebracht – sieben Welten hätte es wählen können, und es hat dich zu uns geschickt. Ich bin Vaelorian, Leiter dieser Akademie.",
+   "choices": [
+    {
+     "text": "Wo bin ich hier?",
+     "next": "arrival_plaza"
+    },
+    {
+     "text": "Das Portal hat mich ausgesucht?",
+     "next": "arrival_portal"
+    }
+   ]
+  },
+  "arrival_portal": {
+   "text": "Der Brief hat dich gefunden, das Portal hat dich gerufen. Heute Morgen ist es erwacht – nur für einen Herzschlag. Seitdem fehlt in der Bibliothek ein Buch, das niemand ausleihen kann. Zufälle mag ich nicht.",
+   "choices": [
+    {
+     "text": "Und wo bin ich jetzt?",
+     "next": "arrival_plaza"
+    }
+   ]
+  },
+  "arrival_plaza": {
+   "text": "Auf dem Akademieplatz. Hinter mir liegt die Eingangshalle – von dort erreichst du die Halle der Schulen, die Bibliothek und die Portalhalle. Liora Feywick wartet drinnen auf dich und zeigt dir den Weg.",
+   "choices": [
+    {
+     "text": "Was soll ich als Erstes tun?",
+     "next": "arrival_task"
+    }
+   ]
+  },
+  "arrival_task": {
+   "text": "Du trägst die Farben von {school}. Melde dich bei {teacher} in der Halle der Schulen. Danach bring diesen versiegelten Brief zu Wenna Quill in die Bibliothek. Und, {name}: Erzähl niemandem davon.",
+   "choices": [
+    {
+     "text": "Ich mache mich auf den Weg.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_vaelorian"
+      },
+      {
+       "setFlag": "has_letter"
+      }
+     ]
+    },
+    {
+     "text": "Warum gerade ich?",
+     "next": "arrival_whyme"
+    }
+   ]
+  },
+  "arrival_whyme": {
+   "text": "Weil der Brief dich gefunden hat und nicht umgekehrt. Das genügt mir fürs Erste. Geh – Liora wird schon ungeduldig.",
+   "choices": [
+    {
+     "text": "Ich mache mich auf den Weg.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_vaelorian"
+      },
+      {
+       "setFlag": "has_letter"
+      }
+     ]
+    }
+   ]
+  },
   "intro": {
-   "text": "{name}. Willkommen in Arcantis. Ich hatte gehofft, dass der Brief dich rechtzeitig findet.",
+   "text": "{name}. Da bist du ja. Wir wurden vorhin unterbrochen – ich hatte gehofft, dass der Brief dich rechtzeitig findet.",
    "choices": [
     {
      "text": "Rechtzeitig wofür?",
@@ -37,7 +113,7 @@
    ]
   },
   "school": {
-   "text": "Du trägst die Farben von {school}. {teacher} wird dich unterrichten, sobald der Unterricht beginnt. Bis dahin habe ich eine Bitte an dich.",
+   "text": "Du trägst die Farben von {school}. {teacher} erwartet dich in der Halle der Schulen. Und ich habe eine Bitte an dich.",
    "choices": [
     {
      "text": "Welche Bitte?",
@@ -46,7 +122,7 @@
    ]
   },
   "task": {
-   "text": "Bring diesen versiegelten Brief zu Wenna Quill in die Bibliothek – durch die Eingangshalle, dann das rechte Tor. Und, {name}: Erzähl niemandem davon.",
+   "text": "Bring diesen versiegelten Brief zu Wenna Quill in die Bibliothek – durch die Eingangshalle, dann das rechte Tor. Melde dich aber zuerst bei {teacher}. Und, {name}: Erzähl niemandem davon.",
    "choices": [
     {
      "text": "Ich bin unterwegs.",
@@ -84,7 +160,7 @@
    ]
   },
   "reminder": {
-   "text": "Die Bibliothek, {name}. Wenna mag keine Verspätungen – und noch weniger Bücher, die verschwinden.",
+   "text": "Liora wartet in der Eingangshalle, {teacher} in der Halle der Schulen, Wenna in der Bibliothek. Sie mag keine Verspätungen – und noch weniger Bücher, die verschwinden.",
    "choices": [
     {
      "text": "Schon unterwegs.",

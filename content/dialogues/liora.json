@@ -9,7 +9,7 @@
   },
   {
    "if": {
-    "flag": "met_vaelorian"
+    "flag": "met_teacher"
    },
    "node": "idle_after"
   },
@@ -19,7 +19,7 @@
  ],
  "nodes": {
   "intro": {
-   "text": "Da bist du ja! Ich bin Liora – Liora Feywick, Tempest, zweites Jahr und heute dein offizielles Begrüßungskomitee. Du musst {name} sein. Der Brief hat dich also auch gefunden.",
+   "text": "Da bist du ja! Ich bin Liora – Liora Feywick, Tempest, zweites Jahr und heute dein offizielles Begrüßungskomitee. Du musst {name} sein. Der Erzmagister hat dich draußen schon abgefangen, oder?",
    "choices": [
     {
      "text": "Hallo, Liora. Wo bin ich hier genau?",
@@ -32,7 +32,7 @@
    ]
   },
   "where": {
-   "text": "In der Portalhalle. Das große Tor hinter uns verbindet Arcantis mit sieben anderen Welten. Seit Jahren schläft es – nur heute Morgen hat es gesummt. Komisch, oder?",
+   "text": "In der Eingangshalle. Hinten links geht es in die Halle der Schulen, hinten rechts in die Bibliothek, vorne in die Portalhalle. Das große Tor dort verbindet Arcantis mit sieben anderen Welten. Seit Jahren schläft es – nur heute Morgen hat es gesummt. Komisch, oder?",
    "choices": [
     {
      "text": "Und was mache ich jetzt?",
@@ -50,7 +50,7 @@
    ]
   },
   "next": {
-   "text": "Der Erzmagister erwartet dich am Brunnen auf dem Akademieplatz. Raus geht es vorne durch den Torbogen, dann quer durch die Eingangshalle. Tipp: Tippe auf den Boden, um zu laufen – oder nimm den Stick unten links.",
+   "text": "Erst zu {teacher} – Halle der Schulen, das Tor hinten links. Lehrkräfte mögen es, wenn man sich zuerst bei ihnen meldet. Tipp: Tippe auf den Boden, um zu laufen – oder nimm den Stick unten links.",
    "choices": [
     {
      "text": "Danke, Liora!",
@@ -64,7 +64,7 @@
    ]
   },
   "idle": {
-   "text": "Vaelorian wartet am Brunnen. Ich würde ihn nicht warten lassen – er zählt die Sekunden mit einem Stundenglas, glaube ich.",
+   "text": "Die Halle der Schulen ist hinten links. {teacher} wartet bestimmt schon – und lässt dich das auch spüren, wenn du trödelst.",
    "choices": [
     {
      "text": "Kennst du eigentlich diesen Cassian?",
@@ -80,7 +80,7 @@
    ]
   },
   "idle_after": {
-   "text": "Und, hat er dir den berühmten Blick zugeworfen? Den, bei dem man sich fühlt wie ein offenes Buch?",
+   "text": "Und, wie war {teacher}? Ich hoffe, du hast beim ersten Besuch nichts angezündet. Bei mir war es ein Vorhang.",
    "choices": [
     {
      "text": "Allerdings.",

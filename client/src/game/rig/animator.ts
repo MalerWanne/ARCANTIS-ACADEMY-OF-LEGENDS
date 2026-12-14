@@ -165,6 +165,14 @@ export class RigActor {
     scene.events.once('shutdown', () => this.destroy());
   }
 
+  /** Figur ausblenden, bis sie erscheint (play('appear')) – z. B. vor ihrem Auftritt in der Ankunftssequenz. */
+  vanish(): void {
+    if (this.destroyed) return;
+    this.enter('idle');
+    this.vanished = true;
+    this.applyPose();
+  }
+
   /** Aktueller Zustand. */
   get state(): AnimState {
     return this.cur;

@@ -12,6 +12,7 @@ import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut 
 import { FOOT_Y, RIGS_REGISTRY } from './rig/views';
 import { ONE_SHOT_MS, RIG_SCALE, RigActor, type AnimState } from './rig/animator';
 import type { SchoolKey } from '@shared/data';
+import type { CutStep } from './cutscene';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
 export { RIGS_REGISTRY };
@@ -33,6 +34,11 @@ export interface SceneInit {
   /** Qualität der lebendigen Umgebung (Energiesparmodus → 'low', siehe settings.ambienceQuality). */
   quality: Quality;
   pixelRatio: number;
+  /**
+   * Ankunftssequenz folgt: Bild beginnt schwarz, die Figur ist noch nicht da (kein automatisches Erscheinen) –
+   * ihr Erscheinen ist der Schritt „appear“ der Sequenz (playCut).
+   */
+  arrival?: boolean;
 }
 
 export interface SceneHandle {
@@ -53,7 +59,14 @@ export interface SceneHandle {
   playerAnim(): { state: AnimState; alpha: number };
   /** Gespräch beginnt: Spielfigur hebt den Arm, beide wenden sich einander zu (nur Darstellung). */
   interact(npc: string): void;
+  /** Ein Schritt einer Zwischensequenz (cutscene.ts); erfüllt sich nach step.ms, spätestens beim Szenenende oder cancelCut. */
+  playCut(step: CutStep): Promise<void>;
+  /** Zwischensequenz abgebrochen: Effekte weg, Kamera folgt wieder der Figur, Figur sichtbar. */
+  cancelCut(): void;
 }
+
+/** Dunkelblau der Abblende (wie der Hintergrund der Außenkarten). */
+const FADE_RGB = [6, 8, 20] as const;
 
 /**
  * Figur: rig = Rig-Teile mit Animationszuständen (rig/animator.ts), rig.container trägt Tiefe und Alpha.
@@ -99,6 +112,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private ambience: Ambience | null = null;
   /** Wiederverwendeter Puffer für shadowFor (keine Zuweisung pro Bild). */
   private shadowOut: ShadowOut = { dx: 0, dy: 0, alpha: 0 };
+  /** Zoom ohne Kamerafahrt (fitCamera); Zwischensequenzen zoomen relativ dazu. */
+  private baseZoom = 1;
+  /** Laufende Zwischensequenz: eigene Objekte, offene Wartezeiten, Zahl der Kamerafahrten. */
+  private cut = { objects: [] as Phaser.GameObjects.GameObject[], waits: new Set<() => void>(), pans: 0 };
 
   constructor() {
     super('world');
@@ -132,14 +149,18 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     for (const npc of data.npcs) this.addNpc(npc);
     this.player = this.addActor(data.playerRig, null, false, data.playerSchool);
     this.player.rig.setDir(this.dir);
+    this.cut = { objects: [], waits: new Set(), pans: 0 };
     // Ankunft (Spielstart, Portal, Neuladen): Lichtsäule und Einblenden; blockiert nichts.
-    this.player.rig.play('appear');
+    // Mit Ankunftssequenz erscheint die Figur erst in deren Schritt „appear“ (kein doppeltes Erscheinen).
+    if (data.arrival) this.player.rig.vanish();
+    else this.player.rig.play('appear');
     this.buildPortals();
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
     this.setTarget(data.targetNpc);
     this.buildMotes(outdoor);
     this.ambience = createAmbience(this, this.map, data.quality, data.particles > 0);
     this.setupCamera();
+    if (data.arrival) this.cameras.main.fadeOut(1, ...FADE_RGB);
     this.setupInput();
 
     this.offBus.push(
@@ -149,6 +170,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offBus.forEach((off) => off());
       this.offBus = [];
+      // Offene Wartezeiten einer Zwischensequenz erfüllen (die Sequenz hängt nie an einer abgebauten Szene).
+      for (const done of [...this.cut.waits]) done();
       this.ambience?.destroy();
       this.ambience = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
@@ -433,6 +456,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const dpr = this.cfg.pixelRatio;
     const cssH = this.scale.height / dpr, cssW = this.scale.width / dpr;
     const zoom = Phaser.Math.Clamp(Math.min(cssH / 430, cssW / 700), 1, 2) * dpr;
+    this.baseZoom = zoom;
     this.cameras.main.setZoom(zoom);
     for (const l of this.labels) l.setScale(this.labelScale());
   }
@@ -700,6 +724,107 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       a.rig.play('interact');
     }
     this.player.rig.play('interact');
+  }
+
+  /* ---------------------------------------------------------------- Zwischensequenz */
+
+  playCut(step: CutStep): Promise<void> {
+    const cam = this.cameras.main;
+    const motion = this.cfg.particles > 0;
+    const p = toScreen(this.px, this.py);
+    const depth = actorDepth(this.px, this.py, this.propBoxes);
+    switch (step.kind) {
+      case 'fade':
+        cam.fadeIn(step.ms, ...FADE_RGB);
+        break;
+      case 'particles': {
+        if (!motion) break;
+        // Funken sammeln sich aus einem Ring dort, wo gleich das Portal aufgeht.
+        const sparks = this.add.particles(p.x, p.y - 34, 'fx:mote', {
+          emitZone: { type: 'edge', source: new Phaser.Geom.Circle(0, 0, 90), quantity: 36 },
+          moveToX: 0, moveToY: 0,
+          lifespan: 800, scale: { start: 0.9, end: 0.25 }, alpha: { start: 0.2, end: 1 },
+          tint: [0xb48cff, 0x9fd4ff, 0xffffff], blendMode: Phaser.BlendModes.ADD,
+          frequency: 24, quantity: 3, maxAliveParticles: Math.max(12, this.cfg.particles),
+        }).setDepth(depth + 0.6);
+        this.cut.objects.push(sparks);
+        this.time.delayedCall(step.ms * 0.8, () => { sparks.stop(); });
+        break;
+      }
+      case 'portal': {
+        const glow = this.add.image(p.x, p.y - 30, 'fx:light').setTint(0x9a6ce0).setBlendMode(Phaser.BlendModes.ADD).setScale(2.4).setAlpha(0).setDepth(depth + 0.4);
+        const ring = this.add.image(p.x, p.y - 34, 'fx:portal').setBlendMode(Phaser.BlendModes.ADD).setDepth(depth + 0.5);
+        this.cut.objects.push(glow, ring);
+        if (motion) {
+          ring.setScale(0.04, 0.06).setAlpha(0.2);
+          this.tweens.add({ targets: ring, scaleX: 0.5, scaleY: 0.62, alpha: 1, duration: step.ms * 0.8, ease: 'Back.easeOut' });
+          this.tweens.add({ targets: glow, alpha: 0.7, duration: step.ms * 0.8 });
+          this.tweens.add({ targets: ring, scaleX: { from: 0.5, to: 0.44 }, duration: 900, delay: step.ms * 0.8, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        } else {
+          ring.setScale(0.5, 0.62).setAlpha(0);
+          this.tweens.add({ targets: [ring, glow], alpha: { from: 0, to: 0.8 }, duration: step.ms });
+        }
+        break;
+      }
+      case 'pan': {
+        if (!step.to) break;
+        const t = toScreen(step.to.x, step.to.y);
+        // Erste Fahrt weit (Fassade im Ganzen), zweite nah an den Eingang.
+        const zoom = this.baseZoom * (this.cut.pans++ === 0 ? 0.82 : 1.12);
+        cam.stopFollow();
+        if (motion) {
+          cam.pan(t.x, t.y - 40, step.ms, 'Sine.easeInOut', true);
+          cam.zoomTo(zoom, step.ms, 'Sine.easeInOut', true);
+        } else {
+          cam.centerOn(t.x, t.y - 40);
+        }
+        break;
+      }
+      case 'appear': {
+        // Zurück zum Portal, dann tritt die Figur heraus; das Portal schließt sich hinter ihr.
+        const back = motion ? Math.min(600, step.ms * 0.45) : 0;
+        if (back > 0) {
+          cam.pan(p.x, p.y - 30, back, 'Sine.easeInOut', true);
+          cam.zoomTo(this.baseZoom, back, 'Sine.easeInOut', true);
+        } else {
+          cam.setZoom(this.baseZoom);
+          cam.centerOn(p.x, p.y - 30);
+        }
+        this.time.delayedCall(back, () => {
+          this.player.rig.play('appear');
+          cam.startFollow(this.player.rig.container, true, 0.14, 0.14, 0, 30);
+          const fx = this.cut.objects.filter((o) => o instanceof Phaser.GameObjects.Image);
+          this.tweens.add({ targets: fx, alpha: 0, duration: Math.max(200, step.ms - back), delay: ONE_SHOT_MS.appear * 0.4 });
+        });
+        break;
+      }
+      case 'dialogue':
+        // Den Dialog führt der Bildschirm (Server-Gespräch); die Szene hat dafür nichts zu tun.
+        return Promise.resolve();
+    }
+    return this.cutWait(step.ms);
+  }
+
+  /** Echte Zeit statt Szenenuhr (wie teleport): erfüllt sich auch bei abgebauter Szene; cancelCut und SHUTDOWN erfüllen offene Wartezeiten. */
+  private cutWait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => { window.clearTimeout(timer); this.cut.waits.delete(done); resolve(); };
+      const timer = window.setTimeout(done, ms);
+      this.cut.waits.add(done);
+    });
+  }
+
+  cancelCut(): void {
+    for (const done of [...this.cut.waits]) done();
+    for (const o of this.cut.objects) { this.tweens.killTweensOf(o); o.destroy(); }
+    this.cut.objects = [];
+    const cam = this.cameras.main;
+    cam.resetFX();
+    cam.zoomEffect.reset();
+    this.fitCamera();
+    cam.startFollow(this.player.rig.container, true, 0.14, 0.14, 0, 30);
+    cam.centerOn(this.player.rig.container.x, this.player.rig.container.y - 30);
+    if (this.player.rig.hidden) this.player.rig.play('appear');
   }
 
   position(): { map: string; x: number; y: number; dir: Dir } {

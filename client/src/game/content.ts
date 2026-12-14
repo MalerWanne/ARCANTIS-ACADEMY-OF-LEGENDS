@@ -25,8 +25,16 @@ export function npcsForMap(mapKey: string): NpcDef[] {
   return NPCS.filter((n) => n.map === mapKey);
 }
 
-export interface TutorialStep { key: string; title: string; hint: string; doneFlag: string; target: { map: string; npc?: string } }
+/** target.teacher = die Lehrkraft der eigenen Schule (hängt von der Figur ab, siehe stepTarget). */
+export interface TutorialStep { key: string; title: string; hint: string; doneFlag: string; target: { map: string; npc?: string; teacher?: boolean } }
 export const TUTORIAL = tutorialJson as { steps: TutorialStep[]; completed: { title: string; hint: string } };
+
+/** Ziel eines Tutorialschritts für eine Figur: „eigene Lehrkraft“ wird zur NPC derselben Schule auf der Zielkarte. */
+export function stepTarget(step: TutorialStep, school: string): { map: string; npc?: string } {
+  if (!step.target.teacher) return step.target.npc ? { map: step.target.map, npc: step.target.npc } : { map: step.target.map };
+  const teacher = NPCS.find((n) => n.map === step.target.map && n.school === school);
+  return teacher ? { map: step.target.map, npc: teacher.key } : { map: step.target.map };
+}
 
 /**
  * Wohin zeigt der Zielpfeil? Liegt das Ziel auf einer anderen Karte, wird über die

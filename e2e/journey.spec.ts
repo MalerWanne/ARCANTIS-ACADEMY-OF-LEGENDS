@@ -34,6 +34,8 @@ test('Spielerweg: Registrieren → Charakter erschaffen → Prolog → Abmelden 
   await page.getByRole('button', { name: 'Spielen', exact: true }).click();
   await page.locator('.envelope').click({ force: true });
   await page.getByRole('button', { name: 'Zur Akademie reisen' }).click();
+  // Der Prolog führt in die Ankunftssequenz auf dem Akademieplatz; Überspringen führt zu Vaelorians Begrüßung.
+  await page.getByRole('button', { name: 'Überspringen' }).click();
   await expect(page.getByRole('dialog', { name: /Erzmagister Vaelorian/ })).toBeVisible();
 
   // Abmelden über das Titelmenü

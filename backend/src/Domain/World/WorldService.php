@@ -22,8 +22,11 @@ use Arcantis\Kernel\HttpException;
  */
 final class WorldService
 {
-    public const START_MAP = 'arcantis.portal_hall';
-    public const START_SPAWN = 'start';
+    /** Neue Figuren beginnen auf dem Akademieplatz am Ankunftspunkt (Ankunftssequenz, Vaelorian steht davor). */
+    public const START_MAP = 'arcantis.plaza';
+    public const START_SPAWN = 'arrival';
+    /** Gesetzt, sobald die Ankunftssequenz gesehen oder übersprungen wurde; danach nie wieder erzwungen. */
+    public const ARRIVAL_FLAG = 'arrival_seen';
     /** Laufgeschwindigkeit des Clients (Kacheln/s) – nur zur Dokumentation, maßgeblich ist MAX_SPEED. */
     public const CLIENT_SPEED = 3.2;
     /** Höchstgeschwindigkeit inkl. Toleranz: 3,5 Kacheln/s × 1,35. */
@@ -71,8 +74,34 @@ final class WorldService
     public function state(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
-        $pos = $this->db->transaction(fn (): array => $this->lockPosition($char));
+        $pos = $this->db->transaction(function () use ($char): array {
+            $pos = $this->lockPosition($char);
+            return $this->hasFlag($char['id'], self::ARRIVAL_FLAG) ? $pos : $this->placeForArrival($char, $pos);
+        });
+        $char['map_key'] = $pos['map'];
         return $this->snapshot($char, $pos);
+    }
+
+    /**
+     * Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz: Die Figur steht am Ankunftspunkt des Akademieplatzes,
+     * wo Vaelorian sie begrüßt. Das gilt auch für Bestandsfiguren mit gespeicherter Position (einmalig, bis das Flag
+     * gesetzt ist) und nach einem Neuladen mitten in der Sequenz. Offene Gespräche verfallen wie bei einem Kartenwechsel.
+     * @param array{id: int, map_key: string} $char
+     * @param array{map: string, x: float, y: float, dir: string, clock: float} $pos
+     * @return array{map: string, x: float, y: float, dir: string, clock: float}
+     */
+    private function placeForArrival(array $char, array $pos): array
+    {
+        $map = $this->mapOrFail(self::START_MAP);
+        $spawn = $map->spawns[self::START_SPAWN] ?? throw new \UnexpectedValueException('Ankunftspunkt fehlt: ' . self::START_MAP);
+        if ($pos['map'] === $map->key && $pos['x'] === $spawn['x'] && $pos['y'] === $spawn['y'] && $pos['dir'] === $spawn['dir']) {
+            return $pos;
+        }
+        $new = ['map' => $map->key, 'x' => $spawn['x'], 'y' => $spawn['y'], 'dir' => $spawn['dir'], 'clock' => $pos['clock']];
+        $this->savePosition($char['id'], $new);
+        $this->db->run('UPDATE characters SET map_key = ? WHERE id = ?', [$map->key, $char['id']]);
+        $this->db->run('DELETE FROM character_dialogue_state WHERE character_id = ?', [$char['id']]);
+        return $new;
     }
 
     /**
@@ -210,7 +239,7 @@ final class WorldService
     public function completeArrival(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->setFlag($char['id'], 'arrival_seen');
+        $this->setFlag($char['id'], self::ARRIVAL_FLAG);
         return ['flags' => $this->flags($char['id'])];
     }
 
