@@ -18,7 +18,7 @@ export interface AnimEvent { moving: boolean; idleMs: number; interacting: boole
 /** Stillstand, ab dem der magische Leerlauf beginnt. */
 export const MAGIC_IDLE_MS = 6000;
 type OneShot = 'interact' | 'appear' | 'teleport';
-/** Dauer der einmaligen Animationen. Teleport bleibt kurz: der Kartenwechsel wartet nicht darauf. */
+/** Dauer der einmaligen Animationen. Teleport bleibt kurz: der bestätigte Kartenwechsel wartet darauf (begrenzt per Zeitgeber in WorldScene.teleport). */
 export const ONE_SHOT_MS: Record<OneShot, number> = { interact: 900, appear: 700, teleport: 450 };
 
 function isOneShot(s: AnimState): s is OneShot {
