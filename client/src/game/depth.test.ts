@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actorDepth, inFrontOf, occludes, spriteDepth } from './depth';
+import { actorDepth, inFrontOf, occludes, signDepth, spriteDepth } from './depth';
 import { MAPS } from './content';
 import { isWalkable, type MapData, type MapProp } from './map';
 import { OCCLUDES } from './textures';
@@ -70,5 +70,25 @@ describe('Tiefensortierung an Props', () => {
     expect(hall.blocks[0]![11]).toBe('wall');
     const wallDepth = 11 + 0 + 1; // Blockkachel: x+y+1
     expect(spriteDepth(dais.x, dais.y, dais.w, dais.h)).toBeGreaterThan(wallDepth);
+  });
+
+  it('Schilder an Barrieren: über dem Sprite, Figuren im Durchgang davor verdecken sie', () => {
+    let checked = 0;
+    for (const map of Object.values(MAPS)) {
+      for (const p of map.portals.filter((q) => q.barrier)) {
+        const wall = map.props.find((q) => q.y + q.h === p.y && q.x <= p.x && q.x + q.w >= p.x + p.w)!;
+        expect(wall, `${map.key}/${p.name}`).toBeDefined();
+        const sd = signDepth(wall);
+        expect(sd).toBeGreaterThan(spriteDepth(wall.x, wall.y, wall.w, wall.h));
+        for (let y = p.y + 0.05; y < p.y + 2; y += 0.1) {
+          for (let x = p.x + 0.05; x < p.x + p.w; x += 0.1) {
+            if (!isWalkable(map, x, y)) continue;
+            checked++;
+            expect(actorDepth(x, y, map.props), `${map.key}/${p.name} ${x.toFixed(2)},${y.toFixed(2)}`).toBeGreaterThan(sd);
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
   });
 });

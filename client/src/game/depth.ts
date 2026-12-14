@@ -8,6 +8,13 @@ export interface PropBox { x: number; y: number; w: number; h: number }
 export const FADE_AHEAD = 0.4;
 /** Props liegen knapp über gleich tiefen Blockkacheln (Gleichstand nicht von der Erzeugungsreihenfolge abhängig). */
 export const PROP_BIAS = 0.01;
+/** Schilder an Barrieren liegen hauchdünn über ihrem Sprite und damit unter Figuren davor (Ausnahme: Figurtiefe weniger als 0,001 über dem Sprite – praktisch unsichtbar). */
+export const SIGN_BIAS = 0.001;
+
+/** Tiefe eines Schilds an einem Prop (Barriere): über dessen Sprite, unter Figuren, die davor stehen. */
+export function signDepth(b: PropBox): number {
+  return spriteDepth(b.x, b.y, b.w, b.h) + SIGN_BIAS;
+}
 
 /** Mittel-Diagonale x+y des Fußabdrucks w×h ab der hinteren Ecke (x, y). */
 export function propCenter(x: number, y: number, w: number, h: number): number {

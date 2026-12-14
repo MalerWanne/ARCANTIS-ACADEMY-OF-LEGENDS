@@ -67,7 +67,7 @@
 | Kartenwechsel über Portale inkl. gesperrtem Ausgang | Getestet | `WorldApiTest`, `world.spec.ts` |
 | Tutorial (Liora → Eingangshalle → Vaelorian → Bibliothek → Wennas Rätsel), Questziel mit Richtungspfeil | Getestet (Ablauf, Fortschritt nach Neuladen) | `world.spec.ts`; Pfeilrichtung per Screenshot geprüft |
 | Weltmenü (Weiterspielen, Einstellungen, Charakter wechseln, Abmelden) | Implementiert | Screenshot; Abmelden/Wechseln nicht automatisiert in der Welt |
-| Bildrate | gemessen, **nur simuliert** | Headless-Chromium mit Software-Rendering im Container: ca. 45 fps bei 844×390, 17–33 fps bei 1280×800. Keine Messung auf echten Geräten |
+| Bildrate | gemessen, **nur simuliert** | Headless-Chromium mit Software-Rendering im Container: ca. 45 fps bei 844×390, 17–33 fps bei 1280×800. Nach Task 9 (14.12.2026, `__arcantisTest.fps()` nach 4 s Stillstand): 844×390 – Portalhalle 37, Halle der Schulen 39–46 (13 Lichtquellen), Platz 36, Markt 36; 1920×1080 – Portalhalle 17, Halle der Schulen 15–16, Platz 14, Markt 14. Keine Messung auf echten Geräten |
 
 ## M3–M11
 

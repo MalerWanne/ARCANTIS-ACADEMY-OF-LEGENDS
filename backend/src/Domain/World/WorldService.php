@@ -297,14 +297,24 @@ final class WorldService
     private function lockPosition(array $char): array
     {
         $row = $this->db->one('SELECT map_key, x, y, dir, move_clock FROM character_positions WHERE character_id = ? FOR UPDATE', [$char['id']]);
-        if ($row !== null && $this->content->map((string) $row['map_key']) !== null) {
-            return [
-                'map' => (string) $row['map_key'],
+        $saved = $row !== null ? $this->content->map((string) $row['map_key']) : null;
+        if ($row !== null && $saved !== null) {
+            $pos = [
+                'map' => $saved->key,
                 'x' => (float) $row['x'],
                 'y' => (float) $row['y'],
                 'dir' => MapGrid::DIRS[(int) $row['dir']] ?? 's',
                 'clock' => (float) $row['move_clock'],
             ];
+            if ($saved->isWalkable($pos['x'], $pos['y'])) {
+                return $pos;
+            }
+            // Gespeicherte Position liegt (nach einem Kartenumbau) in einer Blockkachel: zum nächsten Startpunkt
+            // dieser Karte versetzen und speichern, sonst würde jede Bewegung korrigiert und als Verstoß gemeldet.
+            $spawn = $this->nearestSpawn($saved, $pos['x'], $pos['y']);
+            $pos = ['map' => $saved->key, 'x' => $spawn['x'], 'y' => $spawn['y'], 'dir' => $spawn['dir'], 'clock' => $pos['clock']];
+            $this->savePosition($char['id'], $pos);
+            return $pos;
         }
         $map = $this->content->map($char['map_key']) ?? $this->mapOrFail(self::START_MAP);
         $spawn = $map->spawns[self::START_SPAWN] ?? array_values($map->spawns)[0] ?? null;
@@ -317,6 +327,18 @@ final class WorldService
             $this->db->run('UPDATE characters SET map_key = ? WHERE id = ?', [$map->key, $char['id']]);
         }
         return $pos;
+    }
+
+    /** @return array{x: float, y: float, dir: string} */
+    private function nearestSpawn(MapGrid $map, float $x, float $y): array
+    {
+        $best = null;
+        foreach ($map->spawns as $spawn) {
+            if ($best === null || hypot($spawn['x'] - $x, $spawn['y'] - $y) < hypot($best['x'] - $x, $best['y'] - $y)) {
+                $best = $spawn;
+            }
+        }
+        return $best ?? throw new \UnexpectedValueException('Karte ohne Startpunkt: ' . $map->key);
     }
 
     /** @param array{map: string, x: float, y: float, dir: string, clock: float} $pos */

@@ -254,6 +254,25 @@ final class WorldApiTest extends DbTestCase
         self::assertSame(['map' => 'arcantis.plaza', 'x' => 24.5, 'y' => 1.5], array_slice($state['position'], 0, 3));
     }
 
+    public function testSavedPositionOnBlockedTileIsMovedToNearestSpawn(): void
+    {
+        $this->player();
+        // (1|9) war vor dem Umbau begehbar (Westweg des Platzes), jetzt liegt dort die Fassade der Eingangshalle.
+        $this->placeAt('arcantis.plaza', 1.5, 9.5);
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 4.5, 'y' => 9.5, 'dir' => 'se'], $state['position'], 'nächster Startpunkt: from_entrance');
+        self::assertEquals([4.5, 9.5], array_map('floatval', array_values((array) self::connection()->one(
+            'SELECT x, y FROM character_positions WHERE character_id = ?', [$this->charId]))));
+
+        // Danach ist normale Bewegung ohne Korrektur und ohne Anti-Cheat-Meldung möglich.
+        $this->walk('arcantis.plaza', [[6.5, 10.5]]);
+        self::assertSame(0, $this->anticheatCount('move_blocked') + $this->anticheatCount('move_speed'));
+
+        // Alte Lücke in der Nordmauer (7|0) → nächster Startpunkt vor dem Arenabogen.
+        $this->placeAt('arcantis.plaza', 7.5, 0.5);
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 5.5, 'y' => 2.5, 'dir' => 's'], $this->data($this->call('GET', 'state'))['position']);
+    }
+
     public function testAllPortalsLeadToMapsOrAreLockedForGood(): void
     {
         $content = new \Arcantis\Domain\World\ContentRepository();

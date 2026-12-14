@@ -6,7 +6,7 @@ import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './i
 import { isWalkable, portalAt, type MapData, type MapProp } from './map';
 import { MoveRecorder, WALK_SPEED } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
-import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
+import { SIGN_BIAS, actorDepth, occludes, signDepth, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
 import { FOOT_Y, RIGS_REGISTRY } from './rig/views';
@@ -328,8 +328,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     return label;
   }
 
-  /** Schild an einem versperrten Bereich: Name und „versperrt“ auf dunkler Tafel. */
-  private makeSign(name: string, x: number, y: number): void {
+  /** Schild an einem versperrten Bereich: Name und „versperrt“ auf dunkler Tafel; Tiefe wie die Barriere (depth.ts). */
+  private makeSign(name: string, x: number, y: number, depth: number): void {
     const label = this.add.text(x, y, [name, 'versperrt'], {
       fontFamily: 'Alegreya Sans, sans-serif',
       fontSize: '26px',
@@ -338,7 +338,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       backgroundColor: '#1a1430',
       padding: { x: 14, y: 6 },
       lineSpacing: -4,
-    }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(7000);
+    }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(depth);
     label.setStroke('#120d1c', 4);
     this.labels.push(label);
   }
@@ -364,7 +364,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       const glow = this.add.image(c.x, c.y, 'fx:light').setTint(p.barrier ? 0x9fd4ff : 0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
         .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(p.barrier ? 0.35 : 0.5).setDepth(9000);
       if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      if (p.barrier) this.makeSign(p.label, c.x, c.y - 18);
+      if (p.barrier) {
+        // Schild gehört zur Barriere (Rückwand): Tiefe knapp über deren Sprite, Figuren davor verdecken es.
+        const wall = this.map.props.find((q) => q.y + q.h === p.y && q.x <= p.x && q.x + q.w >= p.x + p.w);
+        const depth = wall ? signDepth(wall) : p.x + p.y + SIGN_BIAS;
+        this.makeSign(p.label, c.x, c.y - 18, depth);
+      }
       else this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
     }
     const ring = this.map.lights.find((l) => l.name === 'portal');
