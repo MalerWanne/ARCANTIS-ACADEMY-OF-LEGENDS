@@ -161,6 +161,12 @@ export interface WorldSound {
   readonly closed: boolean;
   /** Blendet aus, stoppt danach alle Quellen und trennt alle Knoten. */
   fadeOut(seconds: number): void;
+  /** Hintergrund: alle Planungs-Timer löschen (laufende Dauerklänge hält der angehaltene Kontext an). */
+  pause(): void;
+  /** Zurück im Vordergrund: Planung wieder aufnehmen. */
+  resume(): void;
+  /** Anzahl der noch verwalteten Knoten (Dauer- und laufende Einzelklänge) – für Tests. */
+  size(): number;
 }
 
 const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -179,7 +185,7 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
 
 /**
  * Baut den Klang einer Karte auf (Einblendung über {@link CROSSFADE_S}). Liefert null, wenn
- * `music`/`ambient` kein Rezept ergeben.
+ * `music`/`ambient` kein Rezept ergeben oder der Aufbau scheitert (dann ist alles schon Begonnene abgeräumt).
  */
 export function startWorldSound(ctx: BaseAudioContext, out: WorldOutputs, music: string, ambient: string, opts: WorldSoundOptions): WorldSound | null {
   const key = recipeKeyFor(music, ambient);
@@ -192,7 +198,10 @@ export function startWorldSound(ctx: BaseAudioContext, out: WorldOutputs, music:
   const nodes = new Set<AudioNode>();
   const sources = new Set<AudioScheduledSourceNode>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
+  /** Startfunktionen der Planungsketten (für resume nach pause). */
+  const starters: (() => void)[] = [];
   let fading = false;
+  let paused = false;
   let closed = false;
 
   const track = <T extends AudioNode>(n: T): T => { nodes.add(n); return n; };
@@ -207,199 +216,213 @@ export function startWorldSound(ctx: BaseAudioContext, out: WorldOutputs, music:
     };
   };
   const later = (seconds: number, fn: () => void) => {
-    if (fading) return;
-    const t = setTimeout(() => { timers.delete(t); if (!fading) fn(); }, Math.max(20, seconds * 1000));
+    if (fading || paused) return;
+    const t = setTimeout(() => { timers.delete(t); if (!fading && !paused) fn(); }, Math.max(20, seconds * 1000));
     timers.add(t);
   };
   const running = () => ctx.state === 'running';
-
-  const master = track(ctx.createGain());
-  master.gain.setValueAtTime(0, ctx.currentTime);
-  master.gain.linearRampToValueAtTime(1, ctx.currentTime + CROSSFADE_S);
-  master.connect(out.ambient);
-  const musicGain = track(ctx.createGain());
-  musicGain.gain.setValueAtTime(0, ctx.currentTime);
-  musicGain.gain.linearRampToValueAtTime(1, ctx.currentTime + CROSSFADE_S);
-  musicGain.connect(out.music);
-
-  const noiseSource = () => {
-    const src = source(ctx.createBufferSource());
-    src.buffer = noiseBuffer(ctx);
-    src.loop = true;
-    return src;
-  };
-  const lfo = (rate: number, depth: number, target: AudioParam) => {
-    const osc = source(ctx.createOscillator());
-    osc.frequency.value = rate;
-    const g = track(ctx.createGain());
-    g.gain.value = depth;
-    osc.connect(g).connect(target);
-    osc.start();
-  };
-
-  const loop = (every: [number, number], fn: (t: number) => void) => {
-    const tick = () => {
-      if (running()) fn(ctx.currentTime + 0.05);
-      later(between(every[0], every[1]), tick);
-    };
-    later(between(every[0], every[1]), tick);
-  };
-
-  for (const layer of layersFor(AMBIENT[key], opts.quality)) {
-    const level = Math.min(MAX_LAYER_LEVEL, layer.level);
-    switch (layer.kind) {
-      case 'noise': {
-        const src = noiseSource();
-        const f = track(ctx.createBiquadFilter());
-        f.type = 'lowpass';
-        f.frequency.value = layer.freq ?? 400;
-        const g = track(ctx.createGain());
-        g.gain.value = level;
-        src.connect(f).connect(g).connect(master);
-        src.start();
-        break;
-      }
-      case 'wind': {
-        const src = noiseSource();
-        const f = track(ctx.createBiquadFilter());
-        f.type = 'bandpass';
-        f.Q.value = 0.7;
-        const base = layer.freq ?? 500;
-        f.frequency.value = base;
-        const g = track(ctx.createGain());
-        g.gain.value = level * 0.6;
-        src.connect(f).connect(g).connect(master);
-        lfo(0.05 + rnd() * 0.04, base * 0.5, f.frequency);
-        lfo(0.11 + rnd() * 0.05, level * 0.4, g.gain);
-        src.start();
-        break;
-      }
-      case 'voices': {
-        // Fernes Stimmen-Pad: verstimmte Sägezähne auf Akkordtönen durch einen Vokalformanten.
-        const formant = track(ctx.createBiquadFilter());
-        formant.type = 'bandpass';
-        formant.frequency.value = 650;
-        formant.Q.value = 1.6;
-        const lp = track(ctx.createBiquadFilter());
-        lp.type = 'lowpass';
-        lp.frequency.value = 1100;
-        const g = track(ctx.createGain());
-        g.gain.value = level * 0.5;
-        formant.connect(lp).connect(g).connect(master);
-        const chord = theme.chords[0]!;
-        chord.slice(0, 3).forEach((semi, i) => {
-          const osc = source(ctx.createOscillator());
-          osc.type = 'sawtooth';
-          osc.frequency.value = hz(theme.root + 12 + semi);
-          osc.detune.value = (i - 1) * 9;
-          const v = track(ctx.createGain());
-          v.gain.value = 0.3;
-          osc.connect(v).connect(formant);
-          osc.start();
-        });
-        lfo(0.07 + rnd() * 0.05, level * 0.45, g.gain);
-        lfo(0.03, 180, formant.frequency);
-        break;
-      }
-      case 'drops': {
-        loop(layer.every ?? [1, 4], (t) => {
-          const osc = ctx.createOscillator();
-          osc.type = 'sine';
-          const f0 = (layer.freq ?? 1300) * (0.7 + rnd() * 0.6);
-          osc.frequency.setValueAtTime(f0, t);
-          osc.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + 0.09);
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0, t);
-          g.gain.linearRampToValueAtTime(level * (0.5 + rnd() * 0.5), t + 0.004);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-          osc.connect(g).connect(master);
-          oneShot(osc, [g]);
-          osc.start(t);
-          osc.stop(t + 0.25);
-        });
-        break;
-      }
-      case 'bells': {
-        loop(layer.every ?? [8, 16], (t) => {
-          const note = theme.root + 24 + theme.scale[Math.floor(rnd() * theme.scale.length)]!;
-          [1, 2.76, 5.4].forEach((ratio, i) => {
-            const osc = ctx.createOscillator();
-            osc.type = 'sine';
-            osc.frequency.value = hz(note) * ratio;
-            const g = ctx.createGain();
-            g.gain.setValueAtTime(0, t);
-            g.gain.linearRampToValueAtTime(level / (i + 1), t + 0.01);
-            g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2 / (i + 1));
-            osc.connect(g).connect(master);
-            oneShot(osc, [g]);
-            osc.start(t);
-            osc.stop(t + 3.4);
-          });
-        });
-        break;
-      }
-      case 'crackle': {
-        loop(layer.every ?? [0.4, 1.2], (t) => {
-          const count = 1 + Math.floor(rnd() * 4);
-          for (let i = 0; i < count; i++) {
-            const at = t + rnd() * 0.5;
-            const src = ctx.createBufferSource();
-            src.buffer = noiseBuffer(ctx);
-            const f = ctx.createBiquadFilter();
-            f.type = 'highpass';
-            f.frequency.value = 1400 + rnd() * 2600;
-            const g = ctx.createGain();
-            const dur = 0.015 + rnd() * 0.04;
-            g.gain.setValueAtTime(level * (0.3 + rnd() * 0.7), at);
-            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-            src.connect(f).connect(g).connect(master);
-            oneShot(src, [f, g]);
-            src.start(at, rnd() * 1.5);
-            src.stop(at + dur + 0.01);
-          }
-        });
-        break;
-      }
-    }
-  }
-
-  // Gebietsmusik: langsame Akkordflächen, ein Akkord je `bar` Sekunden.
-  let step = 0;
-  const chord = () => {
-    if (running()) {
-      const t = ctx.currentTime + 0.05;
-      const dur = theme.bar + 1.5;
-      const c = theme.chords[step % theme.chords.length]!;
-      step++;
-      c.forEach((semi, i) => {
-        const osc = ctx.createOscillator();
-        osc.type = i % 2 ? 'triangle' : 'sine';
-        osc.frequency.value = hz(theme.root + semi);
-        osc.detune.value = (i - 1.5) * 5;
-        const f = ctx.createBiquadFilter();
-        f.type = 'lowpass';
-        f.frequency.value = 900;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(Math.min(MAX_LAYER_LEVEL, theme.level), t + dur * 0.4);
-        g.gain.linearRampToValueAtTime(0, t + dur);
-        osc.connect(f).connect(g).connect(musicGain);
-        oneShot(osc, [f, g]);
-        osc.start(t);
-        osc.stop(t + dur + 0.1);
-      });
-    }
-    later(theme.bar, chord);
-  };
-  chord();
+  const clearTimers = () => { timers.forEach((t) => clearTimeout(t)); timers.clear(); };
 
   const teardown = () => {
     closed = true;
+    clearTimers();
     for (const s of sources) { try { s.onended = null; s.stop(); } catch { /* nie gestartet oder schon gestoppt */ } }
     sources.clear();
     for (const n of nodes) { try { n.disconnect(); } catch { /* schon getrennt */ } }
     nodes.clear();
   };
+
+  let master!: GainNode;
+  let musicGain!: GainNode;
+  try {
+    master = track(ctx.createGain());
+    master.gain.setValueAtTime(0, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(1, ctx.currentTime + CROSSFADE_S);
+    master.connect(out.ambient);
+    musicGain = track(ctx.createGain());
+    musicGain.gain.setValueAtTime(0, ctx.currentTime);
+    musicGain.gain.linearRampToValueAtTime(1, ctx.currentTime + CROSSFADE_S);
+    musicGain.connect(out.music);
+
+    const noiseSource = () => {
+      const src = source(ctx.createBufferSource());
+      src.buffer = noiseBuffer(ctx);
+      src.loop = true;
+      return src;
+    };
+    const lfo = (rate: number, depth: number, target: AudioParam) => {
+      const osc = source(ctx.createOscillator());
+      osc.frequency.value = rate;
+      const g = track(ctx.createGain());
+      g.gain.value = depth;
+      osc.connect(g).connect(target);
+      osc.start();
+    };
+
+    const loop = (every: [number, number], fn: (t: number) => void) => {
+      const tick = () => {
+        if (running()) fn(ctx.currentTime + 0.05);
+        later(between(every[0], every[1]), tick);
+      };
+      const begin = () => later(between(every[0], every[1]), tick);
+      starters.push(begin);
+      begin();
+    };
+
+    for (const layer of layersFor(AMBIENT[key], opts.quality)) {
+      const level = Math.min(MAX_LAYER_LEVEL, layer.level);
+      switch (layer.kind) {
+        case 'noise': {
+          const src = noiseSource();
+          const f = track(ctx.createBiquadFilter());
+          f.type = 'lowpass';
+          f.frequency.value = layer.freq ?? 400;
+          const g = track(ctx.createGain());
+          g.gain.value = level;
+          src.connect(f).connect(g).connect(master);
+          src.start();
+          break;
+        }
+        case 'wind': {
+          const src = noiseSource();
+          const f = track(ctx.createBiquadFilter());
+          f.type = 'bandpass';
+          f.Q.value = 0.7;
+          const base = layer.freq ?? 500;
+          f.frequency.value = base;
+          const g = track(ctx.createGain());
+          g.gain.value = level * 0.6;
+          src.connect(f).connect(g).connect(master);
+          lfo(0.05 + rnd() * 0.04, base * 0.5, f.frequency);
+          lfo(0.11 + rnd() * 0.05, level * 0.4, g.gain);
+          src.start();
+          break;
+        }
+        case 'voices': {
+          // Fernes Stimmen-Pad: verstimmte Sägezähne auf Akkordtönen durch einen Vokalformanten.
+          const formant = track(ctx.createBiquadFilter());
+          formant.type = 'bandpass';
+          formant.frequency.value = 650;
+          formant.Q.value = 1.6;
+          const lp = track(ctx.createBiquadFilter());
+          lp.type = 'lowpass';
+          lp.frequency.value = 1100;
+          const g = track(ctx.createGain());
+          g.gain.value = level * 0.5;
+          formant.connect(lp).connect(g).connect(master);
+          const chord = theme.chords[0]!;
+          chord.slice(0, 3).forEach((semi, i) => {
+            const osc = source(ctx.createOscillator());
+            osc.type = 'sawtooth';
+            osc.frequency.value = hz(theme.root + 12 + semi);
+            osc.detune.value = (i - 1) * 9;
+            const v = track(ctx.createGain());
+            v.gain.value = 0.3;
+            osc.connect(v).connect(formant);
+            osc.start();
+          });
+          lfo(0.07 + rnd() * 0.05, level * 0.45, g.gain);
+          lfo(0.03, 180, formant.frequency);
+          break;
+        }
+        case 'drops': {
+          loop(layer.every ?? [1, 4], (t) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            const f0 = (layer.freq ?? 1300) * (0.7 + rnd() * 0.6);
+            osc.frequency.setValueAtTime(f0, t);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + 0.09);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(level * (0.5 + rnd() * 0.5), t + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+            osc.connect(g).connect(master);
+            oneShot(osc, [g]);
+            osc.start(t);
+            osc.stop(t + 0.25);
+          });
+          break;
+        }
+        case 'bells': {
+          loop(layer.every ?? [8, 16], (t) => {
+            const note = theme.root + 24 + theme.scale[Math.floor(rnd() * theme.scale.length)]!;
+            [1, 2.76, 5.4].forEach((ratio, i) => {
+              const osc = ctx.createOscillator();
+              osc.type = 'sine';
+              osc.frequency.value = hz(note) * ratio;
+              const g = ctx.createGain();
+              g.gain.setValueAtTime(0, t);
+              g.gain.linearRampToValueAtTime(level / (i + 1), t + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2 / (i + 1));
+              osc.connect(g).connect(master);
+              oneShot(osc, [g]);
+              osc.start(t);
+              osc.stop(t + 3.4);
+            });
+          });
+          break;
+        }
+        case 'crackle': {
+          loop(layer.every ?? [0.4, 1.2], (t) => {
+            const count = 1 + Math.floor(rnd() * 4);
+            for (let i = 0; i < count; i++) {
+              const at = t + rnd() * 0.5;
+              const src = ctx.createBufferSource();
+              src.buffer = noiseBuffer(ctx);
+              const f = ctx.createBiquadFilter();
+              f.type = 'highpass';
+              f.frequency.value = 1400 + rnd() * 2600;
+              const g = ctx.createGain();
+              const dur = 0.015 + rnd() * 0.04;
+              g.gain.setValueAtTime(level * (0.3 + rnd() * 0.7), at);
+              g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+              src.connect(f).connect(g).connect(master);
+              oneShot(src, [f, g]);
+              src.start(at, rnd() * 1.5);
+              src.stop(at + dur + 0.01);
+            }
+          });
+          break;
+        }
+      }
+    }
+
+    // Gebietsmusik: langsame Akkordflächen, ein Akkord je `bar` Sekunden.
+    let step = 0;
+    const chord = () => {
+      if (running()) {
+        const t = ctx.currentTime + 0.05;
+        const dur = theme.bar + 1.5;
+        const c = theme.chords[step % theme.chords.length]!;
+        step++;
+        c.forEach((semi, i) => {
+          const osc = ctx.createOscillator();
+          osc.type = i % 2 ? 'triangle' : 'sine';
+          osc.frequency.value = hz(theme.root + semi);
+          osc.detune.value = (i - 1.5) * 5;
+          const f = ctx.createBiquadFilter();
+          f.type = 'lowpass';
+          f.frequency.value = 900;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(Math.min(MAX_LAYER_LEVEL, theme.level), t + dur * 0.4);
+          g.gain.linearRampToValueAtTime(0, t + dur);
+          osc.connect(f).connect(g).connect(musicGain);
+          oneShot(osc, [f, g]);
+          osc.start(t);
+          osc.stop(t + dur + 0.1);
+        });
+      }
+      later(theme.bar, chord);
+    };
+    starters.push(chord);
+    chord();
+  } catch {
+    // Teilaufbau (z. B. Knotenlimit des Browsers): Begonnenes stoppen, nichts verwaist zurücklassen.
+    fading = true;
+    teardown();
+    return null;
+  }
 
   return {
     key,
@@ -408,8 +431,7 @@ export function startWorldSound(ctx: BaseAudioContext, out: WorldOutputs, music:
     fadeOut(seconds: number) {
       if (fading) return;
       fading = true;
-      timers.forEach((t) => clearTimeout(t));
-      timers.clear();
+      clearTimers();
       const now = ctx.currentTime;
       for (const g of [master, musicGain]) {
         g.gain.cancelScheduledValues(now);
@@ -418,5 +440,16 @@ export function startWorldSound(ctx: BaseAudioContext, out: WorldOutputs, music:
       }
       setTimeout(teardown, Math.max(0, seconds) * 1000 + 100);
     },
+    pause() {
+      if (fading || paused) return;
+      paused = true;
+      clearTimers();
+    },
+    resume() {
+      if (fading || !paused) return;
+      paused = false;
+      starters.forEach((start) => start());
+    },
+    size: () => nodes.size,
   };
 }

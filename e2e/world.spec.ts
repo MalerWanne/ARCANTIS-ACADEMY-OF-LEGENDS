@@ -65,6 +65,24 @@ async function newCharacter(api: Api, school: string, tag: string): Promise<void
 async function flags(api: Api): Promise<string[]> {
   return (await (await api.get('/api/v1/world/state')).json()).data.flags as string[];
 }
+/**
+ * Zeichnet ab sofort alle 30 ms den Animationszustand der Figur auf. Einzelschüsse wie `interact` dauern nur
+ * 900 ms; ein einmaliges Auslesen nach mehreren Warteschritten verpasst sie (früher flackernder Test).
+ * Liefert eine Funktion, die die Aufzeichnung beendet und die gesehenen Zustände zurückgibt.
+ */
+async function recordAnims(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __animSeen: Set<string>; __animRec: number; __arcantisTest: { anim(): { state: string } | null } };
+    w.__animSeen = new Set();
+    w.__animRec = window.setInterval(() => { const a = w.__arcantisTest.anim(); if (a) w.__animSeen.add(a.state); }, 30);
+  });
+  return () => page.evaluate(() => {
+    const w = window as unknown as { __animSeen: Set<string>; __animRec: number };
+    window.clearInterval(w.__animRec);
+    return [...w.__animSeen];
+  });
+}
+
 /** Gewünschter Weltklang (music/ambient der aktuellen Karte, Rezept) – Anhören ist nicht automatisierbar. */
 const sound = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest: { sound(): unknown } }).__arcantisTest.sound());
 const cutStep = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest?: { cutStep(): string | null } }).__arcantisTest?.cutStep() ?? null);
@@ -257,6 +275,7 @@ test('Entdeckung: hinlaufen, lesen, schließen – Zähler und Funkeln aus dem S
   await expect(interact).toHaveAttribute('aria-label', 'Lesen: Inschrift am Brunnenrand');
   await expect(interact).toHaveAttribute('data-kind', 'read');
   const discover = page.waitForResponse((r) => r.url().endsWith('/api/v1/world/discover'));
+  const seenAnims = await recordAnims(page);
   await interact.click();
   const res = await discover;
   expect(res.status()).toBe(200);
@@ -269,8 +288,8 @@ test('Entdeckung: hinlaufen, lesen, schließen – Zähler und Funkeln aus dem S
   await expect(book).toContainText(`Entdeckungen: 1 von ${total}`);
   await expect(page.getByRole('button', { name: 'Schließen', exact: true })).toBeFocused();
   await expect(interact, 'kein Interaktionsknopf hinter dem Buch').toHaveCount(0);
-  // Lesen/Untersuchen spielt die Interaktionsanimation.
-  expect(await page.evaluate(() => (window as unknown as { __arcantisTest: { anim(): { state: string } } }).__arcantisTest.anim().state)).toBe('interact');
+  // Lesen/Untersuchen spielt die Interaktionsanimation (seit dem Klick aufgezeichnet).
+  expect(await seenAnims()).toContain('interact');
 
   // Escape schließt das Buch – und öffnet nicht zusätzlich das Menü.
   await page.keyboard.press('Escape');
@@ -321,9 +340,10 @@ test('Trainingsarena: Übungspuppen sichtbar, Untersuchen sagt ehrlich „Übung
   const interact = page.locator('.hud-interact');
   await expect(interact).toHaveAttribute('aria-label', 'Untersuchen: Übungspuppe');
   await expect(interact).toHaveAttribute('data-kind', 'examine');
+  const seenAnims = await recordAnims(page);
   await interact.click();
   await expect(page.getByRole('status').filter({ hasText: 'Übungskämpfe folgen mit M3.' })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __arcantisTest: { anim(): { state: string } } }).__arcantisTest.anim().state)).toBe('interact');
+  expect(await seenAnims()).toContain('interact');
   expect(worldCalls, 'kein Kampf-/Belohnungsaufruf').toEqual([]);
 
   // Kein Kampf, keine Belohnung: Serverzustand bleibt idle, Gold 0.

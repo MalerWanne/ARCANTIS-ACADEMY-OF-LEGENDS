@@ -32,10 +32,26 @@ export class FakeNode {
   buffer: unknown = null;
   loop = false;
   constructor(ctx: FakeAudioContext, kind: string) { this.ctx = ctx; this.kind = kind; ctx.nodes.push(this); }
+  /** Geplante Endzeit (AudioContext-Uhr) oder null. */
+  stopAt: number | null = null;
   connect<T>(target: T): T { this.outputs.add(target as unknown as FakeNode); this.disconnected = false; return target; }
-  disconnect() { this.outputs.clear(); this.disconnected = true; }
+  disconnect(target?: unknown) {
+    if (target === undefined) this.outputs.clear(); else this.outputs.delete(target as FakeNode);
+    this.disconnected = this.outputs.size === 0;
+  }
   start() { this.started = true; }
-  stop() { if (!this.stopped) { this.stopped = true; this.onended?.(); } }
+  /** Wie WebAudio: stop(when) in der Zukunft endet erst, wenn die Uhr dort ist (siehe FakeAudioContext.advance). */
+  stop(when?: number) {
+    if (this.stopped) return;
+    if (when !== undefined && when > this.ctx.currentTime) { this.stopAt = when; return; }
+    this.end();
+  }
+  end() {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.stopAt = null;
+    this.onended?.();
+  }
 }
 
 export class FakeAudioContext {
@@ -55,6 +71,11 @@ export class FakeAudioContext {
   createBuffer(channels: number, length: number) {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { length, numberOfChannels: channels, getChannelData: (c: number) => data[c]! };
+  }
+  /** Uhr vorstellen und Quellen beenden, deren geplante Endzeit erreicht ist (löst onended aus). */
+  advance(seconds: number) {
+    this.currentTime += seconds;
+    for (const n of [...this.nodes]) if (n.stopAt !== null && n.stopAt <= this.currentTime) n.end();
   }
   resume() { this.state = 'running'; return Promise.resolve(); }
   suspend() { this.state = 'suspended'; return Promise.resolve(); }

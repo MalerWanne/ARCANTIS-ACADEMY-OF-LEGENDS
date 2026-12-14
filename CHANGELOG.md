@@ -13,6 +13,7 @@ Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 - Tests: `WorldApiTest` (13 Fälle), Vitest für Iso-Mathematik, Wegfindung und Inhaltsreferenzen, E2E-Tutorial und Anti-Cheat (Desktop + simuliertes Smartphone)
 
 ### Behoben
+- E2E „Entdeckung“/„Trainingsarena“ flackerten: die 900-ms-Animation `interact` wurde erst nach mehreren Warteschritten gelesen; jetzt wird ab dem Klick aufgezeichnet (14.12.2026, ehemals KNOWN_ISSUES #30)
 - Endlosschleife beim Pfadfolgen durch Gleitkomma-Restbudget (fror die Seite sporadisch ein)
 - Zielpfeil rechnete nach einem Kartenwechsel mit der Position der alten Karte
 - Fokusrahmen der sechseckigen Schaltflächen wurde teilweise verdeckt

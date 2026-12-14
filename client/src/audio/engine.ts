@@ -23,6 +23,8 @@ export class AudioEngine {
   private worldQuality: 'low' | 'high' = 'high';
   private playingQuality: 'low' | 'high' = 'high';
   private gestureArmed = false;
+  /** Umgebungsbus speist den Faltungshall (nur bei Qualität „high“ und hörbarer Umgebung). */
+  private ambientWet = false;
   private readonly onGesture = () => { this.disarmGesture(); void this.unlock(); };
   private reverb: ConvolverNode | null = null;
   private timer: number | null = null;
@@ -53,7 +55,7 @@ export class AudioEngine {
     this.ambient = ctx.createGain();
     this.ambient.gain.value = this.sfxVol * 0.5;
     this.ambient.connect(ctx.destination);
-    this.ambient.connect(this.reverb);
+    this.syncAmbientSend();
     return ctx;
   }
 
@@ -75,6 +77,27 @@ export class AudioEngine {
       this.sfx.gain.setTargetAtTime(this.sfxVol * 0.5, this.ctx.currentTime, 0.1);
       this.ambient?.gain.setTargetAtTime(this.sfxVol * 0.5, this.ctx.currentTime, 0.3);
     }
+    this.syncAmbientSend();
+  }
+
+  /**
+   * Der 3,8-s-Faltungshall kostet Rechenzeit: Der Umgebungsbus speist ihn nur, wenn die Umgebung
+   * hörbar ist (Effektlautstärke > 0) und die Qualität nicht „low“ (Energiesparen/niedrige Effekte) ist.
+   */
+  private syncAmbientSend() {
+    if (!this.ambient || !this.reverb) return;
+    const want = this.sfxVol > 0 && this.worldQuality === 'high';
+    if (want === this.ambientWet) return;
+    try {
+      if (want) this.ambient.connect(this.reverb);
+      else this.ambient.disconnect(this.reverb);
+      this.ambientWet = want;
+    } catch { /* nie werfen */ }
+  }
+
+  /** Speist der Umgebungsbus gerade den Hall? – für Tests. */
+  ambientReverb(): boolean {
+    return this.ambientWet;
   }
 
   /** Aktuelle Pegel der Welt-Busse (Musik, Umgebung) – für Tests. */
@@ -86,15 +109,18 @@ export class AudioEngine {
     try {
       const ctx = this.ensure();
       if (ctx && ctx.state === 'suspended') await ctx.resume();
-      // Vor der ersten Geste gewünschter Weltklang startet jetzt.
+      // Vor der ersten Geste gewünschter Weltklang startet jetzt; ein pausierter läuft weiter.
       if (ctx && this.wanted && !this.world) this.buildWorld();
+      else this.world?.resume();
     } catch {
       /* Audio ist Zierde: niemals das Spiel stören */
     }
   }
 
+  /** Hintergrund (visibilitychange: hidden): Kontext anhalten und die Planungs-Timer der Welt löschen. */
   suspend() {
-    void this.ctx?.suspend();
+    try { this.world?.pause(); } catch { /* nie werfen */ }
+    void this.ctx?.suspend().catch(() => undefined);
   }
 
   private pad(freqs: number[], start: number, dur: number) {
@@ -194,6 +220,7 @@ export class AudioEngine {
   /** Qualität der Umgebung (Energiesparen/niedrige Effekte halbieren die Schichten); wirkt beim nächsten startWorld (auch für dieselbe Karte). */
   setAmbienceQuality(q: 'low' | 'high'): void {
     this.worldQuality = q;
+    this.syncAmbientSend();
   }
 
   worldState(): { music: string | null; ambient: string | null; recipe: AmbientKey | null; playing: boolean } {

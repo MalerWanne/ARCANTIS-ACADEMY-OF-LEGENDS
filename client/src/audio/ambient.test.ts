@@ -10,6 +10,15 @@ import { FakeAudioContext, type FakeNode, type FakeParamCall } from './fakeAudio
 
 const ROOT = join(__dirname, '..', '..', '..');
 
+/** Uhr des Kontexts und die Wanduhr (Fake-Timer) gemeinsam in 100-ms-Schritten vorstellen. */
+function tick(ctx: FakeAudioContext, ms: number) {
+  for (let left = ms; left > 0; left -= 100) {
+    const step = Math.min(100, left);
+    ctx.advance(step / 1000);
+    vi.advanceTimersByTime(step);
+  }
+}
+
 /** music/ambient aller Karten aus content/maps (Tiled-JSON). */
 function mapProps(): { key: string; music: string; ambient: string }[] {
   return readdirSync(join(ROOT, 'content/maps')).filter((f) => f.endsWith('.json')).map((f) => {
@@ -114,17 +123,19 @@ describe('startWorldSound (WebAudio-Graph)', () => {
     expect(fadeIn).toMatchObject({ value: 1, time: 1.5 });
     expect(ctx.runningSources().length).toBeGreaterThan(0);
     // Einige Sekunden laufen lassen: Einzelklänge (Tropfen, Glocken) werden geplant.
-    for (let i = 0; i < 30; i++) { ctx.currentTime += 0.5; vi.advanceTimersByTime(500); }
+    tick(ctx, 15_000);
     ws.fadeOut(CROSSFADE_S);
     const fadeOut = gainCalls().at(-1)!;
     expect(fadeOut).toMatchObject({ method: 'linearRampToValueAtTime', value: 0 });
     expect(fadeOut.time).toBeCloseTo(ctx.currentTime + 1.5);
     // Während der Blende klingt es noch.
     expect(ctx.runningSources().length).toBeGreaterThan(0);
-    ctx.currentTime += 2; vi.advanceTimersByTime(2000);
+    tick(ctx, 2000);
     expect(ctx.runningSources()).toHaveLength(0);
     expect(leaked()).toHaveLength(0);
     expect(ws.closed).toBe(true);
+    expect(ws.size()).toBe(0);
+    expect(vi.getTimerCount(), 'keine Timer nach dem Abbau').toBe(0);
     // Nach dem Abbau wird nichts mehr geplant.
     const count = ctx.nodes.length;
     vi.advanceTimersByTime(60_000);
@@ -140,12 +151,67 @@ describe('startWorldSound (WebAudio-Graph)', () => {
       const [m, a] = keys[i % keys.length]!;
       current?.fadeOut(CROSSFADE_S);
       current = startWorldSound(ctx as unknown as BaseAudioContext, out, m, a, { quality: i % 2 ? 'low' : 'high' });
-      ctx.currentTime += 0.7; vi.advanceTimersByTime(700);
+      tick(ctx, 700);
     }
     current?.fadeOut(CROSSFADE_S);
-    ctx.currentTime += 2; vi.advanceTimersByTime(2000);
+    tick(ctx, 2000);
     expect(ctx.runningSources()).toHaveLength(0);
     expect(leaked()).toHaveLength(0);
+    expect(vi.getTimerCount(), 'keine Timer nach dem Abbau').toBe(0);
+  });
+
+  it('Einzelklänge enden zu ihrer geplanten Zeit und räumen sich per onended ab (lange Laufzeit bleibt beschränkt)', () => {
+    const { ctx, music, ambient, leaked } = setup();
+    // Markt: Brunnentropfen alle 0,15–0,6 s, Glocken, Akkorde – viele Einzelklänge.
+    const ws = startWorldSound(ctx as unknown as BaseAudioContext, { music: music as unknown as AudioNode, ambient: ambient as unknown as AudioNode }, 'market', 'outdoor', { quality: 'high' })!;
+    let maxSize = 0, maxLeak = 0;
+    for (let s = 0; s < 600; s++) { // 10 Minuten
+      tick(ctx, 1000);
+      maxSize = Math.max(maxSize, ws.size());
+      maxLeak = Math.max(maxLeak, leaked().length);
+    }
+    const oneShots = ctx.nodes.filter((n) => n.kind === 'osc' && n.stopped && n.disconnected);
+    expect(oneShots.length, 'viele Einzelklänge sind natürlich geendet und getrennt').toBeGreaterThan(500);
+    // Geplante, noch nicht geendete Einzelklänge (Akkord ~11 s, Glocken 3,4 s) halten den Bestand klein.
+    expect(maxSize).toBeLessThan(120);
+    expect(maxLeak).toBeLessThan(120);
+    // Kein natürlich geendeter Einzelklang hängt noch am Graphen.
+    expect(ctx.nodes.filter((n) => n.stopped && n.outputs.size > 0)).toHaveLength(0);
+    ws.fadeOut(CROSSFADE_S);
+    tick(ctx, 2000);
+    expect(leaked()).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('pause löscht alle Planungs-Timer, resume nimmt die Planung wieder auf', () => {
+    const { ctx, music, ambient } = setup();
+    const ws = startWorldSound(ctx as unknown as BaseAudioContext, { music: music as unknown as AudioNode, ambient: ambient as unknown as AudioNode }, 'hall', 'indoor', { quality: 'high' })!;
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    ws.pause();
+    expect(vi.getTimerCount()).toBe(0);
+    const count = ctx.nodes.length;
+    tick(ctx, 60_000);
+    expect(ctx.nodes.length).toBe(count);
+    ws.resume();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    tick(ctx, 20_000);
+    expect(ctx.nodes.length).toBeGreaterThan(count);
+    ws.fadeOut(CROSSFADE_S);
+    tick(ctx, 2000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('scheitert der Aufbau mittendrin, bleibt nichts verwaist (Quellen, Knoten, Timer)', () => {
+    const { ctx, music, ambient, leaked } = setup();
+    let filters = 0;
+    const orig = ctx.createBiquadFilter.bind(ctx);
+    ctx.createBiquadFilter = () => { if (++filters > 2) throw new Error('Knotenlimit'); return orig(); };
+    const ws = startWorldSound(ctx as unknown as BaseAudioContext, { music: music as unknown as AudioNode, ambient: ambient as unknown as AudioNode }, 'hall', 'indoor', { quality: 'high' });
+    expect(ws).toBeNull();
+    expect(ctx.nodes.some((n) => n.started), 'Aufbau hatte schon Quellen gestartet').toBe(true);
+    expect(ctx.runningSources()).toHaveLength(0);
+    expect(leaked()).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('plant keine Einzelklänge, solange der Kontext angehalten ist (Hintergrund)', () => {
@@ -182,11 +248,38 @@ describe('audio.startWorld / stopWorld', () => {
     expect(ctx.nodes.length).toBe(before);
     engine.startWorld('library', 'indoor');
     expect(engine.worldState()).toMatchObject({ recipe: 'library', playing: true });
-    ctx.currentTime += 2; vi.advanceTimersByTime(2000);
+    tick(ctx, 2000);
     engine.stopWorld();
     expect(engine.worldState()).toMatchObject({ music: null, playing: false });
-    ctx.currentTime += 2; vi.advanceTimersByTime(2000);
+    tick(ctx, 2000);
     expect(ctx.runningSources()).toHaveLength(0);
+    expect(vi.getTimerCount(), 'keine Timer nach stopWorld').toBe(0);
+  });
+
+  it('Hintergrund: suspend löscht die Welt-Timer, unlock nimmt die Planung wieder auf', async () => {
+    const engine = new AudioEngine();
+    await engine.unlock();
+    engine.startWorld('plaza', 'outdoor');
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    engine.suspend();
+    expect(vi.getTimerCount()).toBe(0);
+    await engine.unlock();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    engine.stopWorld();
+  });
+
+  it('Hall der Umgebung nur bei Qualität „high“ und hörbarer Umgebung', async () => {
+    const engine = new AudioEngine();
+    await engine.unlock();
+    expect(engine.ambientReverb()).toBe(true);
+    engine.setAmbienceQuality('low');
+    expect(engine.ambientReverb()).toBe(false);
+    engine.setAmbienceQuality('high');
+    expect(engine.ambientReverb()).toBe(true);
+    engine.setVolumes(60, 0);
+    expect(engine.ambientReverb()).toBe(false);
+    engine.setVolumes(60, 70);
+    expect(engine.ambientReverb()).toBe(true);
   });
 
   it('Titelmusik endet beim Betreten der Welt', async () => {
