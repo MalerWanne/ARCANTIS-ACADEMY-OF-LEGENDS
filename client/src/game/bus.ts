@@ -4,6 +4,10 @@ import type { Dir } from './iso';
 export interface BusEvents {
   /** Szene → HUD */
   nearNpc: { key: string; name: string } | null;
+  /** Nächster Durchgang in Reichweite (Mitte der Fläche in Kacheln). */
+  nearPortal: { name: string; label: string; barrier: boolean; x: number; y: number } | null;
+  /** Zoomstufe geändert (Mausrad, Zwei-Finger-Geste oder Knöpfe). */
+  zoomChanged: number;
   arrivedAtNpc: string;
   enteredPortal: string;
   playerMoved: { x: number; y: number; dir: Dir };

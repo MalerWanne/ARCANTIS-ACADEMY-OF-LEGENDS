@@ -1,0 +1,116 @@
+import { useEffect, useRef } from 'react';
+import { bus } from '../../game/bus';
+import type { MapData } from '../../game/map';
+import type { NpcDef } from '../../game/content';
+import { minimapImage, minimapLayout } from './minimap';
+
+interface Props {
+  map: MapData;
+  npcs: NpcDef[];
+  /** Questziel bzw. nächster Durchgang dorthin (Kacheln); null = kein Ziel auf dieser Karte. */
+  target: { x: number; y: number } | null;
+  /** Startposition (danach folgt die Minimap dem Bus-Ereignis playerMoved, gedrosselt). */
+  start: { x: number; y: number };
+  /** Breite der Raute in CSS-Pixeln. */
+  width: number;
+}
+
+/** Wie oft der Spielerpunkt höchstens neu gezeichnet wird (kein React-Rendern pro Bild). */
+const REDRAW_MS = 150;
+const TAU = Math.PI * 2;
+
+/**
+ * Minimap: Kartenbild einmal je Karte (minimapImage), Punkte für Figur, NPCs und Ziel in geringer Frequenz.
+ * Reine Anzeige – Antippen bewirkt nichts (keine Knopf-Rolle, kein Zeiger-Cursor).
+ */
+export function Minimap({ map, npcs, target, start, width }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const posRef = useRef(start);
+  const targetRef = useRef(target);
+  const drawRef = useRef<() => void>(() => undefined);
+  const mapRef = useRef<string | null>(null);
+
+  const k = width / (map.width + map.height);
+  const layout = minimapLayout(map, k);
+
+  // Kartenbild und Zeichenroutine je Karte/Größe neu.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(layout.w * dpr);
+    canvas.height = Math.round(layout.h * dpr);
+    const scale = 2;
+    const img = minimapImage(map, scale);
+    const base = document.createElement('canvas');
+    base.width = img.width;
+    base.height = img.height;
+    base.getContext('2d')?.putImageData(img, 0, 0);
+    // Startposition nur beim Kartenwechsel übernehmen (Größenänderung behält die zuletzt gemeldete Position).
+    if (mapRef.current !== map.key) { mapRef.current = map.key; posRef.current = start; }
+
+    // Punktgröße wächst mit der Minimap (gleich gut erkennbar auf Telefon und Monitor).
+    const u = Math.max(1, width / 156);
+    const draw = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      const [a, b, c, d, e, f] = layout.matrix(scale);
+      ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, e * dpr, f * dpr);
+      ctx.drawImage(base, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const dot = (x: number, y: number, r: number, fill: string, stroke = '#0b1020') => {
+        const p = layout.toPx(x, y);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, TAU);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      };
+      for (const n of npcs) dot(n.x, n.y, 2.6 * u, '#b79cf0');
+      const t = targetRef.current;
+      if (t) {
+        const p = layout.toPx(t.x, t.y);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 5 * u); ctx.lineTo(p.x + 4 * u, p.y); ctx.lineTo(p.x, p.y + 5 * u); ctx.lineTo(p.x - 4 * u, p.y); ctx.closePath();
+        ctx.fillStyle = '#f3d891';
+        ctx.fill();
+        ctx.strokeStyle = '#6b4a1c';
+        ctx.stroke();
+      }
+      const me = posRef.current;
+      dot(me.x, me.y, 4.2 * u, 'rgba(243, 216, 145, 0.25)', 'rgba(243, 216, 145, 0.6)');
+      dot(me.x, me.y, 2.8 * u, '#fff1cf', '#0b1020');
+    };
+    drawRef.current = draw;
+    draw();
+
+    let last = 0;
+    let timer = 0;
+    const off = bus.on('playerMoved', (p) => {
+      posRef.current = { x: p.x, y: p.y };
+      const now = performance.now();
+      if (now - last >= REDRAW_MS) { last = now; draw(); return; }
+      if (!timer) timer = window.setTimeout(() => { timer = 0; last = performance.now(); draw(); }, REDRAW_MS - (now - last));
+    });
+    return () => { off(); window.clearTimeout(timer); };
+    // start nur beim Kartenwechsel übernehmen; danach zählt playerMoved.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, npcs, width]);
+
+  useEffect(() => {
+    targetRef.current = target;
+    drawRef.current();
+  }, [target]);
+
+  return (
+    <figure className="hud-minimap" aria-label={`Übersichtskarte: ${map.name}`}>
+      <canvas ref={canvasRef} role="img" aria-label={`Übersichtskarte ${map.name} mit deiner Position`} style={{ width: layout.w, height: layout.h }} />
+      <figcaption className="hud-minimap-name">{map.name}</figcaption>
+    </figure>
+  );
+}

@@ -3,7 +3,8 @@ import type { MovePayload, WorldPosition } from '../net/api';
 import { bus } from './bus';
 import type { NpcDef } from './content';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
-import { isWalkable, portalAt, type MapData, type MapProp } from './map';
+import { isWalkable, nearestPortal, portalAt, type MapData, type MapProp } from './map';
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_LEVELS, pinchStep, stepZoom } from './zoom';
 import { MoveRecorder, WALK_SPEED } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
 import { SIGN_BIAS, actorDepth, occludes, signDepth, spriteDepth, type PropBox } from './depth';
@@ -17,6 +18,8 @@ import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, gro
 
 export { RIGS_REGISTRY };
 const NPC_TALK_RANGE = 1.9;
+/** Reichweite (Kacheln bis zur Portalfläche), ab der der Interaktionsknopf „Betreten“/„Untersuchen“ anbietet. */
+const PORTAL_RANGE = 1.4;
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
 
@@ -63,6 +66,11 @@ export interface SceneHandle {
   playCut(step: CutStep): Promise<void>;
   /** Zwischensequenz abgebrochen: Effekte weg, Kamera folgt wieder der Figur, Figur sichtbar. */
   cancelCut(): void;
+  /** Zoomstufe (ZOOM_LEVELS) relativ zum Grundzoom; bleibt über Kartenwechsel und Größenänderungen erhalten. */
+  setZoom(level: number): void;
+  zoomLevel(): number;
+  /** Läuft in den Durchgang (Interaktionsknopf „Betreten“/„Untersuchen“); der Server entscheidet beim Betreten. */
+  enterPortal(name: string): boolean;
 }
 
 /** Dunkelblau der Abblende (wie der Hintergrund der Außenkarten). */
@@ -114,6 +122,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private shadowOut: ShadowOut = { dx: 0, dy: 0, alpha: 0 };
   /** Zoom ohne Kamerafahrt (fitCamera); Zwischensequenzen zoomen relativ dazu. */
   private baseZoom = 1;
+  /** Vom Spieler gewählte Stufe (ZOOM_LEVELS); wird in create nicht zurückgesetzt und überdauert so Kartenwechsel. */
+  private zoomStep = 1;
+  private nearPortalName: string | null = null;
+  /** Zwei-Finger-Geste: Abstand beim Start (bzw. nach der letzten Stufe); null = keine Geste. */
+  private pinch: { startDist: number } | null = null;
+  private lastWheelAt = 0;
   /** Laufende Zwischensequenz: eigene Objekte, offene Wartezeiten, Zahl der Kamerafahrten. */
   private cut = { objects: [] as Phaser.GameObjects.GameObject[], waits: new Set<() => void>(), calls: [] as Phaser.Time.TimerEvent[], pans: 0 };
 
@@ -133,6 +147,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.frozen = false;
     this.portalLock = null;
     this.nearNpc = null;
+    this.nearPortalName = null;
+    this.pinch = null;
+    bus.emit('nearNpc', null);
+    bus.emit('nearPortal', null);
     this.occluders = [];
     this.npcActors.clear();
     this.labels = [];
@@ -457,8 +475,27 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const cssH = this.scale.height / dpr, cssW = this.scale.width / dpr;
     const zoom = Phaser.Math.Clamp(Math.min(cssH / 430, cssW / 700), 1, 2) * dpr;
     this.baseZoom = zoom;
-    this.cameras.main.setZoom(zoom);
+    this.cameras.main.setZoom(this.viewZoom());
     for (const l of this.labels) l.setScale(this.labelScale());
+  }
+
+  /** Kamerazoom ohne Kamerafahrt: Grundzoom (Bildschirmgröße) × gewählte Stufe. */
+  private viewZoom(): number {
+    return this.baseZoom * this.zoomStep;
+  }
+
+  setZoom(level: number): void {
+    const next = Phaser.Math.Clamp(level, MIN_ZOOM, MAX_ZOOM);
+    const snapped = ZOOM_LEVELS.reduce((a, b) => (Math.abs(b - next) < Math.abs(a - next) ? b : a), ZOOM_LEVELS[1] as number);
+    if (snapped === this.zoomStep) return;
+    this.zoomStep = snapped;
+    this.cameras.main.zoomEffect.reset();
+    this.fitCamera();
+    bus.emit('zoomChanged', snapped);
+  }
+
+  zoomLevel(): number {
+    return this.zoomStep;
   }
 
   private setupInput(): void {
@@ -468,13 +505,48 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       up: kb.addKey(K.UP, false), down: kb.addKey(K.DOWN, false), left: kb.addKey(K.LEFT, false), right: kb.addKey(K.RIGHT, false),
       w: kb.addKey(K.W, false), a: kb.addKey(K.A, false), s: kb.addKey(K.S, false), d: kb.addKey(K.D, false),
     };
+    // Zwei-Finger-Zoom braucht einen zweiten Touch-Zeiger (Phaser legt standardmäßig nur einen an).
+    if (this.input.manager.pointersTotal < 3) this.input.addPointer(3 - this.input.manager.pointersTotal);
+    this.input.on('pointermove', () => { this.updatePinch(); });
+    this.input.on('pointerup', () => { if (this.downPointers().length < 2) this.pinch = null; });
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      const now = performance.now();
+      if (this.frozen || dy === 0 || now - this.lastWheelAt < 180) return;
+      this.lastWheelAt = now;
+      this.setZoom(stepZoom(this.zoomStep, dy < 0 ? 1 : -1));
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      // Zweiter Finger auf der Spielfläche: Geste beginnt, der Laufbefehl des ersten Fingers entfällt.
+      const down = this.downPointers();
+      if (down.length >= 2) {
+        this.cancelPath();
+        this.tweens.killTweensOf(this.tapRing);
+        this.tapRing.setAlpha(0);
+        this.pinch = { startDist: Phaser.Math.Distance.Between(down[0]!.x, down[0]!.y, down[1]!.x, down[1]!.y) };
+        return;
+      }
       if (over.length > 0 || this.frozen) return;
       const w = toWorld(p.worldX, p.worldY);
       let target: { x: number; y: number } | null = { x: w.x, y: w.y };
       if (!isWalkable(this.map, w.x, w.y)) target = nearestWalkable(this.map, w.x, w.y, 1.5, { x: this.px, y: this.py });
       if (target) this.walkTo(target.x, target.y);
     });
+  }
+
+  private downPointers(): Phaser.Input.Pointer[] {
+    return this.input.manager.pointers.filter((q) => q.isDown && q.wasTouch);
+  }
+
+  private updatePinch(): void {
+    if (!this.pinch) return;
+    const down = this.downPointers();
+    if (down.length < 2) { this.pinch = null; return; }
+    const dist = Phaser.Math.Distance.Between(down[0]!.x, down[0]!.y, down[1]!.x, down[1]!.y);
+    const dir = pinchStep(this.pinch.startDist, dist);
+    if (dir === 0) return;
+    // Stufe gewechselt: neuer Bezugsabstand, damit eine lange Geste mehrere Stufen gehen kann.
+    this.pinch.startDist = dist;
+    if (!this.frozen) this.setZoom(stepZoom(this.zoomStep, dir));
   }
 
   /* ---------------------------------------------------------------- Steuerung */
@@ -501,6 +573,15 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
     const spot = nearestWalkable(this.map, a.def.x, a.def.y, 1.6, { x: this.px, y: this.py });
     if (spot) this.walkTo(spot.x, spot.y, key);
+  }
+
+  enterPortal(name: string): boolean {
+    const p = this.map.portals.find((q) => q.name === name);
+    if (!p || this.frozen) return false;
+    // Nächster Punkt im Inneren der Portalfläche; das Betreten selbst löst checkPortal aus (wie beim Hineinlaufen).
+    const x = Phaser.Math.Clamp(this.px, p.x + Math.min(0.5, p.w / 2), p.x + p.w - Math.min(0.5, p.w / 2));
+    const y = Phaser.Math.Clamp(this.py, p.y + Math.min(0.5, p.h / 2), p.y + p.h - Math.min(0.5, p.h / 2));
+    return this.walkTo(x, y);
   }
 
   private cancelPath(): void {
@@ -545,6 +626,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.player.rig.update(deltaMs, moved ? Math.hypot(this.px - fromX, this.py - fromY) : 0);
     for (const a of this.npcActors.values()) a.rig.update(deltaMs);
     this.updateNearNpc();
+    this.updateNearPortal();
     this.updateOcclusion();
   }
 
@@ -629,6 +711,14 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       const a = best ? this.npcActors.get(best) : null;
       bus.emit('nearNpc', a ? { key: a.def.key, name: a.def.name } : null);
     }
+  }
+
+  private updateNearPortal(): void {
+    const p = nearestPortal(this.map, this.px, this.py, PORTAL_RANGE);
+    const name = p?.name ?? null;
+    if (name === this.nearPortalName) return;
+    this.nearPortalName = name;
+    bus.emit('nearPortal', p ? { name: p.name, label: p.label, barrier: p.barrier, x: p.x + p.w / 2, y: p.y + p.h / 2 } : null);
   }
 
   private updateOcclusion(): void {
@@ -770,7 +860,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
         if (!step.to) break;
         const t = toScreen(step.to.x, step.to.y);
         // Erste Fahrt weit (Fassade im Ganzen), zweite nah an den Eingang.
-        const zoom = this.baseZoom * (this.cut.pans++ === 0 ? 0.82 : 1.12);
+        const zoom = this.viewZoom() * (this.cut.pans++ === 0 ? 0.82 : 1.12);
         cam.stopFollow();
         if (motion) {
           cam.pan(t.x, t.y - 40, step.ms, 'Sine.easeInOut', true);
@@ -785,9 +875,9 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
         const back = motion ? Math.min(600, step.ms * 0.45) : 0;
         if (back > 0) {
           cam.pan(p.x, p.y - 30, back, 'Sine.easeInOut', true);
-          cam.zoomTo(this.baseZoom, back, 'Sine.easeInOut', true);
+          cam.zoomTo(this.viewZoom(), back, 'Sine.easeInOut', true);
         } else {
-          cam.setZoom(this.baseZoom);
+          cam.setZoom(this.viewZoom());
           cam.centerOn(p.x, p.y - 30);
         }
         this.cut.calls.push(this.time.delayedCall(back, () => {

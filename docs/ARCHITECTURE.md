@@ -86,7 +86,9 @@ Der Client bewegt die Figur sofort (A*-Wegfindung mit 8 Richtungen und Glättung
 ### Client-Aufbau der Welt
 | Datei | Aufgabe |
 |---|---|
-| `app/screens/WorldScreen.tsx` | React-HUD (Plakette, Questziel mit Richtungspfeil, Kartenbanner, Joystick, Gesprächs- und Menüfenster); per `React.lazy` nachgeladen |
+| `app/screens/WorldScreen.tsx` | React-HUD (Plakette, Minimap, Zoom, Questziel mit Richtungspfeil, Kartenbanner, Joystick, Gesprächs- und Menüfenster); per `React.lazy` nachgeladen |
+| `app/hud/` | Spiel-HUD (Task 8): `HudPlate` (Porträt = Rig-Ansicht „s“ über `characterDataUrl`, LP/Mana/EP/Gold nur aus der Serverantwort, `format.ts` formatiert nur), `Minimap` (Kartenbild `minimapImage` einmal je Karte, per Matrix als Iso-Raute gezeichnet; Punkte über `playerMoved`, höchstens alle 150 ms, ohne React-Rendern), `ZoomControls`, `interact.ts` (Kontext → Verb: `npc` Sprechen, `portal` Betreten, `examine` Untersuchen für Barrieren, `read` Lesen für spätere Entdeckungen), `menus.ts` (`MENUS` mit Meilenstein; nur `available` erscheint) |
+| `game/zoom.ts` | Zoomstufen `[0.75, 1, 1.35]`. Kamerazoom = Grundzoom aus `fitCamera` (Bildschirmgröße/dpr) × Stufe; die Stufe lebt in der Szeneninstanz (Phaser startet beim Kartenwechsel dieselbe Instanz neu) und gilt auch nach Größenänderung und `cancelCut`. Zwei-Finger-Geste nur mit zwei Touch-Zeigern auf der Spielfläche (Joystick ist ein DOM-Element darüber); der zweite Finger bricht den Laufbefehl des ersten ab |
 | `game/createGame.ts` | erzeugt das Phaser-Spiel; **eigenes Bundle**, erst beim Betreten der Welt geladen |
 | `game/WorldScene.ts` | Iso-Darstellung (2:1, Tiefensortierung über x+y), Licht, Partikel, Verdeckung, Eingabe, Bewegung in Teilschritten mit echter Zeit |
 | `game/WorldController.ts` | serialisiert alle Welt-Anfragen in einer Warteschlange, reagiert auf Serverkorrekturen und Fehler |

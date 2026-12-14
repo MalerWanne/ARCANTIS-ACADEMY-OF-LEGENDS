@@ -4,7 +4,7 @@ import { Api, ApiError, type WorldState } from '../../net/api';
 import { useSession } from '../../state/session';
 import { ambienceQuality, particleBudget, useSettings } from '../../state/settings';
 import { useWorld } from '../../state/world';
-import { Button, NpcDialog, SchoolSigil } from '../../ui/components';
+import { Button, NpcDialog } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
 import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
@@ -15,6 +15,11 @@ import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
 import { WorldController } from '../../game/WorldController';
 import type { GameHandle } from '../../game/createGame';
 import type { SceneInit } from '../../game/WorldScene';
+import { HudPlate } from '../hud/HudPlate';
+import { Minimap } from '../hud/Minimap';
+import { ZoomControls } from '../hud/ZoomControls';
+import { interactionFor, interactionLabel, type Interaction } from '../hud/interact';
+import '../hud/hud.css';
 
 const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
@@ -38,6 +43,12 @@ export function WorldScreen() {
   const [arrival, setArrival] = useState<'off' | 'playing' | 'dialogue'>('off');
   const skipRef = useRef<(() => void) | null>(null);
   const cutStepRef = useRef<CutStep['kind'] | null>(null);
+
+  /** Interaktionsknopf/Taste E: Gespräch beginnen oder in den Durchgang laufen (der Server entscheidet dort). */
+  const interact = useCallback((action: Interaction) => {
+    if (action.kind === 'npc') void ctrlRef.current?.talk(action.npc);
+    else gameRef.current?.scene()?.enterPortal(action.portal.name);
+  }, []);
 
   const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const particles = particleBudget(settings);
@@ -74,6 +85,7 @@ export function WorldScreen() {
     let earlySkip = false;
     const offs = [
       bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
+      bus.on('nearPortal', (p) => useWorld.getState().setNearPortal(p)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {
@@ -245,15 +257,16 @@ export function WorldScreen() {
         return;
       }
       const w = useWorld.getState();
-      if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && w.nearNpc && !w.dialogue && !w.busy) {
+      const action = interactionFor(w.nearNpc, w.nearPortal);
+      if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy) {
         e.preventDefault();
-        void ctrlRef.current?.talk(w.nearNpc.key);
+        interact(action);
       }
       if (e.key === 'Escape' && !w.dialogue) setMenu('main');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menu, arrival]);
+  }, [menu, arrival, interact]);
 
   // Menü und Gespräche halten die Figur an.
   useEffect(() => {
@@ -271,6 +284,7 @@ export function WorldScreen() {
       talk: (npc: string) => ctrlRef.current?.talk(npc),
       /** Laufender Schritt der Ankunftssequenz (null = keine Sequenz). */
       cutStep: () => cutStepRef.current,
+      zoom: () => gameRef.current?.scene()?.zoomLevel() ?? null,
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
@@ -285,6 +299,14 @@ export function WorldScreen() {
 
   const character = world.state?.character;
   const dialogue = world.dialogue;
+  const map = mapKey ? MAPS[mapKey] : undefined;
+  const mapNpcs = useMemo(() => npcsForMap(mapKey), [mapKey]);
+  const startPos = world.state?.position;
+  const minimapStart = useMemo(() => (startPos ? { x: startPos.x, y: startPos.y } : { x: 0, y: 0 }), [startPos]);
+  const minimapTarget = useMemo(() => (target ? { x: target.x, y: target.y } : null), [target]);
+  const minimapWidth = useMinimapWidth();
+  const action = interactionFor(world.nearNpc, world.nearPortal);
+  const playing = arrival === 'off' && !dialogue && !menu;
   const npcDef = dialogue ? NPCS.find((n) => n.key === dialogue.npc) : undefined;
   const portrait = npcDef?.portrait ?? (npcDef ? characterDataUrl(npcDef.appearance, npcDef.school, npcDef.extras) : '');
 
@@ -309,14 +331,18 @@ export function WorldScreen() {
         </button>
       )}
 
-      {character && arrival === 'off' && (
+      {character && world.state && arrival === 'off' && (
         <header className="hud-top">
-          <div className="hud-plaque">
-            <SchoolSigil school={character.school as SchoolKey} size={36} />
-            <div>
-              <p className="hud-name">{character.name}</p>
-              <p className="hud-level">Stufe {character.level}</p>
-            </div>
+          <div className="hud-left">
+            <HudPlate
+              name={character.name}
+              level={character.level}
+              school={character.school as SchoolKey}
+              appearance={character.appearance as Appearance}
+              stats={world.state.stats}
+              gold={world.state.gold}
+            />
+            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} start={minimapStart} width={minimapWidth} />}
           </div>
 
           <section className="hud-quest" aria-label="Aktuelles Ziel" aria-live="polite">
@@ -339,6 +365,7 @@ export function WorldScreen() {
             )}
           </section>
 
+          {/* Spielmenüs (Inventar, Zauberbuch …) bekommen erst Knöpfe, wenn sie umgesetzt sind (hud/menus.ts, visibleMenus). */}
           <button className="hud-menu" onClick={() => setMenu('main')} aria-label="Menü öffnen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M5 12 H19 M5 17 H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
@@ -348,14 +375,19 @@ export function WorldScreen() {
       {banner && <p className="hud-banner" key={banner}>{banner}</p>}
       {world.toast && <p className="hud-toast" role="status">{world.toast}</p>}
 
-      {world.nearNpc && !dialogue && !menu && arrival === 'off' && (
-        <button className="hud-interact" disabled={world.busy} onClick={() => { void ctrlRef.current?.talk(world.nearNpc!.key); }}>
+      {action && playing && (
+        <button className="hud-interact" disabled={world.busy} onClick={() => interact(action)} aria-label={interactionLabel(action)} data-kind={action.kind}>
           <span className="hud-interact-key" aria-hidden="true">{coarsePointer ? '' : 'E'}</span>
-          Mit {NPCS.find((n) => n.key === world.nearNpc!.key)?.short ?? world.nearNpc.name} sprechen
+          <span className="hud-interact-text" aria-hidden="true">
+            <span className="hud-interact-verb">{action.verb}</span>
+            {action.name && <span className="hud-interact-name">{action.kind === 'npc' ? NPCS.find((n) => n.key === action.npc)?.short ?? action.name : action.name}</span>}
+          </span>
         </button>
       )}
 
-      {coarsePointer && world.state && !dialogue && !menu && arrival === 'off' && <Joystick />}
+      {world.state && playing && <ZoomControls scene={() => gameRef.current?.scene() ?? null} />}
+
+      {coarsePointer && world.state && playing && <Joystick />}
 
       {dialogue && npcDef && (
         <div className="world-dialog">
@@ -385,6 +417,18 @@ export function WorldScreen() {
       {menu === 'settings' && <SettingsPanel onClose={() => setMenu(null)} />}
     </div>
   );
+}
+
+/** Breite der Minimap-Raute: klein auf niedrigen Querformaten, größer ab Tablet. */
+function useMinimapWidth(): number {
+  const pick = () => (window.innerHeight <= 430 ? 132 : window.innerWidth >= 1100 && window.innerHeight >= 700 ? 236 : 156);
+  const [w, setW] = useState(pick);
+  useEffect(() => {
+    const on = () => setW(pick());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return w;
 }
 
 /** Virtueller Joystick für Touchgeräte (relativ zum Bildschirm, Norden = oben). */
