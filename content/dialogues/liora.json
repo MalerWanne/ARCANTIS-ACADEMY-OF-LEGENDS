@@ -1,0 +1,101 @@
+{
+ "npc": "liora",
+ "entries": [
+  {
+   "if": {
+    "notFlag": "met_liora"
+   },
+   "node": "intro"
+  },
+  {
+   "if": {
+    "flag": "met_teacher"
+   },
+   "node": "idle_after"
+  },
+  {
+   "node": "idle"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Da bist du ja! Ich bin Liora – Liora Feywick, Tempest, zweites Jahr und heute dein offizielles Begrüßungskomitee. Du musst {name} sein. Der Erzmagister hat dich draußen schon abgefangen, oder?",
+   "choices": [
+    {
+     "text": "Hallo, Liora. Wo bin ich hier genau?",
+     "next": "where"
+    },
+    {
+     "text": "Offizielles Begrüßungskomitee?",
+     "next": "committee"
+    }
+   ]
+  },
+  "where": {
+   "text": "In der Eingangshalle. Hinten links geht es in die Halle der Schulen, hinten rechts in die Bibliothek, vorne in die Portalhalle. Das große Tor dort verbindet Arcantis mit sieben anderen Welten. Seit Jahren schläft es – nur heute Morgen hat es gesummt. Komisch, oder?",
+   "choices": [
+    {
+     "text": "Und was mache ich jetzt?",
+     "next": "next"
+    }
+   ]
+  },
+  "committee": {
+   "text": "Na gut, inoffiziell. Vaelorian hat gefragt, wer freiwillig früh aufsteht. Ich war die Einzige, die nicht schnell genug weggeschaut hat.",
+   "choices": [
+    {
+     "text": "Und was mache ich jetzt?",
+     "next": "next"
+    }
+   ]
+  },
+  "next": {
+   "text": "Erst zu {teacher} – Halle der Schulen, das Tor hinten links. Lehrkräfte mögen es, wenn man sich zuerst bei ihnen meldet. Tipp: Tippe auf den Boden, um zu laufen – oder nimm den Stick unten links.",
+   "choices": [
+    {
+     "text": "Danke, Liora!",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_liora"
+      }
+     ]
+    }
+   ]
+  },
+  "idle": {
+   "text": "Die Halle der Schulen ist hinten links. {teacher} wartet bestimmt schon – und lässt dich das auch spüren, wenn du trödelst.",
+   "choices": [
+    {
+     "text": "Kennst du eigentlich diesen Cassian?",
+     "next": "about_cassian",
+     "if": {
+      "flag": "met_cassian"
+     }
+    },
+    {
+     "text": "Bis später.",
+     "next": null
+    }
+   ]
+  },
+  "idle_after": {
+   "text": "Und, wie war {teacher}? Ich hoffe, du hast beim ersten Besuch nichts angezündet. Bei mir war es ein Vorhang.",
+   "choices": [
+    {
+     "text": "Allerdings.",
+     "next": null
+    }
+   ]
+  },
+  "about_cassian": {
+   "text": "Cassian Drey? Zweites Jahr, Umbra, Lieblingsbeschäftigung: so tun, als wäre ihm alles egal. Ist es nicht. Er war letztes Jahr der Beste im Duellkurs – und hat es nie verwunden, dass ihn trotzdem keiner mag.",
+   "choices": [
+    {
+     "text": "Gut zu wissen.",
+     "next": null
+    }
+   ]
+  }
+ }
+}

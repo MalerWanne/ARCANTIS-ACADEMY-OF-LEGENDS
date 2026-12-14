@@ -1,0 +1,113 @@
+{
+ "npc": "wenna",
+ "entries": [
+  {
+   "if": {
+    "notFlag": "has_letter"
+   },
+   "node": "busy"
+  },
+  {
+   "if": {
+    "notFlag": "letter_delivered"
+   },
+   "node": "deliver"
+  },
+  {
+   "if": {
+    "notFlag": "riddle_solved"
+   },
+   "node": "riddle"
+  },
+  {
+   "node": "done"
+  }
+ ],
+ "nodes": {
+  "busy": {
+   "text": "Psst. Das hier ist eine Bibliothek, kein Marktplatz. Wenn du ein Buch suchst: ohne Ausweis vom Erzmagister wird das nichts.",
+   "choices": [
+    {
+     "text": "Entschuldigung.",
+     "next": null
+    }
+   ]
+  },
+  "deliver": {
+   "text": "Ein Brief? Mit Vaelorians Siegel … Soso. Er schickt mir also jemanden, der Fragen stellt. Gut. Aber Bücher verleihe ich nur an Leute, die denken können.",
+   "choices": [
+    {
+     "text": "Stell mich auf die Probe.",
+     "next": "riddle",
+     "effects": [
+      {
+       "setFlag": "letter_delivered"
+      }
+     ]
+    }
+   ]
+  },
+  "riddle": {
+   "text": "Hör gut zu: Ich habe Blätter, aber keine Wurzeln. Einen Rücken, aber keine Knochen. Ich spreche, aber nur, wenn man mich öffnet. Was bin ich?",
+   "choices": [
+    {
+     "text": "Ein Baum.",
+     "next": "wrong"
+    },
+    {
+     "text": "Ein Buch.",
+     "next": "right",
+     "effects": [
+      {
+       "setFlag": "riddle_solved"
+      }
+     ]
+    },
+    {
+     "text": "Eine Tür.",
+     "next": "wrong"
+    }
+   ]
+  },
+  "wrong": {
+   "text": "Nein. Denk noch einmal nach – und schau dich um, wo du stehst.",
+   "choices": [
+    {
+     "text": "Noch einmal.",
+     "next": "riddle"
+    },
+    {
+     "text": "Ich komme später wieder.",
+     "next": null
+    }
+   ]
+  },
+  "right": {
+   "text": "Ein Buch. Natürlich. Willkommen in meiner Bibliothek, {name}. Und jetzt etwas, das Vaelorian dir nicht gesagt hat: Das verschwundene Buch trägt keinen Titel. Nur ein Zeichen – dasselbe wie auf dem Portal.",
+   "choices": [
+    {
+     "text": "Was bedeutet das?",
+     "next": "right2"
+    }
+   ]
+  },
+  "right2": {
+   "text": "Dass wir es bald herausfinden werden. Komm wieder, wenn der Unterricht beginnt.",
+   "choices": [
+    {
+     "text": "Bis bald, Wenna.",
+     "next": null
+    }
+   ]
+  },
+  "done": {
+   "text": "Ach, du schon wieder. Die Regale laufen nicht weg. Na ja – meistens nicht.",
+   "choices": [
+    {
+     "text": "Bis bald.",
+     "next": null
+    }
+   ]
+  }
+ }
+}

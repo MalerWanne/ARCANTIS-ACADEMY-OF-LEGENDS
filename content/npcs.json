@@ -1,0 +1,82 @@
+{
+  "npcs": [
+    {
+      "key": "liora", "short": "Liora", "name": "Liora Feywick", "title": "Tempest, zweites Jahr",
+      "map": "arcantis.entrance_hall", "x": 16.5, "y": 6.5, "dir": "se", "wander": { "x": 13, "y": 4, "w": 5, "h": 5 }, "school": "tempest",
+      "appearance": { "body": "slender", "skin": "s2", "face": "freckled", "eyes": "bright", "eyeColor": "green", "hair": "ponytail", "hairColor": "copper", "outfit": "apprentice", "robeColor": "violet" },
+      "extras": {}
+    },
+    {
+      "key": "vaelorian", "short": "Vaelorian", "name": "Erzmagister Vaelorian", "title": "Leiter der Akademie",
+      "map": "arcantis.plaza", "x": 5.5, "y": 8.5, "dir": "e", "school": "celestial", "portrait": "/art/portrait-vaelorian-512.webp",
+      "appearance": { "body": "average", "skin": "s2", "face": "long", "eyes": "calm", "eyeColor": "grey", "hair": "long", "hairColor": "white", "outfit": "scholar", "robeColor": "midnight" },
+      "extras": { "beard": "long", "staff": true }
+    },
+    {
+      "key": "cassian", "short": "Cassian", "name": "Cassian Drey", "title": "Umbra, zweites Jahr",
+      "map": "arcantis.plaza", "x": 21.5, "y": 6.5, "dir": "sw", "wander": { "x": 19, "y": 4, "w": 5, "h": 5 }, "school": "umbra",
+      "appearance": { "body": "slender", "skin": "s3", "face": "angular", "eyes": "sly", "eyeColor": "violet", "hair": "short", "hairColor": "black", "outfit": "apprentice", "robeColor": "slate" },
+      "extras": {}
+    },
+    {
+      "key": "mirela", "short": "Mirela", "name": "Mirela Pim", "title": "Händlerin",
+      "map": "arcantis.plaza", "x": 10.5, "y": 15.5, "dir": "se", "wander": { "x": 10, "y": 14, "w": 6, "h": 4 }, "school": "nature",
+      "appearance": { "body": "sturdy", "skin": "s4", "face": "round", "eyes": "wide", "eyeColor": "hazel", "hair": "bun", "hairColor": "blonde", "outfit": "traveler", "robeColor": "ochre" },
+      "extras": { "glasses": true }
+    },
+    {
+      "key": "wenna", "short": "Wenna", "name": "Wenna Quill", "title": "Bibliothekarin",
+      "map": "arcantis.library", "x": 12.5, "y": 11.5, "dir": "s", "wander": { "x": 8, "y": 10, "w": 9, "h": 2 }, "school": "chronos",
+      "appearance": { "body": "small", "skin": "s5", "face": "heart", "eyes": "sharp", "eyeColor": "gold", "hair": "bun", "hairColor": "white", "outfit": "scholar", "robeColor": "emerald" },
+      "extras": { "glasses": true }
+    },
+    {
+      "key": "emberlyn", "short": "Emberlyn", "name": "Magistra Emberlyn", "title": "Lehrerin für Inferno",
+      "map": "arcantis.school_hall", "x": 2.5, "y": 2.5, "dir": "sw", "school": "inferno", "portrait": "/art/portrait-emberlyn-512.webp",
+      "appearance": { "body": "average", "skin": "s2", "face": "freckled", "eyes": "bright", "eyeColor": "amber", "hair": "braid", "hairColor": "copper", "outfit": "scholar", "robeColor": "crimson" },
+      "extras": {}
+    },
+    {
+      "key": "cryon", "short": "Cryon", "name": "Meister Cryon", "title": "Lehrer für Frost",
+      "map": "arcantis.school_hall", "x": 6.5, "y": 2.5, "dir": "sw", "school": "frost", "portrait": "/art/portrait-cryon-512.webp",
+      "appearance": { "body": "slender", "skin": "s1", "face": "long", "eyes": "calm", "eyeColor": "blue", "hair": "short", "hairColor": "silver", "outfit": "scholar", "robeColor": "slate" },
+      "extras": { "beard": "long" }
+    },
+    {
+      "key": "voltrix", "short": "Voltrix", "name": "Professor Voltrix", "title": "Lehrer für Tempest",
+      "map": "arcantis.school_hall", "x": 10.5, "y": 2.5, "dir": "sw", "school": "tempest", "portrait": "/art/portrait-voltrix-512.webp",
+      "appearance": { "body": "slender", "skin": "s3", "face": "angular", "eyes": "wide", "eyeColor": "blue", "hair": "tousled", "hairColor": "black", "outfit": "apprentice", "robeColor": "violet" },
+      "extras": {}
+    },
+    {
+      "key": "sylvara", "short": "Sylvara", "name": "Hüterin Sylvara", "title": "Lehrerin für Nature",
+      "map": "arcantis.school_hall", "x": 14.5, "y": 2.5, "dir": "sw", "school": "nature", "portrait": "/art/portrait-sylvara-512.webp",
+      "appearance": { "body": "sturdy", "skin": "s6", "face": "soft", "eyes": "calm", "eyeColor": "green", "hair": "curls", "hairColor": "chestnut", "outfit": "traveler", "robeColor": "emerald" },
+      "extras": {}
+    },
+    {
+      "key": "nocthar", "short": "Nocthar", "name": "Magister Nocthar", "title": "Lehrer für Umbra",
+      "map": "arcantis.school_hall", "x": 18.5, "y": 2.5, "dir": "sw", "school": "umbra", "portrait": "/art/portrait-nocthar-512.webp",
+      "appearance": { "body": "slender", "skin": "s1", "face": "angular", "eyes": "sly", "eyeColor": "violet", "hair": "long", "hairColor": "black", "outfit": "scholar", "robeColor": "midnight" },
+      "extras": {}
+    },
+    {
+      "key": "aurelia", "short": "Aurelia", "name": "Priesterin Aurelia", "title": "Lehrerin für Celestial",
+      "map": "arcantis.school_hall", "x": 22.5, "y": 2.5, "dir": "sw", "school": "celestial", "portrait": "/art/portrait-aurelia-512.webp",
+      "appearance": { "body": "average", "skin": "s2", "face": "heart", "eyes": "calm", "eyeColor": "gold", "hair": "bun", "hairColor": "blonde", "outfit": "scholar", "robeColor": "ivory" },
+      "extras": {}
+    },
+    {
+      "key": "astrion", "short": "Astrion", "name": "Seher Astrion", "title": "Lehrer für Astral",
+      "map": "arcantis.school_hall", "x": 26.5, "y": 2.5, "dir": "sw", "school": "astral", "portrait": "/art/portrait-astrion-512.webp",
+      "appearance": { "body": "slender", "skin": "s1", "face": "long", "eyes": "sleepy", "eyeColor": "cyan", "hair": "long", "hairColor": "silver", "outfit": "novice", "robeColor": "arcane" },
+      "extras": { "staff": true }
+    },
+    {
+      "key": "aevar", "short": "Aevar", "name": "Chronist Aevar", "title": "Lehrer für Chronos",
+      "map": "arcantis.school_hall", "x": 30.5, "y": 2.5, "dir": "sw", "school": "chronos", "portrait": "/art/portrait-aevar-512.webp",
+      "appearance": { "body": "sturdy", "skin": "s4", "face": "round", "eyes": "sharp", "eyeColor": "hazel", "hair": "curls", "hairColor": "white", "outfit": "scholar", "robeColor": "ochre" },
+      "extras": { "glasses": true }
+    }
+  ]
+}

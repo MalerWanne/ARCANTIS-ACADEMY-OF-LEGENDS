@@ -1,0 +1,170 @@
+# Datenbank
+
+> Status: Grundfassung, aus `database/migrations/0001_core_accounts.up.sql` und `0002_totp_replay.up.sql` abgeleitet – Stand M1. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt.
+
+## Konventionen (Implementiert)
+
+- **Engine:** InnoDB für alle Tabellen.
+- **Zeichensatz:** `utf8mb4` mit `utf8mb4_unicode_ci` (Ausnahme: `rate_limits` mit `ascii`, da nur Hex-Hashes).
+  Folge der Kollation: E-Mail-Adressen und Charakternamen sind groß-/kleinschreibungs- und akzentunabhängig eindeutig („Élan“ kollidiert mit „elan“).
+- **Zeit:** alle Zeitstempel `DATETIME(3)` in **UTC**. `Database::connect()` setzt `time_zone = '+00:00'`; geschrieben wird mit `UTC_TIMESTAMP(3)`. Ausnahme: `rate_limits.window_start` ist ein Unix-Zeitstempel (`INT UNSIGNED`).
+- **SQL-Modus:** `STRICT_ALL_TABLES, NO_ZERO_DATE, NO_ENGINE_SUBSTITUTION, ERROR_FOR_DIVISION_BY_ZERO`.
+- **Zugriff:** ausschließlich Prepared Statements mit echten Server-Prepares (`ATTR_EMULATE_PREPARES = false`).
+- **Transaktionen:** `Database::transaction()` – verschachtelte Aufrufe laufen in der äußeren Transaktion; bei Deadlock (1213) oder Lock-Timeout (1205) bis zu 3 Versuche.
+- **Geheimnisse:** nie im Klartext. Session-Token und IP-Adressen nur als HMAC-SHA256 (Schlüssel `app.key`), TOTP-Geheimnis mit libsodium verschlüsselt.
+- **Unterstützte Server:** Ziel MariaDB 10.6+ / MySQL 8 (Hetzner-Version mit `doctor` prüfen).
+
+## Tabellen der Migration 0001 (Implementiert)
+
+### `roles` – genau sechs öffentliche Ränge
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `id` | TINYINT UNSIGNED PK | feste IDs 1–6 (kein AUTO_INCREMENT) |
+| `role_key` | VARCHAR(32), UNIQUE `uq_roles_key` | technischer Schlüssel (`game_master` …) |
+| `name` | VARCHAR(32), UNIQUE `uq_roles_name` | verbindliche Schreibweise |
+| `color_primary`, `color_secondary` | CHAR(7) | Rangfarben (Hex) |
+| `symbol` | VARCHAR(16) | Symbolschlüssel |
+| `is_staff` | TINYINT(1) | Teamrang ja/nein |
+| `sort_order` | TINYINT UNSIGNED | Anzeigereihenfolge |
+
+Befüllt nur durch den `Seeder` aus `shared/data/ranks.json`.
+
+### `permissions` – Berechtigungskatalog
+`id` SMALLINT UNSIGNED PK AUTO_INCREMENT · `perm_key` VARCHAR(64) UNIQUE `uq_permissions_key` · `description` VARCHAR(255) · `is_critical` TINYINT(1). Befüllt aus `shared/data/permissions.json`.
+
+### `role_permissions` – Standardrechte je Rang
+PK `(role_id, permission_id)`; FKs auf `roles` und `permissions`, jeweils `ON DELETE CASCADE`. Kritische Rechte werden vom Seeder nie eingetragen und vom `Authorizer` über Rollen ohnehin ignoriert.
+
+### `accounts`
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `id` | INT UNSIGNED PK AI | |
+| `email` | VARCHAR(190), UNIQUE `uq_accounts_email` | normalisiert (trim + Kleinschreibung) |
+| `password_hash` | VARCHAR(255) | Argon2id (Fallback bcrypt) |
+| `role_id` | TINYINT UNSIGNED, Default 6, FK `fk_accounts_role`, Index `ix_accounts_role` | öffentlicher Rang |
+| `status` | ENUM('active','suspended','banned') | Sperrstatus |
+| `totp_secret_enc` | VARCHAR(255) NULL | TOTP-Geheimnis, libsodium-`secretbox` mit `app.key`; gesetzt ⇒ Login verlangt Code |
+| `totp_last_step` | BIGINT UNSIGNED NULL | **Migration 0002:** zuletzt akzeptierter 30-s-Zeitschritt; gleiche/ältere Schritte werden abgelehnt (Replay-Schutz) |
+| `chat_safety` | ENUM('strict','standard'), Default `strict` | Chatfilterstufe (Nutzung ab M6) |
+| `premium_until` | DATETIME(3) NULL | zeitlich begrenztes Premium |
+| `last_character_id` | INT UNSIGNED NULL | zuletzt gewählter Charakter (ohne FK) |
+| `last_login_at`, `created_at`, `updated_at` | DATETIME(3) | |
+
+### `account_permissions` – individuelle Overrides
+PK `(account_id, permission_id)` · `effect` ENUM('grant','deny') · `granted_by` INT NULL · `created_at`. FKs auf `accounts` und `permissions` mit `ON DELETE CASCADE`. Ein `deny` schlägt Rollenrechte; ein `grant` kann auch kritische Rechte enthalten (nur durch Betreiber vergeben, siehe `PERMISSIONS.md`).
+
+### `account_operators` – Betreiberaccounts
+`account_id` PK (FK auf `accounts`, ohne Cascade) · `created_at` · `created_by` NULL. Betreiber besitzen implizit alle Berechtigungen. Hinweis: Der Plan nannte die Tabelle `account_operator` – der Code verwendet `account_operators`.
+
+### `account_sessions`
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `id` | BIGINT UNSIGNED PK AI | |
+| `account_id` | INT UNSIGNED, FK cascade, Index `ix_sessions_account` | |
+| `token_hash` | CHAR(64), UNIQUE `uq_sessions_token` | HMAC-SHA256 des Cookie-Tokens |
+| `user_agent` | VARCHAR(255) | gekürzt |
+| `ip_hash` | CHAR(64) | HMAC der IP |
+| `created_at`, `expires_at` | DATETIME(3) | Laufzeit 30 Tage |
+| `last_seen_at` | DATETIME(3), Index `ix_sessions_seen` | höchstens alle 60 s aktualisiert; Basis für „online“ |
+| `revoked_at` | DATETIME(3) NULL | Logout/Sperre |
+
+### `rate_limits`
+PK `(bucket_key CHAR(64), window_start INT UNSIGNED)` · `hits` INT UNSIGNED · Index `ix_rate_window`. `bucket_key` ist SHA-256 des Schlüssels (z. B. `login-ip:<IP>`). Bereinigung durch `cron:run` (älter als 24 h) bzw. `ratelimit:clear`.
+
+### `security_events`
+`id` BIGINT PK · `event_type` VARCHAR(48) · `account_id` NULL · `ip_hash` NULL · `details` JSON NULL · `created_at`. Indizes `ix_secev_type_time (event_type, created_at)`, `ix_secev_account`. Aktuell geschrieben: `login_failed`.
+
+### `characters`
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `id` | INT UNSIGNED PK AI | |
+| `account_id` | INT UNSIGNED, FK (ohne Cascade) | Besitzer |
+| `name` | VARCHAR(16) NULL, UNIQUE `uq_characters_name` | NULL nach Löschung → Name wird frei |
+| `deleted_name` | VARCHAR(16) NULL | ursprünglicher Name gelöschter Charaktere |
+| `school` | VARCHAR(16) | Schlüssel aus `schools.json` |
+| `level` | SMALLINT UNSIGNED, Default 1 | |
+| `xp` | INT UNSIGNED, Default 0 | |
+| `appearance` | JSON | validierte Erscheinungsmerkmale |
+| `is_staff_character` | TINYINT(1) | Dienstcharakter (Nutzung ab M7) |
+| `map_key` | VARCHAR(48), Default `arcantis.portal_hall` | Startort. **Der Spaltendefault `arcantis.portal_hall` ist ein Altbestand:** jedes INSERT (`CharacterService::create`) setzt die Karte ausdrücklich (`WorldService::START_MAP` = `arcantis.plaza`, Ankunft seit M2 Task 7) |
+| `created_at`, `last_played_at`, `deleted_at` | DATETIME(3) | weiche Löschung |
+
+Index `ix_characters_account (account_id, deleted_at)`.
+
+### `system_settings`
+`setting_key` VARCHAR(64) PK · `setting_value` JSON · `updated_at` · `updated_by` NULL. Standardwerte (`Seeder::DEFAULT_SETTINGS`): `registration.open`=true, `beta.only`=false, `maintenance.enabled`=false, `maintenance.message`, `character.slots`=3, `character.slots.premium_bonus`=2, `level.max`=20, `game.version`=`ARCANTIS_VERSION` (derzeit `0.3.0-m2q`). Der Seeder überschreibt bestehende Werte nicht (`INSERT IGNORE`) – außer `game.version`: Die Spielversion gehört zum Code und wird bei jedem `seed` aus `ARCANTIS_VERSION` (`backend/bootstrap.php`) nachgezogen (seit 0.3.0-m2q; vorher blieb eine bestehende Installation auf der zuerst eingespielten Version stehen).
+
+### `feature_flags`
+`flag_key` PK · `enabled` · `description` · `updated_at`. Angelegt, im Code noch nicht verwendet.
+
+### `announcements`
+`id` PK · `kind` ENUM('news','event','maintenance','patch') · `title` VARCHAR(120) · `body` TEXT · `published_at` NULL (Index `ix_announcements_pub`) · `expires_at` NULL · `created_by` NULL · `created_at`. Gelesen von `GET /api/v1/news`, geschrieben von `news:add`.
+
+### `admin_audit_logs` – append-only
+`id` BIGINT PK · `actor_account_id` NULL (NULL = CLI/System) · `action` VARCHAR(64) · `target_type` VARCHAR(32) · `target_id` VARCHAR(64) · `reason` VARCHAR(500) · `details` JSON · `created_at`. Indizes `ix_audit_actor (actor_account_id, created_at)`, `ix_audit_action (action, created_at)`. Die Anwendung führt kein UPDATE/DELETE aus; eine Absicherung auf DB-Ebene (Trigger/Rechte) gibt es nicht.
+
+### `idempotency_keys`
+PK `(account_id, idem_key CHAR(36))` · `endpoint` · `response_status` · `response_body` MEDIUMTEXT · `created_at` (Index `ix_idem_created`). Vorbereitet für Gameplay-Requests; aktuell nur von `cron:run` bereinigt (älter als 1 Tag), sonst ungenutzt.
+
+### `schema_migrations` (vom Migrator)
+`version` VARCHAR(128) PK · `applied_at` DATETIME(3). Wird von `Migrator::ensureTable()` angelegt, nicht von einer Migration.
+
+## Migration 0002 `totp_replay` (Implementiert)
+
+- Up: `ALTER TABLE accounts ADD COLUMN totp_last_step BIGINT UNSIGNED NULL AFTER totp_secret_enc;`
+- Down: `ALTER TABLE accounts DROP COLUMN totp_last_step;`
+- Zweck: Einmalverwendung von TOTP-Codes beim Login (siehe `SECURITY.md`).
+
+## Migration 0003 `world` (Implementiert)
+
+| Tabelle | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_positions` | Serverseitige Position: `map_key`, `instance_id` (vorbereitet für M6, derzeit `1`), `x`/`y` `DECIMAL(7,3)`, `dir` (0–7), `move_clock` `DECIMAL(16,3)` (Bewegungsuhr in Unix-Sekunden), `updated_at` | PK `character_id`, Index `(map_key, instance_id, updated_at)`, FK → `characters` (CASCADE) |
+| `character_flags` | Story- und Tutorialfortschritt als Schlüssel (`met_liora`, `visited:arcantis.plaza` …) | PK `(character_id, flag_key)` |
+| `character_dialogue_state` | aktueller Dialogknoten je NPC – verhindert das Überspringen | PK `(character_id, npc_key)` |
+| `anti_cheat_events` | Meldungen (`move_speed`, `move_blocked`) mit Belegdaten als JSON; keine automatischen Sperren | PK `id`, Indizes `(account_id, created_at)` und `(kind, created_at)` |
+
+Die Down-Migration entfernt alle vier Tabellen. Getestet über `MigrationTest` (up → down → up) und `WorldApiTest`.
+
+## Migration 0004 `character_progress` (Implementiert)
+
+| Tabelle | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_wallets` | Gold je Charakter (`gold` `BIGINT UNSIGNED`, Start 0, `updated_at`); Zeile wird beim ersten `GET /world/state` lazy angelegt. Kein API-Endpunkt vergibt Gold. | PK `character_id`, FK → `characters` (CASCADE) |
+
+Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stats.json` berechnet, nicht gespeichert. `arrival_seen` ist ein Eintrag in `character_flags`. Down: `DROP TABLE character_wallets`.
+
+## Migration 0005 `combat_state` (Implementiert, Vorbereitung M3)
+
+| Tabelle | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_combat_state` | Kampfzustand je Charakter: `status ENUM('idle','in_combat') NOT NULL DEFAULT 'idle'`, `combat_ref VARCHAR(64) NULL`, Rückkehrposition `return_map VARCHAR(48)`, `return_x`/`return_y DECIMAL(7,3)` (alle `NULL` außerhalb eines Kampfs), `updated_at DATETIME(3) NOT NULL`. Eine fehlende Zeile gilt als `idle`; sie entsteht erst bei `CombatState::enter` (kein Schreibzugriff beim Lesen). In M2 ruft kein Endpunkt `enter`/`leave` auf. | PK `character_id`, FK → `characters` (CASCADE) |
+
+Im Kampf antworten die schreibenden Welt-Endpunkte mit `409 in_combat` (siehe `COMBAT_SYSTEM.md` Abschnitt 14). Down: `DROP TABLE character_combat_state`. Getestet über `MigrationTest` (letzte Migration up → down → up) und `CombatStateTest::testMigrationUpDownUp` (gezielt 0005, inklusive Spaltentypen).
+
+## Migrations-Workflow (Implementiert)
+
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`.
+- Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
+- `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
+- `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).
+- `php backend/bin/arcantis seed` – Stammdaten idempotent einspielen (auch Teil von `install`).
+- `php backend/bin/arcantis doctor` – zeigt u. a. die Zahl ausstehender Migrationen.
+- Der Runner entfernt `--`-Kommentarzeilen und trennt Anweisungen an `;` am Zeilenende.
+- **Wichtig:** MariaDB/MySQL committen DDL implizit. Scheitert eine Migration mittendrin, bleiben die bereits ausgeführten Anweisungen bestehen, ohne Eintrag in `schema_migrations`. Migrationen daher klein halten und vor Produktionsmigrationen immer ein Backup ziehen.
+- Test: `MigrationTest::testRollbackAndReapply` prüft up → down → up.
+
+## Geplante Tabellen je Meilenstein
+
+| Meilenstein | Tabellen (laut Plan, Namen vorläufig) |
+|---|---|
+| M2 | umgesetzt als Migration 0003 (siehe oben); Dialoge liegen als Dateien in `content/dialogues/`, nicht in Tabellen |
+| M3 | (`character_combat_state` liegt seit M2 als Migration 0005 vor) `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
+| M4 | `item_instances`, `character_equipment`, `currency_balances` (CHECK ≥ 0), `currency_transactions` (Journal, unique Idempotenzschlüssel), Deck-Tabellen |
+| M5 | `character_quests`, Laufzeittabellen `spells`, `items`, `npcs`, `quests`, `enemies`, `dungeons`, `loot_tables`, `maps` |
+| M6 | `friends`, `parties`, `party_members`, `chat_messages` (Retention 30 Tage), `player_blocks`, `player_reports` |
+| M7 | `staff_duty_sessions`, `moderation_actions`, `support_tickets`, `ticket_messages` |
+| M8 | `content_entities`, `content_versions`, `events`, `event_rewards` |
+| M9 | `trade_sessions`, `auction_listings`, `mail`, `guilds`, `guild_members` sowie Pets/Mounts/Housing/Berufe |
+
+Der Plan erwähnt außerdem `login_attempts`; im Code übernimmt `security_events` (+ `rate_limits`) diese Rolle.

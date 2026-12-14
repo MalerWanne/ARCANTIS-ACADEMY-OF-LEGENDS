@@ -1,0 +1,89 @@
+{
+ "npc": "emberlyn",
+ "comment": "Magistra Emberlyn (Inferno) ist ungeduldig-warm: Sie redet schnell, unterbricht gern und hält Zögern für Zeitverschwendung. Hinter dem Drängeln steckt echte Herzlichkeit – sie lobt laut und verteidigt ihre Schülerschaft wie eine Löwin.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "inferno"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Ah, ein neues Gesicht! Magistra Emberlyn, Inferno. Schnell, schnell – was willst du wissen? Mein Tee wird kalt, und kalter Tee ist eine Beleidigung.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Inferno.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Inferno, Magistra.",
+     "next": "own_student",
+     "if": {
+      "school": "inferno"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Inferno ist Mut in Flammenform. Wir schlagen hart, wir schlagen zuerst, und manchmal verbrennen wir uns die Augenbrauen. Wer das aushält, wird bei mir glühen.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Zögere nicht zu lange – ein Funke, der wartet, erlischt. Aber, und das sage ich nur einmal: Pass auf deine Freunde auf. Feuer kennt keine Seiten.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "{name}! Du trägst unsere Farben – endlich jemand mit Feuer im Blick! Ab heute gehörst du zu Inferno und damit zu mir. Komm pünktlich. Besser: früher.",
+   "choices": [
+    {
+     "text": "Ich komme früher, Magistra.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Inferno?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

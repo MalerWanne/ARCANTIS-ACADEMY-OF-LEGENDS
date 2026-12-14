@@ -1,0 +1,183 @@
+// Verbindet Szene und Server: bündelt Bewegung, reicht Portale und Gespräche weiter.
+// Alle Anfragen laufen nacheinander, damit Wegpunkte in der richtigen Reihenfolge ankommen.
+import { Api, ApiError, type DialogueNode, type WorldPosition, type WorldState } from '../net/api';
+import { useWorld } from '../state/world';
+import { SYNC_INTERVAL_MS } from './movement';
+import type { SceneHandle } from './WorldScene';
+
+export interface ControllerHooks {
+  scene: () => SceneHandle | null;
+  /** Lädt fehlende Figuren der Zielkarte und startet die Szene neu (Spiel bleibt bis dahin eingefroren). */
+  changeMap: (state: WorldState) => void | Promise<void>;
+  lost: (reason: 'session' | 'character') => void;
+}
+
+export class WorldController {
+  private queue: Promise<unknown> = Promise.resolve();
+  private timer = 0;
+  private stopped = false;
+
+  constructor(private readonly hooks: ControllerHooks) {}
+
+  start(): void {
+    this.stopped = false;
+    this.timer = window.setInterval(() => { void this.flush(); }, SYNC_INTERVAL_MS);
+  }
+
+  stop(): void {
+    this.stopped = true;
+    window.clearInterval(this.timer);
+  }
+
+  private enqueue<T>(job: () => Promise<T>): Promise<T | undefined> {
+    const run = this.queue.then(() => (this.stopped ? undefined : job()));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Gesammelte Wegpunkte an den Server; bei Korrektur springt die Figur auf die Serverposition. */
+  flush(): Promise<void> {
+    return this.enqueue(async () => {
+      const move = this.hooks.scene()?.takeMove();
+      if (!move) return;
+      try {
+        const res = await Api.worldSync(move);
+        if (res.corrected) this.hooks.scene()?.snap(res.position);
+      } catch (e) {
+        this.handle(e);
+      }
+    }).then(() => undefined);
+  }
+
+  portal(name: string): Promise<void> {
+    return this.enqueue(async () => {
+      const scene = this.hooks.scene();
+      if (!scene) return;
+      scene.setFrozen(true);
+      scene.mark();
+      const move = scene.takeMove() ?? undefined;
+      useWorld.getState().setBusy(true);
+      try {
+        const state = await Api.worldPortal(name, move);
+        // Erst nach der Zusage des Servers verschwindet die Figur (kurz, < 0,5 s); abgelehnte Portale zeigen keinen Teleport.
+        await scene.teleport();
+        useWorld.getState().setState(state);
+        await this.hooks.changeMap(state);
+      } catch (e) {
+        scene.setFrozen(false);
+        if (e instanceof ApiError && e.code === 'portal_locked') {
+          useWorld.getState().showToast(e.message);
+          scene.stepBack();
+        } else {
+          this.handle(e);
+          scene.stepBack();
+        }
+      } finally {
+        useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  talk(npc: string): Promise<void> {
+    return this.enqueue(async () => {
+      const scene = this.hooks.scene();
+      const store = useWorld.getState();
+      // Nie zwei Modale übereinander: während Dialog oder Lesefenster wird nicht angesprochen (wie discover()).
+      if (!scene || store.dialogue || store.reading) return;
+      scene.interact(npc);
+      scene.mark();
+      const move = scene.takeMove() ?? undefined;
+      scene.setFrozen(true);
+      useWorld.getState().setBusy(true);
+      try {
+        const res = await Api.worldTalk(npc, move);
+        useWorld.getState().setDialogue(res.dialogue);
+      } catch (e) {
+        scene.setFrozen(false);
+        this.handle(e);
+      } finally {
+        useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  /**
+   * Entdeckung lesen/untersuchen: Figur wendet sich dem Ort zu (Animation interact), schickt die letzten Wegpunkte mit
+   * und öffnet bei Erfolg das Lesefenster. Die Szene bleibt bis zum Schließen angehalten (closeReading).
+   */
+  discover(key: string, at: { x: number; y: number }): Promise<void> {
+    return this.enqueue(async () => {
+      const scene = this.hooks.scene();
+      const store = useWorld.getState();
+      if (!scene || store.dialogue || store.reading) return;
+      scene.interactAt(at.x, at.y);
+      scene.mark();
+      const move = scene.takeMove() ?? undefined;
+      scene.setFrozen(true);
+      store.setBusy(true);
+      try {
+        const res = await Api.worldDiscover(key, move);
+        // Flag und Zähler übernimmt der Store; der Bildschirm reicht den Fundzustand an die Szene weiter (setFound).
+        useWorld.getState().openReading(res);
+      } catch (e) {
+        scene.setFrozen(false);
+        this.handle(e);
+      } finally {
+        useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  /** Lesefenster schließen; die Figur darf wieder laufen. */
+  closeReading(): void {
+    useWorld.getState().closeReading();
+    this.hooks.scene()?.setFrozen(false);
+  }
+
+  choose(dialogue: DialogueNode, choice: number): Promise<void> {
+    return this.enqueue(async () => {
+      useWorld.getState().setBusy(true);
+      try {
+        const res = await Api.worldChoose(dialogue.npc, dialogue.node, choice);
+        const store = useWorld.getState();
+        store.setProgress(res.flags, res.tutorial);
+        store.setDialogue(res.dialogue);
+        if (!res.dialogue) this.hooks.scene()?.setFrozen(false);
+      } catch (e) {
+        useWorld.getState().setDialogue(null);
+        this.hooks.scene()?.setFrozen(false);
+        this.handle(e);
+      } finally {
+        useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  /** Gespräch ohne Antwort schließen (der Server verwirft den Zustand beim nächsten Ansprechen). */
+  closeDialogue(): void {
+    useWorld.getState().setDialogue(null);
+    this.hooks.scene()?.setFrozen(false);
+  }
+
+  private handle(e: unknown): void {
+    const store = useWorld.getState();
+    if (!(e instanceof ApiError)) {
+      store.showToast('Etwas ist schiefgelaufen. Bitte versuche es erneut.');
+      return;
+    }
+    if (e.status === 401) { this.hooks.lost('session'); return; }
+    if (e.code === 'no_character') { this.hooks.lost('character'); return; }
+    const pos = (e.details as { position?: WorldPosition }).position;
+    if (e.code === 'wrong_map') {
+      // Client und Server sind auseinander: vollständigen Zustand neu laden.
+      void Api.worldState().then((s) => { store.setState(s); return this.hooks.changeMap(s); }).catch(() => undefined);
+      return;
+    }
+    if (pos && pos.map === this.hooks.scene()?.position().map) this.hooks.scene()?.snap(pos);
+    if (e.isNetwork) {
+      store.showToast('Verbindung unterbrochen – deine letzten Schritte werden erneut abgeglichen.');
+      return;
+    }
+    store.showToast(e.message);
+  }
+}

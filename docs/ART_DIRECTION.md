@@ -1,0 +1,164 @@
+# ARCANTIS – Art Direction & Stilbibel
+
+> Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
+
+Ergänzt [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (UI) um die Bildsprache von Illustrationen, Figuren,
+Welt und Effekten. Herkunftsnachweise je Asset gehören in `docs/ASSET_LICENSES.md`.
+
+---
+
+## 1 · Stilbibel
+
+**Leitmotiv:** „Arkane Buchmalerei bei Nacht“ – gemalte, warme Fantasy-Illustration mit dem Gefühl
+eines illuminierten Grimoires. Märchenhaft, einladend, detailreich in der Mitte, ruhig an den
+Rändern (Platz für UI).
+
+| Aspekt | Vorgabe |
+|---|---|
+| Palette | Grundton Nachtblau `#0B1020` bis Königsviolett `#33245E`; Magie in Violett `#8056CC`; Akzente in Gold `#DDB66B` und Kerzenlicht `#FFF1CF`; Schulfarben nur als Akzent (Feuer orange, Frost eisblau usw., siehe `schools.json`) |
+| Licht | Zwei Quellen: kühles Mond-/Magielicht (violett-blau) von oben, warmes Kerzen-/Fensterlicht (gold) aus der Szene. Lichtkanten statt harter Schlagschatten. Leichte Vignette. |
+| Pinsel | Digitale Malerei mit sichtbarem, weichem Pinselduktus; Konturen gemalt, nicht als harte Vektorlinie; feine Goldglanzpunkte. Keine Fotorealistik, kein Cel-Shading, kein Pixel-Art. |
+| Formen | Hohe, schlanke Türme, Spitzbögen, Kuppeln; organisch geschwungene Magieformen; Runen als Kreise und Rauten. |
+| Atmosphäre | Nebel, schwebende Lichtpartikel, Sternenhimmel, großer Mond. Staunen vor Bedrohung. |
+| Figuren | Proportionen leicht stilisiert (eher „Bilderbuch-heroisch“ als Chibi), klare Silhouetten, ausdrucksstarke Gesichter, freundliche Augen. |
+| Altersfreigabe | ab 12: keine Verletzungen, kein Blut, Gegner eher unheimlich als grausam. |
+
+## 2 · Verbote (gelten für jedes Asset)
+
+1. **Kein Kopieren** von Stil, Figuren, Kreaturen, Orten, Logos oder Kompositionen bestehender
+   Spiele, Filme, Serien oder Künstler. Keine Prompts mit Spiel-, Studio- oder Künstlernamen.
+2. **Kein Text im Bild** – keine Buchstaben, Zahlen, Schilder, Runen, die wie Schrift lesbar sind.
+   Alle Texte kommen aus der UI.
+3. **Keine Logos, Wasserzeichen, Signaturen**, keine Markenprodukte.
+4. Keine realen Personen oder deren Abbildungen.
+5. Keine Rahmen, Kartenränder oder UI-Elemente im Bild (macht der Code).
+6. Keine sexualisierte Darstellung, keine Gewaltdetails.
+
+## 3 · Wiederverwendbarer Stil-Prompt
+
+Der Prompt besteht aus einem festen **Stilblock** und einem **Motivblock**. Der Stilblock wird
+unverändert verwendet; nur der Motivblock ändert sich. (Englisch, da Bildgeneratoren damit
+verlässlicher arbeiten.)
+
+```
+STIL:
+Painterly digital fantasy illustration, soft visible brushwork, warm storybook atmosphere,
+night scene. Palette: deep midnight blue (#0B1020), royal violet (#33245E), glowing arcane violet
+(#8056CC), burnished gold accents (#DDB66B), warm candlelight (#FFF1CF). Two-source lighting:
+cool violet-blue moonlight from above, warm golden window/candle light within the scene.
+Soft rim light, gentle vignette, floating light motes, light mist. Detailed focal area,
+calm edges with room for interface. Original design.
+
+VERBOTE:
+No text, no letters, no numbers, no writing, no logo, no watermark, no signature, no frame,
+no border, no UI. Not in the style of any existing game, film or artist. No gore, no blood.
+
+MOTIV:
+<Motiv, Blickwinkel, Format, Schulfarbe als Akzent>
+```
+
+**Formate:** Hintergründe 16:9 (Hauptmotiv mittig-oben, untere 30 % ruhig für Menü),
+Porträts 1:1 (Brustbild, Blick leicht seitlich, dunkler Hintergrund), Kartenillustrationen
+annähernd 1:1 (Motiv zentriert, wird oben in der Karte beschnitten).
+
+**Kuratierung:** pro Motiv mehrere Varianten erzeugen, auswählen nach Palettentreue, Silhouette,
+Abwesenheit von Text-Artefakten und „KI-Look“ (verschmolzene Finger, unsinnige Architektur).
+Danach farblich auf die Palette nachkorrigieren.
+
+## 4 · Hybrid-Pipeline (Plan §13)
+
+KI-Bilder dort, wo sie stark sind; eigene Code-/Vektorkunst dort, wo Konsistenz über viele Frames
+oder exakte Wiederholbarkeit nötig ist.
+
+| Asset-Typ | Methode |
+|---|---|
+| Titel-Hintergrund, Ladebild-Illustrationen, Weltpanoramen | KI (Figma), Ebenen getrennt für Parallaxe, farblich auf Palette nachkorrigiert |
+| NPC-Porträts, Lehrer, Bosse (Dialogbilder) | KI mit festem Stil-Prompt + Referenz-Seed, kuratiert |
+| Zauberkarten-Illustrationen (48 Alpha) | KI; Kartenrahmen, Seltenheit, Kosten im Code (SVG/CSS) |
+| Schulsymbole, Rangabzeichen, Icons | Eigene Vektorgrafik (SVG), ein konsistenter Icon-Stil; KI höchstens als Skizze |
+| Isometrische Tiles & Props | KI-Einzelprops + eigene Vektor-Tiles im 2:1-Raster; Packer erzeugt Atlanten |
+| Spielfiguren (Paperdoll, 8 Richtungen, Laufzyklus) | Eigene geschichtete Vektor-Paperdoll – KI liefert keine konsistenten Sprite-Sheets |
+| Zaubereffekte | Phaser-Partikel, Shader, prozedurale Runen + KI-Einzelbilder als Erscheinungen |
+| Musik/SFX | CC0/CC-BY (geprüft, dokumentiert) + prozedurale Synthese; keine KI-Musik ohne klare Lizenz |
+| Schriften | OFL-Fonts, selbst gehostet |
+
+Heute umgesetzt ist davon: KI für Titel, Ladebilder, ein Porträt und eine Kartenillustration;
+eigene SVGs für Schulsiegel, Rangabzeichen, Rahmenecken und die Paperdoll; Musik und Klänge
+prozedural über WebAudio (`client/src/audio/engine.ts`).
+
+## 5 · Asset-Verarbeitung
+
+**Implementiert:** `tools/assets/build-art.php` (PHP + GD).
+
+```bash
+php tools/assets/build-art.php
+```
+
+- Liest alle PNG aus `assets-src/ai/` (kuratierte Quellbilder, im Repo).
+- Schreibt WebP (Qualität 80) nach `client/public/art/` als `<name>-<breite>.webp`.
+- Breiten nach Präfix: `title-` und `loading-` → 1600/960 · `portrait-` → 512/256 ·
+  `card-` → 512/256 · sonst 1024. Bikubische Skalierung, Seitenverhältnis bleibt erhalten.
+- Gibt die Dateigröße je Variante aus.
+
+**Namenskonvention:** `<typ>-<motiv>.png` in Kleinbuchstaben mit Bindestrich, z. B.
+`portrait-ignara-vesk.png`, `card-frost-eiswall.png`.
+
+**Geplant (noch nicht implementiert):** AVIF-Varianten, Hash-Dateinamen, Atlas-Packing für Tiles
+und Props, Asset-Manifest für Lazy Loading je Gebiet, automatische Herkunftseinträge.
+
+## 6 · Bestand
+
+### 6.1 KI-Illustrationen (vorhanden, `assets-src/ai/`)
+
+| Datei | Motiv | Verwendung |
+|---|---|---|
+| `title-academy-night.png` | Akademie bei Nacht mit Mond, Kristallturm, Portal | Titelbildschirm (mit CSS-Animationen: Kamerafahrt, Wolken, Fensterflackern, Kreaturen-Silhouetten, Nebel) |
+| `loading-library.png` | Bibliothek mit schwebenden Büchern | Ladebildschirm |
+| `loading-forbidden-garden.png` | Verbotener Garten mit Nebel und Glühpflanzen | Ladebildschirm |
+| `portrait-vaelorian.png` | Erzmagister Vaelorian | Prolog-Dialog, Designseite |
+| `card-inferno-hoellenwyrm.png` | Feuerwyrm (Inferno) | Beispiel-Zauberkarte auf der Designseite (kein Spielinhalt) |
+
+Je Datei existieren zwei WebP-Varianten in `client/public/art/`. Herkunft: KI-gestützt erzeugt
+(Figma AI), kuratiert – Nachweise gehören in `docs/ASSET_LICENSES.md`. Hinweis: Der
+urheberrechtliche Schutz KI-generierter Bilder ist unsicher; Assets erhalten eine eigene Lizenz,
+nicht GPL.
+
+### 6.2 Eigene Vektorkunst (vorhanden)
+
+- Rahmenecken (`Frame`), Schulglyphen und Rangglyphen (`client/src/ui/glyphs.tsx`, 24er-Raster,
+  gefüllte Formen mit Gravurlinie), Umschlag und Wachssiegel im Prolog.
+- **Paperdoll** (`client/src/ui/Paperdoll.tsx`): geschichtete SVG-Figur (Koordinatensystem 200×300)
+  mit getrennt einfärbbaren Ebenen für Körperbau, Haut, Gesichtsform, Augen und Augenfarbe, Frisur
+  und Haarfarbe, Kleidung und Robenfarbe; Schulfarbe am Zauberstabglühen; dezente Atem-, Glüh- und
+  Partikelanimation (bei reduzierter Bewegung aus). Nur **Frontalansicht**.
+
+**Ehrliche Einordnung:** Die Paperdoll ist derzeit einfach und wirkt durch den großen Kopf eher
+**chibi-artig**. Das passt nicht vollständig zur Stilbibel (§1: „Bilderbuch-heroisch“). Geplant ist
+ein **hochwertigerer Figurenstil**: realistischere Proportionen (ca. 1:6), gemalte Schattierung
+per Verlaufsebenen, detailliertere Roben mit Faltenwurf, Ausrüstungsebenen (Hut, Stab, Umhang) und
+die acht Blickrichtungen mit Laufzyklus für die isometrische Welt (M2/M4). Die Ebenenstruktur bleibt
+erhalten, damit gespeicherte Aussehensdaten (`appearance`-JSON) gültig bleiben.
+
+### 6.3 Geplant
+
+| Paket | Umfang | Meilenstein |
+|---|---|---|
+| Lehrerporträts | 8 + Liora, Cassian, Wenna Quill | M2–M4 |
+| Weltpanoramen / Ladebilder | alle 9 Gebiete von Arcantis | M2/M5 |
+| Isometrische Tiles & Props | Akademie, Garten, Katakomben | M2 |
+| Kartenillustrationen | 16 (M3), 48 (M4) | M3/M4 |
+| Gegner- und Bossbilder | 25 Gegner, 6 Bosse | M5 |
+| Zaubereffekte | Partikel/Shader je Schule | M3/M4 |
+
+Vor jedem größeren Paket: Test-Batch (z. B. 3 Porträts + 3 Kartenbilder) zur Prüfung von Qualität
+und Konsistenz; fällt er schwach aus, wird die Methode neu entschieden.
+
+## 7 · Abnahme-Checkliste je Bild
+
+- [ ] Palette eingehalten, Schulfarbe nur als Akzent
+- [ ] kein lesbarer Text, kein Logo, keine Signatur
+- [ ] keine Ähnlichkeit zu bekannten Figuren/Orten/Spielen
+- [ ] keine Anatomie- oder Architekturfehler im Fokusbereich
+- [ ] ruhige Zone für UI vorhanden (bei Hintergründen)
+- [ ] Herkunftseintrag in `docs/ASSET_LICENSES.md` (Tool, Prompt, Datum, Nachbearbeitung)
+- [ ] `php tools/assets/build-art.php` ausgeführt, WebP-Größen geprüft

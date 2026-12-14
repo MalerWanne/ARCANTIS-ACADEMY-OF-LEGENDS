@@ -1,0 +1,89 @@
+{
+ "npc": "astrion",
+ "comment": "Seher Astrion (Astral) ist rätselhaft-abwesend: Er schaut oft durch sein Gegenüber hindurch, antwortet mit Bildern und Gegenfragen und scheint mit den Gedanken bei den Sternen. Was er sagt, ergibt meist erst später Sinn.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "astral"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "… Oh. Du bist schon da. Oder noch? Seher Astrion, Astral. Die Sterne sagten, heute käme jemand. Sie sagten nicht, wer. Sie sind manchmal so.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Astral.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Astral, Seher.",
+     "next": "own_student",
+     "if": {
+      "school": "astral"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Astral webt Trugbilder und kosmische Kräfte. Ein Zauber allein ist ein Stern. Drei im richtigen Abstand sind ein Sternbild. Verstehst du? Nein? Gut, das kommt noch.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Wenn du etwas nicht verstehst, schau woanders hin. Manches sieht man nur aus dem Augenwinkel. Und frag dich: Warum stellst du gerade diese Frage?",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "{name} … ja. Dein Name stand zwischen zwei Sternen, die ich nie beachtet habe. Willkommen bei Astral. Wir werden viel schauen und wenig verstehen. Am Anfang.",
+   "choices": [
+    {
+     "text": "Ich werde genau hinsehen, Seher.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Astral?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "npc": "cassian",
+ "entries": [
+  {
+   "if": {
+    "notFlag": "met_cassian"
+   },
+   "node": "intro"
+  },
+  {
+   "node": "idle"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Noch ein Neuer. Lass mich raten: der Brief, das Portal, das große Schicksal? Ich bin Cassian Drey, Umbra. Merk dir den Namen – du wirst ihn auf der Rangliste oft über deinem sehen.",
+   "choices": [
+    {
+     "text": "Freut mich auch, Cassian.",
+     "next": "polite",
+     "effects": [
+      {
+       "setFlag": "met_cassian"
+      }
+     ]
+    },
+    {
+     "text": "Wir werden sehen.",
+     "next": "bold",
+     "effects": [
+      {
+       "setFlag": "met_cassian"
+      }
+     ]
+    }
+   ]
+  },
+  "polite": {
+   "text": "Höflich. Das hält nicht lange.",
+   "choices": [
+    {
+     "text": "Bis dann.",
+     "next": null
+    }
+   ]
+  },
+  "bold": {
+   "text": "Ha. Wenigstens nicht langweilig.",
+   "choices": [
+    {
+     "text": "Bis dann.",
+     "next": null
+    }
+   ]
+  },
+  "idle": {
+   "text": "Hast du nichts zu tun? Ich schon. Ich tue nur gerade so, als würde ich hier warten.",
+   "choices": [
+    {
+     "text": "Bis dann.",
+     "next": null
+    }
+   ]
+  }
+ }
+}

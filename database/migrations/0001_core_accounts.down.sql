@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS idempotency_keys;
+DROP TABLE IF EXISTS admin_audit_logs;
+DROP TABLE IF EXISTS announcements;
+DROP TABLE IF EXISTS feature_flags;
+DROP TABLE IF EXISTS system_settings;
+DROP TABLE IF EXISTS characters;
+DROP TABLE IF EXISTS security_events;
+DROP TABLE IF EXISTS rate_limits;
+DROP TABLE IF EXISTS account_sessions;
+DROP TABLE IF EXISTS account_operators;
+DROP TABLE IF EXISTS account_permissions;
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS role_permissions;
+DROP TABLE IF EXISTS permissions;
+DROP TABLE IF EXISTS roles;

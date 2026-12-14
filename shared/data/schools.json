@@ -1,0 +1,12 @@
+{
+  "schools": [
+    { "key": "inferno",   "name": "Inferno",   "element": "Feuer",  "colors": ["#F2762E", "#B8282B"], "teacher": "Magistra Emberlyn",  "role": "Explosiver Schaden, Verbrennung, Flächenschaden",        "motto": "Was brennt, lebt doppelt." },
+    { "key": "frost",     "name": "Frost",     "element": "Eis",    "colors": ["#9FDDF5", "#C9D3DE"], "teacher": "Meister Cryon",   "role": "Hohe Lebenspunkte, Schilde, Kontrolle",                 "motto": "Geduld ist die kälteste Klinge." },
+    { "key": "tempest",   "name": "Tempest",   "element": "Sturm",  "colors": ["#8A5CF5", "#3FA8FF"], "teacher": "Professor Voltrix", "role": "Burst-Schaden, kritische Treffer, Kettenblitze",         "motto": "Ein Herzschlag. Ein Donner." },
+    { "key": "nature",    "name": "Nature",    "element": "Natur",  "colors": ["#3BAA82", "#9BD66A"], "teacher": "Hüterin Sylvara","role": "Heilung, Regeneration, Gruppenunterstützung",           "motto": "Jede Wurzel kennt den Weg." },
+    { "key": "umbra",     "name": "Umbra",     "element": "Schatten","colors": ["#A57BDB", "#2A1840"], "teacher": "Magister Nocthar","role": "Lebensraub, Flüche, Schwächung",                       "motto": "Im Dunkel sieht man klarer." },
+    { "key": "celestial", "name": "Celestial", "element": "Licht",  "colors": ["#F3D27A", "#FFF8E6"], "teacher": "Priesterin Aurelia","role": "Gruppenverstärkung, Reinigung, Schutz",      "motto": "Wer leuchtet, führt." },
+    { "key": "astral",    "name": "Astral",    "element": "Kosmos", "colors": ["#D44FC8", "#3D5BD9"], "teacher": "Seher Astrion",  "role": "Illusionen, kosmische Angriffe, Kombinationen",         "motto": "Die Sterne lügen nie – sie verschweigen nur." },
+    { "key": "chronos",   "name": "Chronos",   "element": "Zeit",   "colors": ["#3CC7B8", "#B07A3E"], "teacher": "Chronist Aevar",   "role": "Verzögerte Effekte, Zeitmanipulation, Kontrolle",       "motto": "Jeder Augenblick ist eine Entscheidung." }
+  ]
+}

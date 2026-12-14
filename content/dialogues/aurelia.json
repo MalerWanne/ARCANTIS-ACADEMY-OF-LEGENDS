@@ -1,0 +1,89 @@
+{
+ "npc": "aurelia",
+ "comment": "Priesterin Aurelia (Celestial) ist förmlich-gütig: Sie wählt jedes Wort mit Bedacht, achtet auf Form und Anstand und begrüßt jeden mit vollem Titel. Hinter der strengen Form liegt große Wärme.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "celestial"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Sei gegrüßt. Ich bin Priesterin Aurelia und lehre Celestial. Tritt ruhig näher – das Licht dieser Halle gehört allen, die es suchen.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Celestial.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Celestial, Priesterin.",
+     "next": "own_student",
+     "if": {
+      "school": "celestial"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Celestial stärkt, reinigt und schützt. Wir führen, indem wir anderen den Weg erhellen, nicht, indem wir vorangehen. Wer leuchtet, führt.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Höflichkeit kostet nichts und öffnet viele Türen. Und wenn du einmal stolperst: Steh auf, richte deinen Kragen und sprich weiter, als wäre nichts gewesen.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "{name}, im Namen von Celestial heiße ich dich willkommen. Es ist mir eine Ehre, dich zu unterrichten. Ich erwarte Fleiß, Anstand – und dann und wann ein Lächeln.",
+   "choices": [
+    {
+     "text": "Danke, Priesterin.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Celestial?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

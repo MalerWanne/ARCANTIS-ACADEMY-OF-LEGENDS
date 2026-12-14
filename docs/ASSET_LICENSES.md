@@ -1,0 +1,219 @@
+# Asset-Lizenzen und Herkunft
+
+> Status: gepflegt – Stand M2 Quality (Task 10). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
+
+## Grundsätze
+
+- Es werden keine Charaktere, Illustrationen, Texte, Sounds, Zaubersprüche oder Modelle aus bestehenden Spielen übernommen.
+- KI-generierte Bilder werden mit Werkzeug, Modell, Datum, Prompt und Nachbearbeitung dokumentiert.
+- **Rechtlicher Hinweis:** Ob KI-generierte Bilder urheberrechtlich geschützt sind, ist in vielen Rechtsordnungen ungeklärt. Für einen kommerziellen Release ist eine rechtliche Prüfung nötig. Bis dahin gelten die Bilder als vorläufig.
+- **Lizenz des Repositorys:** Der Code steht derzeit unter GPLv3 (siehe `LICENSE`). Für Assets ist eine eigene Lizenz vorgesehen; bis zur Festlegung gilt: alle Rechte beim Projektinhaber, soweit überhaupt Rechte bestehen. GPLv3 ist mit dem Apple App Store schwer vereinbar – die Lizenzfrage muss vor M11 entschieden werden.
+
+## KI-generierte Bilder (Figma, `generate_image`)
+
+| Quelle (`assets-src/ai/`) | Verwendung | Ausgabe (`client/public/art/`, Breiten in px) |
+|---|---|---|
+| `title-academy-night.png` | Titelbildschirm-Hintergrund | `title-academy-night-*.webp` (1600 / 960) |
+| `portrait-vaelorian.png` | Porträt Erzmagister Vaelorian | `portrait-vaelorian-*.webp` (512 / 256) |
+| `card-inferno-hoellenwyrm.png` | Kartenillustration „Höllenwyrm“ (Inferno) | `card-inferno-hoellenwyrm-*.webp` (512 / 256) |
+| `loading-library.png` | Ladebild Bibliothek, Hintergrund Charakterauswahl/-editor | `loading-library-*.webp` (1600 / 960) |
+| `loading-forbidden-garden.png` | Ladebild Verbotener Garten | `loading-forbidden-garden-*.webp` (1600 / 960) |
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Asset Test Batch“ (privat, im Figma-Account des Projektinhabers)
+- **Datum:** 13.12.2026
+- **Nachbearbeitung:** keine Retusche; nur Skalierung und WebP-Konvertierung über `tools/assets/build-art.php` (GD, Qualität 80)
+
+### Prompts (wörtlich)
+
+**title-academy-night** (2048×1152)
+
+```text
+Wide cinematic painted fantasy landscape at night, original design: a vast academy of magic built on a cliff above a misty valley, many slender towers with conical slate roofs, warm amber lit windows, a great central tower crowned by a floating violet crystal emitting soft light, arched stone bridges, a glowing circular portal ring in a courtyard, distant mountains, deep midnight blue sky (#0B1020) with violet nebula clouds (#33245E), stars, a large pale moon behind thin clouds, drifting fog in the valley, tiny lanterns. Painterly hand-painted storybook illumination style, rich gouache textures, gold accents, soft rim light, high detail, no text, no characters, no logos, lower third darker and calmer for UI overlay.
+```
+
+**portrait-vaelorian** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Archmagister Vaelorian, an elderly wise headmaster of a magic academy, long silver-white beard braided with small gold rings, kind but secretive pale grey eyes, deep midnight-blue high-collared robe embroidered with antique gold runes and constellation patterns, a small floating violet crystal shard orbiting near his shoulder casting violet light on his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**card-inferno-hoellenwyrm** (1024×1024)
+
+```text
+Original fantasy spell illustration for a card game, square: a colossal serpentine fire wyrm made of molten lava and flame rising out of a glowing circular lava portal inscribed with burning geometric runes, wings of flame spread wide, breathing a torrent of fire toward the viewer, embers and sparks everywhere, dark volcanic background, palette orange #F2762E and crimson #B8282B with deep shadows. Painterly hand-painted storybook illumination style, gouache textures, dramatic lighting, dynamic composition, subject centered with margin around edges, no text, no frame, no logo.
+```
+
+**loading-library** (2048×1152)
+
+```text
+Wide painted fantasy interior, original design: an enormous ancient library inside a magic academy at night, towering curved bookshelves spiraling upward, floating open books drifting through the air with faintly glowing pages, warm amber candle chandeliers, tall gothic windows showing a midnight blue starry sky, violet magical motes, a reading platform with a brass orrery, deep shadows and warm pools of light. Palette midnight blue, royal violet, antique gold, warm candlelight. Painterly hand-painted storybook illumination style, gouache textures, high detail, no people, no text, no logos, lower third darker for UI overlay.
+```
+
+**loading-forbidden-garden** (2048×1152)
+
+```text
+Wide painted fantasy landscape, original design: a forbidden overgrown garden behind a magic academy at night, crumbling marble archways wrapped in vines, bioluminescent cyan and emerald flowers and mushrooms glowing softly, thick drifting mist, a cracked stone fountain with faintly glowing water, a sealed iron gate with violet rune seals, fireflies, ancient twisted trees, moonlight from above. Palette midnight blue, emerald #3BAA82, arcane cyan #59CBE8, hints of violet and gold. Painterly hand-painted storybook illumination style, gouache textures, mysterious mood, high detail, no people, no text, no logos, lower third darker for UI overlay.
+```
+
+## Lehrer-Porträts (Figma, `generate_image`) – M2 Quality, Task 10
+
+Porträts der acht Lehrkräfte für das Gesprächsfenster (Feld `portrait` in `content/npcs.json`).
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, 1024×1024, Datei „ARCANTIS – Lehrer-Porträts“ (privat, im Figma-Account des Projektinhabers)
+- **Datum:** 14.12.2026
+- **Rohbilder:** `tools/assets/raw/portraits/portrait-<schlüssel>.png` (gitignored, nicht im Repository)
+- **Stilvorlage:** wörtlich der Aufbau des Prompts von `portrait-vaelorian` (Büste, Dreiviertelansicht, Kerzenlicht von links, dunkel violett-blauer Hintergrund mit Runen, „Painterly hand-painted storybook illumination style …“); je Lehrkraft Schulfarben und Persönlichkeit. Bei Porträts mit sichtbaren Händen zusätzlich „natural hands with five fingers“.
+- **Prüfung:** jedes Bild in voller Auflösung angesehen (Hände, Gesicht, Schrift-/Logoartefakte); alle acht im ersten Durchgang verwendbar, keines neu erzeugt. Hintergrundsymbole (Runen, Blitzsymbol bei Voltrix, Sternzeichen) sind Ornamente ohne lesbare Schrift.
+- **Nachbearbeitung:** keine Retusche; nur Skalierung (bikubisch) und WebP-Konvertierung (GD, Qualität 80) mit `php tools/assets/build-art.php tools/assets/raw/portraits` → `client/public/art/portrait-<schlüssel>-{512,256}.webp`
+
+| Ausgabe (`client/public/art/`) | Lehrkraft |
+|---|---|
+| `portrait-emberlyn-512.webp`, `portrait-emberlyn-256.webp` | Magistra Emberlyn (Inferno) |
+| `portrait-cryon-512.webp`, `portrait-cryon-256.webp` | Meister Cryon (Frost) |
+| `portrait-voltrix-512.webp`, `portrait-voltrix-256.webp` | Professor Voltrix (Tempest) |
+| `portrait-sylvara-512.webp`, `portrait-sylvara-256.webp` | Hüterin Sylvara (Nature) |
+| `portrait-nocthar-512.webp`, `portrait-nocthar-256.webp` | Magister Nocthar (Umbra) |
+| `portrait-aurelia-512.webp`, `portrait-aurelia-256.webp` | Priesterin Aurelia (Celestial) |
+| `portrait-astrion-512.webp`, `portrait-astrion-256.webp` | Seher Astrion (Astral) |
+| `portrait-aevar-512.webp`, `portrait-aevar-256.webp` | Chronist Aevar (Chronos) |
+
+### Prompts (wörtlich)
+
+**portrait-emberlyn** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Magistra Emberlyn, a fire magic teacher of a magic academy, a woman in her forties with warm light skin and a few freckles, thick copper-red hair in a loose braid over her shoulder with tiny glowing embers caught in it, bright amber eyes, one eyebrow raised impatiently but a warm half-smile, crimson and burnt-orange high-collared robe embroidered with gold flame patterns, a small living flame dancing above her raised open palm casting orange light on her face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+**portrait-cryon** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Meister Cryon, a frost magic teacher of a magic academy, a tall lean man in his late fifties with pale skin, short neatly combed silver hair and a long silver beard, calm pale ice-blue eyes, a dry, patient, slightly unimpressed expression with the faintest hint of a smile, high-collared ice-blue and silver-grey robe embroidered with fine frost-crystal patterns and antique gold trim, a few small snowflakes and a floating hexagonal ice crystal near his shoulder casting cool blue light on his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-voltrix** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Professor Voltrix, a storm magic teacher of a magic academy, a wiry energetic man in his thirties with light olive skin, wild tousled dark hair standing up as if charged with static, a streak of violet in it, wide excited bright blue eyes and a big enthusiastic open grin, mid-gesture, violet and electric-blue robe with gold lightning-bolt embroidery and a slightly crooked collar, small crackling blue-white lightning arcs dancing around one raised finger lighting his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+**portrait-sylvara** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Hüterin Sylvara, a nature magic teacher and guardian of a magic academy, a woman in her fifties with warm deep brown skin, long wavy chestnut hair woven with small green leaves and tiny white flowers, gentle green eyes, a calm, motherly, reassuring smile, emerald and moss-green layered robe embroidered with gold vine and leaf patterns, holding a small glowing green seedling sprouting in her cupped hands, soft green light on her face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+**portrait-nocthar** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Magister Nocthar, a shadow magic teacher of a magic academy, a slender man in his forties with pale skin and sharp cheekbones, black hair swept back to the shoulders, narrow violet eyes, a thin quiet mocking smirk with one eyebrow slightly raised, deep aubergine and slate-black high-collared robe with silver-violet embroidery of crescent moons, soft curling wisps of violet shadow smoke drifting around his shoulder, cool violet light on one side of his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-aurelia** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Priesterin Aurelia, a light magic teacher and priestess of a magic academy, a dignified woman in her late forties with light warm skin, golden-blonde hair in an elegant braided bun with a thin gold circlet, warm golden eyes, a formal upright posture and a kind, gracious gentle smile, ivory-white and pale gold high-collared ceremonial robe embroidered with gold sun-ray patterns, a soft radiant golden glow behind her head like morning light, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-astrion** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Seher Astrion, a cosmic magic teacher and seer of a magic academy, an ageless slender man with light cool skin, long straight silver hair, luminous pale cyan eyes gazing dreamily past the viewer as if seeing something far away, an enigmatic absent-minded faint smile, deep blue and magenta robe with a hood down, embroidered with gold constellations and tiny star points, three small glowing starlights orbiting near his temple casting pink and blue light on his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-aevar** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Chronist Aevar, a time magic teacher and chronicler of a magic academy, a stocky man in his sixties with tan skin, short white curly hair, a neatly groomed white moustache, small round gold-rimmed spectacles, twinkling hazel eyes, a pedantic raised index finger and a dry humorous smile, teal and bronze-brown scholar's robe with gold clockwork and hourglass embroidery, a small brass hourglass with glowing teal sand floating beside him, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+## Weltgrafiken (Figma, `generate_image`) – M2 Quality
+
+Props und Bodentexturen der isometrischen Welt, ausgeliefert als `client/public/world/*.webp` mit `manifest.json`.
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, 1024×1024, Datei „ARCANTIS – World Props“ (privat, im Figma-Account des Projektinhabers)
+- **Datum:** 14.12.2026 (Probe-Bilder aus `docs/ART_PROBE_M2.md` ebenfalls 14.12.2026)
+- **Rohbilder:** `tools/assets/raw/` (gitignored); Zuordnung, Motivtexte und Pipeline-Parameter in `tools/assets/sprites.config.json`
+- **Nachbearbeitung (Props):** `tools/assets/build-world-sprites.mjs` (sharp): Toleranz-Key auf ≈(250, 2, 252) mit weichem Übergang, nur randverbundener Hintergrund (eingeschlossene Taschen nur bei fast reiner Schlüsselfarbe), Despill durch Entmischen an Kanten, 1-px-Kantenaufweichung, Entfernen kleiner Inseln (Partikel), Zuschnitt, Skalierung auf den Fußabdruck, WebP q82. Kristall: Aura-Ringe und Partikel entfernt (größere Toleranz, Inselschwelle 4000 px), die Aura zeichnet Phaser. Brunnen: 4 Bilder Wasserschimmer (Helligkeitswelle auf leuchtenden Violett-/Blautönen), kein neues Motiv.
+- **Nachbearbeitung (Boden):** auf 384×384 verkleinert, Kanten per Überblendung mit halb verschobener Kopie nahtlos gemacht (nicht bei Teppich und Runenboden), Pfad in Helligkeit/Sättigung gedämpft, in 16 Rauten (4×4-Raster, 45° gedreht, Höhe halbiert) zerlegt, WebP q82.
+- **Prompt je Prop (wörtlich):** Stilblock + `Object: ` + Motivtext. Prompt je Boden: Boden-Stilblock + `Subject: ` + Motivtext. Die sechs Probe-Bilder (Task 1) entstanden mit dem in `docs/ART_PROBE_M2.md` beschriebenen, gekürzten Stilblock aus `docs/ART_DIRECTION.md` §3; deren Wortlaut ist nicht erhalten, das Motiv steht hier sinngemäß. Alle neuen Props nutzen unverändert den Stilblock unten.
+
+**Stilblock Props (wörtlich):**
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork, warm storybook atmosphere, night scene. Palette: deep midnight blue (#0B1020), royal violet (#33245E), glowing arcane violet (#8056CC), burnished gold accents (#DDB66B), warm candlelight (#FFF1CF). Two-source lighting: cool violet-blue moonlight from above, warm golden window/candle light within the scene. Soft rim light. Detailed focal area. Original design. No text, no letters, no numbers, no writing, no logo, no watermark, no signature, no frame, no border, no UI. Not in the style of any existing game, film or artist. No gore, no blood. Game prop sprite, isometric 2:1 dimetric, 30° camera, viewed from south-east, single object, plain flat #FF00FF background, no shadow on ground.
+```
+
+**Stilblock Boden (wörtlich):**
+
+```text
+Painterly digital fantasy texture, soft visible brushwork, storybook style. Palette: deep midnight blue (#0B1020), royal violet (#33245E), glowing arcane violet (#8056CC), burnished gold accents (#DDB66B). Even soft lighting, no light sources, no shadows cast, no vignette. Original design. No text, no letters, no logo, no watermark, no frame, no border, no UI. Seamless tileable square texture, flat orthographic top-down view straight down, no perspective, uniform density across the whole image, edges wrap seamlessly.
+```
+
+| Ausgabe | Rohbild | Fußabdruck | Motiv (Teil nach `Object:`/`Subject:`) |
+|---|---|---|---|
+| `bookshelf.webp` | `probe/bookshelf.png` (Probe Task 1) | 1×1 | tall wooden bookshelf with books and scrolls, gold trim, some books glowing |
+| `pillar.webp` | `props/pillar.png` | 1×1 | a tall slender pale violet-grey marble column on a square stepped base, fluted shaft, ornate burnished gold capital with small arcane rune band, standing alone. |
+| `tree.webp` | `probe/tree.png` (Probe Task 1) | 1×1 | gnarled single tree, dark teal crown, violet blossoms |
+| `lamp.webp` | `probe/lantern.png` (Probe Task 1) | 1×1 | slender wrought iron lamp post with gold ornament, candle light in glass |
+| `statue.webp` | `props/statue.png` | 1×1 | a stone statue of a robed hooded mage scholar holding a staff topped with a softly glowing pale blue orb, standing on a square grey-violet stone pedestal with a gold trim band. |
+| `desk.webp` | `props/desk.png` | 1×1 | a small dark wooden writing desk with carved legs and gold corner fittings, an open parchment book, an inkwell with quill and a lit candle on top casting warm light. |
+| `crates.webp` | `props/crates.png` | 1×1 | a small stack of three wooden supply crates with iron bands, one smaller crate on top, a rolled parchment and a small glowing violet vial on the crates. |
+| `flowerbed.webp` | `props/flowerbed.png` | 1×1 | a low square raised flowerbed with a grey-violet stone border and gold corner caps, dark soil filled with small pink, yellow, white and violet flowers and green leaves, low and compact. |
+| `crystal.webp` | `probe/crystal.png` (Probe Task 1) | 1×1 | large violet crystal floating above a small stone pedestal, light particles (aura removed, Phaser draws it) |
+| `fountain.webp` | `probe/fountain.png` (Probe Task 1) | 5×5 · 4 Bilder | round stone fountain, stepped basin, glowing arcane violet water |
+| `orrery.webp` | `props/orrery.png` | 2×2 | a brass astronomical orrery on a round dark wooden plinth with gold inlay, several nested golden rings, a glowing warm golden sun sphere in the center, small blue and red planet spheres on thin arms. |
+| `dais.webp` | `props/dais_domino.png` | 4×2 | a low raised stone stage platform shaped like a domino, exactly two square slabs joined side by side, its length is exactly twice its depth, long edge running from upper left to lower right, short edge running from lower right to upper right, a single low step, dark violet stone with gold edge trim, two glowing arcane violet rune circles inlaid on the flat top, one on each square half. |
+| `gate.webp` | `props/gate.png` | 3×1 | a freestanding gothic stone gateway, a short thick wall segment with a tall pointed archway opening in the middle, the wall runs diagonally from upper left to lower right so its front face looks toward the lower left, open archway with dark passage, gold trim on the arch, two small warm lanterns beside the opening, violet banner. |
+| `facade_hall.webp` | `probe/facade.png` (Probe Task 1) | 2×4 | entrance hall of the academy, tall stone front, pointed arch portal, two flanking towers, warm windows, slate roof |
+| `facade_library.webp` | `props/library_facade.png` | 3×3 | the front of a grand magic academy library building, tall stone facade with a large rose window glowing warm gold, a wide arched double door of dark wood with gold fittings, stone steps, carved book and quill reliefs, a slate roof with a small bell turret. |
+| `arena_arch.webp` | `props/arena_arch.png` | 4×1 | a massive round-topped arena entrance arch of heavy sandstone and dark stone blocks, wide open passage, two squat buttress towers with bronze braziers burning warm fire, crossed bronze spear ornaments and a round shield emblem above the keystone, the arch wall runs diagonally from upper left to lower right so its front face looks toward the lower left. |
+| `stall_potions.webp` | `props/stall_potions.png` | 2×2 | a small wooden market stall with a striped deep violet and gold fabric awning, a counter displaying glowing potion bottles, herb bundles and crystals in baskets, a hanging warm lantern. |
+| `stall_books.webp` | `props/stall_books.png` | 2×2 | a small wooden market stall with a teal-green and cream fabric canopy on four carved posts, a counter with stacked old books, rolled scrolls, quills and small brass instruments, a hanging warm lantern. |
+| `barrier_arch.webp` | `props/barrier_arch.png` | 2×1 | a stone archway sealed by a solid translucent pale blue-white magical barrier with an opaque glowing geometric rune lattice, two stone pillars with gold rune bands on each side, the arch runs diagonally from upper left to lower right so its face looks toward the lower left. |
+| `locked_door.webp` | `props/locked_door.png` | 2×1 | a heavy closed wooden door with iron studs, a large iron lock plate and a sealed chain across it, set in a thick stone door frame with a pointed arch and gold keystone, a small wall segment on each side, the frame runs diagonally from upper left to lower right so the door faces toward the lower left. |
+| `ground_marble.webp` | `ground/marble.png` | 1×1 · 16 Bilder | polished dusky violet-grey marble floor slab with soft pale veins, no tile grout lines. |
+| `ground_stone.webp` | `ground/stone.png` | 1×1 · 16 Bilder | old cobblestone pavement of rounded grey-violet stones of similar size with dark mortar gaps, cool muted tones. |
+| `ground_grass.webp` | `ground/grass.png` | 1×1 · 16 Bilder | short lush lawn grass at night, deep teal-green blades with subtle lighter tips and a few tiny clover leaves, no flowers, no stones. |
+| `ground_path.webp` | `ground/path.png` | 1×1 · 16 Bilder | packed warm brown earth garden path with small scattered pebbles and fine gravel, muted ochre and umber tones. |
+| `ground_carpet.webp` | `ground/carpet.png` | 1×1 · 16 Bilder | dark wine-red woven wool carpet with a small repeating diamond lattice pattern in muted gold thread, soft fabric texture, no border. |
+| `ground_wood.webp` | `ground/wood.png` | 1×1 · 16 Bilder | dark warm brown wooden floorboards, long parallel planks running horizontally with staggered joints, subtle wood grain, soft sheen. |
+| `ground_water.webp` | `ground/water.png` | 1×1 · 16 Bilder | deep night water surface of a fountain pool, dark blue-teal with soft rippling highlights in pale cyan, gentle small waves. |
+| `ground_rune.webp` | `ground/rune.png` | 1×1 · 16 Bilder | dark violet-grey marble floor with faint softly glowing arcane violet rune lines and small geometric glyph circles engraved evenly across the surface. |
+
+Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt nicht auf den 4×2-Fußabdruck), `props/dais_long.png` (Verhältnis ≈ 5:1 statt 2:1). Ersetzt durch `props/dais_domino.png`.
+
+## Eigene Grafiken (im Code erstellt)
+
+| Asset | Datei | Lizenz |
+|---|---|---|
+| Paperdoll-Spielfigur (SVG, alle Ebenen) | `client/src/ui/Paperdoll.tsx` | wie Code |
+| Richtungs-Rig der Welt-Figuren (SVG je Ansicht und Teil, prozedural aus eigenem Code erzeugt, 2026-12-14) | `client/src/game/rig/rigSvg.ts` | wie Code |
+| Rangsymbole, Schulsiegel (SVG) | `client/src/ui/glyphs.tsx` | wie Code |
+| Rahmen, Ecken, Buttons (SVG/CSS) | `client/src/ui/components.tsx`, `ui.css` | wie Code |
+| Titel-Kreaturen, Wolken, Partikel | `client/src/app/screens/TitleBackdrop.tsx` | wie Code |
+| Weltkacheln prozedural (Mauer, Geländer, Hecke; Rückfall für alle Kacheln ohne Sprite) | `client/src/game/textures.ts` | wie Code |
+| Fahnen (Bildstreifen), Kreaturen (Eule, Irrlicht, Motte), Glitzer, Tropfen, Schlagschatten, Kristall-Rückfall (prozedural, 2026-12-14) | `client/src/game/textures.ts` | wie Code |
+| Übungspuppe der Trainingsarena (Blockkachel `dummy`: Holzsockel, Pfahl, Querholz mit Strohbüscheln, Strohsack mit Zielscheibe; prozedural im Canvas gezeichnet, eigener Code, kein KI-Werkzeug, 2026-12-14) | `client/src/game/textures.ts` | wie Code |
+| App-Icon | `client/public/icons/icon.svg` (+ gerenderte PNGs) | wie Code |
+
+## Audio
+
+Musik und Klicklaute werden zur Laufzeit per WebAudio synthetisiert (`client/src/audio/engine.ts`). Es gibt keine Audiodateien im Repository.
+
+| Klang | Quelle | Herkunft |
+|---|---|---|
+| Titelmusik, UI-Klicks | `client/src/audio/engine.ts` | prozedural, kein Fremdmaterial (eigener Code, Oszillatoren + synthetischer Hall) |
+| Gebietsmusik je Karte (Akkordthemen `hall`, `library`, `plaza`, `market`, `arena`) und Umgebungsklang (Rezepte `indoor`, `plaza`, `library`, `market`, `arena`, `hall`: gefiltertes Rauschen, Tropfen/Wasser, Wind, Glocken, Feuerknistern, fernes Stimmen-Pad), 14.12.2026 | `client/src/audio/ambient.ts` | prozedural, kein Fremdmaterial – zur Laufzeit per WebAudio aus Oszillatoren und selbst erzeugtem Rauschen synthetisiert; kein KI-Werkzeug, keine Samples, keine Aufnahmen. Nicht mit dem Ohr geprüft. |
+
+## Schriften
+
+| Schrift | Paket | Version | Lizenz |
+|---|---|---|---|
+| Cinzel | @fontsource/cinzel | 5.3.1 | SIL Open Font License 1.1 |
+| Cinzel Decorative | @fontsource/cinzel-decorative | 5.3.1 | SIL Open Font License 1.1 |
+| Alegreya Sans | @fontsource/alegreya-sans | 5.3.1 | SIL Open Font License 1.1 |
+
+## Software-Abhängigkeiten (Auszug)
+
+React 19.3 (MIT), Phaser 4.3 (MIT), Zustand 5.1 (MIT), Vite 8.4 (MIT). Entwicklungswerkzeuge (PHPUnit, PHPStan, Playwright, Vitest, ESLint) werden nicht ausgeliefert.

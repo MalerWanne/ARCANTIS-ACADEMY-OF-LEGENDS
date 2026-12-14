@@ -1,0 +1,89 @@
+{
+ "npc": "sylvara",
+ "comment": "Hüterin Sylvara (Nature) ist ruhig-mütterlich: Sie spricht leise, nimmt sich für jede Frage Zeit und misstraut jeder Eile. Strenge zeigt sie nur, wenn jemand sich selbst oder andere vernachlässigt.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "nature"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Bleib ruhig einen Moment stehen. Ich bin Hüterin Sylvara und hüte Nature. Hier hat niemand es eilig – außer denen, die es später bereuen.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Nature.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Nature, Hüterin.",
+     "next": "own_student",
+     "if": {
+      "school": "nature"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Nature heilt, nährt und hält zusammen. Wir sind selten die Lautesten im Kampf, aber ohne uns steht am Ende keiner mehr. Jede Wurzel kennt den Weg.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Iss etwas, schlaf genug und vergiss nicht, wer neben dir steht. Magie wächst wie ein Baum: langsam – und am besten nicht allein.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "Ah, {name}. Die Farne haben geflüstert, dass jemand Neues kommt. Willkommen bei Nature. Bei mir darfst du Fehler machen. Nur nicht zweimal denselben.",
+   "choices": [
+    {
+     "text": "Danke, Hüterin.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Nature?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

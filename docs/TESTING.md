@@ -1,0 +1,119 @@
+# Tests
+
+> Status: Stand M2-Quality-Abnahme (Task 15, 0.3.0-m2q, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+
+## Implementiert (M1)
+
+### Zuletzt verifizierte Ergebnisse
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` (tsc strict) | sauber |
+| `npm run lint` (ESLint) | sauber |
+| `npm test` (Vitest) | 170 Tests in 20 Dateien grün |
+| PHPUnit 11 | 132 Tests / 4024 Assertions grün (inkl. Ratenbegrenzung: Login, Registrierung, Welt `state`/`sync`/Aktionen) |
+| PHPStan 2, Level 8 | keine Fehler |
+| `npx playwright test --trace off` | 32 von 32 Tests grün (Desktop + **simuliertes** Smartphone 844×390) |
+| `npm run build` | erfolgreich; Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |
+
+Diese Ergebnisse stammen aus der lokalen Cloud-Entwicklungsumgebung (PHP 8.3, lokale MariaDB, Chromium). Eine Verifikation auf echten Geräten und auf Hetzner steht aus.
+
+### Frontend: statisch und Unit
+
+```bash
+npm run typecheck      # tsc -p tsconfig.json --noEmit (client/src, shared/src, e2e, Configs)
+npm run lint           # eslint client shared e2e
+npm test               # vitest run --config client/vite.config.ts (jsdom)
+npm run check          # alle drei nacheinander
+```
+
+| Datei | Prüft |
+|---|---|
+| `client/src/app/content.test.ts` (3) | Schulquiz: verweist nur auf existierende Schulen, eindeutige Empfehlungen, jede Schule erreichbar |
+| `client/src/net/reconnect.test.ts` (1) | `backoffDelay` wächst exponentiell und bleibt unter dem Maximum |
+| `client/src/state/settings.test.ts` (1) | `particleBudget` respektiert reduzierte Bewegung und Energiesparmodus |
+
+### Backend: PHPUnit und PHPStan
+
+Werkzeuge werden als PHAR geladen (keine Laufzeitabhängigkeit, nicht im Repo):
+```bash
+cd backend && sh tools/fetch-tools.sh        # lädt phpunit-11.phar und phpstan.phar (latest) nach backend/tools/
+cd backend && php tools/phpunit.phar -c phpunit.xml
+cd backend && php tools/phpstan.phar analyse -c phpstan.neon --memory-limit=1G   # Level 8, analysiert src/ und bin/arcantis
+```
+Alternativ über `composer test` / `composer stan` (Skripte in `backend/composer.json`).
+
+**Lokale Test-Datenbank:** Die Integrationstests brauchen eine echte MariaDB/MySQL. `backend/phpunit.xml` setzt:
+
+| Variable | Wert |
+|---|---|
+| `ARCANTIS_TEST_DB_HOST` | `127.0.0.1` |
+| `ARCANTIS_TEST_DB_NAME` | `arcantis_test` |
+| `ARCANTIS_TEST_DB_USER` | `arcantis` |
+| `ARCANTIS_TEST_DB_PASSWORD` | `devonly-local` (nur lokal) |
+
+Einrichtung z. B.:
+```sql
+CREATE DATABASE arcantis_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'arcantis'@'127.0.0.1' IDENTIFIED BY 'devonly-local';
+GRANT ALL ON arcantis_test.* TO 'arcantis'@'127.0.0.1';
+```
+`DbTestCase` löscht pro Testklasse **alle** Tabellen der Testdatenbank, migriert frisch und leert die Daten vor jedem Test (danach Seeder). Niemals gegen eine echte Datenbank laufen lassen.
+
+| Datei | Prüft |
+|---|---|
+| `tests/Unit/CharacterNameTest.php` | gültige Namen (Umlaute, Leerzeichen, Apostroph, Bindestrich) und ungültige (zu kurz/lang, Ziffern, Doppelzeichen, reserviert, Emoji, Kyrillisch) |
+| `tests/Unit/PasswordPolicyTest.php` | Passwortregel, Hash/Verify |
+| `tests/Unit/RouterTest.php` | Parameter, Auth-Flag, nicht-numerische IDs, 405 |
+| `tests/Unit/TotpTest.php` | RFC-6238-Testvektoren, Toleranzfenster ±1, Base32-Geheimnis |
+| `tests/Integration/AuthApiTest.php` | Register → Login → Me → Logout; Token nur gehasht; Validierung; neutrale Duplikat-Meldung; identische Antworten für falsches Passwort/unbekannten Account; Login-Rate-Limit je E-Mail; CSRF-Pflicht; fremde Origin; gesperrter Account + Session-Ende; Registrierung schließbar; Wartungsmodus (Status bleibt öffentlich); echter Online-Zähler; unbekannte Route und kaputtes JSON |
+| `tests/Integration/TwoFactorLoginTest.php` | Code wird verlangt (`totp_required`); falscher Code abgelehnt und als `totp_failed` protokolliert; gültiger Code meldet an und ist nicht wiederverwendbar; falsches Passwort verrät den zweiten Faktor nie |
+| `tests/Integration/CharacterApiTest.php` | Anlegen/Liste/Auswahl; ungültige Schule/Erscheinung; Namen eindeutig ohne Groß-/Kleinschreibung; konfigurierbares Slotlimit; Premium-Bonusplätze; fremde Charaktere (IDOR); Löschen mit Namensbestätigung gibt Namen frei; Anmeldung erforderlich |
+| `tests/Integration/RanksAndPermissionsTest.php` | genau sechs Ränge in verbindlicher Schreibweise; neue Accounts sind Spieler ohne Teamrechte; kritische Rechte nie über Rollen; BETA TESTER/Premium ohne Adminrechte; Betreiber hat alle Rechte und ist Game Master, kein zweiter Erstbetreiber; letzter Betreiber nicht entfernbar/sperrbar/degradierbar; nur Betreiber vergibt kritische Rechte und Game Master; Deny schlägt Rollenrecht; Begründung Pflicht |
+| `tests/Integration/MigrationTest.php` | Rollback der letzten Migration und erneutes Anwenden |
+
+### End-to-End: Playwright
+
+```bash
+npm run e2e            # playwright test --trace off
+```
+
+- `playwright.config.ts` startet zwei Server: `php -S 127.0.0.1:8080 -t public public/router.php` und Vite auf `127.0.0.1:5173` (Proxy `/api` → 8080). Vorhandene Server werden wiederverwendet.
+- Voraussetzung: lokale Installation (`config/config.php` via `php backend/bin/arcantis install` mit `http://127.0.0.1:5173` als URL) gegen eine lokale MariaDB.
+- `e2e/global-setup.ts` ruft `php backend/bin/arcantis ratelimit:clear` auf, damit wiederholte Läufe nicht am Registrierungslimit (5/h je IP) scheitern – über die Shell, kein Web-Bypass.
+- Ein Worker, keine Wiederholungen, Screenshots nur bei Fehlern.
+
+Projekte:
+
+| Projekt | Viewport | Tests |
+|---|---|---|
+| `desktop` | Desktop Chrome, 1280×800 | alle Specs |
+| `phone-landscape-sim` | 844×390, `isMobile`, `hasTouch` – **simuliert** (Browser-Emulation, kein echtes Gerät) | `journey.spec.ts`, `world.spec.ts` |
+
+| Datei | Tests |
+|---|---|
+| `e2e/journey.spec.ts` (2, in beiden Projekten) | Spielerweg Registrieren → Charakter erschaffen → Prolog → Abmelden → Anmelden → Löschen; Titelmenü-Panels mit echten Serverdaten |
+| `e2e/security.spec.ts` (4) | Schreibzugriff ohne CSRF → 403 `csrf_invalid`; fremde Origin trotz Token → 403 `csrf_origin`; ohne Anmeldung keine Charaktere (401); IDOR (fremde Charaktere weder wählbar noch löschbar, manipulierte Erscheinung → 400) |
+| `e2e/two-factor.spec.ts` (1) | Login verlangt Code, falscher Code wird abgelehnt, richtiger akzeptiert. Das Geheimnis setzt das CLI-Fixture `e2e/fixtures/enable-totp.php`, das nur Accounts `e2e-…@arcantis.test` akzeptiert und nur per Shell läuft |
+| `e2e/hud.spec.ts` (3, nur Desktop-Projekt; die Layoutprüfungen stellen selbst 740×360 und 667×375 mit Touch-Emulation ein) | HUD-Plakette = Serverwerte, Gold 0, Minimap, Zoom (Knöpfe, Mausrad, Zwei-Finger-Geste per CDP), kontextabhängiger Interaktionsknopf, keine Menüknöpfe ohne Funktion; Layout kleiner Querformate ohne Überlappung |
+| `e2e/world.spec.ts` (10, in beiden Projekten) | Ankunft (überspringbar, `arrival_seen` genau einmal, Neuladen mitten in der Sequenz); vollständiges Tutorial bis „Willkommen in Arcantis“ inkl. versperrter Barriere und Weltklang je Karte; wandernde NPCs; Entdeckung; Trainingsarena; Anti-Cheat-Korrektur; **seit Task 15:** Robenfarbe per Pixelprobe am Figurenmittelpunkt (Licht über eine Elfenbein-Robe an derselben Stelle geeicht, Rot/Grün/Violett müssen jeweils die nächste Palettenfarbe sein), Kollision (echter Tipp auf die Nordmauer: Figur läuft ≥ 1,5 Kacheln bis an die Mauer; 1,5 s Pfeiltaste ohne Wegfindung gegen die Mauer: alle 30 ms abgetastet nie hinter y = 1, Sync ohne Korrektur – schlägt mit abgeschalteter Client-Kollision nachweislich fehl), Position nach Abmelden im Weltmenü und erneutem Anmelden, Steuerung per Pfeiltaste (Desktop) bzw. Joystick (844×390, Zeigerziehen) mit Serverübernahme der Position. Jeder Test prüft die Browser-Konsole: erlaubt ist nur der dokumentierte 401 von `/auth/me` (KNOWN_ISSUES #11), im Tutorial zusätzlich der gewollte 403 an der Gartenbarriere |
+
+Summe: 2 × 2 + 4 + 1 + 3 + 10 × 2 = **32 Tests** (Lauf vom 14.12.2026: 32 von 32 grün).
+
+Die Welt-Tests steuern die Figur über die DEV-Testschnittstelle `window.__arcantisTest` (nur `import.meta.env.DEV`, nicht im Produktions-Build): `walkTo` nutzt dieselbe Wegfindung wie das Antippen, `pagePoint(x, y)` liefert die Seitenkoordinaten einer Kachel für echtes Antippen/Klicken, `robePoint()` die Robenmitte der Spielfigur für die Pixelprobe.
+
+### Screenshots
+`node tools/screenshot.mjs <url> <datei> [breite] [höhe]` – für die visuelle Prüfung auf 667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430 (Ausgabe in `screenshots/`, gitignored). Die Abnahme-Screenshots von Task 15 (`screenshots/t15-*`) entstanden mit einem Ablaufskript außerhalb des Repos (Headless-Chromium, Gerätefaktor 1, Touch-Emulation unter 1000 px Breite) – **simuliert**.
+
+## Geplant
+
+| Meilenstein | Testart |
+|---|---|
+| M3 | Kampfsimulation `bin/arcantis sim:combat` (Tausende Kämpfe; CI-Schwelle: keine Schule > 58 % Siegquote im Spiegel-Matchup); Belohnung exakt einmal; Timeout/Reconnect |
+| M3/M4/M9 | Parallele Requests gegen Dupes (Handel, Belohnungen, Währung) |
+| M6 | Multi-Account-E2E (4 Browser-Kontexte, Koop), Netzabbruch-Simulation, Polling-Scheduler-Unit-Tests |
+| M7 | Alle GM-Befehle gegen die Berechtigungsmatrix |
+| M8 | Schema-Validierung aller Content-Dateien in CI |
+| M10 | **Lasttests** (N simulierte Spieler, Sync + Kampf) – lokal gekennzeichnet als „lokale Messung, nicht Hetzner“, danach auf einer Hetzner-Staging-Subdomain; Backup→Restore-Test |
+| M10/M11 | Tests auf echten iOS-/Android-Geräten |
+| M0-Rest | CI-Pipeline und gitleaks (im Plan vorgesehen, im Repo noch nicht vorhanden); PHPStan analysiert `tests/` derzeit nicht |

@@ -1,0 +1,132 @@
+[
+  {
+    "key": "portal_hall_register",
+    "map": "arcantis.portal_hall",
+    "x": 1.5,
+    "y": 8.5,
+    "range": 1.6,
+    "kind": "book",
+    "title": "Das Ankunftsregister",
+    "text": "Ein schweres Buch mit Messingecken liegt aufgeschlagen auf dem Pult. Spalte für Spalte stehen Namen darin, daneben Datum und Herkunft – „über den Ring“, „über den Ring“, „über den Ring“.\n\nDie ältesten Seiten sind in einer Schrift verfasst, die du nicht lesen kannst. Die Herkunftsangaben dort sind länger: acht verschiedene Wörter, die sich immer wieder abwechseln.\n\nIrgendwann, mitten auf einer Seite, hören die fremden Wörter auf. Danach steht nur noch „über den Ring“."
+  },
+  {
+    "key": "portal_hall_pillar",
+    "map": "arcantis.portal_hall",
+    "x": 15.5,
+    "y": 6.5,
+    "range": 1.6,
+    "kind": "inscription",
+    "title": "Kratzer am Säulensockel",
+    "text": "Jemand hat mit großer Geduld und sehr wenig Erlaubnis Buchstaben in den Stein gekratzt:\n\n„Hier stand T. Wiesel und wartete vier Stunden auf die Aufnahme. Der Ring hat zweimal gezwinkert. Niemand glaubt mir.“\n\nDarunter, in anderer Handschrift: „Ich glaube dir.“ Und noch tiefer, sehr klein: „Ich auch. Er zwinkert immer kurz vor Mitternacht.“"
+  },
+  {
+    "key": "founders_statue",
+    "map": "arcantis.entrance_hall",
+    "x": 10.5,
+    "y": 4.5,
+    "range": 1.6,
+    "kind": "inscription",
+    "title": "Sockel der Gründerstatue",
+    "text": "In den Sockel ist ein Satz in acht Zeilen gemeißelt, jede Zeile in einer anderen Farbe ausgelegt – Glut, Reif, Sturmblau, Moosgrün, Rauchgrau, Morgengold, Sternsilber und Sandbraun:\n\n„Wir lenken die Strömung,\nwir erschaffen sie nicht.\nWer allein lenkt,\nlenkt gegen den Strom.\nWer gemeinsam lenkt,\nwird vom Strom getragen.\nDiese Halle gehört keinem Orden.\nSie gehört dem Gleichgewicht.“\n\nDie Namen der Gründer fehlen. An ihrer Stelle ist der Stein glatt poliert, als hätte man sie absichtlich entfernt."
+  },
+  {
+    "key": "school_hall_crystal",
+    "map": "arcantis.school_hall",
+    "x": 14.5,
+    "y": 9.5,
+    "range": 1.6,
+    "kind": "crystal",
+    "title": "Der summende Kristall",
+    "text": "Als du näher trittst, beginnt der Kristall leise zu summen. Für einen Herzschlag lang flackern in seinem Inneren acht Farben auf, eine nach der anderen – dann ordnen sie sich zu einem Kreis.\n\nEine der Farben leuchtet etwas heller als die übrigen. Es ist die deiner eigenen Schule.\n\nSobald du einen Schritt zurücktrittst, verblasst der Kreis, und der Kristall ist wieder nur ein Kristall."
+  },
+  {
+    "key": "plaza_fountain",
+    "map": "arcantis.plaza",
+    "x": 14.5,
+    "y": 6.5,
+    "range": 1.6,
+    "kind": "inscription",
+    "title": "Inschrift am Brunnenrand",
+    "text": "Auf dem Rand des Brunnens, halb von Moos verdeckt, steht in alten Lettern:\n\n„Dieses Wasser kam aus acht Quellen. Heute kommt es aus einer. Trinkt dennoch – es erinnert sich.“\n\nÜber dir blicken die Gründer der Akademie auf den Platz. Ihre Gesichter sind so verwittert, dass du sie nicht erkennen kannst. Seltsam nur: Der Rest der Statue ist kaum gealtert."
+  },
+  {
+    "key": "plaza_south_terrace",
+    "map": "arcantis.plaza",
+    "x": 24.5,
+    "y": 18.5,
+    "range": 1.6,
+    "kind": "viewpoint",
+    "title": "Blick über die Klippen",
+    "text": "Über die Hecke hinweg fällt der Blick weit hinab: Die Stadt klammert sich an die Klippen, Dach an Dach, Laterne an Laterne. Dahinter liegt das nächtliche Meer, still und silbern unter dem großen Mond.\n\nWeit draußen, wo Himmel und Wasser sich berühren, glaubst du für einen Moment Lichter zu sehen, die zu keinem Schiff gehören. Dann zieht eine Wolke vorüber, und sie sind fort."
+  },
+  {
+    "key": "library_lending_book",
+    "map": "arcantis.library",
+    "x": 2.5,
+    "y": 8.5,
+    "range": 1.6,
+    "kind": "book",
+    "title": "Wennas Ausleihbuch",
+    "text": "Ein dickes Verzeichnis in Wenna Quills ordentlicher Handschrift. Die meisten Einträge sind abgehakt. Einige nicht:\n\n„Kleine Kunde der Flugtiere – ausgeliehen von L. Feywick. Überfällig seit drei Jahren. Ausrede: ‚Es ist weggeflogen.‘“\n\n„Das versiegelte Register der Gründer – nicht ausleihbar. Trotzdem fort.“\n\nDer letzte Eintrag ist doppelt unterstrichen. Daneben hat Wenna mit spitzer Feder ein kleines Fragezeichen gesetzt."
+  },
+  {
+    "key": "library_hollow_shelf",
+    "map": "arcantis.library",
+    "x": 16.5,
+    "y": 1.5,
+    "range": 1.6,
+    "kind": "secret",
+    "title": "Das Buch, das nicht nachgibt",
+    "text": "Ein Buch im obersten Fach lässt sich nicht herausziehen. Sein Rücken ist leer, kein Titel, keine Prägung. Als du dagegen drückst, gibt es mit einem leisen Klicken nach.\n\nIrgendwo weiter rechts in der Regalwand schabt Stein über Stein. In der schmalen Nische zwischen den Regalen ist die Rückwand ein Stück zurückgewichen – dahinter liegt ein Raum, von dem kein Plan der Akademie etwas weiß."
+  },
+  {
+    "key": "market_loose_stone",
+    "map": "arcantis.market",
+    "x": 2.5,
+    "y": 12.5,
+    "range": 1.6,
+    "kind": "secret",
+    "title": "Der lose Pflasterstein",
+    "text": "Einer der Pflastersteine wackelt. Darunter liegt eine kleine Blechdose mit einem gefalteten Zettel:\n\n„Wer das findet: Das ist MEIN Versteck. Die Honigplätzchen habe ich schon gegessen. Der Händler mit dem grünen Hut verkauft keine echten Drachenschuppen, nur bemalte Fischschuppen. Sag es weiter.“\n\nDu legst den Zettel zurück. Ein Versteck ist ein Versteck."
+  },
+  {
+    "key": "arena_statue",
+    "map": "arcantis.arena",
+    "x": 1.5,
+    "y": 5.5,
+    "range": 1.6,
+    "kind": "inscription",
+    "title": "Die Duellregeln",
+    "text": "Auf der Tafel am Fuß der Statue stehen die Regeln der Arena, ausgetreten von vielen Händen, die sie beim Vorbeigehen berührt haben:\n\n„Erstens: Gekämpft wird um das Lernen, nicht um den Sieg.\nZweitens: Wer am Boden liegt, bekommt eine Hand.\nDrittens: Der Himmel entscheidet mit. Schau nach oben, bevor du zauberst.“\n\nDarunter ist Platz für eine vierte Regel. Die Tafel ist dort leer."
+  },
+  {
+    "key": "arena_constellations",
+    "map": "arcantis.arena",
+    "x": 12,
+    "y": 9,
+    "range": 1.6,
+    "kind": "viewpoint",
+    "title": "Unter der Konstellationskuppel",
+    "text": "Mitten im Sternbildkreis legst du den Kopf in den Nacken. Über der Arena ist die Luft dünn und klar, und die Sterne scheinen näher zu stehen als anderswo.\n\nEin Sternbild sticht heraus: ein glühender Halbkreis, rot wie Kohle. Während du hinsiehst, spürst du die Wärme in deinen Fingerspitzen – und eine feine Kälte, die sich zurückzieht.\n\nDie Lehrkräfte sagen, die Sterne über der Arena färben die Strömung. Jetzt glaubst du es."
+  },
+  {
+    "key": "archive_founders_journal",
+    "map": "arcantis.quiet_archive",
+    "x": 6,
+    "y": 3.5,
+    "range": 1.6,
+    "kind": "book",
+    "title": "Ein Tagebuch ohne Namen",
+    "text": "Das Tagebuch liegt aufgeschlagen auf dem Pult, als hätte jemand gerade erst aufgehört zu schreiben. Der Staub darauf sagt etwas anderes.\n\n„Heute ist der Nexus zerbrochen. Wir haben es nicht kommen sehen – oder wir wollten es nicht. Sieben Welten schweigen. Nur der Ring hier ist noch wach, und wir werden um ihn herum bauen, was wir können.\n\nWir haben beschlossen, unsere Namen nicht in den Stein zu schreiben. Einer von uns hat seinen schon verloren.“\n\nDie folgenden Seiten sind herausgerissen."
+  },
+  {
+    "key": "archive_crystal",
+    "map": "arcantis.quiet_archive",
+    "x": 5.5,
+    "y": 1.5,
+    "range": 1.6,
+    "kind": "crystal",
+    "title": "Der kalte Kristall",
+    "text": "Dieser Kristall leuchtet nicht wie die anderen in der Akademie. Sein Licht ist blass und still, und als du die Hand danach ausstreckst, ist er kalt wie Winterstein.\n\nIn seinem Inneren treiben feine Linien, die sich zu einem Muster fügen – fast wie Speichen eines Rades. Eine Speiche ist hell. Die anderen sieben sind dunkel."
+  }
+]

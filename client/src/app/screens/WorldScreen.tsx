@@ -1,0 +1,548 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import type { Appearance, SchoolKey } from '@shared/data';
+import { Api, ApiError, type WorldState } from '../../net/api';
+import { useSession } from '../../state/session';
+import { ambienceQuality, particleBudget, useSettings } from '../../state/settings';
+import { useWorld } from '../../state/world';
+import { Button, NpcDialog } from '../../ui/components';
+import { Modal } from '../../ui/Modal';
+import { SettingsPanel } from './MenuPanels';
+import { bus } from '../../game/bus';
+import { audio } from '../../audio/engine';
+import { MAPS, NPCS, TUTORIAL, discoveriesForMap, foundDiscoveries, hiddenPortals, npcsForMap, questMarker, routeTarget, stepTarget } from '../../game/content';
+import { arrivalSteps, runCutscene, type CutStep, type CutsceneHost, type CutsceneResult } from '../../game/cutscene';
+import { toScreen } from '../../game/iso';
+import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
+import { WorldController } from '../../game/WorldController';
+import type { GameHandle } from '../../game/createGame';
+import type { SceneInit } from '../../game/WorldScene';
+import { HudPlate } from '../hud/HudPlate';
+import { Minimap } from '../hud/Minimap';
+import { ZoomControls } from '../hud/ZoomControls';
+import { COMBAT_PENDING_TEXT, interactionFor, interactionLabel, type Interaction } from '../hud/interact';
+import { DiscoveryReader } from '../hud/discovery';
+import '../hud/hud.css';
+
+const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+
+function currentStep(current: string | null) {
+  return TUTORIAL.steps.find((s) => s.key === current) ?? null;
+}
+
+/** Begehbare Akademie: Phaser-Welt mit React-HUD darüber. */
+export function WorldScreen() {
+  const { go, logout } = useSession();
+  const settings = useSettings();
+  const world = useWorld();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<GameHandle | null>(null);
+  const ctrlRef = useRef<WorldController | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<null | 'main' | 'settings'>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  /** Ankunftssequenz: 'playing' = Bilder laufen (überspringbar), 'dialogue' = Vaelorians Begrüßung. */
+  const [arrival, setArrivalState] = useState<'off' | 'playing' | 'dialogue'>('off');
+  /**
+   * Gleicher Wert sofort (ohne auf das nächste Effekt-Durchlaufen zu warten): Die Tastatur liest ihn, damit Escape
+   * direkt nach dem Erscheinen des Überspringen-Knopfs überspringt statt das Menü zu öffnen.
+   */
+  const arrivalRef = useRef<'off' | 'playing' | 'dialogue'>('off');
+  const setArrival = useCallback((v: 'off' | 'playing' | 'dialogue') => { arrivalRef.current = v; setArrivalState(v); }, []);
+  const skipRef = useRef<(() => void) | null>(null);
+  const cutStepRef = useRef<CutStep['kind'] | null>(null);
+
+  /** Interaktionsknopf/Taste E: Gespräch beginnen, Entdeckung lesen/untersuchen oder in den Durchgang laufen (der Server entscheidet). */
+  const interact = useCallback((action: Interaction) => {
+    if (action.kind === 'npc') void ctrlRef.current?.talk(action.npc);
+    else if ('discovery' in action) void ctrlRef.current?.discover(action.discovery.key, action.discovery);
+    else if ('enemy' in action) {
+      // Übungspuppe: Figur wendet sich ihr zu, das HUD sagt ehrlich, dass Kämpfe erst mit M3 kommen (keine Anfrage).
+      gameRef.current?.scene()?.interactAt(action.enemy.x, action.enemy.y);
+      useWorld.getState().showToast(COMBAT_PENDING_TEXT);
+    }
+    else gameRef.current?.scene()?.enterPortal(action.portal.name);
+  }, []);
+  const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
+  // Nach dem Lesen zurück auf den (neu eingehängten) Interaktionsknopf, damit Tastaturnutzer nicht neu durchs HUD tabben.
+  const interactRef = useRef<HTMLButtonElement>(null);
+  const returnInteractFocus = useCallback(() => interactRef.current, []);
+
+  const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const particles = particleBudget(settings);
+  const quality = ambienceQuality(settings);
+
+  const sceneInit = useCallback((state: WorldState): SceneInit => {
+    const marker = questMarker(state.tutorial.current, state.flags, state.character.school, state.map.key);
+    return {
+      map: MAPS[state.map.key]!,
+      position: state.position,
+      playerName: state.character.name,
+      playerRig: 'player',
+      playerSchool: state.character.school as SchoolKey,
+      npcs: npcsForMap(state.map.key),
+      discoveries: discoveriesForMap(state.map.key),
+      found: foundDiscoveries(state.flags),
+      targetNpc: marker?.npc ?? null,
+      targetMarker: marker?.kind ?? '!',
+      particles,
+      quality,
+      pixelRatio,
+    };
+  }, [particles, quality, pixelRatio]);
+
+  // Spielstart: Zustand laden, Figuren zeichnen, Phaser nachladen.
+  useEffect(() => {
+    let cancelled = false;
+    const store = useWorld.getState();
+    store.reset();
+    let lastPosAt = 0;
+    /** Aufräumen offener Warteschleifen der Ankunft beim Verlassen. */
+    const waits: (() => void)[] = [];
+    let arrivalAbort: AbortController | null = null;
+    /** Ankunft steht an/läuft: kein Kartenbanner über der Sequenz; Überspringen vor dem Szenenstart wird vorgemerkt. */
+    let arrivalPending = false;
+    let earlySkip = false;
+    const offs = [
+      bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
+      bus.on('nearPortal', (p) => useWorld.getState().setNearPortal(p)),
+      bus.on('nearDiscovery', (d) => useWorld.getState().setNearDiscovery(d)),
+      bus.on('nearEnemy', (e) => useWorld.getState().setNearEnemy(e)),
+      bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
+      bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
+      bus.on('sceneReady', (mapKey) => {
+        if (!arrivalPending) setBanner(MAPS[mapKey]?.name ?? null);
+        // Die neue Szene meldet direkt danach ihre Startposition (playerMoved); die Drossel darf
+        // diese Meldung nicht verwerfen, sonst rechnet der Zielpfeil mit der alten Karte.
+        lastPosAt = 0;
+      }),
+    ];
+    offs.push(bus.on('playerMoved', (p) => {
+      const now = performance.now();
+      if (now - lastPosAt > 120) { lastPosAt = now; setPos({ x: p.x, y: p.y }); }
+    }));
+
+    /** Vaelorians Begrüßung (Server-Gespräch); true, wenn sie gezeigt und bis zum Ende geführt bzw. geschlossen wurde. */
+    const arrivalDialogue = async (ctrl: WorldController): Promise<boolean> => {
+      setArrival('dialogue');
+      await ctrl.talk('vaelorian');
+      if (cancelled || !useWorld.getState().dialogue) return false;
+      await new Promise<void>((resolve) => {
+        const unsub = useWorld.subscribe((s) => { if (!s.dialogue) { unsub(); resolve(); } });
+        waits.push(() => { unsub(); resolve(); });
+      });
+      return !cancelled;
+    };
+
+    /**
+     * Ankunftssequenz: Bilder (überspringbar per Knopf oder Escape) → Vaelorian-Dialog → arrival-complete (genau einmal,
+     * auch wenn der Dialog nicht geladen werden konnte – Überspringen setzt das Flag immer).
+     * Verlassen oder Neuladen vorher setzt kein Flag: die Sequenz kommt beim nächsten Betreten wieder.
+     */
+    const playArrival = async (ctrl: WorldController): Promise<void> => {
+      const scene = gameRef.current?.scene();
+      if (!scene) { arrivalPending = false; skipRef.current = null; setArrival('off'); return; }
+      scene.setFrozen(true);
+      const abort = new AbortController();
+      arrivalAbort = abort;
+      skipRef.current = () => abort.abort();
+      // Schon vor dem Szenenstart übersprungen: sofort abbrechen (runCutscene räumt auf, der Dialog folgt).
+      if (earlySkip) abort.abort();
+      let dialogue: Promise<boolean> | null = null;
+      const host: CutsceneHost = {
+        play: (step) => {
+          cutStepRef.current = step.kind;
+          if (step.kind === 'dialogue') { dialogue = arrivalDialogue(ctrl); return dialogue.then(() => undefined); }
+          return scene.playCut(step);
+        },
+        cancel: () => scene.cancelCut(),
+      };
+      const result = await new Promise<CutsceneResult>((resolve) => {
+        void runCutscene(host, arrivalSteps(useSettings.getState().reducedMotion), resolve, abort.signal);
+      });
+      skipRef.current = null;
+      cutStepRef.current = null;
+      if (cancelled) return;
+      // Übersprungen: der Dialog kommt trotzdem (läuft er schon, wird er zu Ende geführt).
+      await (dialogue ?? (result === 'aborted' ? arrivalDialogue(ctrl) : Promise.resolve(false)));
+      if (cancelled) return;
+      try {
+        const res = await Api.arrivalComplete();
+        if (!cancelled) useWorld.getState().setProgress(res.flags, useWorld.getState().tutorial);
+      } catch (e) {
+        if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Die Ankunft konnte nicht gespeichert werden.');
+      }
+      if (cancelled) return;
+      arrivalPending = false;
+      setArrival('off');
+      // Kartenbanner erst nach der Sequenz.
+      const mapKey = useWorld.getState().state?.map.key;
+      if (mapKey) setBanner(MAPS[mapKey]?.name ?? null);
+    };
+
+    (async () => {
+      try {
+        const state = await Api.worldState();
+        if (cancelled) return;
+        store.setState(state);
+        setPos({ x: state.position.x, y: state.position.y });
+        // Figuren-Rigs (fünf Ansichten × Teile) einmal je Figur: Spieler + NPCs der aktuellen Karte,
+        // weitere Karten beim Wechsel. Texturen legt createGame nach READY an.
+        const loaded = new Set<string>();
+        const npcRigs = (mapKey: string): Promise<RigSet[]> => Promise.all(npcsForMap(mapKey)
+          .filter((n) => !loaded.has(n.key))
+          .map((n) => { loaded.add(n.key); return loadRig(`npc-${n.key}`, n.appearance, n.school, n.extras); }));
+        const rigs = await Promise.all([
+          loadRig('player', state.character.appearance as Appearance, state.character.school as SchoolKey),
+          npcRigs(state.map.key),
+        ]).then(([player, npcs]) => [player, ...npcs]);
+        const { createGame } = await import('../../game/createGame');
+        if (cancelled || !hostRef.current) return;
+        const ctrl = new WorldController({
+          scene: () => gameRef.current?.scene() ?? null,
+          // Die Szene bleibt eingefroren (busy), bis die NPC-Figuren der Zielkarte geladen sind.
+          changeMap: async (s) => {
+            const more = await npcRigs(s.map.key).catch((e: unknown) => { console.warn('NPC-Figuren nicht geladen', e); return []; });
+            if (cancelled) return;
+            gameRef.current?.addRigs(more);
+            gameRef.current?.restart(sceneInit(s));
+          },
+          lost: (reason) => { if (reason === 'session') { void logout(); } else { go('characters'); } },
+        });
+        ctrlRef.current = ctrl;
+        // Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz (der Server hat die Figur an den Ankunftspunkt gestellt).
+        const needsArrival = !state.flags.includes('arrival_seen');
+        const sceneReady = needsArrival ? new Promise<void>((resolve) => { const off = bus.on('sceneReady', () => { off(); resolve(); }); offs.push(off); }) : null;
+        if (needsArrival) {
+          arrivalPending = true;
+          // Knopf ist ab sofort sichtbar; bis die Szene steht, merkt er sich das Überspringen nur vor.
+          skipRef.current = () => { earlySkip = true; };
+          setArrival('playing');
+        }
+        gameRef.current = createGame(hostRef.current, { ...sceneInit(state), arrival: needsArrival }, rigs);
+        ctrl.start();
+        if (sceneReady) {
+          await sceneReady;
+          if (!cancelled) await playArrival(ctrl);
+        }
+      } catch (e) {
+        if (cancelled) return;
+        if (e instanceof ApiError && e.code === 'no_character') { go('characters'); return; }
+        if (e instanceof ApiError && e.status === 401) { void logout(); return; }
+        setError(e instanceof Error ? e.message : 'Die Welt konnte nicht geladen werden.');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      arrivalAbort?.abort();
+      waits.forEach((w) => w());
+      offs.forEach((off) => off());
+      void ctrlRef.current?.flush();
+      ctrlRef.current?.stop();
+      gameRef.current?.destroy();
+      gameRef.current = null;
+    };
+    // Einmalig beim Betreten; Kartenwechsel laufen über den Controller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Zielmarkierung nachführen, wenn sich der Tutorialschritt ändert.
+  const step = currentStep(world.tutorial.current);
+  const mapKey = world.state?.map.key ?? '';
+
+  // Gebietsmusik und Umgebungsklang: beim Laden und bei jedem Kartenwechsel (Portal-Antwort setzt den
+  // Kartenschlüssel) mit Überblendung; Energiesparen/niedrige Effekte halbieren die Schichten.
+  useEffect(() => {
+    const m = mapKey ? MAPS[mapKey] : undefined;
+    audio.setAmbienceQuality(quality);
+    if (m) audio.startWorld(m.music, m.ambient);
+  }, [mapKey, quality]);
+  useEffect(() => () => audio.stopWorld(), []);
+  const school = world.state?.character.school ?? '';
+  const stepGoal = useMemo(() => (step ? stepTarget(step, school) : null), [step, school]);
+  // Questmarker „!“/„?“ nur aus Serverzustand (aktueller Schritt + Flags).
+  const marker = questMarker(world.tutorial.current, world.flags, school, mapKey);
+  const markerNpc = marker?.npc ?? null, markerKind = marker?.kind ?? '!';
+  useEffect(() => {
+    gameRef.current?.scene()?.setTarget(markerNpc, markerKind);
+  }, [markerNpc, markerKind]);
+  // Fundzustand der Entdeckungen nur aus den Serverflags: Funkeln dämpfen, versteckte Durchgänge zeigen.
+  const foundKey = foundDiscoveries(world.flags).join(',');
+  useEffect(() => {
+    gameRef.current?.scene()?.setFound(foundKey ? foundKey.split(',') : []);
+  }, [foundKey]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const t = window.setTimeout(() => setBanner(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [banner]);
+
+  useEffect(() => {
+    if (!world.toast) return;
+    const t = window.setTimeout(() => useWorld.getState().showToast(null), 4200);
+    return () => window.clearTimeout(t);
+  }, [world.toast]);
+
+  // Tastatur: E/Leertaste spricht an, Escape öffnet das Menü.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (menu || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      // Während der Ankunft: Escape überspringt die Bilder; Menü und Ansprechen ruhen.
+      const phase = arrivalRef.current;
+      if (phase !== 'off') {
+        if (e.key === 'Escape' && phase === 'playing') { e.preventDefault(); skipRef.current?.(); }
+        return;
+      }
+      const w = useWorld.getState();
+      // Das Lesefenster fängt seine Tasten selbst ab (BookWindow); hier zur Sicherheit nichts auslösen.
+      if (w.reading) return;
+      const action = interactionFor(w.nearNpc, w.nearPortal, w.nearDiscovery, w.nearEnemy);
+      if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy) {
+        e.preventDefault();
+        interact(action);
+      }
+      if (e.key === 'Escape' && !w.dialogue) setMenu('main');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu, arrival, interact]);
+
+  // Menü, Gespräche und das Lesefenster halten die Figur an.
+  useEffect(() => {
+    gameRef.current?.scene()?.setFrozen(!!menu || !!world.dialogue || !!world.reading || arrival !== 'off');
+  }, [menu, world.dialogue, world.reading, arrival]);
+
+  // DEV-Testschnittstelle für Playwright (nicht im Produktions-Build).
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __arcantisTest?: unknown }).__arcantisTest = {
+      walkTo: (x: number, y: number, npc?: string) => gameRef.current?.scene()?.walkTo(x, y, npc) ?? false,
+      position: () => gameRef.current?.scene()?.position() ?? null,
+      anim: () => gameRef.current?.scene()?.playerAnim() ?? null,
+      fps: () => (gameRef.current?.scene() as unknown as { fps(): number } | null)?.fps() ?? 0,
+      talk: (npc: string) => ctrlRef.current?.talk(npc),
+      /** Laufender Schritt der Ankunftssequenz (null = keine Sequenz). */
+      cutStep: () => cutStepRef.current,
+      zoom: () => gameRef.current?.scene()?.zoomLevel() ?? null,
+      /** Aktueller (kosmetischer) Zustand eines NPCs der Karte. */
+      npc: (key: string) => gameRef.current?.scene()?.npcState(key) ?? null,
+      /** Questmarker über einem NPC: { npc, kind: '!' | '?' } oder null. */
+      marker: () => gameRef.current?.scene()?.markerInfo() ?? null,
+      /** Läuft neben die aktuelle Position eines NPCs (ohne ihn anzusprechen). */
+      approachNpc: (key: string) => gameRef.current?.scene()?.approachNpc(key) ?? false,
+      /** Funkeln der Karte: { key, found, particles } je Entdeckung (Fundzustand aus den Serverflags). */
+      discoveries: () => gameRef.current?.scene()?.discoveryState() ?? [],
+      /** Gewünschter Weltklang: { music, ambient, recipe, playing }. */
+      sound: () => audio.worldState(),
+      /** Seitenkoordinaten eines Kachelpunkts (zum echten Antippen). */
+      pagePoint: (x: number, y: number) => gameRef.current?.scene()?.pagePoint(x, y) ?? null,
+      /** Seitenkoordinaten der Robenmitte der Spielfigur (Pixelprobe). */
+      robePoint: () => gameRef.current?.scene()?.robePoint() ?? null,
+    };
+    return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
+  }, []);
+
+  // Ziel-NPC auf dieser Karte: Pfeil (und Minimap-Raute) folgen seiner aktuellen Position statt dem Heimatpunkt.
+  const targetNpcKey = stepGoal && stepGoal.map === mapKey ? stepGoal.npc ?? null : null;
+  const [liveNpc, setLiveNpc] = useState<{ map: string; key: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!targetNpcKey) return;
+    // Gedrosselt wie die Spielerposition (≥ 120 ms); die Szene meldet ohnehin nur bei Bewegung (≤ 1× je 150 ms).
+    let last = 0;
+    return bus.on('npcsMoved', (list) => {
+      const n = list.find((e) => e.key === targetNpcKey);
+      const now = performance.now();
+      if (!n || now - last < 120) return;
+      last = now;
+      setLiveNpc({ map: mapKey, key: n.key, x: n.x, y: n.y });
+    });
+  }, [targetNpcKey, mapKey]);
+  const target = useMemo(() => {
+    const t = stepGoal && mapKey ? routeTarget(mapKey, stepGoal) : null;
+    if (!t || !liveNpc || liveNpc.map !== mapKey || liveNpc.key !== targetNpcKey) return t;
+    return { ...t, x: liveNpc.x, y: liveNpc.y };
+  }, [stepGoal, mapKey, liveNpc, targetNpcKey]);
+  const arrow = useMemo(() => {
+    if (!target || !pos) return null;
+    const a = toScreen(pos.x, pos.y), b = toScreen(target.x, target.y);
+    const dist = Math.hypot(target.x - pos.x, target.y - pos.y);
+    return { angle: Math.atan2(b.y - a.y, b.x - a.x) * (180 / Math.PI), near: dist < 2.5 };
+  }, [target, pos]);
+
+  const character = world.state?.character;
+  const dialogue = world.dialogue;
+  const map = mapKey ? MAPS[mapKey] : undefined;
+  const mapNpcs = useMemo(() => npcsForMap(mapKey), [mapKey]);
+  const startPos = world.state?.position;
+  const minimapStart = useMemo(() => (startPos ? { x: startPos.x, y: startPos.y } : { x: 0, y: 0 }), [startPos]);
+  const minimapTarget = useMemo(() => (target ? { x: target.x, y: target.y } : null), [target]);
+  const minimapWidth = useMinimapWidth();
+  const action = interactionFor(world.nearNpc, world.nearPortal, world.nearDiscovery, world.nearEnemy);
+  const reading = world.reading;
+  const playing = arrival === 'off' && !dialogue && !menu && !reading;
+  const hiddenKey = map ? hiddenPortals(map, world.flags).join(',') : '';
+  const minimapHidden = useMemo(() => (hiddenKey ? hiddenKey.split(',') : []), [hiddenKey]);
+  const npcDef = dialogue ? NPCS.find((n) => n.key === dialogue.npc) : undefined;
+  const portrait = npcDef?.portrait ?? (npcDef ? characterDataUrl(npcDef.appearance, npcDef.school, npcDef.extras) : '');
+
+  return (
+    <div className="world">
+      <div className="world-canvas" ref={hostRef} aria-label="Spielwelt" />
+      <div className="world-vignette" aria-hidden="true" />
+
+      {error && (
+        <div className="world-error" role="alert">
+          <p>{error}</p>
+          <Button onClick={() => go('characters')}>Zur Charakterauswahl</Button>
+        </div>
+      )}
+
+      {!world.state && !error && <p className="world-loading" role="status">Die Akademie erwacht …</p>}
+
+      {arrival === 'playing' && <div className="arrival-bars" aria-hidden="true" />}
+      {arrival === 'playing' && (
+        <button className="arrival-skip" onClick={() => skipRef.current?.()} autoFocus>
+          Überspringen<span className="arrival-skip-key" aria-hidden="true">Esc</span>
+        </button>
+      )}
+
+      {character && world.state && arrival === 'off' && (
+        <header className="hud-top">
+          <div className="hud-left">
+            <HudPlate
+              name={character.name}
+              level={character.level}
+              school={character.school as SchoolKey}
+              appearance={character.appearance as Appearance}
+              stats={world.state.stats}
+              gold={world.state.gold}
+            />
+            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} targetNpc={targetNpcKey} start={minimapStart} width={minimapWidth} hidden={minimapHidden} />}
+          </div>
+
+          <section className="hud-quest" aria-label="Aktuelles Ziel" aria-live="polite">
+            {step ? (
+              <>
+                <p className="hud-quest-title">{step.title}</p>
+                <p className="hud-quest-hint">{step.hint}</p>
+                {target && arrow && !arrow.near && (
+                  <p className="hud-quest-target">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${arrow.angle}deg)` }}><path d="M4 12 H18 M13 6 L19 12 L13 18" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    {target.label}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="hud-quest-title">{TUTORIAL.completed.title}</p>
+                <p className="hud-quest-hint">{TUTORIAL.completed.hint}</p>
+              </>
+            )}
+          </section>
+
+          {/* Spielmenüs (Inventar, Zauberbuch …) bekommen erst Knöpfe, wenn sie umgesetzt sind (hud/menus.ts, visibleMenus). */}
+          <button className="hud-menu" onClick={() => setMenu('main')} aria-label="Menü öffnen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M5 12 H19 M5 17 H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+        </header>
+      )}
+
+      {banner && <p className="hud-banner" key={banner}>{banner}</p>}
+      {world.toast && <p className="hud-toast" role="status">{world.toast}</p>}
+
+      {action && playing && (
+        <button ref={interactRef} className="hud-interact" disabled={world.busy} onClick={() => interact(action)} aria-label={interactionLabel(action)} data-kind={action.kind}>
+          <span className="hud-interact-key" aria-hidden="true">{coarsePointer ? '' : 'E'}</span>
+          <span className="hud-interact-text" aria-hidden="true">
+            <span className="hud-interact-verb">{action.verb}</span>
+            {action.name && <span className="hud-interact-name">{action.kind === 'npc' ? NPCS.find((n) => n.key === action.npc)?.short ?? action.name : action.name}</span>}
+          </span>
+        </button>
+      )}
+
+      {world.state && playing && <ZoomControls scene={() => gameRef.current?.scene() ?? null} />}
+
+      {coarsePointer && world.state && playing && <Joystick />}
+
+      {dialogue && npcDef && (
+        <div className="world-dialog">
+          <NpcDialog
+            key={`${dialogue.npc}:${dialogue.node}`}
+            speaker={dialogue.speaker}
+            title={dialogue.title}
+            portrait={portrait}
+            portraitClass={npcDef.portrait ? '' : 'npc-portrait--doll'}
+            text={dialogue.text}
+            reducedMotion={settings.reducedMotion}
+            choices={dialogue.choices.map((c) => ({ label: c.text, onSelect: () => { if (!world.busy) void ctrlRef.current?.choose(dialogue, c.id); } }))}
+          />
+        </div>
+      )}
+
+      {reading && <DiscoveryReader reading={reading} total={world.state?.discoveries.total ?? reading.count} onClose={closeReading} returnFocus={returnInteractFocus} />}
+
+      {menu === 'main' && (
+        <Modal title="Menü" onClose={() => setMenu(null)}>
+          <div className="world-menu">
+            <Button onClick={() => setMenu(null)}>Weiterspielen</Button>
+            <Button variant="secondary" onClick={() => setMenu('settings')}>Einstellungen</Button>
+            <Button variant="secondary" onClick={() => go('characters')}>Charakter wechseln</Button>
+            <Button variant="ghost" onClick={() => { void logout(); }}>Abmelden</Button>
+          </div>
+        </Modal>
+      )}
+      {menu === 'settings' && <SettingsPanel onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+/** Breite der Minimap-Raute: klein auf niedrigen Querformaten, größer ab Tablet. */
+function useMinimapWidth(): number {
+  const pick = () => (window.innerHeight <= 430 ? 132 : window.innerWidth >= 1100 && window.innerHeight >= 700 ? 236 : 156);
+  const [w, setW] = useState(pick);
+  useEffect(() => {
+    const on = () => setW(pick());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return w;
+}
+
+/** Virtueller Joystick für Touchgeräte (relativ zum Bildschirm, Norden = oben). */
+function Joystick() {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const active = useRef<number | null>(null);
+  const R = 48;
+  const move = (e: ReactPointerEvent) => {
+    const rect = baseRef.current!.getBoundingClientRect();
+    let dx = e.clientX - (rect.left + rect.width / 2), dy = e.clientY - (rect.top + rect.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > R) { dx = (dx / len) * R; dy = (dy / len) * R; }
+    setKnob({ x: dx, y: dy });
+    const mag = Math.min(1, len / R);
+    bus.emit('joystick', mag < 0.2 ? { x: 0, y: 0 } : { x: (dx / R), y: (dy / R) });
+  };
+  const end = () => {
+    active.current = null;
+    setKnob({ x: 0, y: 0 });
+    bus.emit('joystick', { x: 0, y: 0 });
+  };
+  useEffect(() => () => bus.emit('joystick', { x: 0, y: 0 }), []);
+  return (
+    <div
+      className="joystick"
+      ref={baseRef}
+      role="application"
+      aria-label="Bewegungssteuerung"
+      onPointerDown={(e) => { active.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
+      onPointerMove={(e) => { if (active.current === e.pointerId) move(e); }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <span className="joystick-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+    </div>
+  );
+}
