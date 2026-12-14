@@ -6,11 +6,16 @@ export interface NearPortal { name: string; label: string; barrier: boolean; x: 
 
 export interface NpcPosition { key: string; x: number; y: number }
 
+/** Entdeckung in Reichweite (content/discoveries.json); found = laut Serverflags schon gefunden. */
+export interface NearDiscovery { key: string; title: string; kind: 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret'; x: number; y: number; found: boolean }
+
 export interface BusEvents {
   /** Szene → HUD */
   nearNpc: { key: string; name: string } | null;
   /** Nächster Durchgang in Reichweite (Mitte der Fläche in Kacheln). */
   nearPortal: NearPortal | null;
+  /** Nächste Entdeckung in Reichweite (Lesen/Untersuchen). */
+  nearDiscovery: NearDiscovery | null;
   /** Zoomstufe geändert (Mausrad, Zwei-Finger-Geste oder Knöpfe). */
   zoomChanged: number;
   arrivedAtNpc: string;

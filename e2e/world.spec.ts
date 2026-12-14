@@ -228,6 +228,70 @@ test('Lebendige NPCs: Cassian wandert nur im Client in seinem Bereich, das Gespr
   expect((await npcOf(page, 'cassian'))!.mode).toBe('face');
 });
 
+type Sparkle = { key: string; found: boolean; particles: boolean };
+const sparkles = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest: { discoveries(): Sparkle[] } }).__arcantisTest.discoveries());
+
+test('Entdeckung: hinlaufen, lesen, schließen – Zähler und Funkeln aus dem Serverzustand', async ({ page }) => {
+  test.setTimeout(120_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'celestial', 'discover');
+  await api.post('/api/v1/world/arrival-complete');
+  const before = (await (await api.get('/api/v1/world/state')).json()).data;
+  expect(before.discoveries.found).toBe(0);
+  const total = before.discoveries.total as number;
+  expect(total).toBeGreaterThanOrEqual(10);
+
+  await travel(page);
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await expect.poll(async () => (await sparkles(page)).find((s) => s.key === 'plaza_fountain')?.found).toBe(false);
+
+  // Vor die Brunneninschrift (14.5|6.5): Knopf „Lesen“.
+  await walk(page, 14.5, 5.5);
+  const interact = page.locator('.hud-interact');
+  await expect(interact).toHaveAttribute('aria-label', 'Lesen: Inschrift am Brunnenrand');
+  await expect(interact).toHaveAttribute('data-kind', 'read');
+  const discover = page.waitForResponse((r) => r.url().endsWith('/api/v1/world/discover'));
+  await interact.click();
+  const res = await discover;
+  expect(res.status()).toBe(200);
+  expect(Object.keys(JSON.parse(res.request().postData() ?? '{}')).every((k) => ['key', 'map', 'path', 'dir'].includes(k))).toBe(true);
+
+  const book = page.getByRole('dialog', { name: 'Inschrift am Brunnenrand' });
+  await expect(book).toBeVisible();
+  await expect(book).toContainText('acht Quellen');
+  await expect(book).toContainText('Neu entdeckt');
+  await expect(book).toContainText(`Entdeckungen: 1 von ${total}`);
+  await expect(page.getByRole('button', { name: 'Schließen', exact: true })).toBeFocused();
+  await expect(interact, 'kein Interaktionsknopf hinter dem Buch').toHaveCount(0);
+  // Lesen/Untersuchen spielt die Interaktionsanimation.
+  expect(await page.evaluate(() => (window as unknown as { __arcantisTest: { anim(): { state: string } } }).__arcantisTest.anim().state)).toBe('interact');
+
+  // Escape schließt das Buch – und öffnet nicht zusätzlich das Menü.
+  await page.keyboard.press('Escape');
+  await expect(book).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Menü' })).toHaveCount(0);
+  await expect.poll(async () => (await sparkles(page)).find((s) => s.key === 'plaza_fountain')?.found, { message: 'Funkeln gedämpft' }).toBe(true);
+  const after = (await (await api.get('/api/v1/world/state')).json()).data;
+  expect(after.discoveries).toEqual({ found: 1, total });
+  expect(after.flags).toContain('discovered:plaza_fountain');
+  expect(after.gold).toBe(0);
+
+  // Erneut lesen: gleicher Text, „Bereits entdeckt“, Zähler unverändert; Schließen per Knopf.
+  await interact.click();
+  await expect(book).toContainText('Bereits entdeckt');
+  await expect(book).toContainText(`Entdeckungen: 1 von ${total}`);
+  await page.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(book).toHaveCount(0);
+  expect((await (await api.get('/api/v1/world/state')).json()).data.discoveries.found).toBe(1);
+
+  // Nach dem Neuladen bleibt das Funkeln gedämpft (Serverflags, kein lokaler Speicher).
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/');
+  await page.getByRole('button', { name: /Fortsetzen/ }).click();
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await expect.poll(async () => (await sparkles(page)).find((s) => s.key === 'plaza_fountain')?.found).toBe(true);
+});
+
 test('Bewegung außerhalb der Regeln wird korrigiert', async ({ page }) => {
   const api = await apiSession(page.request);
   await api.post('/api/v1/auth/register', { email: uniqueEmail('cheat'), password: PASSWORD, acceptTerms: true });

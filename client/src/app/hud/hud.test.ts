@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MENUS, visibleMenus } from './menus';
 import { MINIMAP_COLORS, minimapBounds, minimapImage, minimapLayout } from './minimap';
-import { INTERACT_VERBS, interactionFor, interactionLabel } from './interact';
+import { INTERACT_VERBS, discoveryVerb, interactionFor, interactionLabel } from './interact';
+import { DISCOVERY_LABELS } from './discovery';
+import { useWorld } from '../../state/world';
+import type { WorldState } from '../../net/api';
 import { barFraction, formatGold, xpFraction } from './format';
 import { ZOOM_LEVELS, pinchStep, stepZoom } from '../../game/zoom';
 import { nearestPortal, type MapData } from '../../game/map';
-import { MAPS } from '../../game/content';
+import { DISCOVERIES, MAPS, hiddenPortals } from '../../game/content';
 
 /** Kleine Testkarte 4×3: Wand oben, Boden, Wasser, ein Portal und eine Barriere. */
 function testMap(): MapData {
@@ -128,6 +131,50 @@ describe('Interaktion', () => {
     }
     // Umgekehrt: offene Durchgänge führen auf eine vorhandene Karte und heißen „Betreten“.
     for (const p of Object.values(MAPS).flatMap((m) => m.portals.filter((q) => !q.barrier))) expect(MAPS[p.target], p.name).toBeDefined();
+  });
+  it('Entdeckungen: Bücher und Inschriften „Lesen“, Kristalle, Aussichtspunkte und Geheimnisse „Untersuchen“', () => {
+    expect(discoveryVerb('book')).toBe('read');
+    expect(discoveryVerb('inscription')).toBe('read');
+    for (const k of ['crystal', 'viewpoint', 'secret'] as const) expect(discoveryVerb(k)).toBe('examine');
+    const book = { key: 'b', title: 'Wennas Ausleihbuch', kind: 'book' as const, x: 2.5, y: 8.5, found: false };
+    const crystal = { ...book, key: 'c', title: 'Der kalte Kristall', kind: 'crystal' as const };
+    const npc = { key: 'wenna', name: 'Wenna Quill' };
+    const door = { name: 'door', label: 'Saal', barrier: false, x: 1.5, y: 1.5 };
+    const rune = { name: 'rune', label: 'Garten', barrier: true, x: 3.5, y: 1.5 };
+    expect(interactionLabel(interactionFor(null, null, book)!)).toBe('Lesen: Wennas Ausleihbuch');
+    expect(interactionLabel(interactionFor(null, null, crystal)!)).toBe('Untersuchen: Der kalte Kristall');
+    // Vorrang: Gespräch vor Entdeckung vor Durchgang; Barrieren bleiben „Untersuchen“ mit Portalanfrage.
+    expect(interactionFor(npc, door, book)?.kind).toBe('npc');
+    expect(interactionFor(null, door, book)).toMatchObject({ kind: 'read', discovery: { key: 'b' } });
+    expect(interactionFor(null, rune, null)).toMatchObject({ kind: 'examine', portal: { name: 'rune' } });
+    for (const d of DISCOVERIES) expect(DISCOVERY_LABELS[d.kind], d.key).toBeTruthy();
+  });
+  it('versteckte Durchgänge erscheinen erst nach der Entdeckung (Minimap, Knopf)', () => {
+    const library = MAPS['arcantis.library']!;
+    expect(hiddenPortals(library, [])).toEqual(['to_quiet_archive']);
+    expect(hiddenPortals(library, ['discovered:library_lending_book'])).toEqual(['to_quiet_archive']);
+    expect(hiddenPortals(library, ['discovered:library_hollow_shelf'])).toEqual([]);
+    const niche = library.portals.find((p) => p.name === 'to_quiet_archive')!;
+    expect(nearestPortal(library, niche.x + 0.5, niche.y + 1.5, 1.4)?.name).toBe('to_quiet_archive');
+    expect(nearestPortal(library, niche.x + 0.5, niche.y + 1.5, 1.4, new Set(['to_quiet_archive']))).toBeNull();
+    // Minimap: versteckt = Bodenfarbe statt Portalfarbe.
+    const tile = (img: ImageData) => px(img, (niche.x) * 2, (niche.y) * 2);
+    expect(tile(minimapImage(library, 2))).toBe(MINIMAP_COLORS.portal.join(','));
+    expect(tile(minimapImage(library, 2, new Set(['to_quiet_archive'])))).toBe(MINIMAP_COLORS.floor.join(','));
+  });
+  it('Lesefenster übernimmt Flag und Zähler nur aus der Serverantwort', () => {
+    const store = useWorld.getState();
+    store.reset();
+    store.setState({ flags: ['arrival_seen'], tutorial: { current: null, done: [] }, discoveries: { found: 0, total: 13 } } as unknown as WorldState);
+    const reading = { discovery: { key: 'plaza_fountain', title: 'T', text: 'x', kind: 'inscription' as const }, firstTime: true, count: 1 };
+    useWorld.getState().openReading(reading);
+    expect(useWorld.getState().flags).toEqual(['arrival_seen', 'discovered:plaza_fountain']);
+    expect(useWorld.getState().state?.discoveries).toEqual({ found: 1, total: 13 });
+    useWorld.getState().openReading({ ...reading, firstTime: false });
+    expect(useWorld.getState().flags.filter((f) => f === 'discovered:plaza_fountain')).toHaveLength(1);
+    useWorld.getState().closeReading();
+    expect(useWorld.getState().reading).toBeNull();
+    store.reset();
   });
   it('findet den nächsten Durchgang in Reichweite', () => {
     const m = testMap();

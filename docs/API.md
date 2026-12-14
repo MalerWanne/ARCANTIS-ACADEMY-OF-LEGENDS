@@ -118,17 +118,18 @@ Body: `{ "confirmName": string }` (Vergleich ohne Groß-/Kleinschreibung). Weich
 
 ## Implementiert (M2) – Welt
 
-Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
+Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
 
-**Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
+**Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`, `discover`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
 
 `Position`: `{ "map", "x", "y", "dir" }` (3 Nachkommastellen). `Tutorial`: `{ "current": string|null, "done": [string] }`. `Dialogue`: `{ "npc", "speaker", "title", "node", "text", "choices": [{ "id", "text", "ends" }] }` – nur Antworten, deren Bedingung erfüllt ist; Platzhalter `{name}`, `{school}`, `{teacher}` ersetzt der Server.
 
 #### `GET /api/v1/world/state` – Auth: ja · CSRF: nein
 ```json
-{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "stats": Stats, "gold": 0, "serverTime": 1797227980.123 }
+{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "stats": Stats, "gold": 0, "discoveries": { "found": 0, "total": 13 }, "serverTime": 1797227980.123 }
 ```
 `Stats`: `{ "hp", "hpMax", "mana", "manaMax", "xp", "xpLevelStart", "xpNext" }`, berechnet aus Level, XP und Schule (`shared/data/stats.json`; HP/Mana außerhalb von Kämpfen voll; auf Level 20 gilt `xpNext = xpLevelStart`). `gold` stammt aus `character_wallets` (fehlende Zeile wird lazy mit 0 angelegt). Es gibt **keinen** Endpunkt, der Gold vergibt; Gold entsteht später nur in Server-Transaktionen.
+`discoveries`: gefundene Entdeckungen der Figur (Flags `discovered:<key>`, nur zu Einträgen, die es in `content/discoveries.json` gibt) und deren Gesamtzahl – Grundlage für spätere Erfolge, **keine** Belohnung.
 Beim ersten Aufruf wird die Position am Startpunkt der Charakterkarte angelegt (neue Figuren: `arcantis.plaza`, Spawn `arrival`). Solange `arrival_seen` fehlt, stellt `state` die Figur an diesen Ankunftspunkt (Ankunftssequenz; gilt einmalig auch für Bestandsfiguren mit gespeicherter Position) und verwirft offene Gespräche.
 
 #### `POST /api/v1/world/sync` – Auth: ja · CSRF: ja
@@ -144,6 +145,15 @@ Body: `{ "npc": string } + MovePayload`. Antwort `{ "dialogue": Dialogue, "posit
 
 #### `POST /api/v1/world/choose` – Auth: ja · CSRF: ja
 Body: `{ "npc": string, "node": string, "choice": int }`. Antwort `{ "dialogue": Dialogue|null, "flags": [string], "tutorial": Tutorial }` (`null` = Gespräch beendet). Der Server kennt den aktuellen Knoten (`character_dialogue_state`); Knoten können nicht übersprungen werden. Fehler: `409 dialogue_state` (Knoten passt nicht), `400 invalid_choice` (Index unbekannt oder Bedingung nicht erfüllt), `409 npc_far` (weiter als 3,0 Kacheln).
+
+#### `POST /api/v1/world/discover` – Auth: ja · CSRF: ja
+Entdeckung lesen bzw. untersuchen (Task 12). Body: `{ "key": string } + MovePayload` (optional; die Wegpunkte werden wie bei `talk` zuerst angewendet). Der Server schlägt `key` nur in `content/discoveries.json` nach (nie als Pfad oder freies Flag), prüft, dass die Figur auf der Karte der Entdeckung steht und höchstens `range` Kacheln (meist 1,6) vom Ort entfernt ist, und setzt dann das Flag `discovered:<key>` (`INSERT IGNORE`).
+```json
+{ "discovery": { "key": "plaza_fountain", "title": "Inschrift am Brunnenrand", "text": "…", "kind": "book"|"inscription"|"crystal"|"viewpoint"|"secret" }, "firstTime": true, "count": 1 }
+```
+`firstTime` ist nur beim ersten Fund `true`; wiederholtes Lesen ist erlaubt, liefert den Text erneut und lässt `count` (Zahl aller Funde der Figur, wie `state.discoveries.found`) unverändert. **Keine Belohnung**: weder Gold noch XP. Fehler: `404 not_found` (unbekannter oder fehlender Schlüssel), `409 wrong_map` (Entdeckung liegt auf einer anderen Karte; `details.position`), `409 too_far` (weiter als `range`; `details.position`), dazu `400 invalid_path`/`409 wrong_map` aus dem mitgeschickten `MovePayload`. Zählt zum Aktions-Limit (120/min).
+
+**Versteckter Raum:** Ein Durchgang mit `requiresFlag: "discovered:<key>"` und echter Zielkarte (heute: Bibliothek → Stilles Archiv, `to_quiet_archive`, verlangt `discovered:library_hollow_shelf`) bleibt mit `403 portal_locked` und seinem Sperrtext zu, bis die Entdeckung gefunden ist; danach führt `portal` normal hinein.
 
 #### `POST /api/v1/world/prolog-complete` – Auth: ja · CSRF: ja
 Setzt `prolog_seen`. Antwort `{ "flags": [string] }`.

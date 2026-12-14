@@ -99,6 +99,39 @@ export class WorldController {
     }).then(() => undefined);
   }
 
+  /**
+   * Entdeckung lesen/untersuchen: Figur wendet sich dem Ort zu (Animation interact), schickt die letzten Wegpunkte mit
+   * und öffnet bei Erfolg das Lesefenster. Die Szene bleibt bis zum Schließen angehalten (closeReading).
+   */
+  discover(key: string, at: { x: number; y: number }): Promise<void> {
+    return this.enqueue(async () => {
+      const scene = this.hooks.scene();
+      const store = useWorld.getState();
+      if (!scene || store.dialogue || store.reading) return;
+      scene.interactAt(at.x, at.y);
+      scene.mark();
+      const move = scene.takeMove() ?? undefined;
+      scene.setFrozen(true);
+      store.setBusy(true);
+      try {
+        const res = await Api.worldDiscover(key, move);
+        // Flag und Zähler übernimmt der Store; der Bildschirm reicht den Fundzustand an die Szene weiter (setFound).
+        useWorld.getState().openReading(res);
+      } catch (e) {
+        scene.setFrozen(false);
+        this.handle(e);
+      } finally {
+        useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  /** Lesefenster schließen; die Figur darf wieder laufen. */
+  closeReading(): void {
+    useWorld.getState().closeReading();
+    this.hooks.scene()?.setFrozen(false);
+  }
+
   choose(dialogue: DialogueNode, choice: number): Promise<void> {
     return this.enqueue(async () => {
       useWorld.getState().setBusy(true);

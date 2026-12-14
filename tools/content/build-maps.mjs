@@ -52,6 +52,8 @@ function barrier(name, x, w, sprite, label, area, flag, text) {
     prop: { name: `${name}_barrier`, sprite, x, y: 0, w, h: 1 },
   };
 }
+// Versteckte Durchgänge führen in eine echte Karte, öffnen sich aber erst nach einer Entdeckung (Flag discovered:<key>).
+const SECRET_LOCK = 'Die Rückwand dieser Nische klingt hohl, doch sie gibt nicht nach. Irgendwo in den Regalen muss der Mechanismus stecken.';
 const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
 
 /**
@@ -420,7 +422,7 @@ const library = buildMap({
   floor: '_',
   rows: [
     'WWWWWWWWW##WWWWWWWWWWWW',
-    'WBBBBB_L____L__BBBBBBBB',
+    'WBBBBB_L____L__BBBBB_BB',
     'W_____________________R',
     'W_BBB__BBB____BBB__BBBR',
     'W_____________________R',
@@ -444,10 +446,17 @@ const library = buildMap({
   ],
   spawns: [
     { name: 'from_entrance', x: 12, y: 15.5, dir: 'n' },
+    { name: 'from_archive', x: 20.5, y: 2.5, dir: 's' },
   ],
   portals: [
     { name: 'to_entrance', x: 10, y: 17, w: 4, h: 1, target: 'arcantis.entrance_hall', targetSpawn: 'from_library', label: 'Eingangshalle' },
     catacombs.portal,
+    // Versteckter Durchgang in der Regalnische (20|1): echte Zielkarte, aber erst nach der Entdeckung
+    // „library_hollow_shelf“ (content/discoveries.json) offen. Der Client zeigt ihn vorher nicht an.
+    {
+      name: 'to_quiet_archive', x: 20, y: 1, w: 1, h: 1, target: 'arcantis.quiet_archive', targetSpawn: 'from_library', label: 'Stilles Archiv',
+      requiresFlag: 'discovered:library_hollow_shelf', lockedText: SECRET_LOCK,
+    },
   ],
   lights: [
     { name: 'orrery', x: 12, y: 9, color: '#E8C15A', radius: 5 },
@@ -569,8 +578,49 @@ const arena = buildMap({
   creatureArea: { x: 0, y: 0, w: 24, h: 17 },
 });
 
+// Stilles Archiv: versteckter Leseraum hinter der Regalnische der Bibliothek (nur nach der Entdeckung
+// „library_hollow_shelf“ betretbar). Klein: Lesepult, Kristall, ein Orrery; der einzige Ausgang führt zurück.
+const quietArchive = buildMap({
+  key: 'arcantis.quiet_archive',
+  name: 'Stilles Archiv',
+  music: 'library',
+  ambient: 'indoor',
+  floor: '_',
+  rows: [
+    'WWWWWWWWWW',
+    'WBBB_C_BBR',
+    'W________R',
+    'WQQ__KK_BR',
+    'WQQ__==_BR',
+    'WB___==__R',
+    'WL______LR',
+    'RRRR__RRRR',
+    '    __    ',
+  ],
+  props: [
+    // Ein kleineres Orrery der Gründer (gleiches Sprite wie in der Bibliothek).
+    // An der Westwand, damit es den Kristall an der Rückwand nicht verdeckt.
+    { name: 'founders_orrery', sprite: 'orrery', x: 1, y: 3, w: 2, h: 2 },
+  ],
+  spawns: [
+    { name: 'from_library', x: 5, y: 6.5, dir: 'n' },
+  ],
+  portals: [
+    { name: 'to_library', x: 4, y: 8, w: 2, h: 1, target: 'arcantis.library', targetSpawn: 'from_archive', label: 'Bibliothek' },
+  ],
+  lights: [
+    { name: 'crystal_archive', kind: 'crystal', x: 5.5, y: 1.5, color: '#7FD8F0', radius: 2.5 },
+    { name: 'desk', x: 6, y: 3.5, color: '#FFD27A', radius: 3 },
+    { name: 'orrery', x: 2, y: 4, color: '#E8C15A', radius: 2.5 },
+    { x: 1.5, y: 6.5, color: '#FFD27A', radius: 2.5 }, { x: 8.5, y: 6.5, color: '#FFD27A', radius: 2.5 },
+  ],
+  flags: [
+    { name: 'banner_back', x: 2, y: 0, face: 'sw', color: '#1F5E5A' },
+  ],
+});
+
 mkdirSync(OUT, { recursive: true });
-const maps = [portalHall, entranceHall, schoolHall, plaza, library, market, arena];
+const maps = [portalHall, entranceHall, schoolHall, plaza, library, market, arena, quietArchive];
 const keys = new Set(maps.map((m) => m.properties.find((p) => p.name === 'key').value));
 for (const old of readdirSync(OUT)) {
   if (old.endsWith('.json') && !keys.has(old.slice(0, -5))) throw new Error(`content/maps/${old} gehört zu keiner Karte – bitte prüfen und von Hand entfernen`);

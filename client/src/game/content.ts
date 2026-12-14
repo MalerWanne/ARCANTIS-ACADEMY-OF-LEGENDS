@@ -2,6 +2,7 @@
 // nur vom Server; hier liegen Karten, NPC-Platzierungen und die Tutorialschritte.
 import npcsJson from '@content/npcs.json';
 import tutorialJson from '@content/tutorial.json';
+import discoveriesJson from '@content/discoveries.json';
 import { parseTiled, type Area, type MapData, type TiledMap } from './map';
 import type { Appearance, SchoolKey } from '@shared/data';
 
@@ -23,6 +24,34 @@ export interface NpcDef {
   extras: { beard?: string; staff?: boolean; glasses?: boolean };
 }
 export const NPCS = npcsJson.npcs as NpcDef[];
+
+/**
+ * Entdeckung (content/discoveries.json): Buch, Inschrift, Kristall, Aussichtspunkt oder Geheimnis an einem Ort der Karte.
+ * Der Server prüft Karte und Abstand (≤ range) und liefert den Text; ob sie gefunden ist, steht nur in den Flags
+ * (discovered:<key>). Das Lesefenster zeigt nur Titel und Text aus der Serverantwort.
+ */
+export type DiscoveryKind = 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret';
+export interface DiscoveryDef { key: string; map: string; x: number; y: number; range: number; kind: DiscoveryKind; title: string; text: string }
+export const DISCOVERIES = discoveriesJson as DiscoveryDef[];
+export const DISCOVERY_FLAG = 'discovered:';
+
+/** Entdeckungen einer Karte. */
+export function discoveriesForMap(mapKey: string): DiscoveryDef[] {
+  return DISCOVERIES.filter((d) => d.map === mapKey);
+}
+
+/** Schlüssel der gefundenen Entdeckungen – nur aus den Serverflags. */
+export function foundDiscoveries(flags: readonly string[]): string[] {
+  return flags.filter((f) => f.startsWith(DISCOVERY_FLAG)).map((f) => f.slice(DISCOVERY_FLAG.length));
+}
+
+/**
+ * Versteckte Durchgänge einer Karte (requiresFlag discovered:<key>), deren Entdeckung laut Serverflags noch fehlt.
+ * Der Client zeigt sie nicht an (kein Wegweiser, kein Knopf, nicht auf der Minimap); der Server lehnt sie ohnehin ab.
+ */
+export function hiddenPortals(map: { portals: readonly { name: string; requiresFlag: string | null }[] }, flags: readonly string[]): string[] {
+  return map.portals.filter((p) => p.requiresFlag?.startsWith(DISCOVERY_FLAG) && !flags.includes(p.requiresFlag)).map((p) => p.name);
+}
 
 /** NPCs einer Karte (nur deren Figuren werden beim Betreten geladen und gezeichnet). */
 export function npcsForMap(mapKey: string): NpcDef[] {

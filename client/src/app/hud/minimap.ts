@@ -16,8 +16,9 @@ export const MINIMAP_COLORS = {
 
 const WATER = new Set(['water', 'fountain']);
 
-function tileColor(map: MapData, x: number, y: number): Rgba {
+function tileColor(map: MapData, x: number, y: number, hidden?: ReadonlySet<string>): Rgba {
   for (const p of map.portals) {
+    if (hidden?.has(p.name)) continue;
     if (x + 0.5 >= p.x && x + 0.5 <= p.x + p.w && y + 0.5 >= p.y && y + 0.5 <= p.y + p.h) {
       return p.barrier ? MINIMAP_COLORS.barrier : MINIMAP_COLORS.portal;
     }
@@ -29,13 +30,16 @@ function tileColor(map: MapData, x: number, y: number): Rgba {
   return MINIMAP_COLORS.wall;
 }
 
-/** Kartenbild im Kachelraster: (width·scale) × (height·scale) Pixel, je Kachel scale×scale. */
-export function minimapImage(map: MapData, scale: number): ImageData {
+/**
+ * Kartenbild im Kachelraster: (width·scale) × (height·scale) Pixel, je Kachel scale×scale.
+ * hidden = Namen noch nicht entdeckter versteckter Durchgänge (als Boden gezeichnet).
+ */
+export function minimapImage(map: MapData, scale: number, hidden?: ReadonlySet<string>): ImageData {
   const w = map.width * scale, h = map.height * scale;
   const data = new Uint8ClampedArray(w * h * 4);
   for (let ty = 0; ty < map.height; ty++) {
     for (let tx = 0; tx < map.width; tx++) {
-      const c = tileColor(map, tx, ty);
+      const c = tileColor(map, tx, ty, hidden);
       for (let py = 0; py < scale; py++) {
         let i = ((ty * scale + py) * w + tx * scale) * 4;
         for (let px = 0; px < scale; px++, i += 4) { data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = c[3]; }

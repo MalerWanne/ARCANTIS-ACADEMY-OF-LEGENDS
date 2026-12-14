@@ -308,7 +308,7 @@ final class WorldApiTest extends DbTestCase
     {
         $content = new \Arcantis\Domain\World\ContentRepository();
         $keys = $content->mapKeys();
-        self::assertCount(7, $keys);
+        self::assertCount(8, $keys, 'sieben Karten und das Stille Archiv (versteckter Raum)');
         foreach ($keys as $key) {
             foreach ((array) $content->map($key)?->portals as $name => $portal) {
                 $target = $content->map($portal['target']);
@@ -496,6 +496,8 @@ final class WorldApiTest extends DbTestCase
         $this->player();
         $content = new \Arcantis\Domain\World\ContentRepository();
         $this->setFlag('met_liora');
+        // Versteckte Durchgänge (requiresFlag discovered:…) öffnen sich nach der Entdeckung, siehe DiscoveryApiTest.
+        $this->setFlag('discovered:library_hollow_shelf');
         foreach ($content->mapKeys() as $key) {
             foreach ($content->map($key)?->portals ?? [] as $name => $portal) {
                 if ($content->map($portal['target']) === null) {

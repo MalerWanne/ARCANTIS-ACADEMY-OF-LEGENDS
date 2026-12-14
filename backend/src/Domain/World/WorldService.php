@@ -37,6 +37,8 @@ final class WorldService
     public const DIALOGUE_RANGE = 3.0;
     public const PORTAL_RANGE = 1.0;
     private const FLAG_PATTERN = '/^[a-z0-9_.:]{1,64}$/';
+    /** Flag einer gefundenen Entdeckung: discovered:<key> (öffnet auch versteckte Durchgänge mit requiresFlag). */
+    public const DISCOVERY_PREFIX = 'discovered:';
 
     public function __construct(
         private readonly Database $db,
@@ -241,6 +243,56 @@ final class WorldService
         $char = $this->selectedCharacter($accountId);
         $this->setFlag($char['id'], self::ARRIVAL_FLAG);
         return ['flags' => $this->flags($char['id'])];
+    }
+
+    /**
+     * Entdeckung lesen/untersuchen: optional zuerst die mitgeschickten Wegpunkte anwenden (wie beim Ansprechen),
+     * dann Karte und Abstand (≤ range) zur gespeicherten Position prüfen. Setzt discovered:<key> (INSERT IGNORE);
+     * wiederholtes Lesen liefert den Text erneut mit firstTime = false. Keine Belohnung (kein Gold, keine XP).
+     * @param mixed $path
+     * @return array{discovery: array{key: string, title: string, text: string, kind: string}, firstTime: bool, count: int}
+     */
+    public function discover(int $accountId, string $key, string $mapKey, mixed $path, string $dir): array
+    {
+        $char = $this->selectedCharacter($accountId);
+        $found = $this->content->discovery($key) ?? throw HttpException::notFound('Hier gibt es nichts zu entdecken.');
+        $this->moveFirst($char, $mapKey, $path, $dir);
+        return $this->db->transaction(function () use ($char, $found): array {
+            $pos = $this->lockPosition($char);
+            if ($found['map'] !== $pos['map']) {
+                throw new HttpException(409, 'wrong_map', 'Das befindet sich nicht auf dieser Karte.', ['position' => self::presentPos($pos)]);
+            }
+            if (hypot($found['x'] - $pos['x'], $found['y'] - $pos['y']) > $found['range']) {
+                throw new HttpException(409, 'too_far', 'Geh etwas näher heran.', ['position' => self::presentPos($pos)]);
+            }
+            $inserted = $this->db->run(
+                'INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, UTC_TIMESTAMP(3))',
+                [$char['id'], self::DISCOVERY_PREFIX . $found['key']],
+            )->rowCount();
+            return [
+                'discovery' => ['key' => $found['key'], 'title' => $found['title'], 'text' => $found['text'], 'kind' => $found['kind']],
+                'firstTime' => $inserted === 1,
+                'count' => $this->discoveryProgress($this->flags($char['id']))['found'],
+            ];
+        });
+    }
+
+    /**
+     * Fortschritt der Entdeckungen (Grundlage für spätere Erfolge): gezählt werden nur Flags zu Entdeckungen,
+     * die es in den Inhalten (noch) gibt.
+     * @param list<string> $flags
+     * @return array{found: int, total: int}
+     */
+    public function discoveryProgress(array $flags): array
+    {
+        $all = $this->content->discoveries();
+        $found = 0;
+        foreach ($flags as $flag) {
+            if (str_starts_with($flag, self::DISCOVERY_PREFIX) && isset($all[substr($flag, strlen(self::DISCOVERY_PREFIX))])) {
+                $found++;
+            }
+        }
+        return ['found' => $found, 'total' => count($all)];
     }
 
     // ---------------------------------------------------------------- Bewegung
@@ -578,6 +630,7 @@ final class WorldService
             'tutorial' => $this->tutorialState($flags),
             'stats' => CharacterStats::for($char['level'], $char['xp'], $char['school']),
             'gold' => $this->gold($char['id']),
+            'discoveries' => $this->discoveryProgress($flags),
             'serverTime' => $this->clock->micro(),
         ];
     }

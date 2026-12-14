@@ -8,7 +8,7 @@ import { Button, NpcDialog } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
 import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
-import { MAPS, NPCS, TUTORIAL, npcsForMap, questMarker, routeTarget, stepTarget } from '../../game/content';
+import { MAPS, NPCS, TUTORIAL, discoveriesForMap, foundDiscoveries, hiddenPortals, npcsForMap, questMarker, routeTarget, stepTarget } from '../../game/content';
 import { arrivalSteps, runCutscene, type CutStep, type CutsceneHost, type CutsceneResult } from '../../game/cutscene';
 import { toScreen } from '../../game/iso';
 import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
@@ -19,6 +19,7 @@ import { HudPlate } from '../hud/HudPlate';
 import { Minimap } from '../hud/Minimap';
 import { ZoomControls } from '../hud/ZoomControls';
 import { interactionFor, interactionLabel, type Interaction } from '../hud/interact';
+import { DiscoveryReader } from '../hud/discovery';
 import '../hud/hud.css';
 
 const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -50,11 +51,13 @@ export function WorldScreen() {
   const skipRef = useRef<(() => void) | null>(null);
   const cutStepRef = useRef<CutStep['kind'] | null>(null);
 
-  /** Interaktionsknopf/Taste E: Gespräch beginnen oder in den Durchgang laufen (der Server entscheidet dort). */
+  /** Interaktionsknopf/Taste E: Gespräch beginnen, Entdeckung lesen/untersuchen oder in den Durchgang laufen (der Server entscheidet). */
   const interact = useCallback((action: Interaction) => {
     if (action.kind === 'npc') void ctrlRef.current?.talk(action.npc);
+    else if ('discovery' in action) void ctrlRef.current?.discover(action.discovery.key, action.discovery);
     else gameRef.current?.scene()?.enterPortal(action.portal.name);
   }, []);
+  const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
 
   const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const particles = particleBudget(settings);
@@ -69,6 +72,8 @@ export function WorldScreen() {
       playerRig: 'player',
       playerSchool: state.character.school as SchoolKey,
       npcs: npcsForMap(state.map.key),
+      discoveries: discoveriesForMap(state.map.key),
+      found: foundDiscoveries(state.flags),
       targetNpc: marker?.npc ?? null,
       targetMarker: marker?.kind ?? '!',
       particles,
@@ -92,6 +97,7 @@ export function WorldScreen() {
     const offs = [
       bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
       bus.on('nearPortal', (p) => useWorld.getState().setNearPortal(p)),
+      bus.on('nearDiscovery', (d) => useWorld.getState().setNearDiscovery(d)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {
@@ -242,6 +248,11 @@ export function WorldScreen() {
   useEffect(() => {
     gameRef.current?.scene()?.setTarget(markerNpc, markerKind);
   }, [markerNpc, markerKind]);
+  // Fundzustand der Entdeckungen nur aus den Serverflags: Funkeln dämpfen, versteckte Durchgänge zeigen.
+  const foundKey = foundDiscoveries(world.flags).join(',');
+  useEffect(() => {
+    gameRef.current?.scene()?.setFound(foundKey ? foundKey.split(',') : []);
+  }, [foundKey]);
 
   useEffect(() => {
     if (!banner) return;
@@ -266,7 +277,9 @@ export function WorldScreen() {
         return;
       }
       const w = useWorld.getState();
-      const action = interactionFor(w.nearNpc, w.nearPortal);
+      // Das Lesefenster fängt seine Tasten selbst ab (BookWindow); hier zur Sicherheit nichts auslösen.
+      if (w.reading) return;
+      const action = interactionFor(w.nearNpc, w.nearPortal, w.nearDiscovery);
       if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy) {
         e.preventDefault();
         interact(action);
@@ -277,10 +290,10 @@ export function WorldScreen() {
     return () => window.removeEventListener('keydown', onKey);
   }, [menu, arrival, interact]);
 
-  // Menü und Gespräche halten die Figur an.
+  // Menü, Gespräche und das Lesefenster halten die Figur an.
   useEffect(() => {
-    gameRef.current?.scene()?.setFrozen(!!menu || !!world.dialogue || arrival !== 'off');
-  }, [menu, world.dialogue, arrival]);
+    gameRef.current?.scene()?.setFrozen(!!menu || !!world.dialogue || !!world.reading || arrival !== 'off');
+  }, [menu, world.dialogue, world.reading, arrival]);
 
   // DEV-Testschnittstelle für Playwright (nicht im Produktions-Build).
   useEffect(() => {
@@ -300,6 +313,8 @@ export function WorldScreen() {
       marker: () => gameRef.current?.scene()?.markerInfo() ?? null,
       /** Läuft neben die aktuelle Position eines NPCs (ohne ihn anzusprechen). */
       approachNpc: (key: string) => gameRef.current?.scene()?.approachNpc(key) ?? false,
+      /** Funkeln der Karte: { key, found, particles } je Entdeckung (Fundzustand aus den Serverflags). */
+      discoveries: () => gameRef.current?.scene()?.discoveryState() ?? [],
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
@@ -339,8 +354,11 @@ export function WorldScreen() {
   const minimapStart = useMemo(() => (startPos ? { x: startPos.x, y: startPos.y } : { x: 0, y: 0 }), [startPos]);
   const minimapTarget = useMemo(() => (target ? { x: target.x, y: target.y } : null), [target]);
   const minimapWidth = useMinimapWidth();
-  const action = interactionFor(world.nearNpc, world.nearPortal);
-  const playing = arrival === 'off' && !dialogue && !menu;
+  const action = interactionFor(world.nearNpc, world.nearPortal, world.nearDiscovery);
+  const reading = world.reading;
+  const playing = arrival === 'off' && !dialogue && !menu && !reading;
+  const hiddenKey = map ? hiddenPortals(map, world.flags).join(',') : '';
+  const minimapHidden = useMemo(() => (hiddenKey ? hiddenKey.split(',') : []), [hiddenKey]);
   const npcDef = dialogue ? NPCS.find((n) => n.key === dialogue.npc) : undefined;
   const portrait = npcDef?.portrait ?? (npcDef ? characterDataUrl(npcDef.appearance, npcDef.school, npcDef.extras) : '');
 
@@ -376,7 +394,7 @@ export function WorldScreen() {
               stats={world.state.stats}
               gold={world.state.gold}
             />
-            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} targetNpc={targetNpcKey} start={minimapStart} width={minimapWidth} />}
+            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} targetNpc={targetNpcKey} start={minimapStart} width={minimapWidth} hidden={minimapHidden} />}
           </div>
 
           <section className="hud-quest" aria-label="Aktuelles Ziel" aria-live="polite">
@@ -437,6 +455,8 @@ export function WorldScreen() {
           />
         </div>
       )}
+
+      {reading && <DiscoveryReader reading={reading} total={world.state?.discoveries.total ?? reading.count} onClose={closeReading} />}
 
       {menu === 'main' && (
         <Modal title="Menü" onClose={() => setMenu(null)}>

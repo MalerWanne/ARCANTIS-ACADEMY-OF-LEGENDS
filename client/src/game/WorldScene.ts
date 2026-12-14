@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { MovePayload, WorldPosition } from '../net/api';
 import { bus } from './bus';
-import type { NpcDef, QuestMarkerKind } from './content';
+import type { DiscoveryDef, NpcDef, QuestMarkerKind } from './content';
 import { initialNpcState, npcStep, type NpcSpec, type NpcState } from './npcBrain';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
 import { isWalkable, nearestPortal, portalAt, type MapData, type MapProp } from './map';
@@ -15,14 +15,15 @@ import { FOOT_Y, RIGS_REGISTRY } from './rig/views';
 import { ONE_SHOT_MS, RIG_SCALE, RigActor, type AnimState } from './rig/animator';
 import type { SchoolKey } from '@shared/data';
 import type { CutStep } from './cutscene';
-import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
+import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, sparkleCanvas, tapRingCanvas } from './textures';
+import { NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach } from './reach';
 
 export { RIGS_REGISTRY };
-const NPC_TALK_RANGE = 1.9;
 /** NPC-Positionen an HUD (Minimap) höchstens so oft melden – kein React-Rendern pro Bild. */
 const NPC_REPORT_MS = 150;
-/** Reichweite (Kacheln bis zur Portalfläche), ab der der Interaktionsknopf „Betreten“/„Untersuchen“ anbietet. */
-const PORTAL_RANGE = 1.4;
+/** Funkeln: Gold = noch nicht gefunden, gedämpftes Silberblau = schon gefunden (laut Serverflags). */
+const SPARKLE_NEW = 0xffe3a0;
+const SPARKLE_FOUND = 0x9fb8e0;
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
 
@@ -35,6 +36,10 @@ export interface SceneInit {
   /** Schule der Spielfigur (Funkenfarbe im magischen Leerlauf). */
   playerSchool: SchoolKey;
   npcs: NpcDef[];
+  /** Entdeckungen dieser Karte (content/discoveries.json). */
+  discoveries: DiscoveryDef[];
+  /** Schlüssel gefundener Entdeckungen – nur aus den Serverflags (discovered:<key>). */
+  found: string[];
   targetNpc: string | null;
   /** Art des Questmarkers über targetNpc (content.ts questMarker): „!“ oder „?“. */
   targetMarker?: QuestMarkerKind;
@@ -83,6 +88,15 @@ export interface SceneHandle {
   zoomLevel(): number;
   /** Läuft in den Durchgang (Interaktionsknopf „Betreten“/„Untersuchen“); der Server entscheidet beim Betreten. */
   enterPortal(name: string): boolean;
+  /**
+   * Gefundene Entdeckungen (aus den Serverflags): Funkeln gedämpft, versteckte Durchgänge mit
+   * requiresFlag discovered:<key> werden sichtbar (Wegweiser, Knopf).
+   */
+  setFound(keys: readonly string[]): void;
+  /** Lesen/Untersuchen: Figur wendet sich dem Ort zu und hebt den Arm (nur Darstellung). */
+  interactAt(x: number, y: number): void;
+  /** Funkeln der Karte mit Fundzustand (DEV-Testschnittstelle). */
+  discoveryState(): { key: string; found: boolean; particles: boolean }[];
 }
 
 /** Dunkelblau der Abblende (wie der Hintergrund der Außenkarten). */
@@ -140,6 +154,14 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   /** Vom Spieler gewählte Stufe (ZOOM_LEVELS); wird in create nicht zurückgesetzt und überdauert so Kartenwechsel. */
   private zoomStep = 1;
   private nearPortalName: string | null = null;
+  /** Funkeln je Entdeckung (Objekte zum Neuaufbau beim Fundwechsel). */
+  private sparkles = new Map<string, { def: DiscoveryDef; found: boolean; objects: Phaser.GameObjects.GameObject[]; particles: boolean }>();
+  private found = new Set<string>();
+  /** Noch nicht entdeckte versteckte Durchgänge: kein Wegweiser, kein Knopf. */
+  private hiddenPortals = new Set<string>();
+  /** Wegweiser/Schein je Durchgang (versteckte entstehen erst nach dem Fund). */
+  private portalDecor = new Map<string, Phaser.GameObjects.GameObject[]>();
+  private nearDiscovery: { key: string; found: boolean } | null = null;
   /** Zwei-Finger-Geste: Abstand beim Start (bzw. nach der letzten Stufe); null = keine Geste. */
   private pinch: { startDist: number } | null = null;
   private lastWheelAt = 0;
@@ -163,9 +185,15 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.portalLock = null;
     this.nearNpc = null;
     this.nearPortalName = null;
+    this.nearDiscovery = null;
     this.pinch = null;
     bus.emit('nearNpc', null);
     bus.emit('nearPortal', null);
+    bus.emit('nearDiscovery', null);
+    this.sparkles.clear();
+    this.portalDecor.clear();
+    this.found = new Set(data.found);
+    this.hiddenPortals = this.computeHidden();
     this.occluders = [];
     this.npcActors.clear();
     this.labels = [];
@@ -192,6 +220,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     if (data.arrival) this.player.rig.vanish();
     else this.player.rig.play('appear');
     this.buildPortals();
+    for (const d of data.discoveries) this.buildSparkle(d);
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
     this.setTarget(data.targetNpc, data.targetMarker ?? '!');
     this.buildMotes(outdoor);
@@ -248,6 +277,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     add('fx:shadow', shadowCanvas);
     add('fx:cast', castShadowCanvas);
     add('fx:mote', moteCanvas);
+    add('fx:sparkle', sparkleCanvas);
     add('fx:column', columnCanvas);
     add('fx:marker!', () => markerCanvas('!'));
     add('fx:marker?', () => markerCanvas('?'));
@@ -390,7 +420,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   /** Schild an einem versperrten Bereich: Name und „versperrt“ auf dunkler Tafel; Tiefe wie die Barriere (depth.ts). */
-  private makeSign(name: string, x: number, y: number, depth: number): void {
+  private makeSign(name: string, x: number, y: number, depth: number): Phaser.GameObjects.Text {
     const label = this.add.text(x, y, [name, 'versperrt'], {
       fontFamily: 'Alegreya Sans, sans-serif',
       fontSize: '26px',
@@ -402,6 +432,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(depth);
     label.setStroke('#120d1c', 4);
     this.labels.push(label);
+    return label;
   }
 
   private addActor(owner: string, name: string | null, isNpc: boolean, school: SchoolKey): Actor {
@@ -420,19 +451,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
    * kühles Runenlicht und ein Schild „versperrt“ über der Barriere; den Grund nennt der Server beim Betreten.
    */
   private buildPortals(): void {
-    for (const p of this.map.portals) {
-      const c = toScreen(p.x + p.w / 2, p.y + p.h / 2);
-      const glow = this.add.image(c.x, c.y, 'fx:light').setTint(p.barrier ? 0x9fd4ff : 0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(p.barrier ? 0.35 : 0.5).setDepth(9000);
-      if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      if (p.barrier) {
-        // Schild gehört zur Barriere (Rückwand): Tiefe knapp über deren Sprite, Figuren davor verdecken es.
-        const wall = this.map.props.find((q) => q.y + q.h === p.y && q.x <= p.x && q.x + q.w >= p.x + p.w);
-        const depth = wall ? signDepth(wall) : p.x + p.y + SIGN_BIAS;
-        this.makeSign(p.label, c.x, c.y - 18, depth);
-      }
-      else this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
-    }
+    for (const p of this.map.portals) if (!this.hiddenPortals.has(p.name)) this.buildPortal(p);
     const ring = this.map.lights.find((l) => l.name === 'portal');
     if (ring) {
       const s = toScreen(ring.x + 0.5, ring.y + 0.5);
@@ -446,6 +465,89 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
         this.tweens.add({ targets: back, alpha: { from: 0.7, to: 1 }, duration: 1300, yoyo: true, repeat: -1 });
       }
     }
+  }
+
+  private buildPortal(p: MapData['portals'][number]): void {
+    const c = toScreen(p.x + p.w / 2, p.y + p.h / 2);
+    const glow = this.add.image(c.x, c.y, 'fx:light').setTint(p.barrier ? 0x9fd4ff : 0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(p.barrier ? 0.35 : 0.5).setDepth(9000);
+    if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    let label: Phaser.GameObjects.Text;
+    if (p.barrier) {
+      // Schild gehört zur Barriere (Rückwand): Tiefe knapp über deren Sprite, Figuren davor verdecken es.
+      const wall = this.map.props.find((q) => q.y + q.h === p.y && q.x <= p.x && q.x + q.w >= p.x + p.w);
+      const depth = wall ? signDepth(wall) : p.x + p.y + SIGN_BIAS;
+      label = this.makeSign(p.label, c.x, c.y - 18, depth);
+    }
+    else label = this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
+    this.portalDecor.set(p.name, [glow, label]);
+  }
+
+  /** Versteckte Durchgänge (requiresFlag discovered:<key>), deren Entdeckung noch fehlt. */
+  private computeHidden(): Set<string> {
+    const out = new Set<string>();
+    for (const p of this.map.portals) {
+      if (p.requiresFlag?.startsWith('discovered:') && !this.found.has(p.requiresFlag.slice('discovered:'.length))) out.add(p.name);
+    }
+    return out;
+  }
+
+  /**
+   * Funkeln am Ort einer Entdeckung: Schein und Stern (statisch bei reduzierter Bewegung), dazu ein kleiner Emitter mit
+   * wenigen Partikeln (gefunden: weniger und gedämpft; Qualität „low“: halbiert; reduzierte Bewegung: keiner).
+   * Steht der Ort auf einem Aufbau (Pult, Statue, Kristall), schwebt das Funkeln darüber.
+   */
+  private buildSparkle(def: DiscoveryDef): void {
+    const found = this.found.has(def.key);
+    const s = toScreen(def.x, def.y);
+    const x = s.x, y = s.y - (isWalkable(this.map, def.x, def.y) ? 14 : 40);
+    const color = found ? SPARKLE_FOUND : SPARKLE_NEW;
+    const motion = this.cfg.particles > 0;
+    const glow = this.add.image(x, y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(found ? 0.3 : 0.5).setAlpha(found ? 0.22 : 0.55).setDepth(9000);
+    const star = this.add.image(x, y, 'fx:sparkle').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(found ? 0.32 : 0.6).setAlpha(found ? 0.4 : 0.95).setDepth(9001);
+    const objects: Phaser.GameObjects.GameObject[] = [glow, star];
+    let particles = false;
+    if (motion) {
+      this.tweens.add({ targets: star, scale: found ? { from: 0.28, to: 0.34 } : { from: 0.46, to: 0.66 }, angle: { from: -8, to: 8 }, duration: found ? 2400 : 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: glow, alpha: found ? { from: 0.16, to: 0.26 } : { from: 0.4, to: 0.65 }, duration: found ? 2400 : 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const max = Math.max(1, Math.round((found ? 2 : 6) * (this.cfg.quality === 'low' ? 0.5 : 1)));
+      const emitter = this.add.particles(x, y, 'fx:mote', {
+        x: { min: -12, max: 12 }, y: { min: -6, max: 6 },
+        lifespan: 1400, speedY: { min: -26, max: -10 }, speedX: { min: -6, max: 6 },
+        scale: { start: found ? 0.5 : 0.8, end: 0.1 }, alpha: { start: found ? 0.5 : 1, end: 0 },
+        tint: color, blendMode: Phaser.BlendModes.ADD,
+        frequency: found ? 1000 : 280, maxAliveParticles: max,
+      }).setDepth(9001);
+      objects.push(emitter);
+      particles = true;
+    }
+    this.sparkles.set(def.key, { def, found, objects, particles });
+  }
+
+  setFound(keys: readonly string[]): void {
+    if (!this.map) return;
+    const next = new Set(keys);
+    const changed = [...this.sparkles.values()].filter((s) => s.found !== next.has(s.def.key));
+    this.found = next;
+    for (const s of changed) {
+      for (const o of s.objects) { this.tweens.killTweensOf(o); o.destroy(); }
+      this.buildSparkle(s.def);
+    }
+    const hidden = this.computeHidden();
+    for (const name of this.hiddenPortals) {
+      const p = this.map.portals.find((q) => q.name === name);
+      if (p && !hidden.has(name)) this.buildPortal(p);
+    }
+    this.hiddenPortals = hidden;
+    // Knopf neu melden (Fundzustand) und Durchgänge neu bewerten.
+    this.nearDiscovery = null;
+    this.nearPortalName = null;
+  }
+
+  discoveryState(): { key: string; found: boolean; particles: boolean }[] {
+    return [...this.sparkles.values()].map((s) => ({ key: s.def.key, found: s.found, particles: s.particles }));
   }
 
   private addNpc(def: NpcDef): void {
@@ -666,6 +768,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.updateNpcs(now, deltaMs);
     this.updateNearNpc();
     this.updateNearPortal();
+    this.updateNearDiscovery();
     this.updateOcclusion();
   }
 
@@ -785,11 +888,24 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private updateNearPortal(): void {
-    const p = nearestPortal(this.map, this.px, this.py, PORTAL_RANGE);
+    const p = nearestPortal(this.map, this.px, this.py, PORTAL_RANGE, this.hiddenPortals);
     const name = p?.name ?? null;
     if (name === this.nearPortalName) return;
     this.nearPortalName = name;
     bus.emit('nearPortal', p ? { name: p.name, label: p.label, barrier: p.barrier, x: p.x + p.w / 2, y: p.y + p.h / 2 } : null);
+  }
+
+  /** Nächste Entdeckung in Reichweite (höchstens eine Handvoll je Karte); gemeldet wird nur ein Wechsel. */
+  private updateNearDiscovery(): void {
+    let best: { def: DiscoveryDef; found: boolean } | null = null, bestD = Infinity;
+    for (const s of this.sparkles.values()) {
+      if (!discoveryInReach(s.def, this.px, this.py)) continue;
+      const d = Math.hypot(s.def.x - this.px, s.def.y - this.py);
+      if (d < bestD) { best = s; bestD = d; }
+    }
+    if (best?.def.key === this.nearDiscovery?.key && best?.found === this.nearDiscovery?.found) return;
+    this.nearDiscovery = best ? { key: best.def.key, found: best.found } : null;
+    bus.emit('nearDiscovery', best ? { key: best.def.key, title: best.def.title, kind: best.def.kind, x: best.def.x, y: best.def.y, found: best.found } : null);
   }
 
   private updateOcclusion(): void {
@@ -890,6 +1006,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       a.rig.setDir(dir);
       a.rig.play('interact');
     }
+    this.player.rig.play('interact');
+  }
+
+  interactAt(x: number, y: number): void {
+    this.dir = dirFromDelta(x - this.px, y - this.py, this.dir);
+    this.face(this.dir);
     this.player.rig.play('interact');
   }
 

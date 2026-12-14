@@ -144,10 +144,14 @@ export function portalAt(map: MapData, x: number, y: number): Portal | null {
   return map.portals.find((p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) ?? null;
 }
 
-/** Nächster Durchgang, dessen Fläche höchstens range Kacheln entfernt ist (für den Interaktionsknopf). */
-export function nearestPortal(map: MapData, x: number, y: number, range: number): Portal | null {
+/**
+ * Nächster Durchgang, dessen Fläche höchstens range Kacheln entfernt ist (für den Interaktionsknopf).
+ * hidden = Namen noch nicht entdeckter versteckter Durchgänge (werden nicht angeboten).
+ */
+export function nearestPortal(map: MapData, x: number, y: number, range: number, hidden?: ReadonlySet<string>): Portal | null {
   let best: Portal | null = null, bestD = range;
   for (const p of map.portals) {
+    if (hidden?.has(p.name)) continue;
     const dx = Math.max(p.x - x, 0, x - (p.x + p.w)), dy = Math.max(p.y - y, 0, y - (p.y + p.h));
     const d = Math.hypot(dx, dy);
     if (d <= bestD) { best = p; bestD = d; }

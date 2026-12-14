@@ -67,6 +67,20 @@ final class WorldController
         ));
     }
 
+    public function discover(Request $request): Response
+    {
+        $accountId = $this->limit($request, 'action', 120);
+        $body = $request->json();
+        $key = $body['key'] ?? null;
+        return Response::json($this->app->world->discover(
+            $accountId,
+            is_string($key) ? $key : '',
+            (string) ($body['map'] ?? ''),
+            $body['path'] ?? null,
+            (string) ($body['dir'] ?? ''),
+        ));
+    }
+
     public function choose(Request $request): Response
     {
         $accountId = $this->limit($request, 'action', 120);

@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 17,
+ "nextobjectid": 19,
  "properties": [
   {
    "name": "key",
@@ -516,7 +516,7 @@
     21,
     21,
     21,
-    21,
+    0,
     21,
     21,
     20,
@@ -919,6 +919,24 @@
     },
     {
      "id": 2,
+     "name": "from_archive",
+     "type": "spawn",
+     "x": 656,
+     "y": 80,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "s"
+      }
+     ]
+    },
+    {
+     "id": 3,
      "name": "to_entrance",
      "type": "portal",
      "x": 320,
@@ -946,7 +964,7 @@
      ]
     },
     {
-     "id": 3,
+     "id": 4,
      "name": "to_catacombs",
      "type": "portal",
      "x": 288,
@@ -989,7 +1007,45 @@
      ]
     },
     {
-     "id": 4,
+     "id": 5,
+     "name": "to_quiet_archive",
+     "type": "portal",
+     "x": 640,
+     "y": 32,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.quiet_archive"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "from_library"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Stilles Archiv"
+      },
+      {
+       "name": "requiresFlag",
+       "type": "string",
+       "value": "discovered:library_hollow_shelf"
+      },
+      {
+       "name": "lockedText",
+       "type": "string",
+       "value": "Die Rückwand dieser Nische klingt hohl, doch sie gibt nicht nach. Irgendwo in den Regalen muss der Mechanismus stecken."
+      }
+     ]
+    },
+    {
+     "id": 6,
      "name": "orrery",
      "type": "light",
      "x": 384,
@@ -1012,57 +1068,11 @@
      ]
     },
     {
-     "id": 5,
-     "name": "light5",
-     "type": "light",
-     "x": 48,
-     "y": 240,
-     "width": 32,
-     "height": 32,
-     "rotation": 0,
-     "visible": true,
-     "properties": [
-      {
-       "name": "color",
-       "type": "string",
-       "value": "#FFD27A"
-      },
-      {
-       "name": "radius",
-       "type": "int",
-       "value": 3
-      }
-     ]
-    },
-    {
-     "id": 6,
-     "name": "light6",
-     "type": "light",
-     "x": 720,
-     "y": 240,
-     "width": 32,
-     "height": 32,
-     "rotation": 0,
-     "visible": true,
-     "properties": [
-      {
-       "name": "color",
-       "type": "string",
-       "value": "#FFD27A"
-      },
-      {
-       "name": "radius",
-       "type": "int",
-       "value": 3
-      }
-     ]
-    },
-    {
      "id": 7,
      "name": "light7",
      "type": "light",
      "x": 48,
-     "y": 496,
+     "y": 240,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1085,7 +1095,7 @@
      "name": "light8",
      "type": "light",
      "x": 720,
-     "y": 496,
+     "y": 240,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1107,6 +1117,52 @@
      "id": 9,
      "name": "light9",
      "type": "light",
+     "x": 48,
+     "y": 496,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "light10",
+     "type": "light",
+     "x": 720,
+     "y": 496,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "light11",
+     "type": "light",
      "x": 240,
      "y": 48,
      "width": 32,
@@ -1127,8 +1183,8 @@
      ]
     },
     {
-     "id": 10,
-     "name": "light10",
+     "id": 12,
+     "name": "light12",
      "type": "light",
      "x": 400,
      "y": 48,
@@ -1150,7 +1206,7 @@
      ]
     },
     {
-     "id": 11,
+     "id": 13,
      "name": "banner_back_1",
      "type": "flag",
      "x": 192,
@@ -1173,7 +1229,7 @@
      ]
     },
     {
-     "id": 12,
+     "id": 14,
      "name": "banner_back_2",
      "type": "flag",
      "x": 448,
@@ -1196,7 +1252,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 15,
      "name": "banner_side_1",
      "type": "flag",
      "x": 0,
@@ -1219,7 +1275,7 @@
      ]
     },
     {
-     "id": 14,
+     "id": 16,
      "name": "banner_side_2",
      "type": "flag",
      "x": 0,
@@ -1242,7 +1298,7 @@
      ]
     },
     {
-     "id": 15,
+     "id": 17,
      "name": "orrery",
      "type": "prop",
      "x": 352,
@@ -1260,7 +1316,7 @@
      ]
     },
     {
-     "id": 16,
+     "id": 18,
      "name": "to_catacombs_barrier",
      "type": "prop",
      "x": 288,

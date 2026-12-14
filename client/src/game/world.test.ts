@@ -190,7 +190,8 @@ describe('Inhalte (Referenzen)', () => {
   });
 });
 
-const MAP_KEYS = ['arcantis.arena', 'arcantis.entrance_hall', 'arcantis.library', 'arcantis.market', 'arcantis.plaza', 'arcantis.portal_hall', 'arcantis.school_hall'];
+// Sieben Karten der zehn Gebiete plus das Stille Archiv (versteckter Raum, Task 12: öffnet sich nach einer Entdeckung).
+const MAP_KEYS = ['arcantis.arena', 'arcantis.entrance_hall', 'arcantis.library', 'arcantis.market', 'arcantis.plaza', 'arcantis.portal_hall', 'arcantis.quiet_archive', 'arcantis.school_hall'];
 const START = 'arcantis.plaza';
 const CHAPTER1_TEXT = 'Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).';
 const WORLDS_TEXT = 'Andere Welten folgen nach Kapitel 1.';
@@ -207,6 +208,7 @@ describe('Zehn Gebiete: sieben Karten und drei versperrte Bereiche', () => {
       'arcantis.entrance_hall ↔ arcantis.plaza',
       'arcantis.entrance_hall ↔ arcantis.portal_hall',
       'arcantis.entrance_hall ↔ arcantis.school_hall',
+      'arcantis.library ↔ arcantis.quiet_archive',
       'arcantis.market ↔ arcantis.plaza',
     ]);
     for (const key of Object.keys(MAPS)) {

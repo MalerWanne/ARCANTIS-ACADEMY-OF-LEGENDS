@@ -476,6 +476,22 @@ export function moteCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/** Funkeln einer Entdeckung: vierzackiger Stern mit weichem Schein (weiß, im Spiel eingefärbt). */
+export function sparkleCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(48, 48);
+  glow(ctx, 24, 24, 16, 'rgba(255,255,255,0.55)');
+  ctx.fillStyle = 'rgba(255,255,255,1)';
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? 22 : 4;
+    const a = (i * Math.PI) / 4 - Math.PI / 2;
+    ctx.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  return c;
+}
+
 /** Lichtsäule beim Erscheinen: senkrechter Strahl, unten (Fußpunkt) am hellsten, seitlich weich auslaufend. */
 export const LIGHT_COLUMN = { w: 48, h: 256 };
 export function columnCanvas(): HTMLCanvasElement {

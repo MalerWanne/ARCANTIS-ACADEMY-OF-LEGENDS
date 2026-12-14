@@ -103,6 +103,7 @@ final class App
         $r->add('POST', '/api/v1/world/portal', $world->portal(...), true);
         $r->add('POST', '/api/v1/world/talk', $world->talk(...), true);
         $r->add('POST', '/api/v1/world/choose', $world->choose(...), true);
+        $r->add('POST', '/api/v1/world/discover', $world->discover(...), true);
         $r->add('POST', '/api/v1/world/prolog-complete', $world->prologComplete(...), true);
         $r->add('POST', '/api/v1/world/arrival-complete', $world->arrivalComplete(...), true);
     }

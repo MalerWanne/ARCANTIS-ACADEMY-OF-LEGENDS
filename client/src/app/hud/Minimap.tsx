@@ -15,6 +15,8 @@ interface Props {
   start: { x: number; y: number };
   /** Breite der Raute in CSS-Pixeln. */
   width: number;
+  /** Noch nicht entdeckte versteckte Durchgänge: erscheinen als Boden, ohne Zeichen. */
+  hidden?: readonly string[];
 }
 
 /** Wie oft der Spielerpunkt höchstens neu gezeichnet wird (kein React-Rendern pro Bild). */
@@ -26,7 +28,9 @@ const TAU = Math.PI * 2;
  * NPC-Punkte folgen den aktuellen (kosmetischen) Positionen aus dem Bus-Ereignis npcsMoved.
  * Reine Anzeige – Antippen bewirkt nichts (keine Knopf-Rolle, kein Zeiger-Cursor).
  */
-export function Minimap({ map, npcs, target, targetNpc = null, start, width }: Props) {
+const NONE: readonly string[] = [];
+
+export function Minimap({ map, npcs, target, targetNpc = null, start, width, hidden = NONE }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const posRef = useRef(start);
   const targetRef = useRef(target);
@@ -51,7 +55,8 @@ export function Minimap({ map, npcs, target, targetNpc = null, start, width }: P
     canvas.width = Math.round(layout.w * dpr);
     canvas.height = Math.round(layout.h * dpr);
     const scale = 2;
-    const img = minimapImage(map, scale);
+    const hiddenSet = new Set(hidden);
+    const img = minimapImage(map, scale, hiddenSet);
     const base = document.createElement('canvas');
     base.width = img.width;
     base.height = img.height;
@@ -81,6 +86,7 @@ export function Minimap({ map, npcs, target, targetNpc = null, start, width }: P
       };
       // Durchgänge zusätzlich als Zeichen (mind. 3 px): offen = goldener Ring, versperrt = karmesinroter Riegel.
       for (const p of map.portals) {
+        if (hiddenSet.has(p.name)) continue;
         const c = layout.toPx(p.x + p.w / 2, p.y + p.h / 2);
         const r = Math.max(3, 3.2 * u);
         ctx.lineWidth = 1.5;
@@ -140,7 +146,7 @@ export function Minimap({ map, npcs, target, targetNpc = null, start, width }: P
     return () => { offs.forEach((off) => off()); window.clearTimeout(timer); };
     // start nur beim Kartenwechsel übernehmen; danach zählt playerMoved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, npcs, width]);
+  }, [map, npcs, width, hidden]);
 
   useEffect(() => {
     targetRef.current = target;

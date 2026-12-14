@@ -66,6 +66,19 @@ Orden“ heißt im Spiel **Halle der Schulen**.
 | Marktplatz (`arcantis.market`) | vorne → Akademieplatz | verschlossenes Tor → **Wohnviertel** | vier Stände (Tränke, Bücher), Laternen, Pflanzinsel – Händlerfunktionen folgen später |
 | Trainingsarena (`arcantis.arena`) | Arenabogen → Akademieplatz | – | Kampffläche im Geländerring, Sternbild-Runen, Fahnen aller acht Schulen – Kämpfe folgen mit M3 |
 
+**Versteckter Raum (Task 12):** Das **Stille Archiv** (`arcantis.quiet_archive`) liegt hinter einer Regalnische in der
+Rückwand der Bibliothek. Der Durchgang führt in eine echte Karte, bleibt aber serverseitig zu („Die Rückwand dieser Nische
+klingt hohl, doch sie gibt nicht nach …“), bis die Entdeckung „Das Buch, das nicht nachgibt“ gefunden ist; vorher zeigt
+der Client dort weder Wegweiser noch Knopf noch Minimap-Zeichen. Im Archiv: Lesepult mit einem Tagebuch ohne Namen,
+ein kalter Kristall, ein kleineres Orrery.
+
+**Entdeckungen (Task 12):** `content/discoveries.json` verteilt 13 Bücher, Inschriften, Kristalle, Aussichtspunkte und
+Geheimnisse über alle begehbaren Karten (Funkeln am Ort, Knopf „Lesen“ bzw. „Untersuchen“, Lesefenster im Buchstil).
+Die Texte erzählen in Andeutungen weiter: getilgte Gründernamen, acht Quellen, die zu einer wurden, ein Tagebuch aus der
+Nacht, in der der Nexus zerbrach („Einer von uns hat seinen [Namen] schon verloren“ – Bezug zum Namenlosen), Wennas
+fehlendes „versiegeltes Register der Gründer“ (Vorbereitung für Beat 6). Funde geben keine Belohnung; der Zähler ist
+Grundlage für spätere Erfolge.
+
 Versperrte Bereiche zeigen ein Schild „versperrt“; wer hineinlaufen will, erhält vom Server den Text
 „Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).“ Sie verlangen die Flags
 `chapter1.garden`, `chapter1.residential`, `chapter1.catacombs` (Weltportale: `chapter1.complete`),

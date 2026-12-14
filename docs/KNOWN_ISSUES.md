@@ -52,3 +52,6 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 22. `anti_cheat_events` werden geschrieben, aber noch nirgends angezeigt (Teamoberfläche M7).
 23. Der Wegfinder plant nur innerhalb einer Karte; Ziele auf anderen Karten zeigt nur der Pfeil (über Portale).
 24. Wandernde NPCs (Task 11) bewegen sich nur im Client; jeder Spieler sieht sie an anderer Stelle (kein gemeinsamer Zustand, bewusst ohne Sync). Der Server prüft die Gesprächsreichweite gegen den ganzen Wanderbereich – ein NPC am anderen Ende seines Bereichs ist damit bis zu Bereichsgröße weiter weg ansprechbar als sichtbar (über die API, nicht über die Oberfläche).
+25. Entdeckungen (Task 12): Titel und Texte liegen auch im Client-Bundle (`content/discoveries.json` wird für Ort, Art und Funkeln importiert); wer den Quelltext liest, kann sie vorab lesen. Das Lesefenster zeigt nur die Serverantwort, und der Fund zählt nur serverseitig.
+26. Die Regalnische vor dem versteckten Stillen Archiv ist vor dem Fund als Lücke zwischen den Regalen sichtbar; wer hineinläuft, bekommt den ehrlichen Sperrtext („… klingt hohl …“) als Hinweis. Das ist gewollt, verrät aber den Ort.
+27. Der Fundzähler (`discoveries.found/total`) ist noch kein Erfolgssystem; Entdeckungen geben bewusst keine Belohnung. Erfolge folgen später.

@@ -124,8 +124,12 @@ export interface WorldState {
   tutorial: TutorialState;
   stats: CharacterStats;
   gold: number;
+  /** Gefundene Entdeckungen dieser Figur und Gesamtzahl (keine Belohnung, Grundlage für spätere Erfolge). */
+  discoveries: { found: number; total: number };
   serverTime: number;
 }
+export interface Discovery { key: string; title: string; text: string; kind: 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret' }
+export interface DiscoverResult { discovery: Discovery; firstTime: boolean; count: number }
 export interface DialogueNode { npc: string; speaker: string; title: string; node: string; text: string; choices: { id: number; text: string; ends: boolean }[] }
 export interface MovePayload { map: string; path: [number, number][]; dir: string }
 
@@ -146,6 +150,7 @@ export const Api = {
   worldTalk: (npc: string, move?: MovePayload) => api<{ dialogue: DialogueNode; position: WorldPosition }>('POST', '/world/talk', { npc, ...move }),
   worldChoose: (npc: string, node: string, choice: number) =>
     api<{ dialogue: DialogueNode | null; flags: string[]; tutorial: TutorialState }>('POST', '/world/choose', { npc, node, choice }),
+  worldDiscover: (key: string, move?: MovePayload) => api<DiscoverResult>('POST', '/world/discover', { key, ...move }),
   prologComplete: () => api<{ flags: string[] }>('POST', '/world/prolog-complete'),
   arrivalComplete: () => api<{ flags: string[] }>('POST', '/world/arrival-complete'),
 };
