@@ -21,7 +21,7 @@
 
 - **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Asset Test Batch“ (privat, im Figma-Account des Projektinhabers)
 - **Datum:** 13.12.2026
-- **Nachbearbeitung:** keine Retusche; nur Skalierung und WebP-Konvertierung über `tools/assets/build-art.php` (GD, Qualität 82)
+- **Nachbearbeitung:** keine Retusche; nur Skalierung und WebP-Konvertierung über `tools/assets/build-art.php` (GD, Qualität 80)
 
 ### Prompts (wörtlich)
 
