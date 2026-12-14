@@ -109,6 +109,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     });
     this.placeActor(this.player, this.px, this.py);
     bus.emit('sceneReady', this.map.key);
+    bus.emit('playerMoved', { x: this.px, y: this.py, dir: this.dir });
   }
 
   /* ---------------------------------------------------------------- Aufbau */

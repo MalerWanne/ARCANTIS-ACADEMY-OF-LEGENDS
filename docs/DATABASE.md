@@ -115,6 +115,17 @@ PK `(account_id, idem_key CHAR(36))` · `endpoint` · `response_status` · `resp
 - Down: `ALTER TABLE accounts DROP COLUMN totp_last_step;`
 - Zweck: Einmalverwendung von TOTP-Codes beim Login (siehe `SECURITY.md`).
 
+## Migration 0003 `world` (Implementiert)
+
+| Tabelle | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_positions` | Serverseitige Position: `map_key`, `instance_id` (vorbereitet für M6, derzeit `1`), `x`/`y` `DECIMAL(7,3)`, `dir` (0–7), `move_clock` `DECIMAL(16,3)` (Bewegungsuhr in Unix-Sekunden), `updated_at` | PK `character_id`, Index `(map_key, instance_id, updated_at)`, FK → `characters` (CASCADE) |
+| `character_flags` | Story- und Tutorialfortschritt als Schlüssel (`met_liora`, `visited:arcantis.plaza` …) | PK `(character_id, flag_key)` |
+| `character_dialogue_state` | aktueller Dialogknoten je NPC – verhindert das Überspringen | PK `(character_id, npc_key)` |
+| `anti_cheat_events` | Meldungen (`move_speed`, `move_blocked`) mit Belegdaten als JSON; keine automatischen Sperren | PK `id`, Indizes `(account_id, created_at)` und `(kind, created_at)` |
+
+Die Down-Migration entfernt alle vier Tabellen. Getestet über `MigrationTest` (up → down → up) und `WorldApiTest`.
+
 ## Migrations-Workflow (Implementiert)
 
 - Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`.
@@ -131,11 +142,11 @@ PK `(account_id, idem_key CHAR(36))` · `endpoint` · `response_status` · `resp
 
 | Meilenstein | Tabellen (laut Plan, Namen vorläufig) |
 |---|---|
-| M2 | `character_positions` (Index `(instance_id, updated_at)`), `character_progress`, `dialogues`, `dialogue_nodes` |
+| M2 | umgesetzt als Migration 0003 (siehe oben); Dialoge liegen als Dateien in `content/dialogues/`, nicht in Tabellen |
 | M3 | `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
 | M4 | `item_instances`, `character_equipment`, `currency_balances` (CHECK ≥ 0), `currency_transactions` (Journal, unique Idempotenzschlüssel), Deck-Tabellen |
 | M5 | `character_quests`, Laufzeittabellen `spells`, `items`, `npcs`, `quests`, `enemies`, `dungeons`, `loot_tables`, `maps` |
-| M6 | `friends`, `parties`, `party_members`, `chat_messages` (Retention 30 Tage), `player_blocks`, `player_reports`, `anti_cheat_events` |
+| M6 | `friends`, `parties`, `party_members`, `chat_messages` (Retention 30 Tage), `player_blocks`, `player_reports` |
 | M7 | `staff_duty_sessions`, `moderation_actions`, `support_tickets`, `ticket_messages` |
 | M8 | `content_entities`, `content_versions`, `events`, `event_rewards` |
 | M9 | `trade_sessions`, `auction_listings`, `mail`, `guilds`, `guild_members` sowie Pets/Mounts/Housing/Berufe |

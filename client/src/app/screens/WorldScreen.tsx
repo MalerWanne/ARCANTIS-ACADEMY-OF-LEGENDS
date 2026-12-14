@@ -56,13 +56,18 @@ export function WorldScreen() {
     let cancelled = false;
     const store = useWorld.getState();
     store.reset();
+    let lastPosAt = 0;
     const offs = [
       bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
-      bus.on('sceneReady', (mapKey) => { setBanner(MAPS[mapKey]?.name ?? null); }),
+      bus.on('sceneReady', (mapKey) => {
+        setBanner(MAPS[mapKey]?.name ?? null);
+        // Die neue Szene meldet direkt danach ihre Startposition (playerMoved); die Drossel darf
+        // diese Meldung nicht verwerfen, sonst rechnet der Zielpfeil mit der alten Karte.
+        lastPosAt = 0;
+      }),
     ];
-    let lastPosAt = 0;
     offs.push(bus.on('playerMoved', (p) => {
       const now = performance.now();
       if (now - lastPosAt > 120) { lastPosAt = now; setPos({ x: p.x, y: p.y }); }

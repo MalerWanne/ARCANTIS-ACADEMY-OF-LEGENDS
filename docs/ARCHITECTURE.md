@@ -75,13 +75,32 @@ Der Server ist die einzige Wahrheit. Der Client zeigt an und sendet Absichten; e
 
 `shared/data/*.json` ist die einzige Quelle für Ränge, Berechtigungen, Schulen und Erscheinungsoptionen. Der Client importiert sie über `shared/src/data.ts`, das Backend über `Domain/Content/SharedData` (zur Laufzeit von `ARCANTIS_ROOT/shared/data` gelesen – der Ordner muss daher mit deployt werden). Der `Seeder` schreibt Ränge und Berechtigungen idempotent in die Datenbank.
 
+## Implementiert (M2) – Welt
+
+### Inhalte als Dateien
+`content/maps/*.json` sind Tiled-Karten (Ebenen `ground`/`blocks`, Objektebenen für Portale, Spawns, Lichter; Begehbarkeit über Tileset-Eigenschaften), erzeugt von `tools/content/build-maps.mjs`. `content/npcs.json`, `content/dialogues/*.json` und `content/tutorial.json` ergänzen sie. **Server und Client lesen dieselben Dateien:** PHP über `Domain/World/ContentRepository` + `MapGrid::fromTiled`, der Client gebündelt über den Vite-Alias `@content` (`client/src/game/map.ts` spiegelt die Rasterlogik). Dialogtexte schickt nur der Server; der Client kennt Karten, Platzierungen und Tutorialziele. `content/` muss deshalb mit deployt werden.
+
+### Bewegung und Serverautorität
+Der Client bewegt die Figur sofort (A*-Wegfindung mit 8 Richtungen und Glättung, die strenger prüft als der Server) und meldet die tatsächlich gelaufenen Wegpunkte gebündelt jede Sekunde an `POST /world/sync` (`MoveRecorder`). Der Server ist die einzige Autorität: **Bewegungsuhr** je Charakter (`move_clock`), Geschwindigkeitsbudget mit Obergrenze für angesparte Zeit, Kollisionsprüfung je Abschnitt. Bei Verstößen gilt die Serverposition; der Client springt dorthin (`snap`). Portale, NPC-Gespräche und Dialogschritte prüfen Entfernung, Karte, Flags und den gespeicherten Dialogknoten. Siehe `ANTI_CHEAT.md`.
+
+### Client-Aufbau der Welt
+| Datei | Aufgabe |
+|---|---|
+| `app/screens/WorldScreen.tsx` | React-HUD (Plakette, Questziel mit Richtungspfeil, Kartenbanner, Joystick, Gesprächs- und Menüfenster); per `React.lazy` nachgeladen |
+| `game/createGame.ts` | erzeugt das Phaser-Spiel; **eigenes Bundle**, erst beim Betreten der Welt geladen |
+| `game/WorldScene.ts` | Iso-Darstellung (2:1, Tiefensortierung über x+y), Licht, Partikel, Verdeckung, Eingabe, Bewegung in Teilschritten mit echter Zeit |
+| `game/WorldController.ts` | serialisiert alle Welt-Anfragen in einer Warteschlange, reagiert auf Serverkorrekturen und Fehler |
+| `game/bus.ts` | typisierter Ereignisbus zwischen Phaser und React (kein DOM-Rendering pro Bild) |
+| `game/textures.ts`, `game/sprites.ts` | prozedurale Kachel-/Objektgrafik; Figuren aus der SVG-Paperdoll |
+
+Bildschirmfolge: `loading → title → characters → create → enter → world`. `EnterScreen` zeigt den Prolog nur, solange das Flag `prolog_seen` fehlt.
+
 ## Geplant
 
-- **Phaser-Welt (M2):** `phaser` ist bereits in `package.json`, wird aber im Code noch nicht importiert. Geplant ist `client/src/game` (Scenes Boot/World/Battle, Iso-Renderer) mit React-Overlay und typisiertem Event-Bus. `EnterScreen` weist offen darauf hin, dass die begehbare Akademie mit M2 folgt.
 - **Kampf-Engine (M3)**, nur in PHP; der Client spielt das Ereignisprotokoll ab.
 - **Sync/Multiplayer (M6)** – siehe `MULTIPLAYER.md`.
 - **Control Center `/admin` (M7/M8)** – eigener Vite-Entry, Ordner `admin/` ist noch leer.
-- **Versionierte Inhalte (M8)** in `content/` (noch leer) – siehe `CONTENT_EDITORS.md`.
+- **Versionierte Inhalte (M8)** – `content/` enthält bisher die Welt-Startinhalte als Dateien; Entwurf/Freigabe/Rollback folgen, siehe `CONTENT_EDITORS.md`.
 - **Cache-Schicht** (APCu → Datei-Fallback) aus dem Plan existiert noch nicht; `doctor` meldet APCu nur.
 
 ## Architekturentscheidungen (ADR-Kurzliste)
@@ -93,4 +112,7 @@ Der Server ist die einzige Wahrheit. Der Client zeigt an und sendet Absichten; e
 | ADR-3 | **Rate-Limiting in der Datenbank** (Tabelle `rate_limits`, festes Zeitfenster) | Kein APCu/Redis garantiert auf dem Tarif; funktioniert prozessübergreifend | Implementiert. Plan nannte Token-Bucket – Code nutzt Festfenster |
 | ADR-4 | **Lazy-Kampfauflösung** ohne Daemon: die erste Anfrage nach Bestätigung aller bzw. nach Deadline löst die Runde per `SELECT … FOR UPDATE` auf; Cron räumt auf | Keine Hintergrundprozesse auf Shared Hosting | Geplant (M3) |
 | ADR-5 | **Adaptives Polling** über einen einzigen Sync-Endpunkt statt WebSockets | Begrenzte gleichzeitige PHP-Prozesse; eine Antwort bündelt alle Deltas | Geplant (M6); Backoff-Baustein existiert |
+| ADR-7 | **Gemeinsame Inhaltsdateien** (`content/`) für Server und Client statt Karten-API | Keine doppelte Pflege, Client kann sofort rendern; Autorität bleibt beim Server, der dieselben Daten prüft | Implementiert (M2); Versionierung über das Control Center folgt mit ADR-6 |
+| ADR-8 | **Bewegungsuhr** statt Zeitstempeln des Clients | Clientzeit ist manipulierbar; die Serveruhr begrenzt die zurücklegbare Strecke, angesparte Zeit ist gedeckelt | Implementiert (M2) |
+| ADR-9 | **Phaser nur in einem nachgeladenen Bundle** | Titel und Charakterauswahl bleiben schnell; Phaser (~420 kB gzip) lädt erst beim Betreten der Welt | Implementiert (M2) |
 | ADR-6 | **Content-Versionierung** (Entwurf → Freigabe → Veröffentlichung, Pin der Version in laufenden Kämpfen/Quests) | Inhaltsupdates dürfen laufende Sitzungen nicht verändern; Rollback möglich | Geplant (M8) |

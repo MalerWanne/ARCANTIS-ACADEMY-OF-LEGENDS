@@ -1,6 +1,6 @@
 # Fortschritt
 
-> Stand: 13.12.2026, Branch `claude/m0-foundation`. Nur belegte Aussagen; „Getestet“ heißt: durch die unten genannten automatisierten Läufe abgedeckt.
+> Stand: 14.12.2026, Branch `claude/m0-foundation`. Nur belegte Aussagen; „Getestet“ heißt: durch die unten genannten automatisierten Läufe abgedeckt.
 >
 > Statusstufen: **Geplant** · **In Entwicklung** · **Implementiert** · **Getestet** · **Produktiv freigegeben** · **Bekannte Probleme** (siehe `KNOWN_ISSUES.md`).
 > Es ist noch **nichts produktiv freigegeben**: Es gab weder einen Test auf echtem Hetzner-Webspace noch auf echten iOS-/Android-Geräten.
@@ -9,13 +9,13 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 64 Tests, 150 Assertions |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 77 Tests, 312 Assertions |
 | PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler |
 | TypeScript `tsc --noEmit` (strict) | 0 Fehler |
 | ESLint | 0 Fehler |
-| Vitest | OK – 5 Tests in 3 Dateien |
-| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – 9 Tests |
-| Produktions-Build (`vite build`) | erfolgreich |
+| Vitest | OK – 16 Tests in 5 Dateien |
+| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – 13 Tests (Welt-Tutorial in beiden Projekten; 6 Wiederholungen des Welt-Specs ohne Fehlschlag) |
+| Produktions-Build (`vite build`) | erfolgreich; Startbundle 295 kB (94 kB gzip), Welt-HUD 248 kB und Phaser-Bundle 1,57 MB (422 kB gzip) werden erst beim Betreten der Welt geladen |
 | Visuelle Prüfung per Screenshot (667×375, 844×390, 1180×820, 1920×1080) | durchgeführt, gefundene Mängel behoben |
 
 ## M0 – Foundation
@@ -53,6 +53,21 @@
 | Verbindungsbanner mit Backoff, Drehhinweis Hochformat | Implementiert; Backoff getestet | `reconnect.test.ts` |
 | 2FA-Einrichtung durch Spieler/Team, Passwort vergessen, E-Mail-Bestätigung | Geplant | – |
 
-## M2–M11
+## M2 – Welcome to Arcantis
 
-Geplant, siehe `ROADMAP.md`. Noch nicht begonnen: isometrische Welt, Kampf, Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.
+| Funktion | Status | Beleg |
+|---|---|---|
+| Migration 0003 (Positionen, Flags, Dialogzustand, Anti-Cheat-Meldungen) | Getestet | `MigrationTest`, `WorldApiTest` |
+| Tiled-Import (Server `MapGrid`, Client `map.ts`), 3 Karten: Portalhalle, Akademieplatz, Bibliothek | Getestet | `WorldApiTest`, `world.test.ts` (Inhaltsreferenzen, Dialoggraph) |
+| Isometrischer Renderer (Phaser 4): prozedurale Kacheln und Objekte, Nachtlicht mit flackernden Lichtquellen, Partikel, Verdeckung, Portalringe | Implementiert | Screenshots 4 Viewports (Halle, Gespräch, Platz, Bibliothek, Menü) |
+| Bewegung per Tippen (A*-Wegfindung), Joystick (Touch), Tastatur (WASD/Pfeile) | Tippen getestet; Joystick/Tastatur implementiert | `world.spec.ts` nutzt dieselbe Wegfindung wie das Antippen; Joystick nur per Screenshot, Tastatur nicht automatisiert |
+| Serverautoritative Bewegung (Bewegungsuhr, Kollision, Korrektur, Meldung) | Getestet | `WorldApiTest`, `world.spec.ts` („Bewegung außerhalb der Regeln“) |
+| NPCs mit Dialogen, bedingten Antworten, Platzhaltern; Gesprächsfenster mit Porträt | Getestet | `WorldApiTest`, `world.spec.ts` |
+| Kartenwechsel über Portale inkl. gesperrtem Ausgang | Getestet | `WorldApiTest`, `world.spec.ts` |
+| Tutorial (Liora → Vaelorian → Bibliothek → Wennas Rätsel), Questziel mit Richtungspfeil | Getestet (Ablauf, Fortschritt nach Neuladen) | `world.spec.ts`; Pfeilrichtung per Screenshot geprüft |
+| Weltmenü (Weiterspielen, Einstellungen, Charakter wechseln, Abmelden) | Implementiert | Screenshot; Abmelden/Wechseln nicht automatisiert in der Welt |
+| Bildrate | gemessen, **nur simuliert** | Headless-Chromium mit Software-Rendering im Container: ca. 45 fps bei 844×390, 17–33 fps bei 1280×800. Keine Messung auf echten Geräten |
+
+## M3–M11
+
+Geplant, siehe `ROADMAP.md`. Noch nicht begonnen: Kampf, Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.

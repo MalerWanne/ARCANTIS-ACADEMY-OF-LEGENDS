@@ -8,7 +8,7 @@
 |---|---|---|---|
 | **M0 Foundation** | Repo-Setup, CLAUDE.md, Dokumentation (Grundfassung), Designsystem + Prototypen, DB-Schema-Basis, Threat Model, CI | – | Implementiert (mit Lücken, siehe unten) |
 | **M1 The Awakening** | Titelbildschirm (animiert), Ladebildschirm, Registrierung/Login (Session, CSRF, Rate-Limit), Charakter-Editor mit Paperdoll-Vorschau + Schulquiz, Charakterauswahl/-löschen, Installer-CLI | M0 | Implementiert – Verifikation auf echten Geräten und Hetzner ausstehend |
-| M2 Welcome to Arcantis | Iso-Renderer (Phaser), Tiled-Import, Bewegung (Joystick/Tap), NPCs, Dialoge, Kartenwechsel, Tutorial | M1 | Geplant |
+| M2 Welcome to Arcantis | Iso-Renderer (Phaser), Tiled-Import, Bewegung (Joystick/Tap), NPCs, Dialoge, Kartenwechsel, Tutorial | M1 | Implementiert, lokal getestet – Verifikation auf echten Geräten und Hetzner ausstehend |
 | M3 The First Duel | Kampf-Engine in PHP, Effektbausteine, 16 Karten, Gegner-KI, Animationen, Belohnungen | M2 | Geplant |
 | M4 The Eight Orders | 8 Schulen, 48 Karten, Inventar, Ausrüstung, Deckbuilder, Lehrer | M3 | Geplant |
 | M5 Shadows of Arcantis | Kapitel 1, 40 Quests, 25 Gegner, 6 Bosse, 3 Dungeons, Loot | M4 | Geplant |

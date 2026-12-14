@@ -21,7 +21,7 @@ final class Seeder
         'character.slots' => 3,
         'character.slots.premium_bonus' => 2,
         'level.max' => 20,
-        'game.version' => '0.1.0-m1',
+        'game.version' => '0.2.0-m2',
     ];
 
     public function __construct(private readonly Database $db)

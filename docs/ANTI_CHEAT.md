@@ -15,7 +15,16 @@ Der Client ist öffentlich und vollständig manipulierbar (Repository öffentlic
 - `security_events` für `login_failed` und `totp_failed`.
 - Audit-Log für administrative Aktionen.
 
-Kampf, Bewegung, Wirtschaft und Handel existieren noch nicht – entsprechende Schutzmaßnahmen sind geplant.
+## Implementiert (M2) – Bewegung und Welt
+
+- **Bewegungsuhr:** je Charakter `move_clock`. Ein Sync darf höchstens `min(jetzt − Uhr, 2,5 s) × 4,725 Kacheln/s` zurücklegen; die Uhr rückt um die verbrauchte Zeit vor. Langes Stehen spart also höchstens 2,5 s an (11,8 Kacheln) – Teleport-Sprünge durch „Aufsparen“ sind ausgeschlossen (`WorldApiTest::testMovementBudgetCannotBeBanked`).
+- **Kollision:** jeder Abschnitt wird alle 0,25 Kacheln gegen das Raster der Karte geprüft; Wände und Wasser sind nicht passierbar (`testWallsCannotBeCrossed`).
+- **Korrektur statt Vertrauen:** bei einem Verstoß bleibt die Figur am letzten gültigen Punkt; Meldung in `anti_cheat_events` (`move_speed` mit Budget/Versuch, `move_blocked` mit Ort). **Keine automatische Sperre.** Auswertung durch das Team folgt mit M7.
+- **Portale:** Entfernung ≤ 1,0 Kachel und nötiges Flag (z. B. Ausgang erst nach dem Gespräch mit Liora); sonst `portal_far` / `portal_locked`.
+- **Dialoge:** NPC muss auf derselben Karte und in Reichweite sein; der Server speichert den aktuellen Knoten, sodass Antworten nicht übersprungen oder bedingte Antworten nicht erzwungen werden können. NPC-Schlüssel werden nur gegen bekannte NPCs aufgelöst, nie als Dateipfad.
+- **E2E-Nachweis:** `e2e/world.spec.ts` sendet einen Teleport-Pfad, einen Weg durch eine Wand und ein Portal aus der Ferne direkt an die API.
+
+Kampf, Wirtschaft und Handel existieren noch nicht – entsprechende Schutzmaßnahmen sind geplant.
 
 ## STRIDE-Bedrohungsmodell
 

@@ -1,6 +1,6 @@
 # Bekannte Probleme und offene Punkte
 
-> Stand M1 (13.12.2026). Sortiert nach Schwere. Erledigte Punkte werden mit Datum entfernt und im CHANGELOG erwähnt.
+> Stand M2 (14.12.2026). Sortiert nach Schwere. Erledigte Punkte werden mit Datum entfernt und im CHANGELOG erwähnt.
 
 ## Vor einem öffentlichen Betrieb zu lösen
 
@@ -31,12 +31,23 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 - `beta.only`, `feature_flags`, `idempotency_keys` sind angelegt, aber noch ungenutzt; `accounts.last_character_id` hat keinen Fremdschlüssel.
 - Charakternamen sind durch die Kollation akzent- und groß/kleinschreibungsunabhängig eindeutig („Élan“ = „elan“). Das ist gewollt (Schutz vor Verwechslung), aber dokumentationswürdig.
 - Der Vite-Build leert `public/` nicht (`emptyOutDir: false`, weil dort auch `api/` und `.htaccess` liegen); alte gehashte Assets sammeln sich an. Das Release-Paket muss sauber gebaut werden.
-- PHPStan prüft `backend/tests/` nicht. `phaser` ist installiert, wird aber erst ab M2 verwendet.
+- PHPStan prüft `backend/tests/` nicht.
 - Unveränderliche Cache-Header gelten auch für ungehashte Dateien wie `icons/icon.svg`.
 
 ## Grafik und UX
 
-12. Die SVG-Paperdoll ist einfach und kindlich proportioniert, nur Frontalansicht, ohne Laufanimation. Ein hochwertigerer Figurenstil mit 8 Richtungen ist für M2 nötig.
+12. Die SVG-Paperdoll ist einfach und kindlich proportioniert. In der Welt gibt es nur die Frontalansicht (gespiegelt je Richtung) und ein Wippen statt Laufanimation. Ein Figurenstil mit 8 Richtungen und Laufzyklus steht weiter aus.
 13. Nur fünf KI-Bilder (Testbatch). Weltgrafiken, Karten, Porträts der Lehrer fehlen.
 14. Der Schulquiz-Dialog scrollt auf 844×390, weil nicht alle Antworten auf einmal passen.
 15. Kein Kontrast-Audit mit Werkzeug durchgeführt; Farben wurden nur visuell geprüft.
+16. Weltgrafik ist prozedural (Canvas) statt gezeichneter Tiles; Wände, Regale und Bäume sind schlicht. Die KI-Asset-Pipeline für Props ist noch nicht angewendet.
+17. Auf 844×390 kann das Questziel oben rechts Namensschilder von NPCs am oberen Bildrand verdecken.
+18. Bildraten wurden nur im Container mit Software-Rendering gemessen (siehe `PROGRESS.md`). Auf echten Mittelklasse-Smartphones ungeprüft; ein Energiesparmodus (Auflösung 1×, weniger Partikel) existiert, ist aber nicht vermessen.
+
+## Welt (M2)
+
+19. **`content/` muss mit deployt werden** – Server liest Karten, NPCs und Dialoge zur Laufzeit von dort. Das Release-Paket existiert noch nicht.
+20. Kein Mehrspieler: andere Spieler sind unsichtbar, `instance_id` ist vorbereitet, aber fest `1` (M6).
+21. Eine Serverkorrektur setzt die Figur hart zurück (kein weiches Angleichen). Bei sehr langsamen Netzen und gleichzeitig niedriger Bildrate kann das spürbar sein; in Tests trat keine Korrektur bei regulärem Laufen auf.
+22. `anti_cheat_events` werden geschrieben, aber noch nirgends angezeigt (Teamoberfläche M7).
+23. Der Wegfinder plant nur innerhalb einer Karte; Ziele auf anderen Karten zeigt nur der Pfeil (über Portale).

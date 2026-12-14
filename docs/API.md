@@ -116,6 +116,35 @@ Setzt `last_played_at` und `accounts.last_character_id`. Antwort `{ "selected": 
 #### `POST /api/v1/characters/{id}/delete` – Auth: ja · CSRF: ja
 Body: `{ "confirmName": string }` (Vergleich ohne Groß-/Kleinschreibung). Weiche Löschung, Name wird frei. Antwort `{ "deleted": id }`. Fehler `404 not_found`, `400 confirm_mismatch`.
 
+## Implementiert (M2) – Welt
+
+Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `prolog-complete`) zusammen 120 → `429 rate_limited`.
+
+**Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
+
+`Position`: `{ "map", "x", "y", "dir" }` (3 Nachkommastellen). `Tutorial`: `{ "current": string|null, "done": [string] }`. `Dialogue`: `{ "npc", "speaker", "title", "node", "text", "choices": [{ "id", "text", "ends" }] }` – nur Antworten, deren Bedingung erfüllt ist; Platzhalter `{name}`, `{school}`, `{teacher}` ersetzt der Server.
+
+#### `GET /api/v1/world/state` – Auth: ja · CSRF: nein
+```json
+{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "serverTime": 1797227980.123 }
+```
+Beim ersten Aufruf wird die Position am Startpunkt der Charakterkarte angelegt.
+
+#### `POST /api/v1/world/sync` – Auth: ja · CSRF: ja
+Body: `MovePayload`. Antwort `{ "position": Position, "corrected": bool }`. Der Client meldet höchstens einmal pro Sekunde.
+
+#### `POST /api/v1/world/portal` – Auth: ja · CSRF: ja
+Body: `{ "portal": string } + MovePayload` (die letzten Wegpunkte werden zuerst in eigener Transaktion angewendet). Antwort wie `GET state` für die Zielkarte. Setzt das Flag `visited:<karte>` und verwirft offene Dialoge. Fehler: `404` unbekannter Durchgang, `409 portal_far` (weiter als 1,0 Kachel; `details.position` = Serverposition), `403 portal_locked` (Flag fehlt; Meldung = Sperrtext der Karte).
+
+#### `POST /api/v1/world/talk` – Auth: ja · CSRF: ja
+Body: `{ "npc": string } + MovePayload`. Antwort `{ "dialogue": Dialogue, "position": Position }`. Startknoten hängt von Flags ab. Fehler: `404` unbekannter NPC oder NPC auf anderer Karte, `409 npc_far` (weiter als 2,2 Kacheln).
+
+#### `POST /api/v1/world/choose` – Auth: ja · CSRF: ja
+Body: `{ "npc": string, "node": string, "choice": int }`. Antwort `{ "dialogue": Dialogue|null, "flags": [string], "tutorial": Tutorial }` (`null` = Gespräch beendet). Der Server kennt den aktuellen Knoten (`character_dialogue_state`); Knoten können nicht übersprungen werden. Fehler: `409 dialogue_state` (Knoten passt nicht), `400 invalid_choice` (Index unbekannt oder Bedingung nicht erfüllt), `409 npc_far` (weiter als 3,0 Kacheln).
+
+#### `POST /api/v1/world/prolog-complete` – Auth: ja · CSRF: ja
+Setzt `prolog_seen`. Antwort `{ "flags": [string] }`.
+
 ### Nicht ratenbegrenzt
 
 `status`, `news`, `csrf`, `me`, `logout`, `GET characters`, `select`, `delete` haben derzeit kein eigenes Limit.
@@ -126,7 +155,6 @@ Alle folgenden Endpunkte existieren **noch nicht**; Namen und Formen sind Planst
 
 | Meilenstein | Endpunkt | Zweck |
 |---|---|---|
-| M2 | `GET /api/v1/world/map/{key}` o. ä. | Kartenmetadaten, NPCs, Dialoge |
 | M3 | `POST /api/v1/combat/start`, `GET /api/v1/combat/poll`, `GET /api/v1/combat/state`, `POST /api/v1/combat/action` | Rundenbasierter Kampf; Aktion mit `{combatId, round, stateVersion, cardInstanceId, targetId, idempotencyKey}`; Abweisung bei falscher Runde/Version; lazy Auflösung im Poll |
 | M6 | `POST /api/v1/sync` | Ein Endpunkt für Bewegung, sichtbare Spieler-Deltas, Chat, Benachrichtigungen, Serverzeit (siehe `MULTIPLAYER.md`) |
 | M7 | GM-Befehle (z. B. `/api/v1/staff/*`) | Dienstmodus, Moderation – siehe `GAME_MASTER.md` |

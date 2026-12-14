@@ -63,6 +63,9 @@
 .btn--secondary { color: var(--c-gold-bright); }
 .btn--secondary::before { background: var(--c-line); }
 .btn--secondary::after { background: var(--c-night-1); }
+/* Fokus folgt der Sechseckform: rechteckige Umrandung würde vom Zierrahmen teils verdeckt. */
+.btn:focus-visible { outline: none; filter: drop-shadow(0 0 6px rgba(89, 203, 232, 0.75)); }
+.btn:focus-visible::before { background: var(--c-cyan); }
 .btn--secondary:hover:not(:disabled) { filter: brightness(1.25); }
 .btn--danger { color: #ffe3e8; }
 .btn--danger::before { background: #e07a8e; }

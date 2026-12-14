@@ -2,6 +2,24 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 
+## [0.2.0-m2] – unveröffentlicht
+
+### Hinzugefügt
+- Begehbare Akademie: isometrischer Phaser-4-Renderer mit Licht, Partikeln, Verdeckung und Portalringen; Phaser wird erst beim Betreten der Welt geladen
+- Drei Karten als Tiled-JSON (Portalhalle, Akademieplatz, Bibliothek), sechs NPCs mit Dialogen, Tutorial in vier Schritten
+- Bewegung per Tippen (A*), Joystick und Tastatur; Questziel mit Richtungspfeil, Kartenbanner, Weltmenü
+- Welt-API (`/api/v1/world/state|sync|portal|talk|choose|prolog-complete`), Migration 0003
+- Serverautoritative Bewegung mit Bewegungsuhr, Kollisionsprüfung, Korrektur und `anti_cheat_events`
+- Tests: `WorldApiTest` (13 Fälle), Vitest für Iso-Mathematik, Wegfindung und Inhaltsreferenzen, E2E-Tutorial und Anti-Cheat (Desktop + simuliertes Smartphone)
+
+### Behoben
+- Endlosschleife beim Pfadfolgen durch Gleitkomma-Restbudget (fror die Seite sporadisch ein)
+- Zielpfeil rechnete nach einem Kartenwechsel mit der Position der alten Karte
+- Fokusrahmen der sechseckigen Schaltflächen wurde teilweise verdeckt
+
+### Geändert
+- Prolog erscheint nur noch, solange er nicht gesehen wurde; danach geht „Fortsetzen“ direkt in die Welt
+
 ## [0.1.0-m1] – unveröffentlicht
 
 ### Hinzugefügt
