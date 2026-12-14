@@ -90,6 +90,42 @@ describe('Inhalte (Referenzen)', () => {
       }
     }
   });
+  it('Schwebende Kristalle: Lichttyp crystal steht mittig auf einer Kristallkachel, jede Kristallkachel hat ihr Licht', () => {
+    let crystals = 0;
+    for (const map of Object.values(MAPS)) {
+      const lights = map.lights.filter((l) => l.kind === 'crystal');
+      crystals += lights.length;
+      for (const l of lights) {
+        expect(l.x % 1, `${map.key}/${l.name}`).toBeCloseTo(0.5);
+        expect(l.y % 1, `${map.key}/${l.name}`).toBeCloseTo(0.5);
+        expect(map.blocks[Math.floor(l.y)]![Math.floor(l.x)], `${map.key}/${l.name}`).toBe('crystal');
+      }
+      for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+        if (map.blocks[y]![x] === 'crystal') expect(lights.some((l) => Math.floor(l.x) === x && Math.floor(l.y) === y), `${map.key} ${x},${y}`).toBe(true);
+      }
+    }
+    expect(crystals).toBeGreaterThanOrEqual(2);
+  });
+  it('Fahnen hängen an Mauern, mit der Schauseite zu begehbarem Boden', () => {
+    let flags = 0;
+    for (const map of Object.values(MAPS)) {
+      for (const f of map.flags) {
+        flags++;
+        expect(map.blocks[f.y]![f.x], `${map.key}/${f.name}`).toBe('wall');
+        const [fx, fy] = f.face === 'sw' ? [f.x, f.y + 1] : [f.x + 1, f.y];
+        expect(map.blocks[fy]![fx], `${map.key}/${f.name} vor der Fahne`).not.toBe('wall');
+        expect(f.color).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      }
+    }
+    expect(flags).toBeGreaterThanOrEqual(2);
+  });
+  it('Kreaturen fliegen nur über Außenkarten', () => {
+    for (const map of Object.values(MAPS)) {
+      if (map.ambient === 'outdoor') expect(map.creatureArea, map.key).not.toBeNull();
+      else expect(map.creatureArea, map.key).toBeNull();
+    }
+    expect(MAPS['arcantis.plaza']!.creatureArea).toEqual({ x: 0, y: 0, w: 29, h: 20 });
+  });
   it('Tutorialziele sind erreichbar', () => {
     for (const step of TUTORIAL.steps) {
       expect(MAPS[step.target.map], step.key).toBeDefined();

@@ -8,7 +8,7 @@ const H = 32 * RES; // Rautenhöhe
 /** Höhe (in 1×-Pixeln) der Aufbauten über dem Boden – bestimmt Bildgröße und Verdeckung. */
 export const BLOCK_HEIGHT: Record<string, number> = {
   wall: 78, bookshelf: 58, hedge: 24, pillar: 86, tree: 96, lamp: 58, railing: 16, fountain: 16, statue: 74,
-  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12,
+  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60,
 };
 /** Hohe Aufbauten werden durchscheinend, wenn die Figur dahinter steht. */
 export const OCCLUDES = new Set(['wall', 'bookshelf', 'pillar', 'tree', 'statue', 'gate', 'orrery', 'lamp']);
@@ -416,6 +416,14 @@ const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: (
       ctx.beginPath(); ctx.arc(W / 2 + (r() - 0.5) * (W - 30), top + (r() - 0.5) * (H - 24), 3, 0, Math.PI * 2); ctx.fill();
     }
   },
+  crystal(ctx, by) {
+    // Rückfall ohne Weltgrafik: Sockel mit Kristall (der Kristall schwebt nur mit Sprite, siehe ambience.ts).
+    box(ctx, by, 22, { top: '#5a4a7a', left: '#3a3052', right: '#2e2644' }, 0.3);
+    const cx = W / 2, base = by - H / 2 - 52;
+    ctx.beginPath(); ctx.moveTo(cx, base - 64); ctx.lineTo(cx + 14, base - 28); ctx.lineTo(cx, base); ctx.lineTo(cx - 14, base - 28); ctx.closePath();
+    ctx.fillStyle = '#8a64d8'; ctx.fill();
+    ctx.strokeStyle = 'rgba(230,214,255,0.8)'; ctx.lineWidth = 2; ctx.stroke();
+  },
 };
 
 /** Liefert Bild + Ursprung (Mitte der Grundraute) eines Aufbaus. */
@@ -454,6 +462,18 @@ export function moteCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/** Schlagschatten einer Figur: weicher Keil, am Fußpunkt (links, x = 10) kräftig, zur Spitze hin auslaufend. */
+export const CAST_SHADOW = { w: 128, h: 40, footX: 10 };
+export function castShadowCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(CAST_SHADOW.w, CAST_SHADOW.h);
+  ctx.filter = 'blur(4px)';
+  const g = ctx.createLinearGradient(CAST_SHADOW.footX, 0, CAST_SHADOW.w - 8, 0);
+  g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.55, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(CAST_SHADOW.w / 2, CAST_SHADOW.h / 2, CAST_SHADOW.w / 2 - 8, 9, 0, 0, Math.PI * 2); ctx.fill();
+  return c;
+}
+
 /** Schwebende Raute über Personen, die gerade das Ziel sind. */
 export function markerCanvas(): HTMLCanvasElement {
   const [c, ctx] = canvas(40, 56);
@@ -485,5 +505,118 @@ export function portalRingCanvas(): HTMLCanvasElement {
   const g = ctx.createRadialGradient(100, 130, 0, 100, 130, 70);
   g.addColorStop(0, 'rgba(230,210,255,0.55)'); g.addColorStop(1, 'rgba(90,60,170,0.05)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(100, 130, 60, 88, 0, 0, Math.PI * 2); ctx.fill();
+  return c;
+}
+
+/* ------------------------------------------------------------------ Lebendige Umgebung (ambience.ts) */
+
+/** Runder weicher Lichtschein (Kristall-Aura). */
+export function orbCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.3, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  return c;
+}
+
+/** Vierstrahliges Glitzern für Lichtreflexe auf Wasser und Marmor. */
+export function glintCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(32, 32);
+  glow(ctx, 16, 16, 7, 'rgba(255,255,255,0.9)');
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.moveTo(16, 1); ctx.lineTo(17.2, 14.8); ctx.lineTo(31, 16); ctx.lineTo(17.2, 17.2); ctx.lineTo(16, 31); ctx.lineTo(14.8, 17.2); ctx.lineTo(1, 16); ctx.lineTo(14.8, 14.8); ctx.closePath(); ctx.fill();
+  return c;
+}
+
+/** Wassertropfen (länglich, hell) für die Brunnengischt. */
+export function dropCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(8, 14);
+  const g = ctx.createRadialGradient(4, 9, 0, 4, 9, 6);
+  g.addColorStop(0, 'rgba(235,250,255,1)'); g.addColorStop(1, 'rgba(160,220,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(4, 8, 3, 6, 0, 0, Math.PI * 2); ctx.fill();
+  return c;
+}
+
+export const BANNER_FRAMES = 6;
+/** Größe eines Fahnenbilds in Bildpixeln (doppelte Auflösung). */
+export const BANNER_FRAME = { w: 56, h: 128 };
+
+/**
+ * Fahnenstreifen: BANNER_FRAMES Bilder nebeneinander, Stoff hängt an einer Goldstange und wellt sich.
+ * face 'sw' = Mauer läuft nach rechts unten (Scherung +0,5), 'se' = nach rechts oben (−0,5).
+ * Fußpunkt (Mitte der Stange auf der Mauer) liegt bei (w/2, 24) jedes Bilds.
+ */
+export function bannerCanvas(color: string, face: 'sw' | 'se'): HTMLCanvasElement {
+  const { w: fw, h: fh } = BANNER_FRAME;
+  const [c, ctx] = canvas(fw * BANNER_FRAMES, fh);
+  const k = face === 'sw' ? 0.5 : -0.5;
+  const bw = 30, len = 84, top = 24;
+  for (let f = 0; f < BANNER_FRAMES; f++) {
+    const phase = (f / BANNER_FRAMES) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(f * fw + fw / 2, 0);
+    ctx.transform(1, k, 0, 1, 0, 0);
+    // Stoff in senkrechten Streifen; jeder Streifen hängt etwas anders (Welle läuft nach unten).
+    for (let i = 0; i < bw; i += 2) {
+      const u = i / bw;
+      const wave = Math.sin(phase + u * 5);
+      const tail = u < 0.5 ? u * 2 : (1 - u) * 2; // Spitze unten in der Mitte
+      const bottom = top + len - 14 + tail * 14 + wave * 2.5;
+      const shade = 0.18 * Math.sin(phase + u * 5 + 1.2);
+      ctx.fillStyle = mix(color, shade);
+      ctx.fillRect(i - bw / 2, top + 2, 2.2, bottom - top - 2);
+    }
+    // Goldsaum und Wappen (Raute mit Stern, keine Schrift).
+    const sway = Math.sin(phase) * 1.2;
+    ctx.fillStyle = '#ddb66b';
+    ctx.fillRect(-bw / 2, top + 6, bw, 3);
+    ctx.beginPath();
+    ctx.moveTo(sway, top + 22); ctx.lineTo(sway + 9, top + 38); ctx.lineTo(sway, top + 54); ctx.lineTo(sway - 9, top + 38); ctx.closePath();
+    ctx.strokeStyle = '#ddb66b'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,241,207,0.9)';
+    ctx.beginPath(); ctx.arc(sway, top + 38, 3.5, 0, Math.PI * 2); ctx.fill();
+    // Stange mit Endknäufen.
+    ctx.fillStyle = '#c9a85e'; ctx.fillRect(-bw / 2 - 5, top - 2, bw + 10, 4);
+    ctx.beginPath(); ctx.arc(-bw / 2 - 6, top, 3.5, 0, Math.PI * 2); ctx.arc(bw / 2 + 6, top, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  return c;
+}
+
+export const CREATURE_FRAMES = 2;
+export const CREATURE_FRAME = 64;
+
+/** Fliegende Kreatur, zwei Flügelbilder nebeneinander (Blick nach rechts). */
+export function creatureCanvas(kind: 'owl' | 'wisp' | 'moth'): HTMLCanvasElement {
+  const S = CREATURE_FRAME;
+  const [c, ctx] = canvas(S * CREATURE_FRAMES, S);
+  for (let f = 0; f < CREATURE_FRAMES; f++) {
+    const cx = f * S + S / 2, cy = S / 2, up = f === 0 ? -1 : 0.6;
+    if (kind === 'owl') {
+      ctx.fillStyle = '#2a2236';
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(cx + side * 4, cy - 2);
+        ctx.quadraticCurveTo(cx + side * 16, cy - 2 + up * 16, cx + side * 28, cy + up * 10);
+        ctx.quadraticCurveTo(cx + side * 16, cy + 6, cx + side * 4, cy + 6); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#4a3d52'; ctx.beginPath(); ctx.ellipse(cx, cy + 2, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8a7a6a'; ctx.beginPath(); ctx.ellipse(cx + 1, cy + 5, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(cx + 2, cy - 4, 1.6, 0, Math.PI * 2); ctx.arc(cx + 6, cy - 4, 1.6, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'moth') {
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = 'rgba(240,226,190,0.9)';
+        ctx.beginPath(); ctx.ellipse(cx + side * 7, cy - 3 + up * 3, 7, 4 + (f === 0 ? 2 : 0), side * 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(200,170,240,0.85)';
+        ctx.beginPath(); ctx.ellipse(cx + side * 5, cy + 4, 4, 3, -side * 0.4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#5a4a3a'; ctx.fillRect(cx - 1, cy - 5, 2, 11);
+      glow(ctx, cx, cy, 14, 'rgba(255,240,200,0.25)');
+    } else {
+      glow(ctx, cx, cy, 22, 'rgba(127,216,240,0.55)');
+      glow(ctx, cx, cy, 9, 'rgba(235,250,255,0.95)');
+      ctx.fillStyle = 'rgba(200,240,255,0.7)';
+      for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + side * 9, cy - 4 + up * 3, 6, 2.5, side * 0.6, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
   return c;
 }

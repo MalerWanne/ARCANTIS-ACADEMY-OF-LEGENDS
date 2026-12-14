@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import type { Appearance, SchoolKey } from '@shared/data';
 import { Api, ApiError, type WorldState } from '../../net/api';
 import { useSession } from '../../state/session';
-import { particleBudget, useSettings } from '../../state/settings';
+import { ambienceQuality, particleBudget, useSettings } from '../../state/settings';
 import { useWorld } from '../../state/world';
 import { Button, NpcDialog, SchoolSigil } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
@@ -36,6 +36,7 @@ export function WorldScreen() {
 
   const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const particles = particleBudget(settings);
+  const quality = ambienceQuality(settings);
 
   const sceneInit = useCallback((state: WorldState): SceneInit => {
     const step = currentStep(state.tutorial.current);
@@ -47,9 +48,10 @@ export function WorldScreen() {
       npcs: NPCS.filter((n) => n.map === state.map.key),
       targetNpc: step && step.target.map === state.map.key ? step.target.npc ?? null : null,
       particles,
+      quality,
       pixelRatio,
     };
-  }, [particles, pixelRatio]);
+  }, [particles, quality, pixelRatio]);
 
   // Spielstart: Zustand laden, Figuren zeichnen, Phaser nachladen.
   useEffect(() => {

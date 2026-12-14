@@ -57,3 +57,8 @@ export function particleBudget(s: Pick<Settings, 'effects' | 'powerSaver' | 'red
   const base = s.effects === 'high' ? 90 : s.effects === 'medium' ? 45 : 15;
   return s.powerSaver ? Math.round(base / 3) : base;
 }
+
+/** Qualitätsstufe der lebendigen Umgebung: Energiesparmodus und niedrige Effekte halbieren die Partikel. */
+export function ambienceQuality(s: Pick<Settings, 'effects' | 'powerSaver'>): 'low' | 'high' {
+  return s.powerSaver || s.effects === 'low' ? 'low' : 'high';
+}

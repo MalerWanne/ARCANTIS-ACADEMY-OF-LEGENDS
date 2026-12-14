@@ -120,6 +120,7 @@ Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt ni
 | Rahmen, Ecken, Buttons (SVG/CSS) | `client/src/ui/components.tsx`, `ui.css` | wie Code |
 | Titel-Kreaturen, Wolken, Partikel | `client/src/app/screens/TitleBackdrop.tsx` | wie Code |
 | Weltkacheln prozedural (Mauer, Geländer, Hecke; Rückfall für alle Kacheln ohne Sprite) | `client/src/game/textures.ts` | wie Code |
+| Fahnen (Bildstreifen), Kreaturen (Eule, Irrlicht, Motte), Glitzer, Tropfen, Schlagschatten, Kristall-Rückfall (prozedural, 2026-12-14) | `client/src/game/textures.ts` | wie Code |
 | App-Icon | `client/public/icons/icon.svg` (+ gerenderte PNGs) | wie Code |
 
 ## Audio

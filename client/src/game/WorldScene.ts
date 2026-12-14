@@ -8,7 +8,8 @@ import { MoveRecorder } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
 import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
-import { OCCLUDES, blockCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
+import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
+import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
 /** Laufgeschwindigkeit in Kacheln/s – der Server erlaubt bis 4,725 (inkl. Toleranz). */
 export const WALK_SPEED = 3.2;
@@ -16,8 +17,6 @@ const NPC_TALK_RANGE = 1.9;
 const SPRITE_SCALE = 0.24;
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
-/** Props mit eigenem Lichtschein (Aura entsteht hier statt im Bild). */
-const PROP_GLOW: Record<string, number> = { crystal: 0x9a6ce0 };
 
 export interface SceneInit {
   map: MapData;
@@ -27,6 +26,8 @@ export interface SceneInit {
   npcs: NpcDef[];
   targetNpc: string | null;
   particles: number;
+  /** Qualität der lebendigen Umgebung (Energiesparmodus → 'low', siehe settings.ambienceQuality). */
+  quality: Quality;
   pixelRatio: number;
 }
 
@@ -41,7 +42,8 @@ export interface SceneHandle {
   walkTo(x: number, y: number, npc?: string): boolean;
 }
 
-interface Actor { sprite: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; label?: Phaser.GameObjects.Text }
+/** shadow = Kontaktschatten unter den Füßen, cast = Schlagschatten weg von der nächsten Lichtquelle. */
+interface Actor { sprite: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; cast: Phaser.GameObjects.Image; label?: Phaser.GameObjects.Text }
 
 export class WorldScene extends Phaser.Scene implements SceneHandle {
   private cfg!: SceneInit;
@@ -74,6 +76,9 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private groundSprites = new Map<string, SpriteEntry>();
   /** Fußabdrücke mehrfeldriger Props mit ihrer Tiefe (für die Sortierung von Figuren davor). */
   private propBoxes: PropBox[] = [];
+  private ambience: Ambience | null = null;
+  /** Wiederverwendeter Puffer für shadowFor (keine Zuweisung pro Bild). */
+  private shadowOut: ShadowOut = { dx: 0, dy: 0, alpha: 0 };
 
   constructor() {
     super('world');
@@ -110,6 +115,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
     this.setTarget(data.targetNpc);
     this.buildMotes(outdoor);
+    this.ambience = createAmbience(this, this.map, data.quality, data.particles > 0);
     this.setupCamera();
     this.setupInput();
 
@@ -120,6 +126,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offBus.forEach((off) => off());
       this.offBus = [];
+      this.ambience?.destroy();
+      this.ambience = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
     });
     this.placeActor(this.player, this.px, this.py);
@@ -155,6 +163,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const add = (key: string, make: () => HTMLCanvasElement) => { if (!tex.exists(key)) tex.addCanvas(key, make()); };
     add('fx:light', lightCanvas);
     add('fx:shadow', shadowCanvas);
+    add('fx:cast', castShadowCanvas);
     add('fx:mote', moteCanvas);
     add('fx:marker', markerCanvas);
     add('fx:tap', tapRingCanvas);
@@ -197,6 +206,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
         }
         const b = this.map.blocks[y]![x]!;
         if (!b || covered.has(`${x},${y}`)) continue;
+        // Schwebende Kristalle zeichnet ambience.ts (Sockel + schwebender Teil); ohne Sprite der Rückfall hier.
+        if (b === 'crystal' && this.sprites.has('crystal')) continue;
         const bs = this.blockSprites.get(b);
         let img: Phaser.GameObjects.Image;
         if (bs) {
@@ -231,13 +242,6 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       img = this.add.image(front.x, front.y, key, 0);
     }
     img.setOrigin(e.anchorX, e.anchorY).setScale(0.5).setDepth(depth);
-    const glow = PROP_GLOW[e.key];
-    if (glow !== undefined) {
-      const c = toScreen(x + w / 2, y + h / 2);
-      const halo = this.add.image(c.x, c.y - (e.h * e.anchorY) * 0.3, 'fx:light').setTint(glow).setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(0.5).setAlpha(0.5).setDepth(depth + 0.01);
-      if (this.cfg.particles > 0) this.tweens.add({ targets: halo, alpha: { from: 0.35, to: 0.65 }, scale: { from: 0.45, to: 0.55 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    }
     return img;
   }
 
@@ -252,13 +256,20 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     // Nachtstimmung: Abdunkeln per Multiplikation, Lichtquellen additiv darüber.
     const b = this.mapBounds();
     this.add.rectangle(b.x, b.y, b.w, b.h, outdoor ? 0x7480c0 : 0x8a7fb0).setOrigin(0).setBlendMode(Phaser.BlendModes.MULTIPLY).setDepth(8000);
+    // Jede Lichtquelle zweifach: ein Lichtfleck direkt über dem Boden (unter Figuren und deren Schlagschatten,
+    // damit Schatten das Licht sichtbar abdecken) und ein schwächerer Schein über allem für die Stimmung.
     for (const l of this.map.lights) {
       const s = toScreen(l.x, l.y);
       const color = Phaser.Display.Color.HexStringToColor(l.color).color;
+      const scale = (l.radius * 64) / 256 * 1.6;
+      const pool = this.add.image(s.x, s.y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(scale).setAlpha(0.5).setDepth(-9500);
       const img = this.add.image(s.x, s.y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
-        .setScale((l.radius * 64) / 256 * 1.6).setAlpha(0.55).setDepth(9000);
+        .setScale(scale).setAlpha(0.3).setDepth(9000);
       if (this.cfg.particles > 0) {
-        this.tweens.add({ targets: img, alpha: { from: 0.45, to: 0.62 }, duration: 900 + Math.random() * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        const duration = 900 + Math.random() * 900;
+        this.tweens.add({ targets: img, alpha: { from: 0.25, to: 0.36 }, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: pool, alpha: { from: 0.42, to: 0.56 }, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     }
   }
@@ -294,9 +305,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private addActor(texture: string, name: string | null, isNpc: boolean): Actor {
+    const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
     const sprite = this.add.image(0, 0, texture).setOrigin(0.5, 0.965).setScale(SPRITE_SCALE);
-    const actor: Actor = { sprite, shadow };
+    const actor: Actor = { sprite, shadow, cast };
     if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
     return actor;
   }
@@ -341,6 +353,11 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const s = toScreen(x, y);
     const depth = actorDepth(x, y, this.propBoxes);
     a.shadow.setPosition(s.x, s.y).setDepth(depth - 0.01);
+    // Schlagschatten: Spitze in Kacheln → Bildschirm (toScreen ohne Zuweisung), Breite fest, Länge aus dem Abstand.
+    const sh = shadowFor(x, y, this.map.lights, this.shadowOut);
+    const ex = (sh.dx - sh.dy) * 32, ey = (sh.dx + sh.dy) * 16;
+    a.cast.setPosition(s.x, s.y).setDepth(depth - 0.02).setRotation(Math.atan2(ey, ex))
+      .setScale((18 + Math.hypot(ex, ey) * 1.8) / (CAST_SHADOW.w - CAST_SHADOW.footX), 0.62).setAlpha(Math.min(1, sh.alpha * 2.4));
     a.sprite.setPosition(s.x, s.y - bob).setDepth(depth);
     a.label?.setPosition(s.x, s.y - 74 - bob).setDepth(7000);
   }
@@ -423,6 +440,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const now = performance.now();
     const deltaMs = this.lastFrameAt === 0 ? 16 : now - this.lastFrameAt;
     this.lastFrameAt = now;
+    this.ambience?.update(deltaMs);
     const total = Math.min(deltaMs, 250) / 1000;
     const slices = Math.max(1, Math.ceil(total / 0.034));
     const dt = total / slices;

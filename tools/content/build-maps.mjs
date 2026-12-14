@@ -36,6 +36,7 @@ const TILES = [
   [32, 'orrery', 'block', false, 'Q'],
   [33, 'gate', 'block', false, 'G'],
   [34, 'flowerbed', 'block', false, 'Y'],
+  [35, 'crystal', 'block', false, 'C'],
 ];
 const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
 
@@ -46,6 +47,11 @@ const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
  * @param {string} def.floor  ASCII-Zeichen des Standardbodens unter Blöcken
  * @param {string[]} def.rows ASCII-Grundriss, Zeile = y, Spalte = x
  * @param {{name: string, sprite: string, x: number, y: number, w: number, h: number}[]} [def.props] mehrfeldrige Props
+ * @param {{name?: string, kind?: 'crystal', x: number, y: number, color: string, radius: number}[]} [def.lights]
+ *   Lichtquellen; kind 'crystal' = schwebender Kristall, steht mittig auf einer Kristallkachel 'C'
+ * @param {{name: string, x: number, y: number, face: 'sw' | 'se', color: string}[]} [def.flags]
+ *   Fahnen an Mauerkacheln; face = sichtbare Mauerseite ('sw' zeigt zu y+1, 'se' zu x+1)
+ * @param {{x: number, y: number, w: number, h: number}} [def.creatureArea] Flugfläche für Kreaturen (nur außen)
  */
 function buildMap(def) {
   const height = def.rows.length;
@@ -74,7 +80,9 @@ function buildMap(def) {
     ...def.portals.map((p) => obj('portal', p.name, p.x, p.y, {
       target: p.target, targetSpawn: p.targetSpawn, label: p.label, ...(p.requiresFlag ? { requiresFlag: p.requiresFlag, lockedText: p.lockedText } : {}),
     }, p.w, p.h)),
-    ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius })),
+    ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius, ...(l.kind ? { kind: l.kind } : {}) })),
+    ...(def.flags ?? []).map((f) => obj('flag', f.name, f.x, f.y, { color: f.color, face: f.face })),
+    ...(def.creatureArea ? [obj('creature_path', 'sky', def.creatureArea.x, def.creatureArea.y, {}, def.creatureArea.w, def.creatureArea.h)] : []),
     // Mehrfeldrige Props: ein Sprite (Schlüssel aus client/public/world/manifest.json) über dem Fußabdruck.
     // Die Blockkacheln darunter bleiben für die Kollision bestehen; der Client zeichnet sie nicht einzeln.
     ...(def.props ?? []).map((p) => {
@@ -84,6 +92,22 @@ function buildMap(def) {
       return obj('prop', p.name, p.x, p.y, { sprite: p.sprite }, p.w, p.h);
     }),
   ];
+  // Kristalle: jede Kristallkachel braucht genau ein Kristalllicht in ihrer Mitte (und umgekehrt).
+  const charAt = (x, y) => def.rows[y]?.[x] ?? ' ';
+  const crystalLights = (def.lights ?? []).filter((l) => l.kind === 'crystal');
+  for (const l of crystalLights) {
+    if (l.x % 1 !== 0.5 || l.y % 1 !== 0.5 || charAt(Math.floor(l.x), Math.floor(l.y)) !== 'C') {
+      throw new Error(`${def.key}: Kristalllicht ${l.x},${l.y} steht nicht mittig auf einer Kristallkachel`);
+    }
+  }
+  def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === 'C' && !crystalLights.some((l) => Math.floor(l.x) === x && Math.floor(l.y) === y)) throw new Error(`${def.key}: Kristallkachel ${x},${y} ohne Kristalllicht`);
+  }));
+  for (const f of def.flags ?? []) {
+    const [fx, fy] = f.face === 'sw' ? [f.x, f.y + 1] : [f.x + 1, f.y];
+    if (charAt(f.x, f.y) !== 'W' || charAt(fx, fy) === 'W') throw new Error(`${def.key}: Fahne ${f.name} hängt nicht an einer freien Mauerseite`);
+  }
+  if (def.creatureArea && def.ambient !== 'outdoor') throw new Error(`${def.key}: Kreaturen nur über Außenkarten`);
   return {
     compressionlevel: -1,
     type: 'map',
@@ -134,7 +158,7 @@ const portalHall = buildMap({
   floor: '.',
   rows: [
     'WWWWWWWWWWWWWWWWWW',
-    'WL......OOOO.....L',
+    'WL.....COOOOC....L',
     'W..P....OOOO...P.R',
     'W.......*==*.....R',
     'W..P....====...P.R',
@@ -165,6 +189,15 @@ const portalHall = buildMap({
     { name: 'portal', x: 10, y: 2, color: '#9A6CE0', radius: 6 },
     { x: 1.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 17.5, y: 1.5, color: '#FFD27A', radius: 3 },
     { x: 1.5, y: 12.5, color: '#FFD27A', radius: 3 }, { x: 17.5, y: 12.5, color: '#FFD27A', radius: 3 },
+    { name: 'crystal_west', kind: 'crystal', x: 7.5, y: 1.5, color: '#9A6CE0', radius: 2.5 },
+    { name: 'crystal_east', kind: 'crystal', x: 12.5, y: 1.5, color: '#9A6CE0', radius: 2.5 },
+  ],
+  // Fahnensatz der Akademie: Violett und Gold an der Rückwand, Mitternachtsblau an der Seitenwand.
+  flags: [
+    { name: 'banner_back_1', x: 5, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_back_2', x: 14, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_side_1', x: 0, y: 6, face: 'se', color: '#2A3F7A' },
+    { name: 'banner_side_2', x: 0, y: 10, face: 'se', color: '#2A3F7A' },
   ],
 });
 
@@ -177,7 +210,7 @@ const plaza = buildMap({
   floor: ',',
   rows: [
     'WWWWWW,,,WWWWWWWWWGGGWWWWWWWW',
-    'WT"""",,,""""L,,,,,,,,L"""""T',
+    'WT"""",,,""""L,,,C,,,CL"""""T',
     'W""Y""::::"""",,,,,,,,""""Y"H',
     'W""""::,,::"""",,,,,,"""""""H',
     'WL"":,,,,,,:,,,,,,,,,,,,,"""H',
@@ -214,7 +247,18 @@ const plaza = buildMap({
     { x: 13.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 1.5, color: '#FFD27A', radius: 3 },
     { x: 1.5, y: 4.5, color: '#FFD27A', radius: 3 }, { x: 1.5, y: 15.5, color: '#FFD27A', radius: 3 },
     { name: 'fountain', x: 14.5, y: 9.5, color: '#59CBE8', radius: 4 },
+    { name: 'crystal_gate_west', kind: 'crystal', x: 17.5, y: 1.5, color: '#7FD8F0', radius: 2.5 },
+    { name: 'crystal_gate_east', kind: 'crystal', x: 21.5, y: 1.5, color: '#7FD8F0', radius: 2.5 },
   ],
+  flags: [
+    { name: 'banner_hall_west', x: 5, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_hall_east', x: 9, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_library_west', x: 15, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_library_east', x: 25, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_west_wall', x: 0, y: 9, face: 'se', color: '#7A2433' },
+    { name: 'banner_west_wall_2', x: 0, y: 10, face: 'se', color: '#7A2433' },
+  ],
+  creatureArea: { x: 0, y: 0, w: 29, h: 20 },
 });
 
 // Bibliothek: Wenna Quill, Regalreihen, Orrery.
@@ -257,6 +301,12 @@ const library = buildMap({
     { name: 'orrery', x: 12, y: 9, color: '#E8C15A', radius: 5 },
     { x: 1.5, y: 7.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 7.5, color: '#FFD27A', radius: 3 },
     { x: 1.5, y: 15.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 15.5, color: '#FFD27A', radius: 3 },
+  ],
+  flags: [
+    { name: 'banner_back_1', x: 9, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_back_2', x: 14, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_side_1', x: 0, y: 4, face: 'se', color: '#5A3A9A' },
+    { name: 'banner_side_2', x: 0, y: 11, face: 'se', color: '#5A3A9A' },
   ],
 });
 
