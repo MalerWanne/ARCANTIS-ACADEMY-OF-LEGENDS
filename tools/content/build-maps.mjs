@@ -38,6 +38,8 @@ const TILES = [
   [34, 'flowerbed', 'block', false, 'Y'],
   [35, 'crystal', 'block', false, 'C'],
   [36, 'barrier', 'block', false, '#'],
+  // Übungspuppe: steht auf einem eigenen Block (niemand läuft hindurch); dazu gehört je ein enemy_spawn (siehe buildMap).
+  [37, 'dummy', 'block', false, 'D'],
 ];
 
 // Versperrte Bereiche: dahinter liegt (noch) keine Karte. Die Flags setzt kein Code – der Server
@@ -68,6 +70,10 @@ const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
  * @param {{name: string, x: number, y: number, face: 'sw' | 'se', color: string}[]} [def.flags]
  *   Fahnen an Mauerkacheln; face = sichtbare Mauerseite ('sw' zeigt zu y+1, 'se' zu x+1)
  * @param {{x: number, y: number, w: number, h: number}} [def.creatureArea] Flugfläche für Kreaturen (nur außen)
+ * @param {{zoneKey: string, x: number, y: number, w: number, h: number, minLevel: number, enemyGroup: string}[]} [def.combatZones]
+ *   Kampfzonen (Vorbereitung M3; in M2 beginnt dort kein Kampf)
+ * @param {{name: string, x: number, y: number, enemyKey: string, zoneKey: string}[]} [def.enemySpawns]
+ *   Gegner-Startpunkte (Punkt, Kachelmitte); Übungspuppen stehen auf einer Puppenkachel 'D'
  */
 function buildMap(def) {
   const height = def.rows.length;
@@ -100,6 +106,8 @@ function buildMap(def) {
     }, p.w, p.h)),
     ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius, ...(l.kind ? { kind: l.kind } : {}) })),
     ...(def.flags ?? []).map((f) => obj('flag', f.name, f.x, f.y, { color: f.color, face: f.face })),
+    ...(def.combatZones ?? []).map((z) => obj('combat_zone', z.zoneKey, z.x, z.y, { zoneKey: z.zoneKey, minLevel: z.minLevel, enemyGroup: z.enemyGroup }, z.w, z.h)),
+    ...(def.enemySpawns ?? []).map((e) => ({ ...obj('enemy_spawn', e.name, e.x, e.y, { enemyKey: e.enemyKey, zoneKey: e.zoneKey }, 0, 0), point: true })),
     ...(def.creatureArea ? [obj('creature_path', 'sky', def.creatureArea.x, def.creatureArea.y, {}, def.creatureArea.w, def.creatureArea.h)] : []),
     // Mehrfeldrige Props: ein Sprite (Schlüssel aus client/public/world/manifest.json) über dem Fußabdruck.
     // Die Blockkacheln darunter bleiben für die Kollision bestehen; der Client zeichnet sie nicht einzeln.
@@ -128,6 +136,22 @@ function buildMap(def) {
   for (const p of def.portals.filter((q) => q.barrier)) {
     for (let x = p.x; x < p.x + p.w; x++) if (charAt(x, p.y - 1) !== '#') throw new Error(`${def.key}: Barriere ${p.name} ohne Barrierekachel bei ${x},${p.y - 1}`);
   }
+  // Kampfzonen: eindeutige Schlüssel, Spawns liegen in ihrer Zone; jede Puppenkachel hat genau einen Puppen-Spawn.
+  const zones = new Map((def.combatZones ?? []).map((z) => [z.zoneKey, z]));
+  if (zones.size !== (def.combatZones ?? []).length) throw new Error(`${def.key}: doppelte Kampfzone`);
+  for (const e of def.enemySpawns ?? []) {
+    const z = zones.get(e.zoneKey);
+    if (!z) throw new Error(`${def.key}: Spawn ${e.name} ohne Zone ${e.zoneKey}`);
+    if (e.x < z.x || e.y < z.y || e.x > z.x + z.w || e.y > z.y + z.h) throw new Error(`${def.key}: Spawn ${e.name} liegt nicht in ${e.zoneKey}`);
+    if (e.enemyKey === 'training_dummy' && (e.x % 1 !== 0.5 || e.y % 1 !== 0.5 || charAt(Math.floor(e.x), Math.floor(e.y)) !== 'D')) {
+      throw new Error(`${def.key}: Übungspuppe ${e.name} steht nicht mittig auf einer Puppenkachel`);
+    }
+  }
+  def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === 'D' && !(def.enemySpawns ?? []).some((e) => e.enemyKey === 'training_dummy' && Math.floor(e.x) === x && Math.floor(e.y) === y)) {
+      throw new Error(`${def.key}: Puppenkachel ${x},${y} ohne Spawn`);
+    }
+  }));
   if (def.creatureArea && def.ambient !== 'outdoor') throw new Error(`${def.key}: Kreaturen nur über Außenkarten`);
   return {
     compressionlevel: -1,
@@ -547,12 +571,12 @@ const arena = buildMap({
     'W,,RRRRRRRR,,RRRRRRRR,,R',
     'W,,R' + ':'.repeat(16) + 'R,,R',
     'WS,R' + ':'.repeat(16) + 'R,SR',
-    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'W,,R::D' + ':'.repeat(10) + 'D::R,,R',
     'W,,R' + ':'.repeat(16) + 'R,,R',
     'W,,R::::::****::::::R,,R',
     'W,,R::::::****::::::R,,R',
     'W,,R' + ':'.repeat(16) + 'R,,R',
-    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'W,,R::D' + ':'.repeat(10) + 'D::R,,R',
     'WS,R' + ':'.repeat(16) + 'R,SR',
     'W,,R' + ':'.repeat(16) + 'R,,R',
     'W,,RRRRRRRR,,RRRRRRRR,,R',
@@ -576,6 +600,15 @@ const arena = buildMap({
   ],
   flags: SCHOOL_KEYS.map((key, i) => ({ name: `banner_${key}`, x: arenaBanners[i], y: 0, face: 'sw', color: schoolColor(key) })),
   creatureArea: { x: 0, y: 0, w: 24, h: 17 },
+  // Übungsfläche im Geländerring: vier Puppen an den Ecken, die Sternbild-Runen in der Mitte bleiben frei.
+  // Kämpfe beginnen hier erst mit M3; die Puppen sagen das ehrlich („Übungskämpfe folgen mit M3.“).
+  combatZones: [{ zoneKey: 'arena.training', x: 4, y: 4, w: 16, h: 10, minLevel: 1, enemyGroup: 'training_dummies' }],
+  enemySpawns: [
+    { name: 'dummy_nw', x: 6.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
+    { name: 'dummy_ne', x: 17.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
+    { name: 'dummy_sw', x: 6.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
+    { name: 'dummy_se', x: 17.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
+  ],
 });
 
 // Stilles Archiv: versteckter Leseraum hinter der Regalnische der Bibliothek (nur nach der Entdeckung

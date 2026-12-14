@@ -119,3 +119,8 @@ export function routeTarget(currentMap: string, target: { map: string; npc?: str
   }
   return null;
 }
+
+/** Anzeigenamen der Gegner-Startpunkte (enemyKey aus den Karten, enemy_spawn). In M2 gibt es nur Übungspuppen. */
+export const ENEMY_NAMES: Record<string, string> = {
+  training_dummy: 'Übungspuppe',
+};

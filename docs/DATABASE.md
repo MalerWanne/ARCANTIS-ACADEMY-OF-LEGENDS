@@ -134,9 +134,17 @@ Die Down-Migration entfernt alle vier Tabellen. Getestet über `MigrationTest` (
 
 Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stats.json` berechnet, nicht gespeichert. `arrival_seen` ist ein Eintrag in `character_flags`. Down: `DROP TABLE character_wallets`.
 
+## Migration 0005 `combat_state` (Implementiert, Vorbereitung M3)
+
+| Tabelle | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_combat_state` | Kampfzustand je Charakter: `status ENUM('idle','in_combat') NOT NULL DEFAULT 'idle'`, `combat_ref VARCHAR(64) NULL`, Rückkehrposition `return_map VARCHAR(48)`, `return_x`/`return_y DECIMAL(7,3)` (alle `NULL` außerhalb eines Kampfs), `updated_at DATETIME(3)`. Eine fehlende Zeile gilt als `idle`; sie entsteht erst bei `CombatState::enter` (kein Schreibzugriff beim Lesen). In M2 ruft kein Endpunkt `enter`/`leave` auf. | PK `character_id`, FK → `characters` (CASCADE) |
+
+Im Kampf antworten die schreibenden Welt-Endpunkte mit `409 in_combat` (siehe `COMBAT_SYSTEM.md` Abschnitt 14). Down: `DROP TABLE character_combat_state`. Getestet über `MigrationTest` (letzte Migration up → down → up) und `CombatStateTest::testMigrationUpDownUp` (gezielt 0005, inklusive Spaltentypen).
+
 ## Migrations-Workflow (Implementiert)
 
-- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`.
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`.
 - Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
 - `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
 - `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).
@@ -151,7 +159,7 @@ Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stat
 | Meilenstein | Tabellen (laut Plan, Namen vorläufig) |
 |---|---|
 | M2 | umgesetzt als Migration 0003 (siehe oben); Dialoge liegen als Dateien in `content/dialogues/`, nicht in Tabellen |
-| M3 | `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
+| M3 | (`character_combat_state` liegt seit M2 als Migration 0005 vor) `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
 | M4 | `item_instances`, `character_equipment`, `currency_balances` (CHECK ≥ 0), `currency_transactions` (Journal, unique Idempotenzschlüssel), Deck-Tabellen |
 | M5 | `character_quests`, Laufzeittabellen `spells`, `items`, `npcs`, `quests`, `enemies`, `dungeons`, `loot_tables`, `maps` |
 | M6 | `friends`, `parties`, `party_members`, `chat_messages` (Retention 30 Tage), `player_blocks`, `player_reports` |

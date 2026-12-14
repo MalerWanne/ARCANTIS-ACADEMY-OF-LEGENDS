@@ -13,6 +13,7 @@ use Arcantis\Domain\Security\RateLimiter;
 use Arcantis\Domain\Security\SessionManager;
 use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Settings;
+use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\WorldService;
 use Arcantis\Http\Controller\AuthController;
@@ -66,7 +67,7 @@ final class App
         $this->audit = new Audit($this->db);
         $this->accounts = new AccountService($this->db, new PasswordHasher(), $this->sessions, $this->limiter, $this->settings, $this->authorizer, $this->audit, $this->crypto, $this->clock);
         $this->characters = new CharacterService($this->db, $this->settings);
-        $this->world = new WorldService($this->db, $this->clock, new ContentRepository());
+        $this->world = new WorldService($this->db, $this->clock, new ContentRepository(), new CombatState($this->db));
         /** @var list<string> $origins */
         $origins = (array) $config->get('app.allowed_origins', []);
         $this->csrf = new Csrf($origins);

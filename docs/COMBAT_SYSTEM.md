@@ -3,7 +3,7 @@
 > Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
 
 > **NICHT IMPLEMENTIERT.** Das gesamte Kampfsystem ist Planung für Meilenstein **M3 „The First
-> Duel“** (Erweiterung auf alle Schulen in M4, Koop in M6, PvP in M9). Es gibt derzeit weder
+> Duel“** (einzige Ausnahme: die vorbereitenden Schnittstellen aus M2 in Abschnitt 14) (Erweiterung auf alle Schulen in M4, Koop in M6, PvP in M9). Es gibt derzeit weder
 > Kampf-Engine noch Kampftabellen noch Karteninhalte. Vorhanden sind nur UI-Bausteine zur
 > Darstellung (`SpellCard`, `EnergyGems`, `ResourceBar`) auf der Designseite mit Beispieldaten.
 
@@ -196,3 +196,55 @@ Karten: 16 in M3, 48 in M4 (6 je Schule).
 - Integrationstests: parallele Polls lösen genau einmal auf; Belohnung genau einmal; Timeout;
   Reconnect mit `lastEventSeq`; doppelte `idempotencyKey`.
 - `sim:combat` liefert reproduzierbare Ergebnisse bei gleichem Seed.
+
+## 14 · Schnittstellen aus M2 (Implementiert, Task 13 der M2-Quality-Runde)
+
+M2 legt nur die Andockpunkte für M3 an. Es gibt **keinen Kampf, keine Kampf-Engine, keinen Endpunkt und keine
+Belohnung** (weder Gold noch XP noch Gegenstände).
+
+**Kartenobjekte (Tiled, `tools/content/build-maps.mjs` → `content/maps/*.json`)**
+
+| Objekt | Form | Eigenschaften | Server | Client |
+|---|---|---|---|---|
+| `combat_zone` | Rechteck | `zoneKey` (eindeutig je Karte), `minLevel` (≥ 1), `enemyGroup` | `MapGrid::$combatZones[zoneKey] = {x, y, w, h, minLevel, enemyGroup}` | `MapData.combatZones: {key, x, y, w, h, minLevel, enemyGroup}[]` |
+| `enemy_spawn` | Punkt | `enemyKey`, `zoneKey` (muss eine Zone derselben Karte sein und darin liegen) | `MapGrid::$enemySpawns[name] = {x, y, enemyKey, zoneKey}` | `MapData.enemySpawns: {name, x, y, enemyKey, zoneKey}[]` |
+
+Koordinaten in Kacheln wie bei Portalen. Der Kartengenerator bricht ab, wenn ein Spawn keine Zone hat, außerhalb
+seiner Zone liegt oder eine Übungspuppe nicht mittig auf einer Puppenkachel steht (und umgekehrt).
+
+**Trainingsarena:** Zone `arena.training` (Geländerring 4|4, 16×10, `minLevel` 1, `enemyGroup` `training_dummies`) mit
+vier Übungspuppen (`enemyKey` `training_dummy`: `dummy_nw` 6.5|6.5, `dummy_ne` 17.5|6.5, `dummy_sw` 6.5|11.5,
+`dummy_se` 17.5|11.5). Jede Puppe steht auf einer eigenen Blockkachel `dummy` (Zeichen `D`, nicht begehbar), damit
+Server und Client dieselbe Kollision kennen; gezeichnet wird sie prozedural (`textures.ts`). Die Puppen liegen
+nicht auf Portalen, nicht in Gesprächs- oder Wanderbereichen und nicht in Reichweite einer Entdeckung
+(`client/src/game/combat.test.ts`). Neben einer Puppe (≤ 1,6 Kacheln, `reach.ts` `ENEMY_RANGE`) bietet der
+Interaktionsknopf „Untersuchen: Übungspuppe“ an (Vorrang Gespräch → Entdeckung → Puppe → Durchgang). Die Figur wendet
+sich der Puppe zu (`SceneHandle.interactAt`), das HUD zeigt ehrlich **„Übungskämpfe folgen mit M3.“** – ohne
+Serveranfrage.
+
+**Kampfzustand (`backend/src/Domain/Combat/CombatState.php`, Tabelle `character_combat_state`, Migration 0005)**
+
+- `isInCombat(int $characterId): bool` – nur lesend; eine **fehlende Zeile gilt als `idle`**. Kein GET legt Zeilen an.
+- `enter(int $characterId, string $combatRef, array $returnPos): void` – `$returnPos = {map, x, y}`. Legt die Zeile an
+  bzw. setzt sie auf `in_combat` und speichert Kampfreferenz und Rückkehrposition. Läuft schon ein Kampf: `409
+  in_combat` (der laufende bleibt unverändert). Ungültige Referenz (`[a-z0-9_.:-]{1,64}`), Karte
+  (`[a-z0-9_.]{1,48}`) oder Koordinate (endlich, 0 … 9999,999): `\InvalidArgumentException`.
+- `leave(int $characterId): array` – liefert die gespeicherte Rückkehrposition `{map, x, y}` und setzt die Zeile auf
+  `idle` (alle Felder `NULL`). Ohne laufenden Kampf (keine Zeile oder `idle`): **`409 not_in_combat`**
+  (`HttpException`). `leave` schreibt die Position **nicht** nach `character_positions`; das entscheidet der
+  Aufrufer beim Kampfende in M3 (z. B. in derselben Transaktion mit der Auflösung).
+- **Kein HTTP-Endpunkt** ruft `enter`/`leave` auf (`CombatStateTest::testNoHttpEndpointStartsOrEndsCombat`): Nichts,
+  was ein Client schickt, kann in M2 einen Kampf beginnen.
+
+**Welt im Kampf (`WorldService`)**: `sync`, `portal`, `talk`, `choose`, `discover` und `arrival-complete` antworten mit
+**`409 in_combat`**, geprüft vor jeder Bewegungsprüfung – die Position bleibt unverändert, und wiederholte
+Sync-Anfragen im Kampf sind kein Verstoß (kein Eintrag in `anti_cheat_events`). `GET /world/state` bleibt
+erreichbar (Wiederverbinden) und liefert `combat: { status: "idle" | "in_combat" }`; eine Kampfoberfläche dafür
+gibt es noch nicht.
+
+Belege: `CombatStateTest` (Migration up → down → up, fehlende Zeile = idle ohne Schreibzugriff, 409 `in_combat` für
+alle sechs Aktionen, kein Anti-Cheat-Eintrag, `leave` mit Rückkehrposition und freigegebener Bewegung,
+`not_in_combat`, doppeltes `enter`, ungültige Eingaben, CASCADE), `MapGridTest` (Parser, Arena-Zone),
+`combat.test.ts` (Parser, Platzierung, Interaktion), `world.spec.ts` „Trainingsarena“ (Desktop + 844×390
+**simuliert**).
+

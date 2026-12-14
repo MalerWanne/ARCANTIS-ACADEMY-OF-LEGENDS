@@ -54,4 +54,55 @@ final class MapGridTest extends TestCase
             }
         }
     }
+
+    /** Kampfzonen (Rechteck) und Gegner-Startpunkte (Punkt) werden aus den Tiled-Objekten gelesen. */
+    public function testCombatZonesAndEnemySpawnsAreParsed(): void
+    {
+        $prop = static fn (string $name, string $type, mixed $value): array => ['name' => $name, 'type' => $type, 'value' => $value];
+        $json = [
+            'orientation' => 'isometric', 'width' => 4, 'height' => 4, 'tileheight' => 32,
+            'properties' => [$prop('key', 'string', 'test.map'), $prop('name', 'string', 'Test')],
+            'tilesets' => [['firstgid' => 1, 'tiles' => [['id' => 0, 'properties' => [$prop('walkable', 'bool', true)]]]]],
+            'layers' => [
+                ['name' => 'ground', 'type' => 'tilelayer', 'data' => array_fill(0, 16, 1)],
+                ['name' => 'objects', 'type' => 'objectgroup', 'objects' => [
+                    ['name' => 'zone', 'type' => 'combat_zone', 'x' => 32, 'y' => 64, 'width' => 64, 'height' => 32,
+                        'properties' => [$prop('zoneKey', 'string', 'test.zone'), $prop('minLevel', 'int', 3), $prop('enemyGroup', 'string', 'wisps')]],
+                    ['name' => 'wisp_1', 'type' => 'enemy_spawn', 'x' => 48, 'y' => 80, 'width' => 0, 'height' => 0,
+                        'properties' => [$prop('enemyKey', 'string', 'wisp'), $prop('zoneKey', 'string', 'test.zone')]],
+                ]],
+            ],
+        ];
+        $map = MapGrid::fromTiled($json);
+        self::assertSame(['test.zone' => ['x' => 1.0, 'y' => 2.0, 'w' => 2.0, 'h' => 1.0, 'minLevel' => 3, 'enemyGroup' => 'wisps']], $map->combatZones);
+        self::assertSame(['wisp_1' => ['x' => 1.5, 'y' => 2.5, 'enemyKey' => 'wisp', 'zoneKey' => 'test.zone']], $map->enemySpawns);
+    }
+
+    /** Trainingsarena: Zone arena.training mit Übungspuppen; jeder Spawn gehört zu einer Zone seiner Karte und liegt darin. */
+    public function testArenaHasTrainingZoneWithDummies(): void
+    {
+        $repo = new \Arcantis\Domain\World\ContentRepository();
+        $arena = $repo->map('arcantis.arena');
+        self::assertNotNull($arena);
+        $zone = $arena->combatZones['arena.training'] ?? null;
+        self::assertNotNull($zone);
+        self::assertSame(1, $zone['minLevel']);
+        self::assertSame('training_dummies', $zone['enemyGroup']);
+        $dummies = array_filter($arena->enemySpawns, static fn (array $s): bool => $s['zoneKey'] === 'arena.training');
+        self::assertGreaterThanOrEqual(3, count($dummies));
+        foreach ($dummies as $s) {
+            self::assertSame('training_dummy', $s['enemyKey']);
+        }
+        foreach (self::maps() as [$file]) {
+            $map = $repo->map(basename($file, '.json'));
+            self::assertNotNull($map);
+            foreach ($map->enemySpawns as $name => $s) {
+                $z = $map->combatZones[$s['zoneKey']] ?? null;
+                self::assertNotNull($z, "$name → {$s['zoneKey']}");
+                self::assertTrue($s['x'] >= $z['x'] && $s['x'] <= $z['x'] + $z['w'] && $s['y'] >= $z['y'] && $s['y'] <= $z['y'] + $z['h'], "$name liegt in der Zone");
+                // Puppen stehen auf einem eigenen Block (nicht begehbar), damit niemand hindurchläuft.
+                self::assertFalse($map->isWalkable($s['x'], $s['y']), "$name blockiert");
+            }
+        }
+    }
 }

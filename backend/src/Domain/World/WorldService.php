@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arcantis\Domain\World;
 
 use Arcantis\Domain\Character\CharacterStats;
+use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Infra\Clock;
 use Arcantis\Infra\Database;
@@ -44,7 +45,20 @@ final class WorldService
         private readonly Database $db,
         private readonly Clock $clock,
         private readonly ContentRepository $content,
+        private readonly CombatState $combat,
     ) {
+    }
+
+    /**
+     * Im Kampf (character_combat_state, Vorbereitung M3) ruht die Welt: Bewegung und Weltaktionen antworten 409 in_combat.
+     * Geprüft wird VOR jeder Bewegungsprüfung – eine im Kampf abgelehnte Sync-Anfrage ist kein Verstoß und erzeugt
+     * kein anti_cheat_events. GET /world/state bleibt erreichbar (Wiederverbinden).
+     */
+    private function assertNotInCombat(int $characterId): void
+    {
+        if ($this->combat->isInCombat($characterId)) {
+            throw HttpException::conflict('in_combat', 'Du befindest dich gerade in einem Kampf.');
+        }
     }
 
     /**
@@ -113,6 +127,7 @@ final class WorldService
     public function sync(int $accountId, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         return $this->db->transaction(function () use ($char, $mapKey, $path, $dir): array {
             $pos = $this->lockPosition($char);
             $result = $this->applyMove($char, $pos, $mapKey, $path, $dir);
@@ -128,6 +143,7 @@ final class WorldService
     public function usePortal(int $accountId, string $portalName, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         $this->moveFirst($char, $mapKey, $path, $dir);
         $pos = $this->db->transaction(function () use ($char, $portalName): array {
             $pos = $this->lockPosition($char);
@@ -163,6 +179,7 @@ final class WorldService
     public function talk(int $accountId, string $npcKey, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         $this->moveFirst($char, $mapKey, $path, $dir);
         return $this->db->transaction(function () use ($char, $npcKey): array {
             $pos = $this->lockPosition($char);
@@ -188,6 +205,7 @@ final class WorldService
     public function choose(int $accountId, string $npcKey, string $nodeKey, int $choice): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         return $this->db->transaction(function () use ($char, $npcKey, $nodeKey, $choice): array {
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::DIALOGUE_RANGE);
@@ -241,6 +259,7 @@ final class WorldService
     public function completeArrival(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         $this->setFlag($char['id'], self::ARRIVAL_FLAG);
         return ['flags' => $this->flags($char['id'])];
     }
@@ -255,6 +274,7 @@ final class WorldService
     public function discover(int $accountId, string $key, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         $found = $this->content->discovery($key) ?? throw HttpException::notFound('Hier gibt es nichts zu entdecken.');
         $this->moveFirst($char, $mapKey, $path, $dir);
         return $this->db->transaction(function () use ($char, $found): array {
@@ -631,6 +651,8 @@ final class WorldService
             'stats' => CharacterStats::for($char['level'], $char['xp'], $char['school']),
             'gold' => $this->gold($char['id']),
             'discoveries' => $this->discoveryProgress($flags),
+            // Nur lesend (fehlende Zeile = idle); eine Kampfoberfläche folgt mit M3.
+            'combat' => ['status' => $this->combat->isInCombat($char['id']) ? 'in_combat' : 'idle'],
             'serverTime' => $this->clock->micro(),
         ];
     }

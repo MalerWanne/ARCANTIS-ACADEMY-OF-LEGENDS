@@ -6,7 +6,7 @@ namespace Arcantis\Domain\World;
 
 /**
  * Serverseitige Sicht auf eine Tiled-Karte (isometrisch, Kachelkoordinaten):
- * begehbares Raster, Portale und Startpunkte. Positionen sind Kachel-Fließkommazahlen,
+ * begehbares Raster, Portale, Startpunkte sowie Kampfzonen und Gegner-Startpunkte (Vorbereitung M3). Positionen sind Kachel-Fließkommazahlen,
  * die Kachelmitte liegt bei .5. Objektkoordinaten in Tiled-Iso-JSON sind Kachel × Kachelhöhe (32).
  */
 final class MapGrid
@@ -17,6 +17,10 @@ final class MapGrid
      * @param array<int, array<int, bool>> $walkable [y][x]
      * @param array<string, array{x: float, y: float, w: float, h: float, target: string, targetSpawn: string, label: string, requiresFlag: ?string, lockedText: ?string}> $portals
      * @param array<string, array{x: float, y: float, dir: string}> $spawns
+     * @param array<string, array{x: float, y: float, w: float, h: float, minLevel: int, enemyGroup: string}> $combatZones
+     *   Kampfzonen (Tiled-Rechteck combat_zone) nach zoneKey
+     * @param array<string, array{x: float, y: float, enemyKey: string, zoneKey: string}> $enemySpawns
+     *   Gegner-Startpunkte (Tiled-Punkt enemy_spawn) nach Objektname
      */
     public function __construct(
         public readonly string $key,
@@ -26,6 +30,8 @@ final class MapGrid
         private readonly array $walkable,
         public readonly array $portals,
         public readonly array $spawns,
+        public readonly array $combatZones = [],
+        public readonly array $enemySpawns = [],
     ) {
     }
 
@@ -56,6 +62,8 @@ final class MapGrid
         $grid = array_fill(0, $height, array_fill(0, $width, false));
         $portals = [];
         $spawns = [];
+        $zones = [];
+        $enemies = [];
         foreach ((array) ($json['layers'] ?? []) as $layer) {
             $type = $layer['type'] ?? '';
             if ($type === 'tilelayer') {
@@ -93,12 +101,29 @@ final class MapGrid
                             'requiresFlag' => isset($op['requiresFlag']) ? (string) $op['requiresFlag'] : null,
                             'lockedText' => isset($op['lockedText']) ? (string) $op['lockedText'] : null,
                         ];
+                    } elseif (($obj['type'] ?? '') === 'combat_zone') {
+                        $zoneKey = (string) ($op['zoneKey'] ?? '');
+                        if ($zoneKey === '' || isset($zones[$zoneKey])) {
+                            throw new \UnexpectedValueException('Kampfzone ohne oder mit doppeltem zoneKey');
+                        }
+                        $zones[$zoneKey] = [
+                            'x' => $ox, 'y' => $oy,
+                            'w' => (float) $obj['width'] / $unit, 'h' => (float) $obj['height'] / $unit,
+                            'minLevel' => max(1, (int) ($op['minLevel'] ?? 1)),
+                            'enemyGroup' => (string) ($op['enemyGroup'] ?? ''),
+                        ];
+                    } elseif (($obj['type'] ?? '') === 'enemy_spawn') {
+                        $enemies[$name] = [
+                            'x' => $ox, 'y' => $oy,
+                            'enemyKey' => (string) ($op['enemyKey'] ?? ''),
+                            'zoneKey' => (string) ($op['zoneKey'] ?? ''),
+                        ];
                     }
                 }
             }
         }
 
-        return new self((string) ($props['key'] ?? ''), (string) ($props['name'] ?? ''), $width, $height, $grid, $portals, $spawns);
+        return new self((string) ($props['key'] ?? ''), (string) ($props['name'] ?? ''), $width, $height, $grid, $portals, $spawns, $zones, $enemies);
     }
 
     /**

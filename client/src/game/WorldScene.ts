@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import type { MovePayload, WorldPosition } from '../net/api';
 import { bus } from './bus';
-import type { DiscoveryDef, NpcDef, QuestMarkerKind } from './content';
+import { ENEMY_NAMES, type DiscoveryDef, type NpcDef, type QuestMarkerKind } from './content';
 import { initialNpcState, npcStep, type NpcSpec, type NpcState } from './npcBrain';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
-import { isWalkable, nearestPortal, portalAt, type MapData, type MapProp } from './map';
+import { isWalkable, nearestPortal, portalAt, type EnemySpawn, type MapData, type MapProp } from './map';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_LEVELS, pinchStep, stepZoom } from './zoom';
 import { MoveRecorder, WALK_SPEED } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
@@ -16,7 +16,7 @@ import { ONE_SHOT_MS, RIG_SCALE, RigActor, type AnimState } from './rig/animator
 import type { SchoolKey } from '@shared/data';
 import type { CutStep } from './cutscene';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, sparkleCanvas, tapRingCanvas } from './textures';
-import { NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach } from './reach';
+import { NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach, enemyInReach } from './reach';
 
 export { RIGS_REGISTRY };
 /** NPC-Positionen an HUD (Minimap) höchstens so oft melden – kein React-Rendern pro Bild. */
@@ -162,6 +162,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   /** Wegweiser/Schein je Durchgang (versteckte entstehen erst nach dem Fund). */
   private portalDecor = new Map<string, Phaser.GameObjects.GameObject[]>();
   private nearDiscovery: { key: string; found: boolean } | null = null;
+  /** Name des nächsten Gegner-Startpunkts (Übungspuppe) in Reichweite. */
+  private nearEnemy: string | null = null;
   /** Zwei-Finger-Geste: Abstand beim Start (bzw. nach der letzten Stufe); null = keine Geste. */
   private pinch: { startDist: number } | null = null;
   private lastWheelAt = 0;
@@ -186,10 +188,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.nearNpc = null;
     this.nearPortalName = null;
     this.nearDiscovery = null;
+    this.nearEnemy = null;
     this.pinch = null;
     bus.emit('nearNpc', null);
     bus.emit('nearPortal', null);
     bus.emit('nearDiscovery', null);
+    bus.emit('nearEnemy', null);
     this.sparkles.clear();
     this.portalDecor.clear();
     this.found = new Set(data.found);
@@ -770,6 +774,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.updateNearNpc();
     this.updateNearPortal();
     this.updateNearDiscovery();
+    this.updateNearEnemy();
     this.updateOcclusion();
   }
 
@@ -908,6 +913,20 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     if (!force && best?.def.key === this.nearDiscovery?.key && best?.found === this.nearDiscovery?.found) return;
     this.nearDiscovery = best ? { key: best.def.key, found: best.found } : null;
     bus.emit('nearDiscovery', best ? { key: best.def.key, title: best.def.title, kind: best.def.kind, x: best.def.x, y: best.def.y, found: best.found } : null);
+  }
+
+  /** Nächste Übungspuppe (enemy_spawn) in Reichweite; gemeldet wird nur ein Wechsel. */
+  private updateNearEnemy(): void {
+    let best: EnemySpawn | null = null, bestD = Infinity;
+    for (const e of this.map.enemySpawns) {
+      if (!enemyInReach(e, this.px, this.py)) continue;
+      const d = Math.hypot(e.x - this.px, e.y - this.py);
+      if (d < bestD) { best = e; bestD = d; }
+    }
+    const name = best?.name ?? null;
+    if (name === this.nearEnemy) return;
+    this.nearEnemy = name;
+    bus.emit('nearEnemy', best ? { name: best.name, enemyKey: best.enemyKey, label: ENEMY_NAMES[best.enemyKey] ?? 'Gegner', x: best.x, y: best.y } : null);
   }
 
   private updateOcclusion(): void {

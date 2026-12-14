@@ -118,7 +118,7 @@ Body: `{ "confirmName": string }` (Vergleich ohne Groß-/Kleinschreibung). Weich
 
 ## Implementiert (M2) – Welt
 
-Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
+Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldeten Accounts (`accounts.last_character_id`, nicht gelöscht). Ohne ausgewählten Charakter: `409 no_character`. Steht die Figur in einem Kampf (`character_combat_state`, Vorbereitung M3 – in M2 beginnt kein Endpunkt einen Kampf), antworten `sync`, `portal`, `talk`, `choose`, `discover` und `arrival-complete` mit `409 in_combat` (vor jeder Bewegungsprüfung, ohne Anti-Cheat-Meldung); `GET state` bleibt erreichbar. Ratenbegrenzung je Account und Minute: `state` 60, `sync` 240, alle Aktionen (`portal`, `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`) zusammen 120 → `429 rate_limited`.
 
 **Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`, `discover`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
 
@@ -126,7 +126,7 @@ Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldete
 
 #### `GET /api/v1/world/state` – Auth: ja · CSRF: nein
 ```json
-{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "stats": Stats, "gold": 0, "discoveries": { "found": 0, "total": 13 }, "serverTime": 1797227980.123 }
+{ "character": { "id", "name", "school", "level", "appearance" }, "map": { "key", "name" }, "position": Position, "flags": [string], "tutorial": Tutorial, "stats": Stats, "gold": 0, "discoveries": { "found": 0, "total": 13 }, "combat": { "status": "idle" }, "serverTime": 1797227980.123 }
 ```
 `Stats`: `{ "hp", "hpMax", "mana", "manaMax", "xp", "xpLevelStart", "xpNext" }`, berechnet aus Level, XP und Schule (`shared/data/stats.json`; HP/Mana außerhalb von Kämpfen voll; auf Level 20 gilt `xpNext = xpLevelStart`). `gold` stammt aus `character_wallets` (fehlende Zeile wird lazy mit 0 angelegt). Es gibt **keinen** Endpunkt, der Gold vergibt; Gold entsteht später nur in Server-Transaktionen.
 `discoveries`: gefundene Entdeckungen der Figur (Flags `discovered:<key>`, nur zu Einträgen, die es in `content/discoveries.json` gibt) und deren Gesamtzahl – Grundlage für spätere Erfolge, **keine** Belohnung.

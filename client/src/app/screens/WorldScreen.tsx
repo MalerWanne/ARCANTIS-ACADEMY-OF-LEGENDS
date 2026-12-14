@@ -18,7 +18,7 @@ import type { SceneInit } from '../../game/WorldScene';
 import { HudPlate } from '../hud/HudPlate';
 import { Minimap } from '../hud/Minimap';
 import { ZoomControls } from '../hud/ZoomControls';
-import { interactionFor, interactionLabel, type Interaction } from '../hud/interact';
+import { COMBAT_PENDING_TEXT, interactionFor, interactionLabel, type Interaction } from '../hud/interact';
 import { DiscoveryReader } from '../hud/discovery';
 import '../hud/hud.css';
 
@@ -55,6 +55,11 @@ export function WorldScreen() {
   const interact = useCallback((action: Interaction) => {
     if (action.kind === 'npc') void ctrlRef.current?.talk(action.npc);
     else if ('discovery' in action) void ctrlRef.current?.discover(action.discovery.key, action.discovery);
+    else if ('enemy' in action) {
+      // Übungspuppe: Figur wendet sich ihr zu, das HUD sagt ehrlich, dass Kämpfe erst mit M3 kommen (keine Anfrage).
+      gameRef.current?.scene()?.interactAt(action.enemy.x, action.enemy.y);
+      useWorld.getState().showToast(COMBAT_PENDING_TEXT);
+    }
     else gameRef.current?.scene()?.enterPortal(action.portal.name);
   }, []);
   const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
@@ -101,6 +106,7 @@ export function WorldScreen() {
       bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
       bus.on('nearPortal', (p) => useWorld.getState().setNearPortal(p)),
       bus.on('nearDiscovery', (d) => useWorld.getState().setNearDiscovery(d)),
+      bus.on('nearEnemy', (e) => useWorld.getState().setNearEnemy(e)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {
@@ -282,7 +288,7 @@ export function WorldScreen() {
       const w = useWorld.getState();
       // Das Lesefenster fängt seine Tasten selbst ab (BookWindow); hier zur Sicherheit nichts auslösen.
       if (w.reading) return;
-      const action = interactionFor(w.nearNpc, w.nearPortal, w.nearDiscovery);
+      const action = interactionFor(w.nearNpc, w.nearPortal, w.nearDiscovery, w.nearEnemy);
       if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy) {
         e.preventDefault();
         interact(action);
@@ -357,7 +363,7 @@ export function WorldScreen() {
   const minimapStart = useMemo(() => (startPos ? { x: startPos.x, y: startPos.y } : { x: 0, y: 0 }), [startPos]);
   const minimapTarget = useMemo(() => (target ? { x: target.x, y: target.y } : null), [target]);
   const minimapWidth = useMinimapWidth();
-  const action = interactionFor(world.nearNpc, world.nearPortal, world.nearDiscovery);
+  const action = interactionFor(world.nearNpc, world.nearPortal, world.nearDiscovery, world.nearEnemy);
   const reading = world.reading;
   const playing = arrival === 'off' && !dialogue && !menu && !reading;
   const hiddenKey = map ? hiddenPortals(map, world.flags).join(',') : '';

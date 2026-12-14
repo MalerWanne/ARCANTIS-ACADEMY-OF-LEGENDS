@@ -126,6 +126,8 @@ export interface WorldState {
   gold: number;
   /** Gefundene Entdeckungen dieser Figur und Gesamtzahl (keine Belohnung, Grundlage für spätere Erfolge). */
   discoveries: { found: number; total: number };
+  /** Kampfzustand (Vorbereitung M3, nur lesend); in M2 gibt es dafür noch keine Oberfläche. */
+  combat?: { status: 'idle' | 'in_combat' };
   serverTime: number;
 }
 export interface Discovery { key: string; title: string; text: string; kind: 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret' }

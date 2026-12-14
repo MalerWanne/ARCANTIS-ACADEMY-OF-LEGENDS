@@ -294,6 +294,39 @@ test('Entdeckung: hinlaufen, lesen, schließen – Zähler und Funkeln aus dem S
   await expect.poll(async () => (await sparkles(page)).find((s) => s.key === 'plaza_fountain')?.found).toBe(true);
 });
 
+test('Trainingsarena: Übungspuppen sichtbar, Untersuchen sagt ehrlich „Übungskämpfe folgen mit M3.“', async ({ page }) => {
+  test.setTimeout(90_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'inferno', 'arena');
+  await api.post('/api/v1/world/arrival-complete');
+  await travel(page);
+  await expect(page.locator('.hud-top')).toBeVisible();
+
+  // Vom Ankunftspunkt durch den Arenabogen (4..8|1) in die Trainingsarena.
+  await walk(page, 6, 2.5);
+  await enter(page, 6, 1.2);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __arcantisTest: { position(): { map: string } | null } }).__arcantisTest.position()?.map), { timeout: 15_000 })
+    .toBe('arcantis.arena');
+
+  // Neben die Puppe dummy_nw (6.5|6.5): Knopf „Untersuchen: Übungspuppe“; Klick fragt den Server nichts, zeigt aber den Hinweis.
+  const worldCalls: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/v1/') && !r.url().endsWith('/world/sync')) worldCalls.push(r.url()); });
+  await walk(page, 7.5, 6.5);
+  const interact = page.locator('.hud-interact');
+  await expect(interact).toHaveAttribute('aria-label', 'Untersuchen: Übungspuppe');
+  await expect(interact).toHaveAttribute('data-kind', 'examine');
+  await interact.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Übungskämpfe folgen mit M3.' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __arcantisTest: { anim(): { state: string } } }).__arcantisTest.anim().state)).toBe('interact');
+  expect(worldCalls, 'kein Kampf-/Belohnungsaufruf').toEqual([]);
+
+  // Kein Kampf, keine Belohnung: Serverzustand bleibt idle, Gold 0.
+  const state = (await (await api.get('/api/v1/world/state')).json()).data;
+  expect(state.combat).toEqual({ status: 'idle' });
+  expect(state.gold).toBe(0);
+  expect(state.position.map).toBe('arcantis.arena');
+});
+
 test('Bewegung außerhalb der Regeln wird korrigiert', async ({ page }) => {
   const api = await apiSession(page.request);
   await api.post('/api/v1/auth/register', { email: uniqueEmail('cheat'), password: PASSWORD, acceptTerms: true });

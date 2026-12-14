@@ -18,6 +18,10 @@ export interface MapFlag { name: string; x: number; y: number; color: string; fa
 export interface Area { x: number; y: number; w: number; h: number }
 /** Mehrfeldriges Objekt mit einem Sprite; x/y = hintere (obere) Ecke, w/h = Fußabdruck in Kacheln. */
 export interface MapProp { name: string; sprite: string; x: number; y: number; w: number; h: number }
+/** Kampfzone (Tiled-Rechteck combat_zone, Vorbereitung M3); key = zoneKey. In M2 beginnt dort kein Kampf. */
+export interface CombatZone { key: string; x: number; y: number; w: number; h: number; minLevel: number; enemyGroup: string }
+/** Gegner-Startpunkt (Tiled-Punkt enemy_spawn) in einer Kampfzone; Übungspuppen stehen auf einer Puppenkachel. */
+export interface EnemySpawn { name: string; x: number; y: number; enemyKey: string; zoneKey: string }
 
 export interface MapData {
   key: string;
@@ -37,6 +41,8 @@ export interface MapData {
   props: MapProp[];
   flags: MapFlag[];
   creatureArea: Area | null;
+  combatZones: CombatZone[];
+  enemySpawns: EnemySpawn[];
 }
 
 interface TiledProp { name: string; value: unknown }
@@ -76,6 +82,8 @@ export function parseTiled(json: TiledMap): MapData {
   const mapProps: MapProp[] = [];
   const flags: MapFlag[] = [];
   let creatureArea: Area | null = null;
+  const combatZones: CombatZone[] = [];
+  const enemySpawns: EnemySpawn[] = [];
   for (const layer of json.layers) {
     if (layer.type === 'tilelayer' && layer.data) {
       if (layer.data.length !== width * height) throw new Error(`Ebene ${layer.name} passt nicht zur Kartengröße`);
@@ -111,6 +119,14 @@ export function parseTiled(json: TiledMap): MapData {
         } else if (o.type === 'creature_path') {
           creatureArea = { x, y, w: o.width / unit, h: o.height / unit };
         }
+        else if (o.type === 'combat_zone') {
+          combatZones.push({
+            key: String(op.zoneKey ?? ''), x, y, w: o.width / unit, h: o.height / unit,
+            minLevel: Math.max(1, Math.trunc(Number(op.minLevel ?? 1)) || 1), enemyGroup: String(op.enemyGroup ?? ''),
+          });
+        } else if (o.type === 'enemy_spawn') {
+          enemySpawns.push({ name: o.name, x, y, enemyKey: String(op.enemyKey ?? ''), zoneKey: String(op.zoneKey ?? '') });
+        }
         else if (o.type === 'prop' && op.sprite) {
           mapProps.push({ name: o.name, sprite: String(op.sprite), x: Math.round(x), y: Math.round(y), w: Math.max(1, Math.round(o.width / unit)), h: Math.max(1, Math.round(o.height / unit)) });
         }
@@ -121,6 +137,7 @@ export function parseTiled(json: TiledMap): MapData {
     key: String(mp.key ?? ''), name: String(mp.name ?? ''), music: String(mp.music ?? ''),
     ambient: mp.ambient === 'outdoor' ? 'outdoor' : 'indoor',
     width, height, ground, blocks, walkable, portals, spawns, lights, props: mapProps, flags, creatureArea,
+    combatZones, enemySpawns,
   };
 }
 

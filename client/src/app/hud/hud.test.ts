@@ -24,7 +24,7 @@ function testMap(): MapData {
       { name: 'door', x: 1, y: 1, w: 1, h: 1, target: 'x', targetSpawn: 's', label: 'Saal', requiresFlag: null, lockedText: null, barrier: false },
       { name: 'rune', x: 3, y: 1, w: 1, h: 1, target: '', targetSpawn: '', label: 'Garten', requiresFlag: null, lockedText: 'Zu.', barrier: true },
     ],
-    spawns: {}, lights: [], props: [], flags: [], creatureArea: null,
+    spawns: {}, lights: [], props: [], flags: [], creatureArea: null, combatZones: [], enemySpawns: [],
   };
 }
 

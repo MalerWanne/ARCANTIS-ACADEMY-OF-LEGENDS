@@ -8,7 +8,7 @@ const H = 32 * RES; // Rautenhöhe
 /** Höhe (in 1×-Pixeln) der Aufbauten über dem Boden – bestimmt Bildgröße und Verdeckung. */
 export const BLOCK_HEIGHT: Record<string, number> = {
   wall: 78, bookshelf: 58, hedge: 24, pillar: 86, tree: 96, lamp: 58, railing: 16, fountain: 16, statue: 74,
-  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60, barrier: 92,
+  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60, barrier: 92, dummy: 70,
 };
 /** Hohe Aufbauten werden durchscheinend, wenn die Figur dahinter steht. */
 export const OCCLUDES = new Set(['wall', 'bookshelf', 'pillar', 'tree', 'statue', 'gate', 'orrery', 'lamp', 'barrier']);
@@ -429,6 +429,40 @@ const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: (
       ctx.fillStyle = colors[Math.floor(r() * colors.length)]!;
       ctx.beginPath(); ctx.arc(W / 2 + (r() - 0.5) * (W - 30), top + (r() - 0.5) * (H - 24), 3, 0, Math.PI * 2); ctx.fill();
     }
+  },
+  dummy(ctx, by) {
+    // Übungspuppe der Arena: Holzpfahl auf Holzsockel, Querholz als Arme mit Strohbüscheln, Strohsack mit Seilbändern
+    // und gemalter Zielscheibe, Sackkopf.
+    box(ctx, by, 5, { top: '#8a6238', left: '#5e3f22', right: '#4c321a' }, 0.5);
+    const cx = W / 2, base = by - H / 2 - 5 * RES, hh = BLOCK_HEIGHT.dummy! * RES;
+    ctx.fillStyle = '#7a5230'; ctx.fillRect(cx - 5, base - hh, 10, hh);
+    ctx.fillStyle = 'rgba(255,230,190,0.22)'; ctx.fillRect(cx - 4, base - hh, 3, hh);
+    // Arme (Querholz) mit Strohbüscheln an den Enden
+    const armY = base - hh * 0.74;
+    ctx.strokeStyle = '#9a6a3c'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - 40, armY + 3); ctx.lineTo(cx + 40, armY - 3); ctx.stroke();
+    ctx.strokeStyle = '#e2c27a'; ctx.lineWidth = 2.5;
+    for (const side of [-1, 1]) {
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath(); ctx.moveTo(cx + side * 38, armY - side * 3); ctx.lineTo(cx + side * 50, armY - side * 3 + k * 4); ctx.stroke();
+      }
+    }
+    // Rumpf (Strohsack)
+    const bodyTop = base - hh * 0.9, bodyH = hh * 0.52;
+    const g = ctx.createLinearGradient(cx - 24, 0, cx + 24, 0);
+    g.addColorStop(0, '#a8843e'); g.addColorStop(0.45, '#ecd08a'); g.addColorStop(1, '#8a6a30');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(cx, bodyTop + bodyH / 2, 24, bodyH / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 3.5;
+    for (const t of [0.2, 0.8]) { ctx.beginPath(); ctx.moveTo(cx - 22, bodyTop + bodyH * t); ctx.lineTo(cx + 22, bodyTop + bodyH * t + 2); ctx.stroke(); }
+    // Zielscheibe auf der Brust
+    for (const [r, c] of [[13, '#f4ecdd'], [9, '#b8343c'], [5, '#f4ecdd'], [2.2, '#b8343c']] as const) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx, bodyTop + bodyH * 0.5, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // Kopf (Sack, abgebunden)
+    ctx.fillStyle = '#d8b468'; ctx.beginPath(); ctx.arc(cx, bodyTop - 14, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 11, bodyTop - 1); ctx.lineTo(cx + 11, bodyTop); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(cx - 6, bodyTop - 20, 5, 0, Math.PI * 2); ctx.fill();
   },
   crystal(ctx, by) {
     // Rückfall ohne Weltgrafik: Sockel mit Kristall (der Kristall schwebt nur mit Sprite, siehe ambience.ts).

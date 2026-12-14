@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 19,
+ "nextobjectid": 24,
  "properties": [
   {
    "name": "key",
@@ -196,6 +196,7 @@
     2,
     4,
     4,
+    2,
     4,
     4,
     4,
@@ -206,8 +207,7 @@
     4,
     4,
     4,
-    4,
-    4,
+    2,
     4,
     4,
     2,
@@ -316,6 +316,7 @@
     2,
     4,
     4,
+    2,
     4,
     4,
     4,
@@ -326,8 +327,7 @@
     4,
     4,
     4,
-    4,
-    4,
+    2,
     4,
     4,
     2,
@@ -617,6 +617,7 @@
     26,
     0,
     0,
+    37,
     0,
     0,
     0,
@@ -627,32 +628,7 @@
     0,
     0,
     0,
-    0,
-    0,
-    0,
-    0,
-    26,
-    0,
-    0,
-    26,
-    20,
-    0,
-    0,
-    26,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
+    37,
     0,
     0,
     26,
@@ -749,6 +725,30 @@
     0,
     0,
     0,
+    0,
+    0,
+    26,
+    0,
+    0,
+    26,
+    20,
+    0,
+    0,
+    26,
+    0,
+    0,
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    37,
     0,
     0,
     26,
@@ -1257,6 +1257,130 @@
     },
     {
      "id": 17,
+     "name": "arena.training",
+     "type": "combat_zone",
+     "x": 128,
+     "y": 128,
+     "width": 512,
+     "height": 320,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "arena.training"
+      },
+      {
+       "name": "minLevel",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "enemyGroup",
+       "type": "string",
+       "value": "training_dummies"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "dummy_nw",
+     "type": "enemy_spawn",
+     "x": 208,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "training_dummy"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "arena.training"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 19,
+     "name": "dummy_ne",
+     "type": "enemy_spawn",
+     "x": 560,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "training_dummy"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "arena.training"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 20,
+     "name": "dummy_sw",
+     "type": "enemy_spawn",
+     "x": 208,
+     "y": 368,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "training_dummy"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "arena.training"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 21,
+     "name": "dummy_se",
+     "type": "enemy_spawn",
+     "x": 560,
+     "y": 368,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "training_dummy"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "arena.training"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 22,
      "name": "sky",
      "type": "creature_path",
      "x": 0,
@@ -1268,7 +1392,7 @@
      "properties": []
     },
     {
-     "id": 18,
+     "id": 23,
      "name": "arena_gate",
      "type": "prop",
      "x": 320,
@@ -1294,7 +1418,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 25,
+   "tilecount": 26,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -1866,6 +1990,29 @@
        "name": "name",
        "type": "string",
        "value": "barrier"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "image": "../../tools/content/tiled-preview/dummy.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "dummy"
       },
       {
        "name": "kind",

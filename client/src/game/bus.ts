@@ -9,6 +9,9 @@ export interface NpcPosition { key: string; x: number; y: number }
 /** Entdeckung in Reichweite (content/discoveries.json); found = laut Serverflags schon gefunden. */
 export interface NearDiscovery { key: string; title: string; kind: 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret'; x: number; y: number; found: boolean }
 
+/** Gegner-Startpunkt in Reichweite (in M2 nur Übungspuppen der Arena); label = Anzeigename. */
+export interface NearEnemy { name: string; enemyKey: string; label: string; x: number; y: number }
+
 export interface BusEvents {
   /** Szene → HUD */
   nearNpc: { key: string; name: string } | null;
@@ -16,6 +19,8 @@ export interface BusEvents {
   nearPortal: NearPortal | null;
   /** Nächste Entdeckung in Reichweite (Lesen/Untersuchen). */
   nearDiscovery: NearDiscovery | null;
+  /** Nächste Übungspuppe in Reichweite (Untersuchen → ehrlicher Hinweis, kein Kampf in M2). */
+  nearEnemy: NearEnemy | null;
   /** Zoomstufe geändert (Mausrad, Zwei-Finger-Geste oder Knöpfe). */
   zoomChanged: number;
   arrivedAtNpc: string;

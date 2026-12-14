@@ -11,3 +11,13 @@ export const DISCOVERY_RANGE_MARGIN = 0.15;
 export function discoveryInReach(d: { x: number; y: number; range: number }, x: number, y: number): boolean {
   return Math.hypot(d.x - x, d.y - y) <= d.range - DISCOVERY_RANGE_MARGIN;
 }
+
+/**
+ * Übungspuppen (enemy_spawn): Der Knopf „Untersuchen“ erscheint bis zu dieser Entfernung zur Kachelmitte – direkt
+ * daneben, auch schräg (√2 ≈ 1,41). Rein im Client: Es gibt keine Serveranfrage, weil Kämpfe erst mit M3 kommen.
+ */
+export const ENEMY_RANGE = 1.6;
+
+export function enemyInReach(s: { x: number; y: number }, x: number, y: number): boolean {
+  return Math.hypot(s.x - x, s.y - y) <= ENEMY_RANGE;
+}

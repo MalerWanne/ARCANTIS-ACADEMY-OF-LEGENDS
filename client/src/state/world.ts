@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { DialogueNode, DiscoverResult, TutorialState, WorldState } from '../net/api';
-import type { NearDiscovery, NearPortal } from '../game/bus';
+import type { NearDiscovery, NearEnemy, NearPortal } from '../game/bus';
 
 interface WorldStore {
   state: WorldState | null;
@@ -16,6 +16,8 @@ interface WorldStore {
   nearPortal: NearPortal | null;
   /** Nächste Entdeckung in Reichweite (Szene meldet sie, nur für den Interaktionsknopf). */
   nearDiscovery: NearDiscovery | null;
+  /** Nächste Übungspuppe in Reichweite (nur für den Interaktionsknopf). */
+  nearEnemy: NearEnemy | null;
   setState: (s: WorldState) => void;
   setProgress: (flags: string[], tutorial: TutorialState) => void;
   setDialogue: (d: DialogueNode | null) => void;
@@ -30,6 +32,7 @@ interface WorldStore {
   setNearNpc: (n: { key: string; name: string } | null) => void;
   setNearPortal: (p: NearPortal | null) => void;
   setNearDiscovery: (d: NearDiscovery | null) => void;
+  setNearEnemy: (e: NearEnemy | null) => void;
   reset: () => void;
 }
 
@@ -44,6 +47,7 @@ export const useWorld = create<WorldStore>((set) => ({
   nearNpc: null,
   nearPortal: null,
   nearDiscovery: null,
+  nearEnemy: null,
   setState: (state) => set({ state, flags: state.flags, tutorial: state.tutorial }),
   setProgress: (flags, tutorial) => set({ flags, tutorial }),
   setDialogue: (dialogue) => set({ dialogue }),
@@ -59,5 +63,6 @@ export const useWorld = create<WorldStore>((set) => ({
   setNearNpc: (nearNpc) => set({ nearNpc }),
   setNearPortal: (nearPortal) => set({ nearPortal }),
   setNearDiscovery: (nearDiscovery) => set({ nearDiscovery }),
-  reset: () => set({ state: null, flags: [], tutorial: { current: null, done: [] }, dialogue: null, reading: null, busy: false, toast: null, nearNpc: null, nearPortal: null, nearDiscovery: null }),
+  setNearEnemy: (nearEnemy) => set({ nearEnemy }),
+  reset: () => set({ state: null, flags: [], tutorial: { current: null, done: [] }, dialogue: null, reading: null, busy: false, toast: null, nearNpc: null, nearPortal: null, nearDiscovery: null, nearEnemy: null }),
 }));
