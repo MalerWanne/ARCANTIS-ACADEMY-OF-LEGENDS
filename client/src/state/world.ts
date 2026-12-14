@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { DialogueNode, TutorialState, WorldState } from '../net/api';
-import type { NearPortal } from '../app/hud/interact';
+import type { NearPortal } from '../game/bus';
 
 interface WorldStore {
   state: WorldState | null;

@@ -11,8 +11,10 @@ export const INTERACT_VERBS: Record<InteractKind, string> = {
   examine: 'Untersuchen',
 };
 
+import type { NearPortal } from '../../game/bus';
+
+export type { NearPortal };
 export interface NearNpc { key: string; name: string }
-export interface NearPortal { name: string; label: string; barrier: boolean; x: number; y: number }
 
 export type Interaction =
   | { kind: 'npc'; verb: string; npc: string; name: string }
@@ -20,7 +22,9 @@ export type Interaction =
 
 /**
  * Gespräche haben Vorrang vor Durchgängen. Ein offener Durchgang wird betreten; ein versperrter (Barriere)
- * wird untersucht – der Server antwortet dann mit seinem Sperrtext.
+ * wird „untersucht“: Die Figur läuft hinein, der Server lehnt IMMER ab (403 portal_locked mit dem Sperrtext),
+ * weil Barrieren keine Zielkarte haben (WorldService::portal, abgesichert in hud.test.ts). Task 12 kann das
+ * durch ein echtes Untersuchen (eigene kind ohne Portalanfrage) ersetzen.
  */
 export function interactionFor(npc: NearNpc | null, portal: NearPortal | null): Interaction | null {
   if (npc) return { kind: 'npc', verb: INTERACT_VERBS.npc, npc: npc.key, name: npc.name };

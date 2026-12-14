@@ -25,11 +25,6 @@
 }
 /* Rig-Ansicht „s“ (200 × 300): Kopfbereich etwa x 55–145, y 18–108 füllt den Kreis. */
 .hud-portrait img { position: absolute; max-width: none; width: 250%; height: auto; left: -75%; top: -20%; image-rendering: auto; pointer-events: none; }
-.hud-portrait-level {
-  position: absolute; right: -1px; bottom: -1px; min-width: 20px; height: 20px; padding: 0 4px; display: grid; place-items: center;
-  font-family: var(--f-display); font-weight: 700; font-size: 0.72rem; color: var(--c-abyss);
-  background: linear-gradient(180deg, var(--c-gold-bright), var(--c-gold)); border: 1px solid var(--c-gold-deep); border-radius: 10px;
-}
 .hud-plate-body { display: grid; gap: 4px; min-width: 0; }
 .hud-plate-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; min-width: 0; }
 .hud-plate .hud-name {
@@ -76,8 +71,9 @@
 }
 
 /* ---- Zoom ---- */
+/* Unten rechts über dem Interaktionsknopf (Daumenzone), mit Abstand zum Questfeld auch bei langen Texten. */
 .hud-zoom {
-  position: absolute; right: calc(var(--s-3) + var(--safe-r)); top: 50%; transform: translateY(-50%);
+  position: absolute; right: calc(var(--s-5) + var(--safe-r)); bottom: calc(var(--s-5) + 52px + var(--s-3) + var(--safe-b));
   display: flex; flex-direction: column; gap: 6px;
 }
 .hud-zoom-btn {

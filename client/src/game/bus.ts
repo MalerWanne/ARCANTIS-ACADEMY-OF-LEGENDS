@@ -1,11 +1,14 @@
 // Typisierter Ereigniskanal zwischen React-HUD und Phaser-Szene.
 import type { Dir } from './iso';
 
+/** Nächster Durchgang in Reichweite (Mitte der Fläche in Kacheln); barrier = versperrter Bereich ohne Zielkarte. */
+export interface NearPortal { name: string; label: string; barrier: boolean; x: number; y: number }
+
 export interface BusEvents {
   /** Szene → HUD */
   nearNpc: { key: string; name: string } | null;
   /** Nächster Durchgang in Reichweite (Mitte der Fläche in Kacheln). */
-  nearPortal: { name: string; label: string; barrier: boolean; x: number; y: number } | null;
+  nearPortal: NearPortal | null;
   /** Zoomstufe geändert (Mausrad, Zwei-Finger-Geste oder Knöpfe). */
   zoomChanged: number;
   arrivedAtNpc: string;

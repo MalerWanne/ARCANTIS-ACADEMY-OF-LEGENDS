@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MENUS, visibleMenus } from './menus';
-import { MINIMAP_COLORS, minimapImage, minimapLayout } from './minimap';
+import { MINIMAP_COLORS, minimapBounds, minimapImage, minimapLayout } from './minimap';
 import { INTERACT_VERBS, interactionFor, interactionLabel } from './interact';
 import { barFraction, formatGold, xpFraction } from './format';
 import { ZOOM_LEVELS, pinchStep, stepZoom } from '../../game/zoom';
@@ -74,6 +74,23 @@ describe('Minimap', () => {
     expect(left.x).toBeLessThan(top.x);
     expect(l.toPx(10, 6).y).toBeCloseTo(l.h);
   });
+  it('passt den Maßstab an die nicht leeren Kacheln an', () => {
+    const m = testMap();
+    for (let x = 0; x < 4; x++) { m.ground[0]![x] = ''; m.blocks[0]![x] = ''; }
+    expect(minimapBounds(m)).toEqual({ x: 0, y: 1, width: 4, height: 2 });
+    const l = minimapLayout(minimapBounds(m), 4);
+    expect(l.toPx(0, 1)).toEqual({ x: 2 * 4, y: 0 });
+    // Matrix und toPx bilden dieselbe Kachel auf denselben Punkt ab (Bildpixel = Kachel·scale).
+    const [a, b, c, d, e, f] = l.matrix(2);
+    const tx = 3, ty = 2;
+    expect(a * tx * 2 + c * ty * 2 + e).toBeCloseTo(l.toPx(tx, ty).x);
+    expect(b * tx * 2 + d * ty * 2 + f).toBeCloseTo(l.toPx(tx, ty).y);
+  });
+  it('hebt Mauern vom nachtblauen Rahmen ab', () => {
+    const [r, g, b] = MINIMAP_COLORS.wall;
+    // Rahmengrund ≈ rgb(20, 27, 50): Helligkeitsabstand deutlich.
+    expect((r + g + b) / 3 - (20 + 27 + 50) / 3).toBeGreaterThan(60);
+  });
   it('erzeugt für jede echte Karte ein Bild', () => {
     for (const m of Object.values(MAPS)) {
       const img = minimapImage(m, 2);
@@ -98,6 +115,19 @@ describe('Interaktion', () => {
     expect(interactionFor(null, rune)).toMatchObject({ kind: 'examine', verb: 'Untersuchen' });
     expect(interactionFor(null, null)).toBeNull();
     expect(interactionLabel(interactionFor(null, door)!)).toBe('Betreten: Saal');
+  });
+  it('„Untersuchen“ an Barrieren wird immer abgelehnt: Barrieren haben keine Zielkarte und einen Sperrtext', () => {
+    // Der Knopf schickt eine Portalanfrage; WorldService::portal antwortet 403 portal_locked, wenn die Zielkarte fehlt.
+    // Diese Invariante hält den Knopf ehrlich – gäbe es die Zielkarte, würde „Untersuchen“ die Figur hindurchschicken.
+    const barriers = Object.values(MAPS).flatMap((m) => m.portals.filter((p) => p.barrier));
+    expect(barriers.length).toBeGreaterThan(0);
+    for (const p of barriers) {
+      expect(MAPS[p.target], `${p.name} → ${p.target}`).toBeUndefined();
+      expect(p.lockedText, `${p.name} Sperrtext`).toBeTruthy();
+      expect(interactionFor(null, { name: p.name, label: p.label, barrier: true, x: 0, y: 0 })?.kind).toBe('examine');
+    }
+    // Umgekehrt: offene Durchgänge führen auf eine vorhandene Karte und heißen „Betreten“.
+    for (const p of Object.values(MAPS).flatMap((m) => m.portals.filter((q) => !q.barrier))) expect(MAPS[p.target], p.name).toBeDefined();
   });
   it('findet den nächsten Durchgang in Reichweite', () => {
     const m = testMap();

@@ -35,7 +35,6 @@ export function HudPlate({ name, level, school, appearance, stats, gold }: Props
     <section className="hud-plate" aria-label="Charakter">
       <div className="hud-portrait" aria-hidden="true">
         <img src={portrait} alt="" draggable={false} />
-        <span className="hud-portrait-level">{level}</span>
       </div>
       <div className="hud-plate-body">
         <p className="hud-plate-head">

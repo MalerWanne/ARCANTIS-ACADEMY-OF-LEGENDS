@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { bus } from '../../game/bus';
 import type { MapData } from '../../game/map';
 import type { NpcDef } from '../../game/content';
-import { minimapImage, minimapLayout } from './minimap';
+import { minimapBounds, minimapImage, minimapLayout } from './minimap';
 
 interface Props {
   map: MapData;
@@ -30,8 +30,10 @@ export function Minimap({ map, npcs, target, start, width }: Props) {
   const drawRef = useRef<() => void>(() => undefined);
   const mapRef = useRef<string | null>(null);
 
-  const k = width / (map.width + map.height);
-  const layout = minimapLayout(map, k);
+  // Maßstab nach den nicht leeren Kacheln: leere Kartenränder verschenken keinen Platz.
+  const bounds = minimapBounds(map);
+  const k = width / (bounds.width + bounds.height);
+  const layout = minimapLayout(bounds, k);
 
   // Kartenbild und Zeichenroutine je Karte/Größe neu.
   useEffect(() => {
@@ -71,6 +73,27 @@ export function Minimap({ map, npcs, target, start, width }: Props) {
         ctx.strokeStyle = stroke;
         ctx.stroke();
       };
+      // Durchgänge zusätzlich als Zeichen (mind. 3 px): offen = goldener Ring, versperrt = karmesinroter Riegel.
+      for (const p of map.portals) {
+        const c = layout.toPx(p.x + p.w / 2, p.y + p.h / 2);
+        const r = Math.max(3, 3.2 * u);
+        ctx.lineWidth = 1.5;
+        if (p.barrier) {
+          ctx.fillStyle = '#c4566e';
+          ctx.strokeStyle = '#2a0c14';
+          ctx.fillRect(c.x - r, c.y - r * 0.55, r * 2, r * 1.1);
+          ctx.strokeRect(c.x - r, c.y - r * 0.55, r * 2, r * 1.1);
+        } else {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, r, 0, TAU);
+          ctx.strokeStyle = '#2a1d0a';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.strokeStyle = '#f3d891';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+      }
       for (const n of npcs) dot(n.x, n.y, 2.6 * u, '#b79cf0');
       const t = targetRef.current;
       if (t) {
@@ -108,9 +131,9 @@ export function Minimap({ map, npcs, target, start, width }: Props) {
   }, [target]);
 
   return (
-    <figure className="hud-minimap" aria-label={`Übersichtskarte: ${map.name}`}>
+    <figure className="hud-minimap">
       <canvas ref={canvasRef} role="img" aria-label={`Übersichtskarte ${map.name} mit deiner Position`} style={{ width: layout.w, height: layout.h }} />
-      <figcaption className="hud-minimap-name">{map.name}</figcaption>
+      <figcaption className="hud-minimap-name" aria-hidden="true">{map.name}</figcaption>
     </figure>
   );
 }

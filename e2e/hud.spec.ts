@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLimits } from './helpers';
 
 // Spiel-HUD (Task 8): Plakette mit Serverwerten, Minimap, Zoom, kontextabhängiger Interaktionsknopf,
@@ -105,19 +106,75 @@ test('HUD: Plakette zeigt Serverwerte, Minimap, Zoom und kontextabhängige Inter
   await expect(interact).toHaveAttribute('aria-label', 'Betreten: Marktplatz');
   await zin.click();
   expect(await zoom(page)).toBe(1.35);
+  const portalRes = page.waitForResponse((r) => r.url().endsWith('/api/v1/world/portal') && r.request().method() === 'POST');
   await interact.click();
+  const portal = (await (await portalRes).json()).data;
+  expect(portal.map.key).toBe('arcantis.market');
   await expect(page.locator('.hud-banner')).toHaveText('Marktplatz');
   // Nach dem Kartenwechsel: Zoomstufe bleibt, Minimap zeigt die neue Karte, Werte kommen aus der Portal-Antwort.
   await expect(minimap).toContainText('Marktplatz');
   expect(await zoom(page)).toBe(1.35);
   await expect(zin).toBeDisabled();
-  await expect(plate.getByRole('meter', { name: 'Lebenspunkte' })).toContainText(`${de(state.stats.hp)} / ${de(state.stats.hpMax)}`);
+  // Plakette zeigt die Werte der Portal-Antwort, und diese stimmen mit einem frischen /world/state überein.
+  const fresh = (await (await api.get('/api/v1/world/state')).json()).data;
+  expect(fresh.map.key).toBe('arcantis.market');
+  expect(portal.stats).toEqual(fresh.stats);
+  await expect(plate.getByRole('meter', { name: 'Lebenspunkte' })).toContainText(`${de(portal.stats.hp)} / ${de(portal.stats.hpMax)}`);
+  await expect(plate.getByRole('meter', { name: 'Mana' })).toContainText(`${de(portal.stats.mana)} / ${de(portal.stats.manaMax)}`);
+  await expect(plate.locator('.hud-gold-value')).toHaveText(de(portal.gold));
 });
 
 async function rect(l: Locator, name: string) {
   const b = await l.boundingBox();
   expect(b, `${name} sichtbar`).not.toBeNull();
   return { name, ...b! };
+}
+
+const tutorial = JSON.parse(readFileSync('content/tutorial.json', 'utf8')) as { steps: { title: string; hint: string }[]; completed: { hint: string } };
+
+/** Paarweise Überschneidungsfreiheit, alles im Bild, Tippflächen ≥ 44 px. */
+async function checkLayout(page: Page, vp: { width: number; height: number }, when: string): Promise<void> {
+  const boxes = [
+    await rect(page.locator('.hud-plate'), 'Plakette'),
+    await rect(page.locator('.hud-minimap'), 'Minimap'),
+    await rect(page.locator('.hud-quest'), 'Questziel'),
+    await rect(page.locator('.hud-menu'), 'Menüknopf'),
+    await rect(page.locator('.joystick'), 'Joystick'),
+    await rect(page.locator('.hud-interact'), 'Interaktionsknopf'),
+    await rect(page.locator('.hud-zoom'), 'Zoomknöpfe'),
+  ];
+  for (const b of boxes) {
+    expect(b.x, `${when}: ${b.name} links im Bild`).toBeGreaterThanOrEqual(0);
+    expect(b.y, `${when}: ${b.name} oben im Bild`).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width, `${when}: ${b.name} rechts im Bild`).toBeLessThanOrEqual(vp.width);
+    expect(b.y + b.height, `${when}: ${b.name} unten im Bild`).toBeLessThanOrEqual(vp.height);
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!, b = boxes[j]!;
+      const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      expect(overlap, `${when}: ${a.name} überlappt ${b.name}`).toBe(false);
+    }
+  }
+  for (const sel of ['.hud-menu', '.hud-zoom-btn >> nth=0', '.hud-interact']) {
+    const b = (await page.locator(sel).boundingBox())!;
+    expect(Math.min(b.width, b.height), `${when}: ${sel} Tippfläche`).toBeGreaterThanOrEqual(44);
+  }
+}
+
+/**
+ * Längste echte Questtexte (content/tutorial.json): Titel des Siegelbrief-Schritts, Hinweis des Abschlusses.
+ * Das Tutorial bis dorthin durchzuspielen dauert minutenlang; für die reine Layoutprüfung werden die echten
+ * Texte in das Questfeld geschrieben (Zielzeile mit Pfeil bleibt).
+ */
+async function longestQuestText(page: Page): Promise<void> {
+  const title = tutorial.steps.reduce((a, b) => (b.title.length > a.length ? b.title : a), '');
+  const hint = [tutorial.completed.hint, ...tutorial.steps.map((x) => x.hint)].reduce((a, b) => (b.length > a.length ? b : a), '');
+  await page.evaluate(([t1, h1]) => {
+    document.querySelector('.hud-quest-title')!.textContent = t1!;
+    document.querySelector('.hud-quest-hint')!.textContent = h1!;
+  }, [title, hint]);
+  await expect(page.locator('.hud-quest-target')).toBeVisible();
 }
 
 for (const vp of [{ width: 740, height: 360 }, { width: 667, height: 375 }]) {
@@ -128,31 +185,11 @@ for (const vp of [{ width: 740, height: 360 }, { width: 667, height: 375 }]) {
       const api = await apiSession(page.request);
       await newCharacter(api, `layout${vp.width}`);
       await enterWorld(page);
-      // Neben Cassian: Interaktionsknopf sichtbar.
+      // Neben Cassian: kurzer Knopf „Sprechen“.
       await walk(page, 20.5, 7.5);
       await expect(page.locator('.hud-interact')).toBeVisible();
-      const boxes = [
-        await rect(page.locator('.hud-plate'), 'Plakette'),
-        await rect(page.locator('.hud-minimap'), 'Minimap'),
-        await rect(page.locator('.hud-quest'), 'Questziel'),
-        await rect(page.locator('.hud-menu'), 'Menüknopf'),
-        await rect(page.locator('.joystick'), 'Joystick'),
-        await rect(page.locator('.hud-interact'), 'Interaktionsknopf'),
-        await rect(page.locator('.hud-zoom'), 'Zoomknöpfe'),
-      ];
-      for (const b of boxes) {
-        expect(b.x, `${b.name} links im Bild`).toBeGreaterThanOrEqual(0);
-        expect(b.y, `${b.name} oben im Bild`).toBeGreaterThanOrEqual(0);
-        expect(b.x + b.width, `${b.name} rechts im Bild`).toBeLessThanOrEqual(vp.width);
-        expect(b.y + b.height, `${b.name} unten im Bild`).toBeLessThanOrEqual(vp.height);
-      }
-      for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-          const a = boxes[i]!, b = boxes[j]!;
-          const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-          expect(overlap, `${a.name} überlappt ${b.name}`).toBe(false);
-        }
-      }
+      await checkLayout(page, vp, 'Sprechen');
+
       // Zwei-Finger-Geste auf der Spielfläche (CDP-Touch, simuliert): Spreizen zoomt heran, ohne Laufbefehl.
       const before = await t(page)(() => (window as unknown as { __arcantisTest: T }).__arcantisTest.position());
       const cdp = await page.context().newCDPSession(page);
@@ -168,11 +205,11 @@ for (const vp of [{ width: 740, height: 360 }, { width: 667, height: 375 }]) {
       const after = await t(page)(() => (window as unknown as { __arcantisTest: T }).__arcantisTest.position());
       expect(Math.hypot(after!.x - before!.x, after!.y - before!.y), 'Geste löst keinen Laufbefehl aus').toBeLessThan(0.3);
 
-      // Bedienbar: Tippflächen mindestens 44 px.
-      for (const sel of ['.hud-menu', '.hud-zoom-btn >> nth=0', '.hud-interact']) {
-        const b = (await page.locator(sel).boundingBox())!;
-        expect(Math.min(b.width, b.height), `${sel} Tippfläche`).toBeGreaterThanOrEqual(44);
-      }
+      // An der Gartenbarriere: langer Knopf „Untersuchen / Verbotener Garten“, dazu die längsten Questtexte.
+      await walk(page, 24.5, 2.6);
+      await expect(page.locator('.hud-interact')).toHaveAttribute('aria-label', 'Untersuchen: Verbotener Garten');
+      await longestQuestText(page);
+      await checkLayout(page, vp, 'Untersuchen + längster Questtext');
     });
   });
 }

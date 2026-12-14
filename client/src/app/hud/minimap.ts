@@ -6,8 +6,9 @@ type Rgba = readonly [number, number, number, number];
 /** Palettenfarben (Arkane Buchmalerei: Nachtblau, Gold; Barriere gedämpftes Karmesin = versperrt). */
 export const MINIMAP_COLORS = {
   void: [0, 0, 0, 0],
-  floor: [74, 84, 128, 235],
-  wall: [24, 28, 52, 245],
+  floor: [62, 72, 120, 240],
+  /** Mauern in gedämpftem Steinbraun: heben sich vom nachtblauen Rahmengrund und vom Boden ab. */
+  wall: [138, 118, 86, 255],
   water: [44, 111, 143, 240],
   portal: [221, 182, 107, 255],
   barrier: [176, 72, 94, 255],
@@ -45,6 +46,20 @@ export function minimapImage(map: MapData, scale: number): ImageData {
   return { width: w, height: h, data, colorSpace: 'srgb' } as ImageData;
 }
 
+export interface Bounds { x: number; y: number; width: number; height: number }
+
+/** Rechteck der nicht leeren Kacheln (leere Ränder werden nicht mit abgebildet). */
+export function minimapBounds(map: MapData): Bounds {
+  let x0 = map.width, y0 = map.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (!map.ground[y]![x] && !map.blocks[y]![x]) continue;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+  }
+  return x1 < 0 ? { x: 0, y: 0, width: map.width, height: map.height } : { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+}
+
 export interface MinimapLayout {
   /** Größe der Raute in Pixeln. */
   w: number;
@@ -55,13 +70,17 @@ export interface MinimapLayout {
   matrix(scale: number): [number, number, number, number, number, number];
 }
 
-/** k = Pixel je Kachel entlang der Rautenbreite (halbe Breite einer Kachel). */
-export function minimapLayout(size: { width: number; height: number }, k: number): MinimapLayout {
+/**
+ * k = Pixel je Kachel entlang der Rautenbreite (halbe Breite einer Kachel). size = abgebildeter Ausschnitt
+ * (x/y = linke obere Kachel, Standard 0), z. B. minimapBounds(map).
+ */
+export function minimapLayout(size: { x?: number; y?: number; width: number; height: number }, k: number): MinimapLayout {
+  const bx = size.x ?? 0, by = size.y ?? 0;
   const ox = size.height * k;
   return {
     w: (size.width + size.height) * k,
     h: ((size.width + size.height) * k) / 2,
-    toPx: (x, y) => ({ x: ox + (x - y) * k, y: ((x + y) * k) / 2 }),
-    matrix: (scale) => [k / scale, k / (2 * scale), -k / scale, k / (2 * scale), ox, 0],
+    toPx: (x, y) => ({ x: ox + ((x - bx) - (y - by)) * k, y: (((x - bx) + (y - by)) * k) / 2 }),
+    matrix: (scale) => [k / scale, k / (2 * scale), -k / scale, k / (2 * scale), ox + (by - bx) * k, (-(bx + by) * k) / 2],
   };
 }
