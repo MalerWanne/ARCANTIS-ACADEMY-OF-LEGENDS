@@ -21,6 +21,16 @@ final class FakeClock extends Clock
         return $this->now;
     }
 
+    /**
+     * Stellt die Uhr auf den Beginn des nächsten Fensters von $windowSeconds (plus $offset Sekunden), damit ein Test
+     * mit festen Zeitfenstern (Ratenbegrenzung) nie über eine Fenstergrenze läuft.
+     */
+    public function alignToWindow(int $windowSeconds, float $offset = 1.0): void
+    {
+        $t = (float) $this->now->format('U.u');
+        $this->advance($windowSeconds - fmod($t, $windowSeconds) + $offset);
+    }
+
     public function advance(float $seconds): void
     {
         $this->now = $this->now->modify(sprintf('%+d milliseconds', (int) round($seconds * 1000)));

@@ -474,36 +474,51 @@ test('Individualisierung sichtbar: Robenfarbe am Figurenmittelpunkt entspricht d
   }
 });
 
-test('Kollision: Tippen hinter die Mauer – die Figur bleibt diesseits', async ({ page }) => {
+test('Kollision: Antippen der Mauer und Laufen gegen die Mauer – die Figur bleibt diesseits', async ({ page }) => {
   test.setTimeout(90_000);
   const api = await apiSession(page.request);
   await newCharacter(api, 'tempest', 'wall');
   await api.post('/api/v1/world/arrival-complete');
   await travel(page);
   await expect(page.locator('.hud-top')).toBeVisible();
-  await walk(page, 10.5, 2.5);
+  await walk(page, 12.5, 3.5);
   await settle(page);
 
-  const tap = async (x: number, y: number) => {
-    const p = (await probe(page).pagePoint(x, y))!;
-    // Die Stelle muss frei auf der Spielfläche liegen (kein HUD darüber), sonst prüft der Test nichts.
-    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.tagName, [p.x, p.y])).toBe('CANVAS');
-    if ((page.viewportSize()?.width ?? 0) < 1000) await page.touchscreen.tap(p.x, p.y);
-    else await page.mouse.click(p.x, p.y);
-  };
-  // Gegenprobe: echtes Antippen einer freien Kachel bewegt die Figur.
-  await tap(12.5, 3.5);
-  await expect.poll(() => probe(page).position(), { timeout: 10_000 }).toMatchObject({ x: expect.closeTo(12.5, 0), y: expect.closeTo(3.5, 0) });
+  // (1) Echtes Antippen der Nordmauer (Reihe 0): Die Figur läuft bis an die Mauer (mindestens 1,5 Kacheln nach Norden),
+  // aber nicht hinein.
+  const p = (await probe(page).pagePoint(12.5, 0.4))!;
+  expect(await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.tagName, [p.x, p.y]), 'Stelle frei von HUD').toBe('CANVAS');
+  if ((page.viewportSize()?.width ?? 0) < 1000) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+  await expect.poll(async () => (await probe(page).position())!.y, { timeout: 10_000, message: 'Figur läuft zur Mauer' }).toBeLessThan(2.0);
   await settle(page);
+  expect((await probe(page).position())!.y, 'diesseits der Mauer').toBeGreaterThanOrEqual(1);
 
-  // Nordmauer (Reihe 0) – dahinter liegt nichts Begehbares. Die Figur läuft höchstens bis an die Mauer.
-  await tap(12.5, -0.6);
-  await page.waitForTimeout(2500);
+  // (2) Freie Bewegung ohne Wegfindung (Pfeiltaste, Bildschirm-Norden = Welt Nordwest) gegen die Mauer. Ohne Kollision
+  // käme die Figur in 1,5 s rund 3 Kacheln weiter nach Norden (y < 0). Die Position wird während des Drückens alle 30 ms
+  // abgetastet – eine spätere Serverkorrektur könnte einen Durchbruch sonst verdecken.
+  await walk(page, 12.5, 3.5);
   await settle(page);
-  const pos = (await probe(page).position())!;
-  expect(pos.map).toBe('arcantis.plaza');
-  expect(pos.y, 'diesseits der Mauer').toBeGreaterThanOrEqual(1);
-  // Auch der Server hat die Figur diesseits (nach dem nächsten Sync, höchstens 1×/s).
+  const corrected: boolean[] = [];
+  page.on('response', async (r) => {
+    if (!r.url().endsWith('/api/v1/world/sync')) return;
+    try { corrected.push(!!(await r.json()).data?.corrected); } catch { /* Antwort ohne JSON */ }
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { __minY: number; __yRec: number; __arcantisTest: { position(): { y: number } } };
+    w.__minY = Infinity;
+    w.__yRec = window.setInterval(() => { w.__minY = Math.min(w.__minY, w.__arcantisTest.position().y); }, 30);
+  });
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('ArrowUp');
+  await settle(page);
+  const minY = await page.evaluate(() => { const w = window as unknown as { __minY: number; __yRec: number }; window.clearInterval(w.__yRec); return w.__minY; });
+  expect(minY, 'Figur lief nach Norden bis an die Mauer').toBeLessThan(2.0);
+  expect(minY, 'nie in oder hinter der Mauer').toBeGreaterThanOrEqual(1);
+  await page.waitForTimeout(1300); // letzter Sync
+  expect(corrected, 'Sync-Antworten gesehen').not.toHaveLength(0);
+  expect(corrected.every((c) => !c), 'Server musste nichts korrigieren').toBe(true);
   await expect.poll(async () => (await (await api.get('/api/v1/world/state')).json()).data.position.y as number, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
 });
 

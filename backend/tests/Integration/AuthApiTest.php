@@ -72,6 +72,7 @@ final class AuthApiTest extends DbTestCase
     public function testRegistrationIsRateLimitedPerIpFivePerHour(): void
     {
         $this->app = $this->makeApp($clock = new FakeClock());
+        $clock->alignToWindow(3600); // nie über eine Stundengrenze
         $statuses = [];
         for ($i = 1; $i <= 6; $i++) {
             $statuses[] = $this->request('POST', '/api/v1/auth/register', ['email' => "neu{$i}@arcantis.test", 'password' => 'sternenstaub42', 'acceptTerms' => true])->status;

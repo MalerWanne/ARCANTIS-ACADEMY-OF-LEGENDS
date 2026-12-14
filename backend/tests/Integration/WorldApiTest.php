@@ -630,7 +630,8 @@ final class WorldApiTest extends DbTestCase
 
     /**
      * Setzt den Zähler eines Welt-Ratenlimits (Fenster 60 s, Schlüssel wie im WorldController) auf $hits –
-     * so bleibt der Test schnell, statt hunderte Anfragen zu schicken. Die Uhr steht (FakeClock), das Fenster wechselt nicht.
+     * so bleibt der Test schnell, statt hunderte Anfragen zu schicken. Die Tests stellen die FakeClock vorher mit
+     * alignToWindow(60) an den Anfang eines Fensters; ihre Pausen (≤ 2,5 s) bleiben so sicher im selben Fenster.
      */
     private function fillWorldBucket(string $bucket, int $hits): void
     {
@@ -650,6 +651,7 @@ final class WorldApiTest extends DbTestCase
 
     public function testActionBucketAllows120PerMinuteThen429ForAllActions(): void
     {
+        $this->clock->alignToWindow(60);
         $this->player();
         $this->fillWorldBucket('action', 119);
         // Die 120. Aktion der Minute geht noch durch …
@@ -673,6 +675,7 @@ final class WorldApiTest extends DbTestCase
 
     public function testSyncBucketAllows240PerMinuteThen429WithoutMoving(): void
     {
+        $this->clock->alignToWindow(60);
         $this->player();
         $before = $this->data($this->call('GET', 'state'))['position'];
         $this->fillWorldBucket('sync', 239);
@@ -687,6 +690,7 @@ final class WorldApiTest extends DbTestCase
 
     public function testStateBucketAllows60PerMinuteThen429(): void
     {
+        $this->clock->alignToWindow(60);
         $this->player();
         $this->fillWorldBucket('state', 59);
         $this->data($this->call('GET', 'state'));

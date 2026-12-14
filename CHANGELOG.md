@@ -17,11 +17,12 @@ Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 - 13 Entdeckungen (`POST /world/discover`), Lesefenster im Buchstil, verstecktes Stilles Archiv
 - M3-Schnittstellen: Kampfzonen und Gegner-Spawns als Kartendaten, Kampfzustand (Migration 0005, `409 in_combat`), Übungspuppen mit ehrlichem Hinweis „Übungskämpfe folgen mit M3.“ – kein Kampf, keine Belohnung
 - Gebietsmusik und Umgebungsklang je Karte (WebAudio, synthetisiert; nicht mit dem Ohr geprüft)
-- Abnahme nach §11 (Task 15): E2E für Position nach Ab- und Anmelden, Robenfarbe per Pixelprobe, Kollision per echtem Antippen, Steuerung per Tastatur und Joystick, Browser-Konsole ohne unerwartete Fehler in allen Welt-Tests; DEV-Testschnittstelle `pagePoint`/`robePoint`; PHPUnit-Tests für alle Ratenbegrenzungen (Registrierung 5/h je IP, Welt `state` 60, `sync` 240, Aktionen 120 je Minute → 429); Abnahmetabelle der 14 §11-Bedingungen in `PROGRESS.md` (alle erfüllt, mobile Viewports nur simuliert)
+- Abnahme nach §11 (Task 15): E2E für Position nach Ab- und Anmelden, Robenfarbe per Pixelprobe, Kollision (Antippen der Mauer, freies Laufen gegen die Mauer), Steuerung per Tastatur und Joystick, Browser-Konsole ohne unerwartete Fehler in allen Welt-Tests; DEV-Testschnittstelle `pagePoint`/`robePoint`; PHPUnit-Tests für alle Ratenbegrenzungen (Registrierung 5/h je IP, Welt `state` 60, `sync` 240, Aktionen 120 je Minute → 429); Abnahmetabelle der 14 §11-Bedingungen in `PROGRESS.md` (alle erfüllt, mobile Viewports nur simuliert)
 
 ### Geändert
 - Version 0.3.0-m2q (`backend/bootstrap.php`, `package.json`); `php backend/bin/arcantis seed` zieht die Einstellung `game.version` jetzt bei jedem Lauf aus `ARCANTIS_VERSION` nach (vorher blieb eine bestehende Installation auf der zuerst eingespielten Version stehen – lokal meldete `/status` noch `0.1.0-m1`)
 - `public/world/` (Build-Kopie der Weltgrafiken) ist jetzt in `.gitignore`
+- Tests der Ratenbegrenzung stellen die Test-Uhr an den Anfang eines Fensters (`FakeClock::alignToWindow`), damit sie nie über eine Fenstergrenze laufen (vorher seltenes Flackern möglich)
 
 ### Behoben
 - E2E „Entdeckung“/„Trainingsarena“ flackerten. Vermutliche Ursache: die 900-ms-Animation `interact` wurde erst nach mehreren Warteschritten gelesen und dabei verpasst; jetzt wird ab dem Klick aufgezeichnet, seitdem trat das Flackern nicht mehr auf (14.12.2026, ehemals KNOWN_ISSUES #30)

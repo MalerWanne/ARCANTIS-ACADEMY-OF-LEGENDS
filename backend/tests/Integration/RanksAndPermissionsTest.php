@@ -194,7 +194,10 @@ final class RanksAndPermissionsTest extends DbTestCase
     public function testSeederRefreshesGameVersion(): void
     {
         self::connection()->run("UPDATE system_settings SET setting_value = '\"0.1.0-m1\"' WHERE setting_key = 'game.version'");
+        // Betreiberwerte bleiben unangetastet: nur die Spielversion wird nachgezogen.
+        self::connection()->run("UPDATE system_settings SET setting_value = 'false' WHERE setting_key = 'registration.open'");
         (new \Arcantis\Domain\System\Seeder(self::connection()))->run();
+        self::assertSame('false', (string) self::connection()->scalar("SELECT setting_value FROM system_settings WHERE setting_key = 'registration.open'"));
         self::assertSame('"0.3.0-m2q"', (string) self::connection()->scalar("SELECT setting_value FROM system_settings WHERE setting_key = 'game.version'"));
         self::assertSame('0.3.0-m2q', ARCANTIS_VERSION);
     }
