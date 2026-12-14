@@ -1,0 +1,89 @@
+{
+ "npc": "aevar",
+ "comment": "Chronist Aevar (Chronos) ist pedantisch-humorvoll: Er korrigiert Zeitangaben auf die Sekunde, führt über alles Protokoll und lacht am lautesten über seine eigenen Wortspiele. Pünktlichkeit ist für ihn eine Form von Freundlichkeit.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "chronos"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Chronist Aevar, Chronos. Du bist exakt vier Atemzüge nach dem letzten Glockenschlag gekommen – ich habe mitgezählt. Was darf ich für dich tun?",
+   "choices": [
+    {
+     "text": "Erzähl mir von Chronos.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Chronos, Chronist.",
+     "next": "own_student",
+     "if": {
+      "school": "chronos"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Chronos verzögert, beschleunigt und wiederholt. Ein Zauber, der später wirkt, ist kein Fehler, sondern Planung. Merke: Wer zuletzt lacht, hat gut getimt.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Schreib alles auf. Wirklich alles. Wer seine Notizen ehrt, muss sich nur halb so oft erinnern. Und komm pünktlich. Ich zähle mit. Immer.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "{name}! Chronos also – notiert, mit Datum, Stunde und Mondphase. Willkommen! Erste Lektion: nie zu spät, nie zu früh, sondern genau rechtzeitig.",
+   "choices": [
+    {
+     "text": "Ich werde pünktlich sein, Chronist.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Chronos?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

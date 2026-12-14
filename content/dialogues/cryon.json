@@ -1,0 +1,89 @@
+{
+ "npc": "cryon",
+ "comment": "Meister Cryon (Frost) ist trocken-geduldig: wenige Worte, staubtrockener Humor, keine Eile. Er wartet lieber, bis man selbst auf die Lösung kommt, als sie vorzusagen – und freut sich darüber mehr, als er zeigt.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "frost"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Meister Cryon. Frost. Du darfst fragen. Ich habe Zeit – mehr als die meisten hier.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Frost.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Frost, Meister.",
+     "next": "own_student",
+     "if": {
+      "school": "frost"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Frost lehrt Ausdauer. Schilde, Kälte, Kontrolle. Wir gewinnen nicht schnell, wir gewinnen am Ende. Die Ungeduldigen nennen das langweilig. Bis sie verlieren.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Atme, bevor du handelst. Die meisten Fehler entstehen zwischen zwei Herzschlägen, die man sich nicht genommen hat.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "{name}. Frost also. Gut. Ich werde dir nichts schenken, und du wirst es mir irgendwann danken. Vermutlich nicht laut.",
+   "choices": [
+    {
+     "text": "Ich bin bereit, Meister.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Frost?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

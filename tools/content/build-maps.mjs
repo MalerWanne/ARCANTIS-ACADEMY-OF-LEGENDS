@@ -296,7 +296,7 @@ const entranceHall = buildMap({
 });
 
 // Halle der Schulen: acht Stationen an der Rückwand (Fahne in Schulfarbe, Pult, Runenfeld für die
-// Lehrkraft – die Lehrkräfte selbst folgen in Task 10), in der Mitte ein Lehrpodium.
+// Lehrkraft, siehe content/npcs.json), in der Mitte ein Lehrpodium.
 const schoolHall = buildMap({
   key: 'arcantis.school_hall',
   name: 'Halle der Schulen',

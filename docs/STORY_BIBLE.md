@@ -26,7 +26,7 @@ Ladebildschirm-Tipps. Alles Weitere ist Planung für M2–M5.
 1. **Kurz:** maximal ~220 Zeichen pro Dialogbox (passt ohne Scrollen auf 667×375). Längeres in
    mehrere Boxen teilen.
 2. **Anrede:** NPCs duzen die Spielerfigur; Lehrer werden von Schülern mit Titel angesprochen
-   („Magistra Vesk“), Vaelorian mit „Erzmagister“.
+   („Magistra Emberlyn“), Vaelorian mit „Erzmagister“.
 3. **Name und Schule einsetzen:** `{name}`, `{school}`, `{teacher}` als Platzhalter – siehe
    implementierter Vaelorian-Dialog.
 4. **Genderneutral formulieren:** die Spielerfigur wird nicht mit „er/sie“ bezeichnet; wo nötig
@@ -108,16 +108,20 @@ der Name, den der Namenlose verloren hat.
 
 ### Die acht Lehrkräfte
 
+Im Spiel stehen alle acht an ihren Stationen in der Halle der Schulen (`arcantis.school_hall`, Dialoge in
+`content/dialogues/<schlüssel>.json`). Die eigene Lehrkraft erkennt die Spielerfigur als Schülerin bzw.
+Schüler (Knoten `own_student`, Flag `met_teacher`); die Schule prüft der Server.
+
 | Lehrkraft | Schule | Charakterskizze |
 |---|---|---|
-| Magistra Ignara Vesk | Inferno | Temperamentvoll, lacht laut, verzeiht schnell. „Was brennt, lebt doppelt.“ |
-| Meister Halvard Rime | Frost | Wortkarg, unerschütterlich, heimlich sentimental. „Geduld ist die kälteste Klinge.“ |
-| Magister Corvin Strale | Tempest | Rastlos, redet schneller als er denkt, liebt Wetten. „Ein Herzschlag. Ein Donner.“ |
-| Hüterin Maelis Thornveil | Nature | Mütterlich-streng, spricht mit Pflanzen, misstraut Eile. „Jede Wurzel kennt den Weg.“ |
-| Magister Sorrel Nachtweh | Umbra | Leise, höflich, unheimlich genau; oft verdächtigt, selten schuldig. „Im Dunkel sieht man klarer.“ |
-| Lichtmeisterin Aurelie Sonnfeld | Celestial | Charismatisch, pflichtbewusst, trägt Last allein. „Wer leuchtet, führt.“ |
-| Sternenleser Ilyan Vey | Astral | Verträumt, rätselhaft, beantwortet Fragen mit Fragen. „Die Sterne lügen nie – sie verschweigen nur.“ |
-| Chronistin Odile Lark | Chronos | Pedantisch pünktlich, sammelt Uhren, erstaunlich verspielt. „Jeder Augenblick ist eine Entscheidung.“ |
+| Magistra Emberlyn | Inferno | Ungeduldig-warm: treibt an, unterbricht, lobt aber laut und ehrlich. „Was brennt, lebt doppelt.“ |
+| Meister Cryon | Frost | Trocken-geduldig: wenige Worte, trockener Humor, wartet, bis man selbst draufkommt. „Geduld ist die kälteste Klinge.“ |
+| Professor Voltrix | Tempest | Sprunghaft-begeistert: springt von Idee zu Idee, steckt mit seiner Freude an. „Ein Herzschlag. Ein Donner.“ |
+| Hüterin Sylvara | Nature | Ruhig-mütterlich: spricht leise, nimmt sich Zeit, misstraut Eile. „Jede Wurzel kennt den Weg.“ |
+| Magister Nocthar | Umbra | Spöttisch-leise: höflich, unheimlich genau, mit leisem Spott; oft verdächtigt, selten schuldig. „Im Dunkel sieht man klarer.“ |
+| Priesterin Aurelia | Celestial | Förmlich-gütig: gemessene Worte, strenge Form, echte Wärme dahinter. „Wer leuchtet, führt.“ |
+| Seher Astrion | Astral | Rätselhaft-abwesend: schaut durch einen hindurch, antwortet mit Bildern und Gegenfragen. „Die Sterne lügen nie – sie verschweigen nur.“ |
+| Chronist Aevar | Chronos | Pedantisch-humorvoll: korrigiert Zeitangaben auf die Sekunde, lacht über die eigenen Witze. „Jeder Augenblick ist eine Entscheidung.“ |
 
 ### Weitere Figuren
 - **Bibliothekarin Wenna Quill** – verleiht Bücher nur gegen ein Rätsel und verliert nicht gern

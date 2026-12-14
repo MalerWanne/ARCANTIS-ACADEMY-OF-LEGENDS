@@ -60,7 +60,7 @@ Orden“ heißt im Spiel **Halle der Schulen**.
 |---|---|---|---|
 | Portalhalle (`arcantis.portal_hall`) | vorne → Eingangshalle (erst nach Lioras Gruß) | zwei schlafende Weltportale (Runenbögen): „Andere Welten folgen nach Kapitel 1.“ | Startpunkt, Portalring, Liora |
 | Eingangshalle (`arcantis.entrance_hall`) | hinten links → Halle der Schulen, hinten rechts → Bibliothek, rechts vorne → Akademieplatz, vorne → Portalhalle | – | Gründerstatue, Kristalle, Säulen |
-| Halle der Schulen (`arcantis.school_hall`) | vorne → Eingangshalle | – | acht Stationen an der Rückwand (Fahne in Schulfarbe, Pult, farbiges Runenfeld); die Lehrkräfte folgen mit Task 10 |
+| Halle der Schulen (`arcantis.school_hall`) | vorne → Eingangshalle | – | acht Stationen an der Rückwand (Fahne in Schulfarbe, Pult, farbiges Runenfeld), auf jedem Runenfeld die Lehrkraft der Schule |
 | Akademieplatz (`arcantis.plaza`) | Fassade im Westen → Eingangshalle, Arenabogen → Trainingsarena, Markttor → Marktplatz | Runenwand → **Verbotener Garten** | Brunnen, Vaelorian, Cassian, Mirela |
 | Bibliothek (`arcantis.library`) | vorne → Eingangshalle | verschlossene Tür → **Katakomben-Eingang** | Regale, Orrery, Wenna |
 | Marktplatz (`arcantis.market`) | vorne → Akademieplatz | verschlossenes Tor → **Wohnviertel** | vier Stände (Tränke, Bücher), Laternen, Pflanzinsel – Händlerfunktionen folgen später |
@@ -80,7 +80,7 @@ Flag geschlossen.
 - **Akademieplatz:** Brunnen mit einer Statue der Gründer, deren Gesichter verwittert sind (Absicht –
   Story-Hook). Questbrett, Event-Bühne, Tauben, die gelegentlich aufleuchten.
 - **Halle der Orden:** langer Säulengang, acht Türen in Schulfarben, jedes Zimmer eingerichtet nach
-  der Lehrkraft (Uhrenwände bei Odile Lark, Gewächshaus bei Maelis Thornveil …).
+  der Lehrkraft (Uhrenwände bei Chronist Aevar, Gewächshaus bei Hüterin Sylvara …).
 - **Bibliothek:** mehrstöckig, Bücher schweben selbstständig zurück in die Regale; eine verbotene
   Abteilung hinter einer Tür, die Fragen stellt. Hüterin: Wenna Quill.
 - **Marktplatz:** Laternengirlanden, Stände mit Tränken, Stoffen und Zauberstabrohlingen; der

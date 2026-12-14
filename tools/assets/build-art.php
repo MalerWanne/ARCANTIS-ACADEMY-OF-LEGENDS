@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 /**
  * Wandelt die kuratierten Quellbilder aus assets-src/ai in optimierte WebP-Varianten
- * für den Client (client/public/art). Aufruf: php tools/assets/build-art.php
+ * für den Client (client/public/art). Aufruf: php tools/assets/build-art.php [Quellordner]
+ * Ohne Argument: assets-src/ai. Mit Argument z. B. tools/assets/raw/portraits (Lehrer-Porträts,
+ * Rohbilder gitignored – nur die WebP-Ausgabe liegt im Repository).
  * Breiten je Bild: Hintergründe 1600/960, Porträts 512/256, Karten 512/256.
  */
 
 $root = dirname(__DIR__, 2);
-$src = $root . '/assets-src/ai';
+$src = isset($argv[1]) ? rtrim((string) realpath($argv[1]), '/') : $root . '/assets-src/ai';
+if ($src === '' || !is_dir($src)) {
+    fwrite(STDERR, "Quellordner fehlt\n");
+    exit(1);
+}
 $out = $root . '/client/public/art';
 @mkdir($out, 0755, true);
 

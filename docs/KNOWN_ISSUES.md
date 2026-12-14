@@ -37,7 +37,7 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 ## Grafik und UX
 
 12. Die Welt-Figuren kommen aus dem Richtungs-Rig (`client/src/game/rig/`, fünf gezeichnete Ansichten, Westen gespiegelt, rund vier Kopflängen). Bisher stehen sie in einer statischen Pose und wippen beim Laufen; der Laufzyklus folgt. Die Editor-Vorschau ist weiterhin die einfachere, kindlich proportionierte SVG-Paperdoll (gleiche Farbtabelle `ui/palette.ts`). Je Figur werden beim Betreten der Welt rund 45 SVG-Teilbilder dekodiert (Desktop simuliert: ~0,1–0,4 s für fünf NPCs).
-13. Nur fünf KI-Bilder (Testbatch). Weltgrafiken, Karten, Porträts der Lehrer fehlen.
+13. KI-Bilder: Testbatch (fünf Bilder), Welt-Props/Böden und die acht Lehrer-Porträts. Kartenillustrationen (außer einer) und Porträts der übrigen NPCs (Liora, Cassian, Mirela, Wenna) fehlen; diese zeigen im Gespräch die gerenderte Figur.
 14. Der Schulquiz-Dialog scrollt auf 844×390, weil nicht alle Antworten auf einmal passen.
 15. Kein Kontrast-Audit mit Werkzeug durchgeführt; Farben wurden nur visuell geprüft.
 16. Weltgrafik ist prozedural (Canvas) statt gezeichneter Tiles; Wände, Regale und Bäume sind schlicht. Die KI-Asset-Pipeline für Props ist noch nicht angewendet.

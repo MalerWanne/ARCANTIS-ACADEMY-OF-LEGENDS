@@ -105,14 +105,14 @@ Charakter-Editor wählbar).
 
 | Schule | Element | Lehrer/in | Rollenprofil | Motto |
 |---|---|---|---|---|
-| **Inferno** | Feuer | Magistra Ignara Vesk | Explosiver Schaden, Verbrennung, Flächenschaden | „Was brennt, lebt doppelt.“ |
-| **Frost** | Eis | Meister Halvard Rime | Hohe Lebenspunkte, Schilde, Kontrolle | „Geduld ist die kälteste Klinge.“ |
-| **Tempest** | Sturm | Magister Corvin Strale | Burst-Schaden, kritische Treffer, Kettenblitze | „Ein Herzschlag. Ein Donner.“ |
-| **Nature** | Natur | Hüterin Maelis Thornveil | Heilung, Regeneration, Gruppenunterstützung | „Jede Wurzel kennt den Weg.“ |
-| **Umbra** | Schatten | Magister Sorrel Nachtweh | Lebensraub, Flüche, Schwächung | „Im Dunkel sieht man klarer.“ |
-| **Celestial** | Licht | Lichtmeisterin Aurelie Sonnfeld | Gruppenverstärkung, Reinigung, Schutz | „Wer leuchtet, führt.“ |
-| **Astral** | Kosmos | Sternenleser Ilyan Vey | Illusionen, kosmische Angriffe, Kombinationen | „Die Sterne lügen nie – sie verschweigen nur.“ |
-| **Chronos** | Zeit | Chronistin Odile Lark | Verzögerte Effekte, Zeitmanipulation, Kontrolle | „Jeder Augenblick ist eine Entscheidung.“ |
+| **Inferno** | Feuer | Magistra Emberlyn | Explosiver Schaden, Verbrennung, Flächenschaden | „Was brennt, lebt doppelt.“ |
+| **Frost** | Eis | Meister Cryon | Hohe Lebenspunkte, Schilde, Kontrolle | „Geduld ist die kälteste Klinge.“ |
+| **Tempest** | Sturm | Professor Voltrix | Burst-Schaden, kritische Treffer, Kettenblitze | „Ein Herzschlag. Ein Donner.“ |
+| **Nature** | Natur | Hüterin Sylvara | Heilung, Regeneration, Gruppenunterstützung | „Jede Wurzel kennt den Weg.“ |
+| **Umbra** | Schatten | Magister Nocthar | Lebensraub, Flüche, Schwächung | „Im Dunkel sieht man klarer.“ |
+| **Celestial** | Licht | Priesterin Aurelia | Gruppenverstärkung, Reinigung, Schutz | „Wer leuchtet, führt.“ |
+| **Astral** | Kosmos | Seher Astrion | Illusionen, kosmische Angriffe, Kombinationen | „Die Sterne lügen nie – sie verschweigen nur.“ |
+| **Chronos** | Zeit | Chronist Aevar | Verzögerte Effekte, Zeitmanipulation, Kontrolle | „Jeder Augenblick ist eine Entscheidung.“ |
 
 ### 6.1 Schulen-Kreis (Vorschlag, nicht implementiert)
 

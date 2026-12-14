@@ -1,0 +1,89 @@
+{
+ "npc": "voltrix",
+ "comment": "Professor Voltrix (Tempest) ist sprunghaft-begeistert: Er springt mitten im Satz zur nächsten Idee, verliert dabei den Faden und findet ihn mit Begeisterung wieder. Seine Freude an jedem Funken steckt an.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "tempest"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Oh! Hallo! Professor Voltrix, Tempest – ja, die Haare sind Absicht. Nein, sind sie nicht. Egal! Was möchtest du wissen? Frag schnell, ich habe gerade eine Idee.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Tempest.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Tempest, Professor.",
+     "next": "own_student",
+     "if": {
+      "school": "tempest"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Tempest ist der Moment, in dem alles knistert! Ein Schlag, ein Blitz, ein kritischer Treffer – und dann die Kette! Blitze schlagen nie zweimal ein … doch, tun sie. Herrlich!",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Wenn du eine Chance siehst: nimm sie! Wenn du zwei siehst: nimm beide! Wenn du drei siehst … gut, dann komm zu mir, das erforschen wir gemeinsam.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "Eine Tempest-Seele! {name}, richtig? Großartig, wunderbar, endlich! Wir werden so viel ausprobieren. Manches davon wird sogar funktionieren!",
+   "choices": [
+    {
+     "text": "Ich kann es kaum erwarten, Professor.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Tempest?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

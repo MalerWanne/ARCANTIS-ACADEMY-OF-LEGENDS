@@ -432,6 +432,63 @@ final class WorldApiTest extends DbTestCase
         self::assertSame(401, $this->request('POST', '/api/v1/world/arrival-complete', [])->status);
     }
 
+    public function testVaelorianNamesTheTeacherOfThePlayersSchool(): void
+    {
+        $this->player();
+        $this->placeAt('arcantis.plaza', 13.5, 12.5);
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'vaelorian']))['dialogue'];
+        foreach (['intro', 'why'] as $node) {
+            self::assertSame($node, $dialogue['node']);
+            $dialogue = $this->data($this->call('POST', 'choose', ['npc' => 'vaelorian', 'node' => $node, 'choice' => 0]))['dialogue'];
+        }
+        self::assertSame('school', $dialogue['node']);
+        self::assertStringContainsString('Du trägst die Farben von Tempest. Professor Voltrix wird dich unterrichten', $dialogue['text']);
+        self::assertStringNotContainsString('{teacher}', $dialogue['text']);
+    }
+
+    public function testTeacherRecognisesOnlyStudentsOfOwnSchool(): void
+    {
+        $this->player(); // Tempest
+        // Fremde Lehrkraft (Inferno): kein own_student, auch nicht über manipulierte Eingaben.
+        $this->placeAt('arcantis.school_hall', 2.5, 3.5);
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'emberlyn', 'school' => 'inferno']))['dialogue'];
+        self::assertSame('intro', $dialogue['node']);
+        self::assertSame('Magistra Emberlyn', $dialogue['speaker']);
+        self::assertNotContains(2, array_column($dialogue['choices'], 'id'));
+        self::assertSame('invalid_choice', $this->data($this->call('POST', 'choose', ['npc' => 'emberlyn', 'node' => 'intro', 'choice' => 2, 'school' => 'inferno']), 400)['code']);
+        $this->converse('emberlyn');
+        self::assertNotContains('met_teacher', $this->data($this->call('GET', 'state'))['flags']);
+
+        // Eigene Lehrkraft (Tempest): begrüßt zuerst als Schülerin und setzt met_teacher.
+        $this->placeAt('arcantis.school_hall', 10.5, 3.5);
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'voltrix']))['dialogue'];
+        self::assertSame('own_student', $dialogue['node']);
+        self::assertSame('Professor Voltrix', $dialogue['speaker']);
+        $last = $this->converse('voltrix');
+        self::assertContains('met_teacher', $last['flags']);
+
+        // Danach normales Gespräch; der Weg zu own_student bleibt nur für die eigene Schule offen.
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'voltrix']))['dialogue'];
+        self::assertSame('intro', $dialogue['node']);
+        self::assertContains(2, array_column($dialogue['choices'], 'id'));
+        $next = $this->data($this->call('POST', 'choose', ['npc' => 'voltrix', 'node' => 'intro', 'choice' => 2]))['dialogue'];
+        self::assertSame('own_student', $next['node']);
+    }
+
+    public function testEveryTeacherStandsOnTheSchoolHallAndCanBeAddressed(): void
+    {
+        $this->player();
+        $schools = \Arcantis\Domain\Content\SharedData::load('schools')['schools'];
+        $teachers = ['inferno' => 'emberlyn', 'frost' => 'cryon', 'tempest' => 'voltrix', 'nature' => 'sylvara',
+            'umbra' => 'nocthar', 'celestial' => 'aurelia', 'astral' => 'astrion', 'chronos' => 'aevar'];
+        foreach ($schools as $i => $school) {
+            $this->placeAt('arcantis.school_hall', 2.5 + 4 * $i, 3.5);
+            $dialogue = $this->data($this->call('POST', 'talk', ['npc' => $teachers[$school['key']]]))['dialogue'];
+            self::assertSame($school['teacher'], $dialogue['speaker']);
+            self::assertSame($school['key'] === 'tempest' ? 'own_student' : 'intro', $dialogue['node']);
+        }
+    }
+
     public function testNoEndpointGrantsGold(): void
     {
         foreach ($this->app->routePaths() as $path) {

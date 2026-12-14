@@ -1,0 +1,89 @@
+{
+ "npc": "nocthar",
+ "comment": "Magister Nocthar (Umbra) ist spöttisch-leise: Er hebt nie die Stimme, ist ausgesucht höflich und unheimlich genau. Sein Spott ist leise und trifft – oft verdächtigt, selten schuldig.",
+ "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "school": "umbra"
+     },
+     {
+      "notFlag": "met_teacher"
+     }
+    ]
+   },
+   "node": "own_student"
+  },
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Magister Nocthar. Umbra. Du starrst, als hättest du Hörner erwartet. Keine Sorge – die trage ich nur zu Prüfungen.",
+   "choices": [
+    {
+     "text": "Erzähl mir von Umbra.",
+     "next": "school"
+    },
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Ich gehöre zu Umbra, Magister.",
+     "next": "own_student",
+     "if": {
+      "school": "umbra"
+     }
+    }
+   ]
+  },
+  "school": {
+   "text": "Umbra nimmt, was der Gegner nicht festhält: Kraft, Mut, Leben. Man nennt uns finster. Wir nennen es aufmerksam. Im Dunkel sieht man klarer.",
+   "choices": [
+    {
+     "text": "Hast du einen Rat für mich?",
+     "next": "advice"
+    },
+    {
+     "text": "Danke.",
+     "next": null
+    }
+   ]
+  },
+  "advice": {
+   "text": "Hör zu, wenn andere reden – die meisten verraten mehr, als sie ahnen. Und misstraue jedem, der behauptet, nichts zu verbergen. Auch mir.",
+   "choices": [
+    {
+     "text": "Danke für den Rat.",
+     "next": null
+    }
+   ]
+  },
+  "own_student": {
+   "text": "{name}. Umbra hat dich gewählt – oder du Umbra, wer weiß das schon. Willkommen im Schatten. Wir sind wenige, aber wir hören alles. Gewöhn dich daran.",
+   "choices": [
+    {
+     "text": "Ich werde zuhören, Magister.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    },
+    {
+     "text": "Was erwartet mich bei Umbra?",
+     "next": "school",
+     "effects": [
+      {
+       "setFlag": "met_teacher"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

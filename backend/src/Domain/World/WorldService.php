@@ -140,7 +140,7 @@ final class WorldService
             $flags = $this->flags($char['id']);
             $nodeKey = null;
             foreach ((array) $dialogue['entries'] as $entry) {
-                if ($this->conditionMet($entry['if'] ?? null, $flags)) {
+                if ($this->conditionMet($entry['if'] ?? null, $flags, $char['school'])) {
                     $nodeKey = (string) $entry['node'];
                     break;
                 }
@@ -170,7 +170,7 @@ final class WorldService
             $dialogue = (array) $this->content->dialogue($npcKey);
             $flags = $this->flags($char['id']);
             $option = $dialogue['nodes'][$nodeKey]['choices'][$choice] ?? null;
-            if (!is_array($option) || !$this->conditionMet($option['if'] ?? null, $flags)) {
+            if (!is_array($option) || !$this->conditionMet($option['if'] ?? null, $flags, $char['school'])) {
                 throw HttpException::badRequest('invalid_choice', 'Diese Antwort steht nicht zur Wahl.');
             }
             foreach ((array) ($option['effects'] ?? []) as $effect) {
@@ -394,8 +394,11 @@ final class WorldService
         $this->db->run('INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, UTC_TIMESTAMP(3))', [$characterId, $flag]);
     }
 
-    /** @param list<string> $flags */
-    private function conditionMet(mixed $cond, array $flags): bool
+    /**
+     * Dialogbedingung: flag, notFlag, school (Schule der Figur laut Datenbank, nie aus der Anfrage) oder all.
+     * @param list<string> $flags
+     */
+    private function conditionMet(mixed $cond, array $flags, string $school): bool
     {
         if ($cond === null) {
             return true;
@@ -409,9 +412,12 @@ final class WorldService
         if (isset($cond['notFlag'])) {
             return !in_array((string) $cond['notFlag'], $flags, true);
         }
+        if (isset($cond['school'])) {
+            return (string) $cond['school'] === $school;
+        }
         if (isset($cond['all']) && is_array($cond['all'])) {
             foreach ($cond['all'] as $sub) {
-                if (!$this->conditionMet($sub, $flags)) {
+                if (!$this->conditionMet($sub, $flags, $school)) {
                     return false;
                 }
             }
@@ -468,7 +474,7 @@ final class WorldService
         ];
         $choices = [];
         foreach ((array) ($node['choices'] ?? []) as $i => $choice) {
-            if ($this->conditionMet($choice['if'] ?? null, $flags)) {
+            if ($this->conditionMet($choice['if'] ?? null, $flags, $char['school'])) {
                 $choices[] = ['id' => (int) $i, 'text' => strtr((string) $choice['text'], $replace), 'ends' => ($choice['next'] ?? null) === null];
             }
         }

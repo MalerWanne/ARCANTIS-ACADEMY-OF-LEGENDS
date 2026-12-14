@@ -3,7 +3,9 @@ import { dirFromDelta, screenDirToWorld, toScreen, toWorld } from './iso';
 import { isWalkable, portalAt, segmentClear } from './map';
 import { findPath, nearestWalkable } from './pathfinding';
 import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget } from './content';
-import { SCHOOLS } from '@shared/data';
+import { APPEARANCE_FIELDS, CHARACTER_OPTIONS, SCHOOLS } from '@shared/data';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 describe('Iso-Projektion', () => {
   it('ist umkehrbar', () => {
@@ -277,5 +279,106 @@ describe('npcsForMap', () => {
     expect(npcsForMap('gibt.es.nicht')).toEqual([]);
     for (const key of Object.keys(MAPS)) for (const n of npcsForMap(key)) expect(n.map).toBe(key);
     expect(Object.keys(MAPS).reduce((sum, k) => sum + npcsForMap(k).length, 0)).toBe(NPCS.length);
+  });
+});
+
+// Task 10: acht Lehrkräfte in der Halle der Schulen (Namen verbindlich laut Plan).
+const TEACHERS: Record<string, { key: string; name: string }> = {
+  inferno: { key: 'emberlyn', name: 'Magistra Emberlyn' },
+  frost: { key: 'cryon', name: 'Meister Cryon' },
+  tempest: { key: 'voltrix', name: 'Professor Voltrix' },
+  nature: { key: 'sylvara', name: 'Hüterin Sylvara' },
+  umbra: { key: 'nocthar', name: 'Magister Nocthar' },
+  celestial: { key: 'aurelia', name: 'Priesterin Aurelia' },
+  astral: { key: 'astrion', name: 'Seher Astrion' },
+  chronos: { key: 'aevar', name: 'Chronist Aevar' },
+};
+
+type Cond = { flag?: string; notFlag?: string; school?: string; all?: Cond[] };
+interface TeacherDialogue {
+  npc: string;
+  entries: { if?: Cond; node: string }[];
+  nodes: Record<string, { text: string; choices: { text: string; next: string | null; if?: Cond; effects?: { setFlag?: string }[] }[] }>;
+}
+const teacherDialogues = import.meta.glob<TeacherDialogue>('../../../content/dialogues/*.json', { eager: true, import: 'default' });
+const conds = (d: TeacherDialogue): Cond[] => {
+  const out: Cond[] = [];
+  const walk = (c: Cond | undefined) => { if (!c) return; out.push(c); for (const sub of c.all ?? []) walk(sub); };
+  for (const e of d.entries) walk(e.if);
+  for (const n of Object.values(d.nodes)) for (const c of n.choices) walk(c.if);
+  return out;
+};
+
+describe('Acht Lehrer', () => {
+  const hall = MAPS['arcantis.school_hall']!;
+
+  it('schools.json trägt die verbindlichen Lehrernamen', () => {
+    for (const school of SCHOOLS) expect(school.teacher, school.key).toBe(TEACHERS[school.key]!.name);
+  });
+
+  it('jede Schule hat genau eine Lehrkraft (NPC) mit passendem Namen auf ihrer Station', () => {
+    for (const school of SCHOOLS) {
+      const teachers = NPCS.filter((n) => n.school === school.key && n.map === 'arcantis.school_hall');
+      expect(teachers, school.key).toHaveLength(1);
+      const t = teachers[0]!;
+      expect(t.key).toBe(TEACHERS[school.key]!.key);
+      expect(t.name).toBe(school.teacher);
+      const flag = hall.flags.find((f) => f.color.toLowerCase() === school.colors[0].toLowerCase())!;
+      expect({ x: t.x, y: t.y }, t.key).toEqual({ x: flag.x + 0.5, y: flag.y + 2.5 });
+      expect(isWalkable(hall, t.x, t.y)).toBe(true);
+      // Blick in die Halle (Gang liegt in +y vor den Stationen).
+      expect(t.dir, t.key).toBe('sw');
+    }
+    expect(npcsForMap('arcantis.school_hall').map((n) => n.key).sort()).toEqual(Object.values(TEACHERS).map((t) => t.key).sort());
+  });
+
+  it('Lehrkräfte haben gültiges, unterscheidbares Aussehen und ein Porträt', () => {
+    const looks = new Set<string>();
+    for (const { key } of Object.values(TEACHERS)) {
+      const npc = NPCS.find((n) => n.key === key)!;
+      for (const field of APPEARANCE_FIELDS) {
+        expect(CHARACTER_OPTIONS[field].map((o) => o.key), `${key}.${field}`).toContain(npc.appearance[field]);
+      }
+      looks.add(JSON.stringify([npc.appearance.hair, npc.appearance.hairColor, npc.appearance.robeColor, npc.appearance.outfit]));
+      expect(npc.portrait).toBe(`/art/portrait-${key}-512.webp`);
+      for (const w of [256, 512]) expect(existsSync(resolve(__dirname, `../../public/art/portrait-${key}-${w}.webp`)), `${key}-${w}`).toBe(true);
+    }
+    expect(looks.size).toBe(8);
+  });
+
+  it('Lehrerdialoge: intro, school, advice; own_student nur für die eigene Schule setzt met_teacher', () => {
+    for (const [school, { key }] of Object.entries(TEACHERS)) {
+      const d = Object.values(teacherDialogues).find((x) => x.npc === key);
+      expect(d, key).toBeDefined();
+      for (const node of ['intro', 'school', 'advice', 'own_student']) expect(d!.nodes[node], `${key}/${node}`).toBeDefined();
+      // own_student ist nur über eine Schulbedingung erreichbar, und die nennt genau die eigene Schule.
+      const schools = conds(d!).filter((c) => c.school !== undefined).map((c) => c.school);
+      expect(schools.length, key).toBeGreaterThan(0);
+      expect(new Set(schools), key).toEqual(new Set([school]));
+      const toOwn = [
+        ...d!.entries.filter((e) => e.node === 'own_student').map((e) => e.if),
+        ...Object.values(d!.nodes).flatMap((n) => n.choices.filter((c) => c.next === 'own_student').map((c) => c.if)),
+      ];
+      expect(toOwn.length, key).toBeGreaterThan(0);
+      for (const c of toOwn) expect(JSON.stringify(c), key).toContain(`"school":"${school}"`);
+      const ownFlags = d!.nodes.own_student!.choices.flatMap((c) => (c.effects ?? []).map((e) => e.setFlag));
+      expect(ownFlags, key).toContain('met_teacher');
+      // Niemand außer own_student setzt met_teacher.
+      for (const [nodeKey, n] of Object.entries(d!.nodes)) {
+        if (nodeKey === 'own_student') continue;
+        for (const c of n.choices) expect(c.effects ?? [], `${key}/${nodeKey}`).not.toContainEqual({ setFlag: 'met_teacher' });
+      }
+    }
+  });
+
+  it('Dialogbedingungen nutzen nur bekannte Schlüssel und gültige Schulen', () => {
+    const schoolKeys = SCHOOLS.map((s) => s.key as string);
+    for (const d of Object.values(teacherDialogues)) {
+      for (const c of conds(d)) {
+        expect(Object.keys(c).length, d.npc).toBe(1);
+        expect(['flag', 'notFlag', 'school', 'all'], d.npc).toContain(Object.keys(c)[0]);
+        if (c.school !== undefined) expect(schoolKeys, d.npc).toContain(c.school);
+      }
+    }
   });
 });

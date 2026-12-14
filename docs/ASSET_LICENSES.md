@@ -1,6 +1,6 @@
 # Asset-Lizenzen und Herkunft
 
-> Status: gepflegt – Stand M2 Quality (Task 2). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
+> Status: gepflegt – Stand M2 Quality (Task 10). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
 
 ## Grundsätze
 
@@ -53,6 +53,78 @@ Wide painted fantasy interior, original design: an enormous ancient library insi
 
 ```text
 Wide painted fantasy landscape, original design: a forbidden overgrown garden behind a magic academy at night, crumbling marble archways wrapped in vines, bioluminescent cyan and emerald flowers and mushrooms glowing softly, thick drifting mist, a cracked stone fountain with faintly glowing water, a sealed iron gate with violet rune seals, fireflies, ancient twisted trees, moonlight from above. Palette midnight blue, emerald #3BAA82, arcane cyan #59CBE8, hints of violet and gold. Painterly hand-painted storybook illumination style, gouache textures, mysterious mood, high detail, no people, no text, no logos, lower third darker for UI overlay.
+```
+
+## Lehrer-Porträts (Figma, `generate_image`) – M2 Quality, Task 10
+
+Porträts der acht Lehrkräfte für das Gesprächsfenster (Feld `portrait` in `content/npcs.json`).
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, 1024×1024, Datei „ARCANTIS – Lehrer-Porträts“ (privat, im Figma-Account des Projektinhabers)
+- **Datum:** 14.12.2026
+- **Rohbilder:** `tools/assets/raw/portraits/portrait-<schlüssel>.png` (gitignored, nicht im Repository)
+- **Stilvorlage:** wörtlich der Aufbau des Prompts von `portrait-vaelorian` (Büste, Dreiviertelansicht, Kerzenlicht von links, dunkel violett-blauer Hintergrund mit Runen, „Painterly hand-painted storybook illumination style …“); je Lehrkraft Schulfarben und Persönlichkeit. Bei Porträts mit sichtbaren Händen zusätzlich „natural hands with five fingers“.
+- **Prüfung:** jedes Bild in voller Auflösung angesehen (Hände, Gesicht, Schrift-/Logoartefakte); alle acht im ersten Durchgang verwendbar, keines neu erzeugt. Hintergrundsymbole (Runen, Blitzsymbol bei Voltrix, Sternzeichen) sind Ornamente ohne lesbare Schrift.
+- **Nachbearbeitung:** keine Retusche; nur Skalierung (bikubisch) und WebP-Konvertierung (GD, Qualität 80) mit `php tools/assets/build-art.php tools/assets/raw/portraits` → `client/public/art/portrait-<schlüssel>-{512,256}.webp`
+
+| Ausgabe (`client/public/art/`) | Lehrkraft |
+|---|---|
+| `portrait-emberlyn-512.webp`, `portrait-emberlyn-256.webp` | Magistra Emberlyn (Inferno) |
+| `portrait-cryon-512.webp`, `portrait-cryon-256.webp` | Meister Cryon (Frost) |
+| `portrait-voltrix-512.webp`, `portrait-voltrix-256.webp` | Professor Voltrix (Tempest) |
+| `portrait-sylvara-512.webp`, `portrait-sylvara-256.webp` | Hüterin Sylvara (Nature) |
+| `portrait-nocthar-512.webp`, `portrait-nocthar-256.webp` | Magister Nocthar (Umbra) |
+| `portrait-aurelia-512.webp`, `portrait-aurelia-256.webp` | Priesterin Aurelia (Celestial) |
+| `portrait-astrion-512.webp`, `portrait-astrion-256.webp` | Seher Astrion (Astral) |
+| `portrait-aevar-512.webp`, `portrait-aevar-256.webp` | Chronist Aevar (Chronos) |
+
+### Prompts (wörtlich)
+
+**portrait-emberlyn** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Magistra Emberlyn, a fire magic teacher of a magic academy, a woman in her forties with warm light skin and a few freckles, thick copper-red hair in a loose braid over her shoulder with tiny glowing embers caught in it, bright amber eyes, one eyebrow raised impatiently but a warm half-smile, crimson and burnt-orange high-collared robe embroidered with gold flame patterns, a small living flame dancing above her raised open palm casting orange light on her face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+**portrait-cryon** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Meister Cryon, a frost magic teacher of a magic academy, a tall lean man in his late fifties with pale skin, short neatly combed silver hair and a long silver beard, calm pale ice-blue eyes, a dry, patient, slightly unimpressed expression with the faintest hint of a smile, high-collared ice-blue and silver-grey robe embroidered with fine frost-crystal patterns and antique gold trim, a few small snowflakes and a floating hexagonal ice crystal near his shoulder casting cool blue light on his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-voltrix** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Professor Voltrix, a storm magic teacher of a magic academy, a wiry energetic man in his thirties with light olive skin, wild tousled dark hair standing up as if charged with static, a streak of violet in it, wide excited bright blue eyes and a big enthusiastic open grin, mid-gesture, violet and electric-blue robe with gold lightning-bolt embroidery and a slightly crooked collar, small crackling blue-white lightning arcs dancing around one raised finger lighting his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+**portrait-sylvara** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Hüterin Sylvara, a nature magic teacher and guardian of a magic academy, a woman in her fifties with warm deep brown skin, long wavy chestnut hair woven with small green leaves and tiny white flowers, gentle green eyes, a calm, motherly, reassuring smile, emerald and moss-green layered robe embroidered with gold vine and leaf patterns, holding a small glowing green seedling sprouting in her cupped hands, soft green light on her face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
+```
+
+**portrait-nocthar** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Magister Nocthar, a shadow magic teacher of a magic academy, a slender man in his forties with pale skin and sharp cheekbones, black hair swept back to the shoulders, narrow violet eyes, a thin quiet mocking smirk with one eyebrow slightly raised, deep aubergine and slate-black high-collared robe with silver-violet embroidery of crescent moons, soft curling wisps of violet shadow smoke drifting around his shoulder, cool violet light on one side of his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-aurelia** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Priesterin Aurelia, a light magic teacher and priestess of a magic academy, a dignified woman in her late forties with light warm skin, golden-blonde hair in an elegant braided bun with a thin gold circlet, warm golden eyes, a formal upright posture and a kind, gracious gentle smile, ivory-white and pale gold high-collared ceremonial robe embroidered with gold sun-ray patterns, a soft radiant golden glow behind her head like morning light, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-astrion** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Seher Astrion, a cosmic magic teacher and seer of a magic academy, an ageless slender man with light cool skin, long straight silver hair, luminous pale cyan eyes gazing dreamily past the viewer as if seeing something far away, an enigmatic absent-minded faint smile, deep blue and magenta robe with a hood down, embroidered with gold constellations and tiny star points, three small glowing starlights orbiting near his temple casting pink and blue light on his face, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, no text, no logo.
+```
+
+**portrait-aevar** (1024×1024)
+
+```text
+Original fantasy character portrait, bust shot, three-quarter view: Chronist Aevar, a time magic teacher and chronicler of a magic academy, a stocky man in his sixties with tan skin, short white curly hair, a neatly groomed white moustache, small round gold-rimmed spectacles, twinkling hazel eyes, a pedantic raised index finger and a dry humorous smile, teal and bronze-brown scholar's robe with gold clockwork and hourglass embroidery, a small brass hourglass with glowing teal sand floating beside him, warm candlelight from the left, dark violet-blue background with subtle glowing runes. Painterly hand-painted storybook illumination style, gouache textures, rich gold accents, soft rim light, high detail, centered composition with headroom, natural hands with five fingers, no text, no logo.
 ```
 
 ## Weltgrafiken (Figma, `generate_image`) – M2 Quality
