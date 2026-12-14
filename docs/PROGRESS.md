@@ -14,7 +14,7 @@
 | TypeScript `tsc --noEmit` (strict) | 0 Fehler |
 | ESLint | 0 Fehler |
 | Vitest | OK – 170 Tests in 20 Dateien (Stand Task 15, unverändert seit Task 14) |
-| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – **30 von 30** Tests in einem Gesamtlauf (Stand Task 15, 14.12.2026: zusätzlich Robenfarbe per Pixelprobe, Kollision per echtem Antippen, Position nach Ab- und Anmelden – je Desktop + 844×390 simuliert; jeder Welt-Test prüft die Browser-Konsole. Stand Task 14: der Tutorial-Test prüft zusätzlich den Weltklang je Karte; Stand Task 13: zusätzlich „Trainingsarena“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 12: zusätzlich „Entdeckung“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 11: zusätzlich „Lebendige NPCs“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 8: zusätzlich `hud.spec.ts` mit HUD-Werten, Zoom, Interaktion und Layoutprüfung 740×360/667×375 per Touch-Emulation – simuliert) |
+| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – **32 von 32** Tests in einem Gesamtlauf (Stand Task 15, 14.12.2026: zusätzlich Robenfarbe per Pixelprobe, Kollision per echtem Antippen, Position nach Ab- und Anmelden, Steuerung per Tastatur bzw. Joystick – je Desktop + 844×390 simuliert; jeder Welt-Test prüft die Browser-Konsole. Stand Task 14: der Tutorial-Test prüft zusätzlich den Weltklang je Karte; Stand Task 13: zusätzlich „Trainingsarena“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 12: zusätzlich „Entdeckung“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 11: zusätzlich „Lebendige NPCs“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 8: zusätzlich `hud.spec.ts` mit HUD-Werten, Zoom, Interaktion und Layoutprüfung 740×360/667×375 per Touch-Emulation – simuliert) |
 | Produktions-Build (`npm run build`) | erfolgreich (Stand Task 15); Startbundle `main` 305 kB (97 kB gzip) + CSS 58 kB (13 kB gzip); erst beim Betreten der Welt geladen: `WorldScreen` 171 kB (32 kB gzip) + CSS 5 kB und `createGame` mit Phaser 1.616 kB (436 kB gzip) – Phaser steckt weiter nur in diesem Bundle (im Startbundle nur als Wort in den Mitwirkenden); keine DEV-Testschnittstelle im Build |
 | Visuelle Prüfung per Screenshot (667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430) | Task 15: alle sieben begehbaren Karten + Stilles Archiv, Ankunft (zwei Momente), HUD, Gespräch, Lesefenster, Barrierehinweis und Weltmenü auf allen sechs Viewports (`screenshots/t15-*`, 84 Bilder, Headless-Chromium – **simuliert**) angesehen; Befund siehe Abschnitt „Abnahme M2-Quality“ |
 
@@ -61,7 +61,7 @@
 | Tiled-Import (Server `MapGrid`, Client `map.ts`), 7 Karten (dazu seit Task 12 das versteckte Stille Archiv): Portalhalle, Eingangshalle, Halle der Schulen, Akademieplatz, Bibliothek, Marktplatz, Trainingsarena | Getestet | `WorldApiTest`, `MapGridTest`, `world.test.ts` (Inhaltsreferenzen, Verbindungsgraph, geschlossene Ränder, Dialoggraph) |
 | Zehn Gebiete: 7 begehbare Karten + 3 sichtbar versperrte Bereiche (Verbotener Garten, Wohnviertel, Katakomben-Eingang) als Runenwand/verschlossene Tür mit Schild; schlafende Weltportale in der Portalhalle | Getestet (Sperre serverseitig, auch gegen manipulierte Anfragen) | `WorldApiTest::testLockedAreasCannotBeEnteredByManipulation`, `world.test.ts`, `world.spec.ts` (Hinweis an der Gartenbarriere); Screenshots `screenshots/t9-*-1180.png` |
 | Isometrischer Renderer (Phaser 4): prozedurale Kacheln und Objekte, Nachtlicht mit flackernden Lichtquellen, Partikel, Verdeckung, Portalringe | Implementiert | Screenshots 4 Viewports (Halle, Gespräch, Platz, Bibliothek, Menü) |
-| Bewegung per Tippen (A*-Wegfindung), Joystick (Touch), Tastatur (WASD/Pfeile) | Tippen getestet; Joystick/Tastatur implementiert | `world.spec.ts` nutzt dieselbe Wegfindung wie das Antippen; Joystick nur per Screenshot, Tastatur nicht automatisiert |
+| Bewegung per Tippen (A*-Wegfindung), Joystick (Touch), Tastatur (WASD/Pfeile) | Getestet (**simuliert**) | Antippen: `world.spec.ts` „Kollision“ (echter Klick/Tipp auf die Leinwand); Tastatur (Pfeiltaste, Desktop) und Joystick (Zeigerziehen, 844×390 Touch-Emulation): `world.spec.ts` „Steuerung“ (seit Task 15); übrige Welt-Tests nutzen dieselbe Wegfindung wie das Antippen |
 | Serverautoritative Bewegung (Bewegungsuhr, Kollision, Korrektur, Meldung) | Getestet | `WorldApiTest`, `world.spec.ts` („Bewegung außerhalb der Regeln“) |
 | NPCs mit Dialogen, bedingten Antworten, Platzhaltern; Gesprächsfenster mit Porträt | Getestet | `WorldApiTest`, `world.spec.ts` |
 | Acht Lehrkräfte in der Halle der Schulen (Emberlyn, Cryon, Voltrix, Sylvara, Nocthar, Aurelia, Astrion, Aevar): eigene Figur, KI-Porträt, Dialog `intro`/`school`/`advice`; die eigene Lehrkraft erkennt die Schule (serverseitige Bedingung `school`) und setzt `met_teacher` | Getestet | `WorldApiTest::testTeacherRecognisesOnlyStudentsOfOwnSchool`, `…EveryTeacherStandsOnTheSchoolHall…`, `…VaelorianNamesTheTeacher…`, `world.test.ts` („Acht Lehrer“); Screenshots `screenshots/t10-*` |
@@ -85,34 +85,107 @@
 
 ## Abnahme M2-Quality nach §11 (Task 15, 0.3.0-m2q)
 
-> **Herkunft der Bedingungen:** Der Wortlaut von §11 der Direktive „ARCANTIS – M2 QUALITY DIRECTIVE“ liegt nicht im Repository (die Direktive kam im Chat; `docs/superpowers/specs/2026-12-14-m2-quality-design.md` fasst sie nur zusammen). Die Liste unten ist aus Spec (Ziele, Anti-Ziele), den globalen Vorgaben und dem Review-Fokus des Plans sowie den Abnahmeschritten von Task 15 zusammengestellt. Weicht §11 davon ab, ist die Abnahme gegen den Originaltext zu wiederholen.
->
-> **Prüfarten:** „automatisiert“ = PHPUnit/Vitest gegen echten Code und MariaDB; „simuliert“ = Playwright-Emulation in Headless-Chromium mit Software-Rendering (Desktop 1280×800, Smartphone quer 844×390 bzw. 740×360/667×375 mit Touch-Emulation); **echtes Gerät: nicht getestet** gilt für jede Zeile – es gab keinen Test auf iOS/Android-Hardware und keinen auf Hetzner.
+Grundlage ist §11 „QUALITÄTSABNAHME“ der Direktive „ARCANTIS – M2 QUALITY DIRECTIVE“ im Wortlaut. Prüfstand: lokaler Cloud-Container (MariaDB 10.11, PHP 8.3.6, Node 22, Headless-Chromium mit Software-Rendering).
 
-| # | Bedingung | Ergebnis | Beleg | Prüfart |
+**Echte Smartphones vs. simulierte Viewports:** Auf **echten Smartphones wurde keine einzige Funktion getestet** (weder iOS noch Android), ebenso nichts auf Hetzner. Alles mit „simuliert“ lief in Playwright-Emulation:
+- Desktop 1280×800.
+- Smartphone quer 844×390 mit `isMobile`/`hasTouch`.
+- Layoutprüfungen 740×360 und 667×375 mit Touch-Emulation.
+- Screenshots auf 667×375, 740×360, 844×390, 932×430, 1180×820 und 1920×1080.
+- Zwei-Finger-Zoom per CDP-Touch-Emulation.
+- Safe-Area-Insets, echte Touch-Hardware, Audio-Freischaltung auf iOS, GPU-Leistung und Wärmedrosselung sind ungeprüft. Spalte „Echtes Gerät“ gilt daher für jede Zeile: **nicht getestet**.
+
+### Die 14 Bedingungen aus §11
+
+| # | Bedingung (Wortlaut §11) | Ergebnis | Belege | Prüfart |
 |---|---|---|---|---|
-| 1 | Hochwertige Iso-Grafik aus KI-Probe mit passender Perspektive; Herkunft je Asset dokumentiert; keine fremden Spielassets | erfüllt (visuelles Urteil) | `docs/ASSET_LICENSES.md`, `spriteManifest.test.ts`, `sprites.test.ts`; Screenshots `t15-*` aller Karten. Anschließende Mauern/Geländer bleiben prozedural (KNOWN_ISSUES #16) | automatisiert + Sichtprüfung (simuliert); echtes Gerät: nicht getestet |
-| 2 | Animierte, individualisierte Figuren: Richtungs-Rig, 8 Richtungen, Stand/Lauf/Leerlauf/Interaktion/Erscheinen/Teleport; jede Frisur/Robenfarbe in jeder Richtung sichtbar; Editor-Auswahl in der Welt sichtbar | erfüllt (Laufbewegung als Teiltransformation, KNOWN_ISSUES #12) | `rig.test.ts` (jede Frisur/Robe in jeder Ansicht), `animator.test.ts`; **neu** `world.spec.ts` „Individualisierung sichtbar“: Pixelprobe an der Robenmitte, Licht über eine Elfenbein-Robe geeicht, Rot/Grün/Violett treffen jeweils die eigene Palettenfarbe (Farbabstand zur erwarteten, beleuchteten Robenfarbe ≤ 0,5 von 255 im protokollierten Lauf auf 844×390; Testschwelle < 20) | automatisiert + simuliert; echtes Gerät: nicht getestet |
-| 3 | Ankunftssequenz überspringbar; Flag `arrival_seen` genau einmal; danach nie erneut erzwungen; Abbruch durch Neuladen → Sequenz erneut | erfüllt | `WorldApiTest::testArrivalBringsCharacterToThePlazaUntilSeen`, `cutscene.test.ts`, `world.spec.ts` „Ankunft“; Screenshots `t15-arrival-*` | automatisiert + simuliert |
-| 4 | Vollständiges HUD (Porträt, Name, Stufe, LP/Mana nach Serverformel, Erfahrung, Gold, Minimap); Werte nur aus Serverantworten; nicht implementierte Menüs erscheinen nicht | erfüllt | `WorldApiTest::testStateIncludesStatsAndZeroGold`, `CharacterStatsTest`, `hud.test.ts`, `hud.spec.ts`; Screenshots `t15-plaza-hud-*` | automatisiert + simuliert |
-| 5 | Gold: Startwert 0, kein Endpunkt/Befehl, der Gold vergibt; keine provisorischen Belohnungen | erfüllt | `WorldApiTest::testNoEndpointGrantsGold` (Namensprüfung der Routen/Befehle), `world.spec.ts` (Gold 0 nach Entdeckung und in der Arena) | automatisiert + simuliert |
-| 6 | Zehn verbundene Gebiete; gesperrte sichtbar begrenzt (Barriere/Tür mit ehrlichem Text) und serverseitig unbetretbar, auch bei manipulierten Anfragen | erfüllt (7 begehbare Karten + 3 versperrte Bereiche + verstecktes Stilles Archiv) | `WorldApiTest::testLockedAreasCannotBeEnteredByManipulation`, `…AllPortalsLeadToMapsOrAreLockedForGood`, `world.test.ts`, `world.spec.ts` (Gartenbarriere: Text, kein Teleport); Screenshots `t15-plaza-barrier-*` | automatisiert + simuliert |
-| 7 | Acht Lehrkräfte mit den Namen der Direktive und eigener Persönlichkeit | erfüllt | `WorldApiTest::testTeacherRecognisesOnlyStudentsOfOwnSchool`, `world.test.ts` („Acht Lehrer“); Screenshots `t15-school-hall-*` | automatisiert + simuliert |
-| 8 | Lebendige NPCs mit Wanderbereichen und Blick zum Spieler; Gespräch gelingt neben dem sichtbaren NPC | erfüllt | `npcBrain.test.ts`, `WorldApiTest::testTalkUsesWanderArea`, `world.spec.ts` „Lebendige NPCs“ | automatisiert + simuliert |
-| 9 | Geheimnisse als serverseitige Entdeckungs-Flags | erfüllt | `DiscoveryApiTest`, `world.spec.ts` „Entdeckung“; Screenshots `t15-read-*`, `t15-quiet-archive-*` | automatisiert + simuliert |
-| 10 | M3-Schnittstellen: Kampfzonen und Gegner-Spawns als Kartendaten, Kampfzustand ohne Belohnung | erfüllt (nur Schnittstellen, KNOWN_ISSUES #28) | `CombatStateTest`, `MapGridTest`, `combat.test.ts`, `world.spec.ts` „Trainingsarena“ | automatisiert + simuliert |
-| 11 | Umgebungsklang je Gebiet | implementiert; **nicht nach Gehör geprüft** | `ambient.test.ts` (WebAudio-Attrappe), `world.spec.ts` prüft nur den angeforderten Klang je Karte (KNOWN_ISSUES #29) | automatisiert gegen Attrappe; Klang selbst ungeprüft |
-| 12 | Position bleibt nach Ab- und Anmelden erhalten | erfüllt | **neu** `world.spec.ts` „Position bleibt nach Ab- und Anmelden erhalten“ (Abmelden über das Weltmenü, Anmelden über den Titel, „Spielen“ → gleiche Kachel ±0,6) | simuliert (Desktop + 844×390) |
-| 13 | Kollision: Tippen hinter eine Wand → Figur bleibt diesseits; Server prüft Wände | erfüllt | **neu** `world.spec.ts` „Kollision“ (echtes Antippen/Klicken auf der Leinwand, Gegenprobe auf freier Kachel, Client- und Serverposition diesseits der Nordmauer); `WorldApiTest::testWallsCannotBeCrossed` | automatisiert + simuliert |
-| 14 | Vollständiges neues Tutorial | erfüllt | `world.spec.ts` „Tutorial“ (Vaelorian → Liora → eigene Lehrkraft → Wenna/Rätsel → „Willkommen in Arcantis“, Fortschritt nach Neuladen), `WorldApiTest::testFullTutorialProgression` | automatisiert + simuliert |
-| 15 | Browser-Konsole ohne Fehler außer dem dokumentierten 401 | erfüllt mit einer dokumentierten Ausnahme | **neu**: jeder Test in `world.spec.ts` sammelt Konsolenfehler und Seitenausnahmen; erlaubt ist der 401 von `/auth/me`; das Tutorial erlaubt zusätzlich ausdrücklich den gewollten 403 an der Gartenbarriere (der Browser meldet jede abgelehnte Anfrage als Ladefehler, KNOWN_ISSUES #11). `hud.spec.ts`, `journey.spec.ts` prüfen die Konsole nicht | simuliert |
-| 16 | Kleine Querformate (740×360): HUD, Minimap, Joystick, Interaktionsknopf überlappen nicht und bleiben bedienbar | erfüllt | `hud.spec.ts` „Layout 740×360/667×375“; Screenshots `t15-*-740x360`, `t15-*-667x375` | simuliert (Safe-Area-Insets nicht emuliert) |
-| 17 | Serverautorität: keine Datenbankabfrage pro Animationsframe, Sync höchstens 1×/s | erfüllt | `SYNC_INTERVAL_MS = 1000` (`movement.ts`), `WorldController` sendet Wegpunkte im 1-s-Takt und einmal beim Verlassen der Welt; Aktionen (Portal, Gespräch, Entdeckung) schicken ihre Wegpunkte mit; Ratenbegrenzung `sync` 240/min serverseitig; die Szene fragt pro Bild nichts beim Server an | Code + automatisiert |
-| 18 | Jede Migration mit `.up.sql`/`.down.sql`, Up/Down/Up | erfüllt (0004, 0005) | `MigrationTest` | automatisiert (MariaDB 10.11; MySQL 8 nicht geprüft) |
-| 19 | Alle Prüfungen grün; Phaser weiter separates Bundle | erfüllt | Tabelle „Letzte Testläufe“ oben | automatisiert + simuliert |
-| 20 | Screenshots aller Gebiete, Ankunft, HUD, Dialog, Lesefenster auf sechs Viewports; Mängel behoben | erfüllt | `screenshots/t15-*` (14 Motive × 6 Viewports); Befund unten | simuliert |
-| 21 | Mobil: „simuliert“ ehrlich gekennzeichnet; echte Geräte | **nicht erfüllbar in dieser Umgebung**: echtes Gerät nicht getestet (KNOWN_ISSUES #2) | – | – |
-| 22 | Bildrate | nur **Headless-Messung** | siehe Zeile „Bildrate“ oben; Task 15 (`__arcantisTest.fps()` im Stillen Archiv am Ende des Screenshot-Laufs, Headless-Chromium, Software-Rendering): 667×375 45, 740×360 45, 844×390 45, 932×430 41, 1180×820 18, 1920×1080 11 fps | simuliert (Software-Rendering), keine Aussage über Geräte |
+| 1 | Der Spieler die Akademie tatsächlich betreten kann. | erfüllt | `journey.spec.ts` „Spielerweg“ (Registrieren → Charakter → Prolog → Welt), alle 10 Tests in `world.spec.ts` betreten die Welt über Titel → „Fortsetzen“ → Brief → „Zur Akademie reisen“; `WorldApiTest::testNewCharacterArrivesOnThePlaza`; Screenshots `t15-plaza-hud-*` | simuliert (Desktop + 844×390); echtes Gerät: nicht getestet |
+| 2 | Der eigene Charakter vollständig steuerbar ist. | erfüllt (alle drei Eingabewege automatisiert) | Antippen: `world.spec.ts` „Kollision“ (echter Klick/Tipp auf die Leinwand bewegt die Figur), Wegfindung wie beim Antippen in allen Welt-Tests (`walkTo`); **Tastatur** (Desktop, Pfeiltaste) und **Joystick** (844×390, Zeigerziehen) in `world.spec.ts` „Steuerung“ inkl. Serverübernahme der Position; Ansprechen/Lesen/Betreten per Interaktionsknopf in „Tutorial“, „Entdeckung“, „Trainingsarena“, `hud.spec.ts`; Zoom per Knopf/Mausrad/Geste in `hud.spec.ts`; Wegfindung in Vitest (`world.test.ts`) | automatisiert + simuliert; echtes Gerät: nicht getestet (Joystick nur mit emulierten Zeigerereignissen, nicht mit einem Finger) |
+| 3 | Die Charakterindividualisierung sichtbar ist. | erfüllt | `world.spec.ts` „Individualisierung sichtbar“: Pixelprobe an der Robenmitte der Figur in der Welt; Licht über eine Elfenbein-Robe an derselben Stelle geeicht; Karmesin, Smaragd und Violett treffen jeweils die eigene Palettenfarbe (Abstand ≤ 0,5 von 255 im protokollierten 844×390-Lauf, Schwelle < 20); `rig.test.ts` (jede Frisur mit Haarfarbe und jede Robenfarbe in jeder der fünf gezeichneten Ansichten, Körperbau/Gesicht/Augen/Gewand verändern das Bild); HUD-Porträt aus derselben Figur (`hud.spec.ts`) | automatisiert + simuliert; echtes Gerät: nicht getestet |
+| 4 | Kollisionen zuverlässig funktionieren. | erfüllt | `world.spec.ts` „Kollision: Tippen hinter die Mauer“ (Client- und Serverposition bleiben diesseits; Gegenprobe auf freier Kachel); `WorldApiTest::testWallsCannotBeCrossed`, `…SpeedHackIsCorrectedAndReported`, `…MovementBudgetCannotBeBanked`, `…SavedPositionOnBlockedTileIsMovedToNearestSpawn`; `world.spec.ts` „Bewegung außerhalb der Regeln wird korrigiert“; Vitest `world.test.ts` (Wegfindung), `depth.test.ts`, `discoveries.test.ts` (Standplätze begehbar) | automatisiert + simuliert. Einschränkung: die E2E-Prüfung nutzt die äußere Nordmauer des Platzes; Innenwände prüft der Server-Test |
+| 5 | Kartenwechsel funktionieren. | erfüllt | `world.spec.ts` „Tutorial“ (Platz → Eingangshalle → Halle der Schulen → Eingangshalle → Bibliothek, jeweils Banner, Klang der neuen Karte), „Trainingsarena“ (Platz → Arena); `WorldApiTest::testEveryPassageLeadsToItsTarget`, `…PortalRequiresProximity`, `…AllPortalsLeadToMapsOrAreLockedForGood`, `DiscoveryApiTest::testHiddenRoomOpensOnlyAfterTheDiscovery`; `hud.spec.ts` (HUD-Werte nach Kartenwechsel = Portal-Antwort); Screenshot-Lauf durchquert alle 8 Karten auf allen 6 Viewports (`t15-*`) | automatisiert + simuliert; echtes Gerät: nicht getestet |
+| 6 | NPC-Dialoge funktionieren. | erfüllt | `world.spec.ts` „Ankunft“ (Vaelorian), „Tutorial“ (Liora, Meister Cryon, Wenna mit Rätsel), „Lebendige NPCs“ (Cassian im Wanderbereich); `WorldApiTest::testTalkRequiresNpcNearbyOnSameMap`, `…TalkUsesWanderArea`, `…DialogueNodesCannotBeSkipped`, `…ConditionLockedChoiceIsHiddenAndRejected`, `…TeacherRecognisesOnlyStudentsOfOwnSchool`, `…EveryTeacherStandsOnTheSchoolHallAndCanBeAddressed`; `world.test.ts` (Dialoggraph); Screenshots `t15-dialog-*` | automatisiert + simuliert; echtes Gerät: nicht getestet |
+| 7 | Die Position nach einem erneuten Login erhalten bleibt. | erfüllt | `world.spec.ts` „Position bleibt nach Ab- und Anmelden erhalten“ (Abmelden im Weltmenü, Anmelden mit E-Mail/Passwort, „Spielen“ → gleiche Kachel ±0,6, Karte gleich); „Tutorial“ und „Entdeckung“ (Neuladen → gleiche Karte/Zustand) | simuliert (Desktop + 844×390); echtes Gerät: nicht getestet |
+| 8 | Das Tutorial spielbar ist. | erfüllt | `world.spec.ts` „Tutorial“ vollständig bis „Willkommen in Arcantis“ mit Fortschritt nach Neuladen; `WorldApiTest::testFullTutorialProgression`, `…OldTutorialProgressMapsToTheNewSteps`; `npcBrain.test.ts` (Questmarker) | automatisiert + simuliert; echtes Gerät: nicht getestet |
+| 9 | Die Benutzeroberfläche auf mobilen Viewports funktioniert. | erfüllt **nur simuliert** | `world.spec.ts` und `journey.spec.ts` vollständig zusätzlich auf 844×390 mit Touch-Emulation (24 Tests); `hud.spec.ts` „Layout 740×360/667×375“ (keine Überlappung, alles im Bild, Tippflächen ≥ 44 px, kurze und lange Knopftexte); Joystick in „Steuerung“; Screenshots aller Motive auf 667×375, 740×360, 844×390, 932×430 | simuliert; **echtes Gerät: nicht getestet**; Safe-Area-Insets nicht emuliert |
+| 10 | Keine kritischen Browserfehler auftreten. | erfüllt | Jeder der 10 Tests in `world.spec.ts` (beide Projekte) sammelt Konsolenfehler und Seitenausnahmen und schlägt bei jedem Fehler fehl. Erlaubt sind nur der dokumentierte 401 von `/auth/me` ohne Sitzung und, nur im Tutorial, der gewollte 403 an der Gartenbarriere (KNOWN_ISSUES #11). Screenshot-Lauf über 6 Viewports: ebenfalls nur diese beiden Meldungen, keine Seitenausnahme. `hud.spec.ts`, `journey.spec.ts`, `security.spec.ts`, `two-factor.spec.ts` sammeln die Konsole nicht | simuliert (Chromium; Safari/Firefox nicht geprüft) |
+| 11 | Bestehende M0- und M1-Tests weiterhin bestehen. | erfüllt | PHPUnit 128/128 (darin u. a. `AuthApiTest`, `CharacterApiTest`, `RanksAndPermissionsTest`, `TwoFactorLoginTest`, `MigrationTest`, `RouterTest`, `TotpTest`, `PasswordPolicyTest`, `CharacterNameTest`); Vitest 170/170 (darin `content.test.ts`, `reconnect.test.ts`, `settings.test.ts`); E2E `journey.spec.ts` (beide Projekte), `security.spec.ts`, `two-factor.spec.ts` grün im Gesamtlauf (32/32) | automatisiert + simuliert |
+| 12 | Neue automatisierte Tests für M2 vorhanden sind. | erfüllt | PHPUnit: `WorldApiTest` (29), `DiscoveryApiTest` (9), `CombatStateTest` (10), `MapGridTest`, `CharacterStatsTest` u. a.; Vitest: `world.test.ts`, `npcBrain.test.ts`, `rig.test.ts`, `animator.test.ts`, `cutscene.test.ts`, `hud.test.ts`, `ambient.test.ts`, `depth.test.ts`, `discoveries.test.ts`, `combat.test.ts` u. a.; E2E: `world.spec.ts` (10 Tests × 2 Projekte), `hud.spec.ts` (3) | automatisiert + simuliert |
+| 13 | Aussagekräftige Screenshots der tatsächlichen Spielwelt vorliegen. | erfüllt | 84 Screenshots `screenshots/t15-*` (gitignored, lokal): 14 Motive (Ankunft: Portal und Erscheinen, Gespräch, Platz mit HUD, Lesefenster, Arena, Markt, Gartenbarriere mit Sperrtext, Eingangshalle, Portalhalle, Halle der Schulen, Bibliothek, Stilles Archiv, Weltmenü) × 6 Viewports, alle angesehen; dazu frühere `t9-*`, `t10-*`, `hud-*`, `npc-*`, `discovery-*`, `arena-*`. Befund unten | simuliert (Headless-Chromium) |
+| 14 | Sicherheitsrelevante API-Manipulationen getestet wurden. | erfüllt, mit einer Lücke | siehe Aufstellung unten. **Lücke:** Die Ratenbegrenzung der Welt-Endpunkte (`state` 60, `sync` 240, Aktionen 120 je Minute) ist implementiert, aber **nicht automatisiert getestet**; getestet ist nur das Login-Limit je E-Mail | automatisiert (PHPUnit gegen MariaDB) + simuliert (E2E gegen laufenden Server) |
+
+Aufstellung zu Bedingung 14 (Testnamen):
+- **IDOR / fremde Daten:**
+  - `CharacterApiTest::testCannotTouchForeignCharacters`
+  - `security.spec.ts` „IDOR: fremde Charaktere können weder gewählt noch gelöscht werden“
+  - `DiscoveryApiTest::testDiscoveriesAreIsolatedPerCharacterAndNeedLogin`
+  - `WorldApiTest::testPrologFlagAndIsolationBetweenAccounts`
+  - `…RequiresSelectedLivingCharacter` (`no_character`)
+  - `…ArrivalRequiresLogin`
+- **CSRF / Herkunft:**
+  - `AuthApiTest::testCsrfIsRequiredForWrites`, `…ForeignOriginIsRejected`, `…OriginIsRejectedWhenNoOriginsAreConfigured`
+  - `DiscoveryApiTest::testDiscoverNeedsCsrf`
+  - `security.spec.ts` „Schreibzugriff ohne CSRF-Token wird abgelehnt“, „Fremde Herkunft wird abgelehnt, auch mit gültigem Token“
+- **Anmeldung:**
+  - `security.spec.ts` „Ohne Anmeldung keine Charakterdaten“
+  - `AuthApiTest::testWrongPasswordAndUnknownAccountLookIdentical`, `…SessionTokenIsStoredOnlyHashed`, `…BannedAccountCannotLoginAndSessionsDie`
+  - `TwoFactorLoginTest::testWrongCodeIsRejectedAndLogged`, `…WrongPasswordNeverRevealsSecondFactor`
+- **Manipulierte Portale / Karten** (`WorldApiTest::testLockedAreasCannotBeEnteredByManipulation`):
+  - Barriere-Portal: 403 `portal_locked`, auch mit gesetztem Flag.
+  - Fremder Portalname einer anderen Karte: 404.
+  - Sync mit der Zielkarte eines versperrten Bereichs: 409 `wrong_map`.
+  - Position unverändert.
+  - Bewegung in die Barriere: `move_blocked` gemeldet.
+  - Weitere Tests: `…PortalRequiresProximity` (`portal_far`), `…AllPortalsLeadToMapsOrAreLockedForGood`, `DiscoveryApiTest::testHiddenRoomOpensOnlyAfterTheDiscovery` (`portal_locked` vor dem Fund).
+  - E2E: `world.spec.ts` „Bewegung außerhalb der Regeln wird korrigiert“ (Portal aus der Ferne → 409).
+- **Bewegung:**
+  - `WorldApiTest::testSpeedHackIsCorrectedAndReported`, `…MovementBudgetCannotBeBanked`, `…WallsCannotBeCrossed`, `…RejectsWrongMapAndMalformedPaths` (`wrong_map`, kaputte Pfade)
+  - `world.spec.ts` „Bewegung außerhalb der Regeln wird korrigiert“ (Teleport, Wand)
+- **Entdeckungen:**
+  - `DiscoveryApiTest::testUnknownKeyIs404`, `…OtherMapIs409WrongMap`, `…TooFarIs409`
+  - `…MovementIsAppliedBeforeTheDistanceCheck` (Teleport-Korrektur vor der Prüfung)
+  - `…FirstFindThenRepeatWithoutReward`
+- **Gespräche:**
+  - `WorldApiTest::testTalkRequiresNpcNearbyOnSameMap` (`npc_far`, andere Karte)
+  - `…TalkUsesWanderArea` (`npc_far` außerhalb)
+  - `…DialogueNodesCannotBeSkipped`, `…ConditionLockedChoiceIsHiddenAndRejected`
+  - `world.spec.ts` „Lebendige NPCs“ (Anfrage enthält keine NPC-Position)
+- **Kampfzustand:**
+  - `CombatStateTest::testEnterBlocksWorldActionsWith409InCombat` (`in_combat` auf `sync`, `portal`, `talk`, `choose`, `discover`, `arrival-complete`, `prolog-complete`)
+  - `…HammeringSyncInCombatIsNotCheating`, `…NoHttpEndpointStartsOrEndsCombat`, `…EnterTwiceAndInvalidInputAreRejected`
+- **Wirtschaft:**
+  - `WorldApiTest::testNoEndpointGrantsGold`, `…StateIncludesStatsAndZeroGold`
+  - `DiscoveryApiTest::testFirstFindThenRepeatWithoutReward`
+- **Eingaben:**
+  - `CharacterApiTest::testRejectsInvalidSchoolAndAppearance`
+  - `security.spec.ts` (manipulierte Erscheinung → 400)
+  - `AuthApiTest::testUnknownRouteAndInvalidJson`
+  - `RouterTest::testRejectsNonNumericIdsAndWrongMethods`
+- **Ratenbegrenzung:**
+  - `AuthApiTest::testLoginIsRateLimitedPerEmail` (429)
+  - Welt-Endpunkte und Registrierung: **nicht automatisiert getestet** (siehe oben, KNOWN_ISSUES #32)
+- **Rechte:** `RanksAndPermissionsTest` (genau sechs Ränge, kritische Rechte nie über Rollen, Deny schlägt Rolle, Betreiber-Schutzregeln)
+
+Ergebnis: **13 von 14 Bedingungen erfüllt**. Bedingung 14 ist erfüllt mit einer Lücke: Die Ratenbegrenzung der Welt-Endpunkte ist ungetestet. Bedingung 9 gilt nur für simulierte Viewports. Die Zusatzforderung von §11, ehrlich zu dokumentieren, was auf echten Smartphones getestet wurde, ist oben beantwortet: **nichts**.
+
+### Weitere Abnahmepunkte aus Spec und Plan (ergänzend)
+
+| Punkt | Ergebnis | Beleg |
+|---|---|---|
+| Iso-Grafik aus KI-Sprites, Herkunft je Asset; keine fremden Spielassets | erfüllt (visuelles Urteil) | `docs/ASSET_LICENSES.md`, `spriteManifest.test.ts`, `sprites.test.ts`; anschließende Mauern bleiben prozedural (KNOWN_ISSUES #16) |
+| Ankunftssequenz überspringbar, `arrival_seen` genau einmal, nie erneut erzwungen | erfüllt | `world.spec.ts` „Ankunft“, `cutscene.test.ts`, `WorldApiTest::testArrivalBringsCharacterToThePlazaUntilSeen`, `…ArrivalFlagIsIdempotent` |
+| HUD-Werte nur aus Serverantworten; keine Menüs ohne Funktion | erfüllt | `hud.test.ts`, `hud.spec.ts`, `CharacterStatsTest` |
+| Gold 0, kein Vergabeweg, keine provisorischen Belohnungen | erfüllt | `WorldApiTest::testNoEndpointGrantsGold`, E2E Gold 0 nach Entdeckung und in der Arena |
+| Zehn Gebiete, gesperrte sichtbar begrenzt und serverseitig unbetretbar | erfüllt (7 begehbare Karten + 3 versperrte Bereiche, dazu das versteckte Stille Archiv) | siehe Bedingung 14 und 5 |
+| Acht Lehrkräfte mit den Namen der Direktive | erfüllt | `world.test.ts` („Acht Lehrer“), `WorldApiTest` |
+| Wandernde NPCs mit Blick zum Spieler | erfüllt | `npcBrain.test.ts`, `world.spec.ts` „Lebendige NPCs“ |
+| Geheimnisse als serverseitige Flags | erfüllt | `DiscoveryApiTest`, `world.spec.ts` „Entdeckung“ |
+| M3-Schnittstellen ohne Kampf und Belohnung | erfüllt (nur Schnittstellen, KNOWN_ISSUES #28) | `CombatStateTest`, `world.spec.ts` „Trainingsarena“ |
+| Umgebungsklang je Gebiet | implementiert, **nicht nach Gehör geprüft** | `ambient.test.ts` (WebAudio-Attrappe); E2E prüft nur den angeforderten Klang (KNOWN_ISSUES #29) |
+| Sync höchstens 1×/s, keine Datenbankabfrage pro Bild | erfüllt | `SYNC_INTERVAL_MS = 1000`; `WorldController` sendet Wegpunkte im 1-s-Takt und einmal beim Verlassen der Welt |
+| Migrationen mit `.up`/`.down`, Up/Down/Up | erfüllt (0004, 0005) | `MigrationTest`, `CombatStateTest::testMigrationUpDownUp` (MariaDB; MySQL 8 nicht geprüft) |
+| Phaser weiter separates Bundle | erfüllt | Tabelle „Letzte Testläufe“ |
+| Bildrate | nur **Headless-Messung** | Task 15 (`fps()` im Stillen Archiv, Software-Rendering): 667×375 45, 740×360 45, 844×390 45, 932×430 41, 1180×820 18, 1920×1080 11 fps; keine Aussage über echte Geräte |
 
 Screenshot-Befund Task 15 (alle 84 Bilder angesehen, Headless-Chromium, **simuliert**): Keine Überlappung von HUD-Elementen, keine abgeschnittenen Texte in Gespräch, Lesefenster (auf 667×375/740×360 einseitig) und Menü, Porträt/Werte/Gold/Minimap auf allen Viewports lesbar, alle acht Karten zeichnen ihre KI-Grafik. Kein Mangel, der eine Codeänderung rechtfertigte; kleinere kosmetische Punkte als KNOWN_ISSUES #31 festgehalten (Barriereschild und Figur überdecken sich je nach Viewport unterschiedlich, Durchgangsbeschriftung über dem Gesicht der Figur am Ankunftspunkt eines Durchgangs, mittige Meldung verdeckt auf kleinen Querformaten kurz die Figur) sowie der bekannte Punkt #17 (Questziel verdeckt Namensschilder am oberen Rand, auch auf 667×375/740×360). Behoben in Task 15 wurde nur ein Nicht-Bild-Mangel: `/status` meldete lokal noch `0.1.0-m1` (Seeder, siehe CHANGELOG).
 

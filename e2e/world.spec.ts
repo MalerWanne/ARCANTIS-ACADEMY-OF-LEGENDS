@@ -541,3 +541,40 @@ test('Position bleibt nach Ab- und Anmelden erhalten', async ({ page }) => {
   await expect.poll(() => probe(page).position(), { timeout: 10_000 })
     .toMatchObject({ map: 'arcantis.plaza', x: expect.closeTo(20.5, 0.6), y: expect.closeTo(11.5, 0.6) });
 });
+
+test('Steuerung: Tastatur (Desktop) und Joystick (Touch-Emulation) bewegen die Figur, der Server übernimmt die Position', async ({ page }) => {
+  test.setTimeout(90_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'astral', 'controls');
+  await api.post('/api/v1/world/arrival-complete');
+  await travel(page);
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await walk(page, 10.5, 12.5);
+  await settle(page);
+  const start = (await probe(page).position())!;
+  const moved = async () => { const p = (await probe(page).position())!; return Math.hypot(p.x - start.x, p.y - start.y); };
+
+  const joystick = page.locator('.joystick');
+  const touch = test.info().project.name === 'phone-landscape-sim';
+  await expect(joystick, 'Joystick genau auf dem Touch-Gerät').toHaveCount(touch ? 1 : 0);
+  if (touch) {
+    // Touch-Gerät: Joystick nach rechts ziehen (Zeigerereignisse wie beim Finger).
+    const box = (await joystick.boundingBox())!;
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + box.width / 2, cy, { steps: 4 });
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+  } else {
+    // Desktop: Pfeiltaste halten.
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(900);
+    await page.keyboard.up('ArrowRight');
+  }
+  await settle(page);
+  expect(await moved(), 'Figur hat sich bewegt').toBeGreaterThan(0.8);
+  const now = (await probe(page).position())!;
+  await expect.poll(async () => (await (await api.get('/api/v1/world/state')).json()).data.position, { timeout: 5000 })
+    .toMatchObject({ map: 'arcantis.plaza', x: expect.closeTo(now.x, 0), y: expect.closeTo(now.y, 0) });
+});
