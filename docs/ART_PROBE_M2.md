@@ -5,7 +5,7 @@ Stand: 2026-12-14 · Plan: M2 Quality, Task 1
 ## Zweck und Ergebnis
 
 Geprüft wird, ob KI-erzeugte Einzelprops brauchbar in die isometrische Welt (Kacheln 64×32, 2:1 dimetrisch) passen.
-**Ergebnis: 6 von 6 bestanden (2 davon mit Auflagen). Gate offen, weiter mit Task 2.**
+**Ergebnis: 6 von 6 bestanden (2 davon mit Auflagen). Gate bestanden, weiter mit Task 2.**
 Die Bewertung ist eine Sichtprüfung am Raster-Overlay, keine Pixelmessung der Kantenwinkel; Winkelangaben sind Augenmaß.
 
 ## Erzeugung

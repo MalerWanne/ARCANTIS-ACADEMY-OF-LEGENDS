@@ -92,6 +92,7 @@ Der Client bewegt die Figur sofort (A*-Wegfindung mit 8 Richtungen und Glättung
 | `game/WorldController.ts` | serialisiert alle Welt-Anfragen in einer Warteschlange, reagiert auf Serverkorrekturen und Fehler |
 | `game/bus.ts` | typisierter Ereignisbus zwischen Phaser und React (kein DOM-Rendering pro Bild) |
 | `game/textures.ts`, `game/sprites.ts` | prozedurale Kachel-/Objektgrafik; Figuren aus der SVG-Paperdoll |
+| `game/spriteManifest.ts`, `client/public/world/` | Weltgrafiken aus der Sprite-Pipeline (`tools/assets/build-world-sprites.mjs`, nur Entwicklung, sharp): Props mit Fußabdruck und Fußpunkt-Anker, Bodenkacheln als 4×4-Rautenraster einer nahtlosen Textur. Geladen nach Phaser-READY als `sprite:<key>`; fehlt eine Datei, zeichnet `textures.ts` prozedural. Mehrfeldrige Objekte stehen als Tiled-Objekte `prop` (Eigenschaft `sprite`) in der Karte; die Blockkacheln darunter bleiben für die Kollision, werden aber nicht gezeichnet |
 
 Bildschirmfolge: `loading → title → characters → create → enter → world`. `EnterScreen` zeigt den Prolog nur, solange das Flag `prolog_seen` fehlt.
 
@@ -115,4 +116,5 @@ Bildschirmfolge: `loading → title → characters → create → enter → worl
 | ADR-7 | **Gemeinsame Inhaltsdateien** (`content/`) für Server und Client statt Karten-API | Keine doppelte Pflege, Client kann sofort rendern; Autorität bleibt beim Server, der dieselben Daten prüft | Implementiert (M2); Versionierung über das Control Center folgt mit ADR-6 |
 | ADR-8 | **Bewegungsuhr** statt Zeitstempeln des Clients | Clientzeit ist manipulierbar; die Serveruhr begrenzt die zurücklegbare Strecke, angesparte Zeit ist gedeckelt | Implementiert (M2) |
 | ADR-9 | **Phaser nur in einem nachgeladenen Bundle** | Titel und Charakterauswahl bleiben schnell; Phaser (~420 kB gzip) lädt erst beim Betreten der Welt | Implementiert (M2) |
+| ADR-10 | **Sprites mit prozeduralem Rückfall** | KI-Props sind kuratiert, aber nicht kachelbar; verbindende Blöcke (Mauer, Geländer, Hecke) bleiben prozedural, eigenständige Props und Böden kommen aus `client/public/world/`; ohne Manifest bleibt die Welt vollständig darstellbar | Implementiert (M2 Quality) |
 | ADR-6 | **Content-Versionierung** (Entwurf → Freigabe → Veröffentlichung, Pin der Version in laufenden Kämpfen/Quests) | Inhaltsupdates dürfen laufende Sitzungen nicht verändern; Rollback möglich | Geplant (M8) |
