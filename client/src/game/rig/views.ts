@@ -38,6 +38,9 @@ export const LAYERS: Record<View, readonly RigPart[]> = {
   n: ['legL', 'legR', 'body', 'robe', 'armL', 'armR', 'head', 'hair', 'extras'],
 };
 
+/** Registry-Schlüssel: Teil-Lagen aller Figuren (owner → RigLayouts), gesetzt von createGame. */
+export const RIGS_REGISTRY = 'rigs';
+
 /** Texturschlüssel eines Teils; owner ohne Doppelpunkt (z. B. "player", "npc-liora"). */
 export function rigTextureKey(owner: string, view: View, part: RigPart): string {
   return `rig:${owner}:${view}:${part}`;

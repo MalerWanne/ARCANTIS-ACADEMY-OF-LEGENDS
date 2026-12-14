@@ -2,6 +2,8 @@
 import { segmentClear, type MapData } from './map';
 
 export const SYNC_INTERVAL_MS = 1000;
+/** Laufgeschwindigkeit in Kacheln/s – der Server erlaubt bis 4,725 (inkl. Toleranz). */
+export const WALK_SPEED = 3.2;
 export const MAX_BATCH = 30;
 const SAMPLE_MS = 250;
 

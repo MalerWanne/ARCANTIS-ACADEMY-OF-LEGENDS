@@ -49,12 +49,17 @@ export interface FigureColors {
   robe: string; robeDark: string; eye: string; glow: string; trim: string;
 }
 
+/** Leitfarbe einer Schule (Zauberglanz, Funken des magischen Leerlaufs). */
+export function schoolColor(school: SchoolKey): string {
+  return schoolByKey(school).colors[0]!;
+}
+
 /** Aufgelöste Farben einer Figur aus der Editor-Wahl (Werte aus character-options.json und schools.json). */
 export function figureColors(appearance: Appearance, school: SchoolKey): FigureColors {
   const skin = optionColor('skin', appearance.skin);
   const hair = optionColor('hairColor', appearance.hairColor);
   const robe = optionColor('robeColor', appearance.robeColor);
-  const s = schoolByKey(school);
+  const glow = schoolColor(school);
   return {
     skin,
     skinDark: shade(skin, -0.18),
@@ -64,7 +69,7 @@ export function figureColors(appearance: Appearance, school: SchoolKey): FigureC
     robe,
     robeDark: shade(robe, -0.35),
     eye: optionColor('eyeColor', appearance.eyeColor),
-    glow: s.colors[0]!,
-    trim: s.colors[0]!,
+    glow,
+    trim: glow,
   };
 }

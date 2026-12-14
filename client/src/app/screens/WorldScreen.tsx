@@ -45,6 +45,7 @@ export function WorldScreen() {
       position: state.position,
       playerName: state.character.name,
       playerRig: 'player',
+      playerSchool: state.character.school as SchoolKey,
       npcs: npcsForMap(state.map.key),
       targetNpc: step && step.target.map === state.map.key ? step.target.npc ?? null : null,
       particles,

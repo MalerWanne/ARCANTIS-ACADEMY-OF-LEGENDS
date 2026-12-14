@@ -4,21 +4,18 @@ import { bus } from './bus';
 import type { NpcDef } from './content';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
 import { isWalkable, portalAt, type MapData, type MapProp } from './map';
-import { MoveRecorder } from './movement';
+import { MoveRecorder, WALK_SPEED } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
 import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
-import { FOOT_X, FOOT_Y, LAYERS, rigTextureKey, viewForDir, type RigPart, type View } from './rig/views';
-import type { RigLayouts } from './sprites';
-import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
+import { FOOT_Y, RIGS_REGISTRY } from './rig/views';
+import { RIG_SCALE, RigActor } from './rig/animator';
+import type { SchoolKey } from '@shared/data';
+import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
-/** Laufgeschwindigkeit in Kacheln/s – der Server erlaubt bis 4,725 (inkl. Toleranz). */
-export const WALK_SPEED = 3.2;
+export { RIGS_REGISTRY };
 const NPC_TALK_RANGE = 1.9;
-const SPRITE_SCALE = 0.24;
-/** Registry-Schlüssel: Teil-Lagen aller Figuren (owner → RigLayouts), gesetzt von createGame. */
-export const RIGS_REGISTRY = 'rigs';
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
 
@@ -28,6 +25,8 @@ export interface SceneInit {
   playerName: string;
   /** Rig-Besitzer der Spielfigur (Texturen rig:<owner>:…). */
   playerRig: string;
+  /** Schule der Spielfigur (Funkenfarbe im magischen Leerlauf). */
+  playerSchool: SchoolKey;
   npcs: NpcDef[];
   targetNpc: string | null;
   particles: number;
@@ -45,18 +44,16 @@ export interface SceneHandle {
   setTarget(npc: string | null): void;
   position(): { map: string; x: number; y: number; dir: Dir };
   walkTo(x: number, y: number, npc?: string): boolean;
+  /** Gespräch beginnt: Spielfigur hebt den Arm, beide wenden sich einander zu (nur Darstellung). */
+  interact(npc: string): void;
 }
 
 /**
- * Figur aus Rig-Teilen: sprite ist der Container am Fußpunkt, parts die Einzelbilder (je Teil eine Textur,
- * Ursprung = Drehpunkt). shadow = Kontaktschatten, cast = Schlagschatten weg von der nächsten Lichtquelle.
+ * Figur: rig = Rig-Teile mit Animationszuständen (rig/animator.ts), rig.container trägt Tiefe und Alpha.
+ * shadow = Kontaktschatten, cast = Schlagschatten weg von der nächsten Lichtquelle.
  */
 interface Actor {
-  sprite: Phaser.GameObjects.Container;
-  parts: Map<RigPart, Phaser.GameObjects.Image>;
-  owner: string;
-  view: View | null;
-  flip: boolean;
+  rig: RigActor;
   shadow: Phaser.GameObjects.Image;
   cast: Phaser.GameObjects.Image;
   label?: Phaser.GameObjects.Text;
@@ -79,7 +76,6 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private portalLock: string | null = null;
   private lastOutside = { x: 0, y: 0 };
   private nearNpc: string | null = null;
-  private walkPhase = 0;
   /** Verdeckende Aufbauten; size = halbe Fußabdruck-Summe (1×1 → 1). */
   private occluders: { img: Phaser.GameObjects.Image; x: number; y: number; size: number }[] = [];
   private marker: Phaser.GameObjects.Image | null = null;
@@ -127,8 +123,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.buildMap();
     this.buildLights(outdoor);
     for (const npc of data.npcs) this.addNpc(npc);
-    this.player = this.addActor(data.playerRig, null, false);
-    this.setView(this.player, this.dir);
+    this.player = this.addActor(data.playerRig, null, false, data.playerSchool);
+    this.player.rig.setDir(this.dir);
+    // Ankunft (Spielstart, Portal, Neuladen): Lichtsäule und Einblenden; blockiert nichts.
+    this.player.rig.play('appear');
     this.buildPortals();
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
     this.setTarget(data.targetNpc);
@@ -144,7 +142,6 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offBus.forEach((off) => off());
       this.offBus = [];
-      this.destroyParts();
       this.ambience?.destroy();
       this.ambience = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
@@ -184,6 +181,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     add('fx:shadow', shadowCanvas);
     add('fx:cast', castShadowCanvas);
     add('fx:mote', moteCanvas);
+    add('fx:column', columnCanvas);
     add('fx:marker', markerCanvas);
     add('fx:tap', tapRingCanvas);
     add('fx:portal', portalRingCanvas);
@@ -323,48 +321,14 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     return label;
   }
 
-  private addActor(owner: string, name: string | null, isNpc: boolean): Actor {
+  private addActor(owner: string, name: string | null, isNpc: boolean, school: SchoolKey): Actor {
     const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
-    const sprite = this.add.container(0, 0);
-    // Teilbilder entstehen erst, wenn eine Ansicht sie braucht (setView); Abbau beim Szenenende (destroyParts).
-    const parts = new Map<RigPart, Phaser.GameObjects.Image>();
-    const actor: Actor = { sprite, parts, owner, view: null, flip: false, shadow, cast };
+    // Reduzierte Bewegung (particles = 0): keine Funken, keine Lichtsäule, kein Atmen – Zustände laufen weiter.
+    const rig = new RigActor(this, owner, { school, motion: this.cfg.particles > 0 });
+    const actor: Actor = { rig, shadow, cast };
     if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
     return actor;
-  }
-
-  /**
-   * Setzt die gezeichnete Ansicht für eine Blickrichtung: Texturen, Drehpunkte und Zeichenreihenfolge der
-   * Teile; Westen ist der gespiegelte Osten. Nur bei Wechsel der Ansicht, nicht pro Bild.
-   */
-  /** Teilbilder, die gerade in keinem Container hängen, zerstört Phaser nicht selbst. */
-  private destroyParts(): void {
-    for (const a of [this.player, ...this.npcActors.values()]) {
-      if (!a) continue;
-      for (const img of a.parts.values()) img.destroy();
-      a.parts.clear();
-    }
-  }
-
-  private setView(a: Actor, dir: Dir): void {
-    const { view, flip } = viewForDir(dir);
-    if (flip !== a.flip) { a.flip = flip; a.sprite.scaleX = Math.abs(a.sprite.scaleX) * (flip ? -1 : 1); }
-    if (view === a.view) return;
-    a.view = view;
-    const layouts = (this.registry.get(RIGS_REGISTRY) as Record<string, RigLayouts> | undefined)?.[a.owner]?.[view] ?? {};
-    a.sprite.removeAll(false);
-    for (const part of LAYERS[view]) {
-      const l = layouts[part];
-      const key = rigTextureKey(a.owner, view, part);
-      if (!l || !this.textures.exists(key)) continue;
-      let img = a.parts.get(part);
-      if (!img) { img = this.make.image({ x: 0, y: 0, key, add: false }).setScale(SPRITE_SCALE); a.parts.set(part, img); }
-      img.setTexture(key)
-        .setOrigin((l.px - l.x) / l.w, (l.py - l.y) / l.h)
-        .setPosition((l.px - FOOT_X) * SPRITE_SCALE, (l.py - FOOT_Y) * SPRITE_SCALE);
-      a.sprite.add(img);
-    }
   }
 
   /** Durchgänge: Lichtschein am Boden und ein Schild mit dem Ziel. */
@@ -392,30 +356,29 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private addNpc(def: NpcDef): void {
-    const actor = this.addActor(`npc-${def.key}`, def.name, true);
-    this.setView(actor, (def.dir as Dir) ?? 's');
+    const actor = this.addActor(`npc-${def.key}`, def.name, true, def.school);
+    actor.rig.setDir((def.dir as Dir) ?? 's');
     // Trefferfläche in Container-Koordinaten (Fußpunkt = 0,0): Figurenrahmen ohne Ränder.
-    const hit = new Phaser.Geom.Rectangle(-34 * SPRITE_SCALE * 1.4, -(FOOT_Y - 24) * SPRITE_SCALE, 68 * SPRITE_SCALE * 1.4, (FOOT_Y - 20) * SPRITE_SCALE);
-    actor.sprite.setInteractive({ hitArea: hit, hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
-    actor.sprite.on('pointerdown', () => { this.walkToNpc(def.key); });
+    const hit = new Phaser.Geom.Rectangle(-34 * RIG_SCALE * 1.4, -(FOOT_Y - 24) * RIG_SCALE, 68 * RIG_SCALE * 1.4, (FOOT_Y - 20) * RIG_SCALE);
+    actor.rig.container.setInteractive({ hitArea: hit, hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    actor.rig.container.on('pointerdown', () => { this.walkToNpc(def.key); });
     this.placeActor(actor, def.x, def.y);
     this.npcActors.set(def.key, { ...actor, def });
-    if (this.cfg.particles > 0) {
-      this.tweens.add({ targets: actor.sprite, scaleY: 1.012, duration: 1600 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    }
   }
 
-  private placeActor(a: Actor, x: number, y: number, bob = 0): void {
+  private placeActor(a: Actor, x: number, y: number): void {
     const s = toScreen(x, y);
     const depth = actorDepth(x, y, this.propBoxes);
-    a.shadow.setPosition(s.x, s.y).setDepth(depth - 0.01);
+    // Schatten folgen der Sichtbarkeit der Figur (Erscheinen/Teleport).
+    const presence = a.rig.presence;
+    a.shadow.setPosition(s.x, s.y).setDepth(depth - 0.01).setAlpha(0.8 * presence);
     // Schlagschatten: Spitze in Kacheln → Bildschirm (toScreen ohne Zuweisung), Breite fest, Länge aus dem Abstand.
     const sh = shadowFor(x, y, this.map.lights, this.shadowOut);
     const ex = (sh.dx - sh.dy) * 32, ey = (sh.dx + sh.dy) * 16;
     a.cast.setPosition(s.x, s.y).setDepth(depth - 0.02).setRotation(Math.atan2(ey, ex))
-      .setScale((18 + Math.hypot(ex, ey) * 1.8) / (CAST_SHADOW.w - CAST_SHADOW.footX), 0.62).setAlpha(Math.min(1, sh.alpha * 2.4));
-    a.sprite.setPosition(s.x, s.y - bob).setDepth(depth);
-    a.label?.setPosition(s.x, s.y - 74 - bob).setDepth(7000);
+      .setScale((18 + Math.hypot(ex, ey) * 1.8) / (CAST_SHADOW.w - CAST_SHADOW.footX), 0.62).setAlpha(Math.min(1, sh.alpha * 2.4) * presence);
+    a.rig.container.setPosition(s.x, s.y).setDepth(depth);
+    a.label?.setPosition(s.x, s.y - 74).setDepth(7000);
   }
 
   private setupCamera(): void {
@@ -424,8 +387,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     cam.setBounds(b.x, b.y, b.w, b.h);
     cam.setRoundPixels(true);
     this.fitCamera();
-    cam.startFollow(this.player.sprite, true, 0.14, 0.14, 0, 30);
-    cam.centerOn(this.player.sprite.x, this.player.sprite.y - 30);
+    cam.startFollow(this.player.rig.container, true, 0.14, 0.14, 0, 30);
+    cam.centerOn(this.player.rig.container.x, this.player.rig.container.y - 30);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
   }
 
@@ -501,6 +464,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const slices = Math.max(1, Math.ceil(total / 0.034));
     const dt = total / slices;
     let moved = false;
+    const fromX = this.px, fromY = this.py;
     for (let i = 0; i < slices && !this.frozen; i++) {
       const kx = (this.keys.right.isDown || this.keys.d.isDown ? 1 : 0) - (this.keys.left.isDown || this.keys.a.isDown ? 1 : 0);
       const ky = (this.keys.down.isDown || this.keys.s.isDown ? 1 : 0) - (this.keys.up.isDown || this.keys.w.isDown ? 1 : 0);
@@ -519,16 +483,11 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       this.recorder.track(this.px, this.py, time + (i + 1) * dt * 1000 - total * 1000);
       if (this.checkPortal()) break;
     }
-    const dtAll = total;
-    if (moved) {
-      this.walkPhase += dtAll * 11;
-      bus.emit('playerMoved', { x: this.px, y: this.py, dir: this.dir });
-    } else {
-      this.walkPhase = 0;
-    }
-    const bob = moved ? Math.abs(Math.sin(this.walkPhase)) * 3 : 0;
-    this.player.sprite.setRotation(moved ? Math.sin(this.walkPhase) * 0.04 : 0);
-    this.placeActor(this.player, this.px, this.py, bob);
+    if (moved) bus.emit('playerMoved', { x: this.px, y: this.py, dir: this.dir });
+    // Laufzyklus folgt der tatsächlich gelaufenen Strecke (Joystick halb ausgelenkt → halber Takt).
+    this.placeActor(this.player, this.px, this.py);
+    this.player.rig.update(deltaMs, moved ? Math.hypot(this.px - fromX, this.py - fromY) : 0);
+    for (const a of this.npcActors.values()) a.rig.update(deltaMs);
     this.updateNearNpc();
     this.updateOcclusion();
   }
@@ -545,6 +504,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.portalLock = portal.name;
     this.cancelPath();
     this.recorder.mark(this.px, this.py);
+    // Teleport läuft nur als Darstellung; der Kartenwechsel wartet nicht darauf.
+    this.player.rig.play('teleport');
     bus.emit('enteredPortal', portal.name);
     return true;
   }
@@ -600,7 +561,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private face(dir: Dir): void {
-    this.setView(this.player, dir);
+    this.player.rig.setDir(dir);
   }
 
   private updateNearNpc(): void {
@@ -654,6 +615,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.py = this.lastOutside.y;
     this.cancelPath();
     this.recorder.mark(this.px, this.py);
+    // Portalwechsel abgelehnt (gesperrt, Fehler): die verschwundene Figur erscheint wieder.
+    if (this.player.rig.state === 'teleport' || this.player.rig.hidden) this.player.rig.play('appear');
     this.placeActor(this.player, this.px, this.py);
     // Portal bleibt gesperrt, bis die Figur das Feld wirklich verlassen hat.
     this.portalLock = portalAt(this.map, this.px, this.py)?.name ?? null;
@@ -675,6 +638,17 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const s = toScreen(a.def.x, a.def.y);
     this.marker = this.add.image(s.x, s.y - 92, 'fx:marker').setScale(0.5).setDepth(7100);
     this.tweens.add({ targets: this.marker, y: s.y - 98, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  interact(npc: string): void {
+    const a = this.npcActors.get(npc);
+    if (a) {
+      this.dir = dirFromDelta(a.def.x - this.px, a.def.y - this.py, this.dir);
+      this.face(this.dir);
+      a.rig.setDir(dirFromDelta(this.px - a.def.x, this.py - a.def.y, (a.def.dir as Dir) ?? 's'));
+      a.rig.play('interact');
+    }
+    this.player.rig.play('interact');
   }
 
   position(): { map: string; x: number; y: number; dir: Dir } {

@@ -462,6 +462,22 @@ export function moteCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/** Lichtsäule beim Erscheinen: senkrechter Strahl, unten (Fußpunkt) am hellsten, seitlich weich auslaufend. */
+export const LIGHT_COLUMN = { w: 48, h: 256 };
+export function columnCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(LIGHT_COLUMN.w, LIGHT_COLUMN.h);
+  const across = ctx.createLinearGradient(0, 0, LIGHT_COLUMN.w, 0);
+  across.addColorStop(0, 'rgba(255,255,255,0)'); across.addColorStop(0.5, 'rgba(255,255,255,1)'); across.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = across; ctx.fillRect(0, 0, LIGHT_COLUMN.w, LIGHT_COLUMN.h);
+  // Nach oben ausblenden: Alpha der bereits gezeichneten Fläche mit einem senkrechten Verlauf multiplizieren.
+  ctx.globalCompositeOperation = 'destination-in';
+  const up = ctx.createLinearGradient(0, 0, 0, LIGHT_COLUMN.h);
+  up.addColorStop(0, 'rgba(0,0,0,0)'); up.addColorStop(0.7, 'rgba(0,0,0,0.7)'); up.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = up; ctx.fillRect(0, 0, LIGHT_COLUMN.w, LIGHT_COLUMN.h);
+  ctx.globalCompositeOperation = 'source-over';
+  return c;
+}
+
 /** Schlagschatten einer Figur: weicher Keil, am Fußpunkt (links, x = 10) kräftig, zur Spitze hin auslaufend. */
 export const CAST_SHADOW = { w: 128, h: 40, footX: 10 };
 export function castShadowCanvas(): HTMLCanvasElement {

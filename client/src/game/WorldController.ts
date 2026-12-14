@@ -80,6 +80,7 @@ export class WorldController {
     return this.enqueue(async () => {
       const scene = this.hooks.scene();
       if (!scene || useWorld.getState().dialogue) return;
+      scene.interact(npc);
       scene.mark();
       const move = scene.takeMove() ?? undefined;
       scene.setFrozen(true);

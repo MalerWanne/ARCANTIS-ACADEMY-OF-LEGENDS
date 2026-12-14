@@ -1,0 +1,330 @@
+// Animationszustände der Figuren: reine Zustandslogik (nextAnimState, Laufzyklus) und RigActor, der die
+// Rig-Teile einer Figur in einem Container hält und pro Bild Pose, Atmen und Effekte setzt.
+// Keine Zuweisung neuer Objekte pro Bild; Phaser wird nur als Typ importiert (Tests laufen ohne Phaser).
+import type Phaser from 'phaser';
+import type { SchoolKey } from '@shared/data';
+import type { Dir } from '../iso';
+import type { RigLayouts } from '../sprites';
+import { schoolColor } from '../../ui/palette';
+import { FOOT_X, FOOT_Y, LAYERS, RIGS_REGISTRY, VIEW_ANGLE, rigTextureKey, viewForDir, type PartLayout, type RigPart, type View } from './views';
+
+/* ------------------------------------------------------------------ Reine Zustandslogik */
+
+export type AnimState = 'idle' | 'walk' | 'magicIdle' | 'interact' | 'appear' | 'teleport';
+export const ANIM_STATES: readonly AnimState[] = ['idle', 'walk', 'magicIdle', 'interact', 'appear', 'teleport'];
+
+export interface AnimEvent { moving: boolean; idleMs: number; interacting: boolean; oneShotDone: boolean }
+
+/** Stillstand, ab dem der magische Leerlauf beginnt. */
+export const MAGIC_IDLE_MS = 6000;
+type OneShot = 'interact' | 'appear' | 'teleport';
+/** Dauer der einmaligen Animationen. Teleport bleibt kurz: der Kartenwechsel wartet nicht darauf. */
+export const ONE_SHOT_MS: Record<OneShot, number> = { interact: 900, appear: 700, teleport: 450 };
+
+function isOneShot(s: AnimState): s is OneShot {
+  return s === 'interact' || s === 'appear' || s === 'teleport';
+}
+
+/**
+ * Nächster Zustand. appear/teleport laufen bis zum Ende, auch wenn sich die Figur bewegt;
+ * interact bricht Bewegung ab. Jede Bewegung sonst → walk, Stillstand ab MAGIC_IDLE_MS → magicIdle.
+ */
+export function nextAnimState(cur: AnimState, ev: AnimEvent): AnimState {
+  if (cur === 'appear' || cur === 'teleport') {
+    if (!ev.oneShotDone) return cur;
+    return ev.moving ? 'walk' : 'idle';
+  }
+  if (ev.moving) return 'walk';
+  if (cur === 'interact') return ev.oneShotDone ? 'idle' : 'interact';
+  if (ev.interacting) return 'interact';
+  if (cur === 'walk') return 'idle';
+  return cur === 'magicIdle' || ev.idleMs >= MAGIC_IDLE_MS ? 'magicIdle' : 'idle';
+}
+
+/** Phasen (Bilder) pro Schritt; ein Zyklus = zwei Schritte (linkes und rechtes Bein vorn). */
+export const WALK_PHASES = 8;
+/** Schrittlänge in Kacheln: bei WALK_SPEED (3,2 Kacheln/s) also 4 Schritte bzw. 32 Phasen pro Sekunde. */
+export const STEP_TILES = 0.8;
+const CYCLE = 2 * WALK_PHASES;
+/** Größter Schwung in Radiant (klein, damit Ärmel und Beine am Rumpf keine Lücken öffnen). */
+export const LEG_SWING = 0.34;
+export const ARM_SWING = 0.26;
+/** Hub des Körpers im Laufen in Bildschirmpixeln. */
+const BOB_PX = 2.5;
+
+/** Laufphase (in Schritten) nach movedTiles tatsächlich gelaufener Strecke – an die Geschwindigkeit gekoppelt. */
+export function advanceWalk(phaseSteps: number, movedTiles: number): number {
+  return phaseSteps + movedTiles / STEP_TILES;
+}
+
+/** Ganzzahliges Bild 0..15 des Laufzyklus zur Phase in Schritten. */
+export function walkFrame(phaseSteps: number): number {
+  const f = Math.floor(phaseSteps * WALK_PHASES + 1e-9) % CYCLE;
+  return f < 0 ? f + CYCLE : f;
+}
+
+export interface WalkPose { legL: number; legR: number; armL: number; armR: number; bob: number }
+
+/** Pose eines Bildes: Beine gegenphasig, jeder Arm gegen das Bein seiner Seite; Hub beim Durchschwingen. */
+export function walkPose(frame: number): WalkPose {
+  const swing = Math.sin((frame / CYCLE) * Math.PI * 2);
+  const legL = swing * LEG_SWING;
+  const armL = -swing * ARM_SWING;
+  return { legL, legR: -legL, armL, armR: -armL, bob: (1 - Math.abs(swing)) * BOB_PX };
+}
+
+/* ------------------------------------------------------------------ RigActor */
+
+/** Maßstab der Rig-Teile in der Welt (Figurenrahmen 200 × 300 → etwa 72 px hoch). */
+export const RIG_SCALE = 0.24;
+const BREATH_MS = 2600;
+const BREATH_AMP = 0.012;
+/**
+ * Arm heben beim Ansprechen (rechter Arm, Radiant je Ansicht, positiv = Hand nach links im Bild):
+ * von vorn/hinten seitlich nach außen, ab der Dreiviertelansicht nach vorn in Blickrichtung.
+ */
+const INTERACT_RAISE: Record<View, number> = { s: 0.8, se: -0.75, e: -0.95, ne: -0.9, n: -0.8 };
+/** Zauberstabarm (links) im magischen Leerlauf leicht angehoben. */
+const MAGIC_LIFT: Record<View, number> = { s: -0.3, se: -0.28, e: -0.3, ne: -0.28, n: 0.3 };
+/** Bein hebt sich in Front-/Rückansicht, statt (unsichtbar) nach vorn zu schwingen – Rahmenpixel. */
+const LEG_LIFT = 7;
+
+export interface RigActorOptions {
+  /** Schule der Figur: Farbe der Funken im magischen Leerlauf. */
+  school?: SchoolKey;
+  /** false = reduzierte Bewegung: keine Partikel, keine Lichtsäule, kein Atmen; Zustände laufen weiter. */
+  motion?: boolean;
+}
+
+const smooth = (a: number, b: number, t: number) => {
+  const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+/**
+ * Eine Figur aus Rig-Teilen. container = äußerer Container am Fußpunkt (Position, Tiefe, Alpha und
+ * Trefferfläche setzt die Szene); darin body mit Spiegelung, Atmen und Hub, darin die Teile (Ursprung = Drehpunkt).
+ * Teile entstehen erst, wenn eine Ansicht sie braucht; fehlende Texturen werden übersprungen.
+ */
+export class RigActor {
+  readonly container: Phaser.GameObjects.Container;
+  private readonly body: Phaser.GameObjects.Container;
+  private readonly parts = new Map<RigPart, Phaser.GameObjects.Image>();
+  private layouts: Partial<Record<RigPart, PartLayout>> = {};
+  private view: View | null = null;
+  private flip = false;
+  private cur: AnimState = 'idle';
+  private idleMs = 0;
+  private oneShotMs = 0;
+  private walk = 0;
+  private clock = 0;
+  private interactRequested = false;
+  private vanished = false;
+  private destroyed = false;
+  private readonly motion: boolean;
+  private sparks: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private burst: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private column: Phaser.GameObjects.Image | null = null;
+
+  constructor(private readonly scene: Phaser.Scene, readonly ownerKey: string, opts: RigActorOptions = {}) {
+    this.motion = opts.motion ?? true;
+    this.container = scene.add.container(0, 0);
+    this.body = scene.add.container(0, 0);
+    this.container.add(this.body);
+    this.clock = Math.random() * BREATH_MS;
+    if (this.motion && scene.textures.exists('fx:mote')) {
+      const tint = [parseInt(schoolColor(opts.school ?? 'inferno').slice(1), 16), 0xffffff];
+      this.sparks = scene.add.particles(0, 0, 'fx:mote', {
+        x: { min: -3, max: 3 }, y: { min: -3, max: 3 },
+        lifespan: { min: 500, max: 900 }, speed: { min: 4, max: 16 }, gravityY: -24,
+        scale: { start: 0.32, end: 0 }, alpha: { start: 1, end: 0 }, tint,
+        blendMode: 'ADD', frequency: 110, maxAliveParticles: 10, emitting: false,
+      });
+      this.burst = scene.add.particles(0, 0, 'fx:mote', {
+        x: { min: -8, max: 8 }, y: { min: -34, max: 0 },
+        lifespan: { min: 400, max: 750 }, speed: { min: 18, max: 64 }, gravityY: -40,
+        scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, tint,
+        blendMode: 'ADD', emitting: false,
+      });
+    }
+    if (this.motion && scene.textures.exists('fx:column')) {
+      this.column = scene.add.image(0, 0, 'fx:column').setOrigin(0.5, 1).setBlendMode('ADD').setAlpha(0).setVisible(false);
+    }
+    // Teile außerhalb eines Containers und Effekte zerstört Phaser beim Szenenende nicht zuverlässig selbst.
+    scene.events.once('shutdown', () => this.destroy());
+  }
+
+  /** Aktueller Zustand. */
+  get state(): AnimState {
+    return this.cur;
+  }
+
+  /** Nach einem Teleport bleibt die Figur unsichtbar, bis sie wieder erscheint (play('appear')). */
+  get hidden(): boolean {
+    return this.vanished;
+  }
+
+  /** Sichtbarkeit 0..1 (Schatten der Szene folgen ihr). */
+  get presence(): number {
+    return this.container.alpha;
+  }
+
+  /**
+   * Blickrichtung: Texturen, Drehpunkte und Zeichenreihenfolge der Teile; Westen ist der gespiegelte Osten.
+   * Teile werden nur beim Wechsel der Ansicht neu zugeordnet, nicht pro Bild.
+   */
+  setDir(d: Dir): void {
+    if (this.destroyed) return;
+    const { view, flip } = viewForDir(d);
+    this.flip = flip;
+    if (view !== this.view) {
+      this.view = view;
+      const all = this.scene.registry.get(RIGS_REGISTRY) as Record<string, RigLayouts> | undefined;
+      this.layouts = all?.[this.ownerKey]?.[view] ?? {};
+      this.body.removeAll(false);
+      for (const part of LAYERS[view]) {
+        const l = this.layouts[part];
+        const key = rigTextureKey(this.ownerKey, view, part);
+        if (!l || !this.scene.textures.exists(key)) continue;
+        let img = this.parts.get(part);
+        if (!img) { img = this.scene.make.image({ x: 0, y: 0, key, add: false }).setScale(RIG_SCALE); this.parts.set(part, img); }
+        img.setTexture(key).setOrigin((l.px - l.x) / l.w, (l.py - l.y) / l.h);
+        this.body.add(img);
+      }
+    }
+    this.applyPose();
+  }
+
+  /**
+   * Startet einen Zustand. interact ist eine Anfrage (Bewegung im selben Bild hat Vorrang, appear/teleport
+   * werden nicht unterbrochen); appear und teleport beginnen sofort.
+   */
+  play(s: AnimState): void {
+    if (this.destroyed) return;
+    if (s === 'interact') { this.interactRequested = true; return; }
+    this.enter(s);
+    if (s === 'appear') {
+      this.vanished = false;
+      this.column?.setVisible(true);
+    } else if (s === 'teleport') {
+      this.burst?.explode(18, this.container.x, this.container.y);
+    }
+    this.applyPose();
+  }
+
+  /** Pro Bild: dtMs echte Zeit, movedTiles tatsächlich gelaufene Strecke (koppelt den Laufzyklus an die Geschwindigkeit). */
+  update(dtMs: number, movedTiles = 0): void {
+    if (this.destroyed) return;
+    this.clock += dtMs;
+    const moving = movedTiles > 0;
+    if (moving) { this.walk = advanceWalk(this.walk, movedTiles); this.idleMs = 0; } else { this.idleMs += dtMs; }
+    if (isOneShot(this.cur)) this.oneShotMs += dtMs;
+    const done = isOneShot(this.cur) && this.oneShotMs >= ONE_SHOT_MS[this.cur];
+    const prev = this.cur;
+    const next = nextAnimState(prev, { moving, idleMs: this.idleMs, interacting: this.interactRequested, oneShotDone: done });
+    this.interactRequested = false;
+    if (next !== prev) {
+      if (prev === 'teleport') this.vanished = true;
+      this.enter(next);
+    }
+    this.applyPose();
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    for (const img of this.parts.values()) img.destroy();
+    this.parts.clear();
+    this.sparks?.destroy();
+    this.burst?.destroy();
+    this.column?.destroy();
+    this.sparks = this.burst = null;
+    this.column = null;
+    this.container.destroy();
+  }
+
+  private enter(s: AnimState): void {
+    this.cur = s;
+    this.oneShotMs = 0;
+    if (isOneShot(s)) this.idleMs = 0;
+    if (s !== 'walk') this.walk = 0;
+    if (this.sparks) this.sparks.emitting = s === 'magicIdle';
+    if (s !== 'appear') this.column?.setVisible(false);
+  }
+
+  /** Setzt Pose, Atmen, Ein-/Ausblenden und die Lage der Effekte (ohne Zuweisung neuer Objekte). */
+  private applyPose(): void {
+    const view = this.view ?? 's';
+    const angle = (VIEW_ANGLE[view] * Math.PI) / 180;
+    const side = Math.abs(Math.sin(angle)), front = Math.abs(Math.cos(angle));
+    let legL = 0, armL = 0, bob = 0, lift = 0, raise = 0, wand = 0;
+    let sx = 1, sy = 1, alpha = 1, tilt = 0;
+    const k = isOneShot(this.cur) ? Math.min(1, this.oneShotMs / ONE_SHOT_MS[this.cur]) : 0;
+
+    if (this.cur === 'walk') {
+      const p = walkPose(walkFrame(this.walk));
+      legL = p.legL; armL = p.armL; bob = p.bob;
+      lift = (p.legL / LEG_SWING) * LEG_LIFT * front;
+      tilt = (p.legL / LEG_SWING) * 0.03;
+    } else if (this.motion && this.cur !== 'teleport') {
+      sy = 1 + BREATH_AMP * Math.sin((this.clock / BREATH_MS) * Math.PI * 2);
+    }
+    if (this.cur === 'interact') {
+      // Heben, kurz grüßend wippen, senken.
+      const up = smooth(0, 0.3, k) * (1 - smooth(0.7, 1, k));
+      raise = INTERACT_RAISE[view] * up * (1 + 0.12 * Math.sin(this.oneShotMs / 70));
+    }
+    if (this.cur === 'magicIdle') wand = MAGIC_LIFT[view] * (1 + 0.15 * Math.sin(this.clock / 300));
+    if (this.cur === 'appear') {
+      alpha = smooth(0.15, 0.75, k);
+      sy *= 0.9 + 0.1 * smooth(0, 0.8, k);
+    } else if (this.cur === 'teleport') {
+      const e = smooth(0, 1, k);
+      sx = 1 - 0.85 * e; sy = 1 + 0.25 * e;
+      alpha = 1 - smooth(0.55, 1, k);
+    }
+    if (this.vanished) alpha = 0;
+
+    const legK = 0.25 + 0.75 * side, armK = 0.35 + 0.65 * side;
+    this.pose('legL', legL * legK, Math.min(0, -lift));
+    this.pose('legR', -legL * legK, Math.min(0, lift));
+    this.pose('armL', armL * armK + wand, 0);
+    this.pose('armR', -armL * armK + raise, 0);
+    for (const part of ['body', 'robe', 'head', 'hair', 'extras'] as const) this.pose(part, 0, 0);
+
+    this.body.setScale(sx * (this.flip ? -1 : 1), sy).setPosition(0, -bob).setRotation(tilt);
+    this.container.setAlpha(alpha);
+    this.syncFx(k);
+  }
+
+  /** Teil um seinen Drehpunkt drehen, dy in Rahmenpixeln (negativ = angehoben). */
+  private pose(part: RigPart, rotation: number, dy: number): void {
+    const img = this.parts.get(part);
+    const l = this.layouts[part];
+    if (!img || !l) return;
+    img.setRotation(rotation).setPosition((l.px - FOOT_X) * RIG_SCALE, (l.py + dy - FOOT_Y) * RIG_SCALE);
+  }
+
+  private syncFx(k: number): void {
+    const c = this.container;
+    if (this.column?.visible) {
+      // Lichtsäule: schnell aufleuchten, langsam verglühen; schmal, als die Figur einblendet.
+      this.column.setPosition(c.x, c.y + 2).setDepth(c.depth + 0.05)
+        .setScale(0.9 + 0.5 * (1 - k), 0.25 + 0.2 * smooth(0, 0.25, k))
+        .setAlpha(smooth(0, 0.2, k) * (1 - smooth(0.45, 1, k)));
+    }
+    if (this.sparks?.emitting) {
+      // Hand des Zauberstabarms: unteres Ende des Teils, um den Schulterdrehpunkt mitgedreht.
+      const l = this.layouts.armL, img = this.parts.get('armL');
+      let hx = 0, hy = -36;
+      if (l && img) {
+        const dx = l.x + l.w / 2 - l.px, dy = l.y + l.h * 0.85 - l.py;
+        const cos = Math.cos(img.rotation), sin = Math.sin(img.rotation);
+        hx = (l.px - FOOT_X + dx * cos - dy * sin) * RIG_SCALE;
+        hy = (l.py - FOOT_Y + dx * sin + dy * cos) * RIG_SCALE;
+      }
+      this.sparks.setPosition(c.x + hx * this.body.scaleX, c.y + this.body.y + hy * this.body.scaleY).setDepth(c.depth + 0.04);
+    }
+    this.burst?.setDepth(c.depth + 0.04);
+  }
+}
