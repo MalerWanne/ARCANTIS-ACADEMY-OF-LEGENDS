@@ -1,26 +1,12 @@
 import type { ReactElement } from 'react';
-import { optionColor, schoolByKey, type Appearance, type SchoolKey } from '@shared/data';
+import { schoolByKey, type Appearance, type SchoolKey } from '@shared/data';
+import { PALETTE, bodyScale, figureColors, shade } from './palette';
 
 /**
  * Geschichtete Vektor-Paperdoll (eigene Kunst). Jede Ebene ist einzeln einfärbbar,
  * damit Ausrüstung später als zusätzliche Ebene ergänzt werden kann.
  * Koordinatensystem: 200 × 300, Kopfmitte bei (100, 92).
  */
-
-export function shade(hex: string, amount: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const f = (c: number) => clamp(amount < 0 ? c * (1 + amount) : c + (255 - c) * amount);
-  const r = f((n >> 16) & 255), g = f((n >> 8) & 255), b = f(n & 255);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
-}
-
-const BODY_SCALE: Record<string, { x: number; y: number; dy: number }> = {
-  slender: { x: 0.86, y: 1.02, dy: -4 },
-  average: { x: 1, y: 1, dy: 0 },
-  sturdy: { x: 1.18, y: 0.98, dy: 2 },
-  small: { x: 0.94, y: 0.9, dy: 22 },
-};
 
 function headPath(face: string): string {
   switch (face) {
@@ -41,12 +27,12 @@ function Eyes({ style, color }: { style: string; color: string }) {
     const rx = style === 'wide' ? 8 : 7;
     return (
       <g transform={`rotate(${tilt} ${cx} 98)`}>
-        <ellipse cx={cx} cy={98} rx={rx} ry={ry} fill="#fdf8ee" />
+        <ellipse cx={cx} cy={98} rx={rx} ry={ry} fill={PALETTE.eyeWhite} />
         <circle cx={cx} cy={style === 'sleepy' ? 100 : 98.5} r={style === 'wide' ? 6 : 5} fill={iris} />
         <circle cx={cx} cy={style === 'sleepy' ? 100 : 98.5} r={2.3} fill={dark} />
-        <circle cx={cx - 2} cy={96} r={1.6} fill="#fff" />
+        <circle cx={cx - 2} cy={96} r={1.6} fill={PALETTE.highlight} />
         {(style === 'calm' || style === 'sleepy') && <path d={`M${cx - rx - 1} ${98 - ry * 0.2} Q${cx} ${98 - ry - 3} ${cx + rx + 1} ${98 - ry * 0.2} L${cx + rx + 1} ${90 - ry} L${cx - rx - 1} ${90 - ry} Z`} fill="var(--pd-skin)" />}
-        <path d={`M${cx - rx - 1} ${98 - ry * 0.25} Q${cx} ${98 - ry - 2.5} ${cx + rx + 1} ${98 - ry * 0.25}`} stroke="#2a1d1a" strokeWidth={2} fill="none" strokeLinecap="round" />
+        <path d={`M${cx - rx - 1} ${98 - ry * 0.25} Q${cx} ${98 - ry - 2.5} ${cx + rx + 1} ${98 - ry * 0.25}`} stroke={PALETTE.lash} strokeWidth={2} fill="none" strokeLinecap="round" />
       </g>
     );
   };
@@ -116,30 +102,30 @@ function Outfit({ style, trim }: { style: string; trim: string }) {
           <path d="M66 150 Q100 140 134 150 L156 290 L44 290 Z" fill={robeDark} />
           <path d="M74 150 Q100 144 126 150 L140 290 L60 290 Z" fill={robe} />
           <path d="M52 158 Q100 132 148 158 L160 218 Q100 200 40 218 Z" fill={robeDark} stroke={trim} strokeWidth={2} />
-          <circle cx={100} cy={152} r={6} fill="var(--c-gold)" stroke="#6b4a1c" strokeWidth={1.5} />
+          <circle cx={100} cy={152} r={6} fill="var(--c-gold)" stroke={PALETTE.goldDark} strokeWidth={1.5} />
           <path d="M100 160 V290" stroke={shade('#000000', 0)} strokeOpacity={0.25} strokeWidth={2} />
         </g>
       );
     case 'scholar':
       return (
         <g>
-          <path d="M80 240 L78 292 H96 L98 240 Z M102 240 L104 292 H122 L120 240 Z" fill="#2a2433" />
+          <path d="M80 240 L78 292 H96 L98 240 Z M102 240 L104 292 H122 L120 240 Z" fill={PALETTE.scholarTrousers} />
           <path d="M70 148 Q100 140 130 148 L140 248 L60 248 Z" fill={robe} />
-          <path d="M92 148 L100 176 L108 148" fill="#efe6d2" />
-          <rect x={62} y={208} width={76} height={9} fill="#5a3b1d" />
+          <path d="M92 148 L100 176 L108 148" fill={PALETTE.linen} />
+          <rect x={62} y={208} width={76} height={9} fill={PALETTE.leather} />
           <rect x={94} y={206} width={12} height={13} fill="var(--c-gold)" />
           <path d="M60 248 L140 248" stroke={trim} strokeWidth={4} />
-          <rect x={120} y={214} width={16} height={20} fill={shade('#7a3b2a', 0)} stroke="var(--c-gold)" strokeWidth={1} />
+          <rect x={120} y={214} width={16} height={20} fill={shade(PALETTE.book, 0)} stroke="var(--c-gold)" strokeWidth={1} />
         </g>
       );
     case 'apprentice':
       return (
         <g>
-          <path d="M80 236 L78 280 H98 L99 236 Z M101 236 L102 280 H122 L120 236 Z" fill="#3a2f2a" />
-          <path d="M74 272 H100 V290 H70 Z M100 272 H126 L130 290 H100 Z" fill="#4a2f1c" />
+          <path d="M80 236 L78 280 H98 L99 236 Z M101 236 L102 280 H122 L120 236 Z" fill={PALETTE.apprenticeTrousers} />
+          <path d="M74 272 H100 V290 H70 Z M100 272 H126 L130 290 H100 Z" fill={PALETTE.boots} />
           <path d="M70 148 Q100 140 130 148 L136 240 L64 240 Z" fill={robe} />
           <path d="M70 160 L132 214 L128 226 L66 172 Z" fill={trim} />
-          <path d="M92 148 Q100 158 108 148" stroke="#efe6d2" strokeWidth={4} fill="none" />
+          <path d="M92 148 Q100 158 108 148" stroke={PALETTE.linen} strokeWidth={4} fill="none" />
         </g>
       );
     default: // novice
@@ -159,21 +145,19 @@ function Outfit({ style, trim }: { style: string; trim: string }) {
 export function Paperdoll({ appearance, school, className = '', animated = true, label }: {
   appearance: Appearance; school: SchoolKey; className?: string; animated?: boolean; label?: string;
 }) {
-  const skin = optionColor('skin', appearance.skin);
-  const hair = optionColor('hairColor', appearance.hairColor);
-  const robe = optionColor('robeColor', appearance.robeColor);
-  const eye = optionColor('eyeColor', appearance.eyeColor);
+  const c = figureColors(appearance, school);
+  const skin = c.skin;
   const s = schoolByKey(school);
-  const b = BODY_SCALE[appearance.body] ?? BODY_SCALE.average!;
+  const b = bodyScale(appearance.body);
   const vars = {
-    '--pd-skin': skin,
-    '--pd-skin-dark': shade(skin, -0.18),
-    '--pd-hair': hair,
-    '--pd-hair-dark': shade(hair, -0.35),
-    '--pd-brow': shade(hair, -0.25),
-    '--pd-robe': robe,
-    '--pd-robe-dark': shade(robe, -0.35),
-    '--pd-glow': s.colors[0],
+    '--pd-skin': c.skin,
+    '--pd-skin-dark': c.skinDark,
+    '--pd-hair': c.hair,
+    '--pd-hair-dark': c.hairDark,
+    '--pd-brow': c.brow,
+    '--pd-robe': c.robe,
+    '--pd-robe-dark': c.robeDark,
+    '--pd-glow': c.glow,
   } as React.CSSProperties;
 
   return (
@@ -196,7 +180,7 @@ export function Paperdoll({ appearance, school, className = '', animated = true,
           {/* Hände + Zauberstab */}
           <circle cx={52} cy={228} r={8} fill="var(--pd-skin)" />
           <g className="pd-wand">
-            <path d="M150 222 L170 168" stroke="#5a3b1d" strokeWidth={4} strokeLinecap="round" />
+            <path d="M150 222 L170 168" stroke={PALETTE.leather} strokeWidth={4} strokeLinecap="round" />
             <circle cx={170} cy={166} r={4} fill="var(--pd-glow)" />
             <circle cx={170} cy={166} r={10} fill="var(--pd-glow)" opacity={0.25} className="pd-wand-glow" />
           </g>
@@ -206,16 +190,16 @@ export function Paperdoll({ appearance, school, className = '', animated = true,
             <ellipse cx={58} cy={100} rx={7} ry={10} fill="var(--pd-skin-dark)" />
             <ellipse cx={142} cy={100} rx={7} ry={10} fill="var(--pd-skin-dark)" />
             <path d={headPath(appearance.face)} fill="var(--pd-skin)" />
-            <ellipse cx={76} cy={114} rx={8} ry={4.5} fill="#e8798a" opacity={0.28} />
-            <ellipse cx={124} cy={114} rx={8} ry={4.5} fill="#e8798a" opacity={0.28} />
+            <ellipse cx={76} cy={114} rx={8} ry={4.5} fill={PALETTE.blush} opacity={0.28} />
+            <ellipse cx={124} cy={114} rx={8} ry={4.5} fill={PALETTE.blush} opacity={0.28} />
             {appearance.face === 'freckled' && (
               <g fill={shade(skin, -0.35)} opacity={0.7}>
                 {[[70, 110], [76, 113], [73, 117], [80, 109], [130, 110], [124, 113], [127, 117], [120, 109]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.3} />)}
               </g>
             )}
-            <Eyes style={appearance.eyes} color={eye} />
+            <Eyes style={appearance.eyes} color={c.eye} />
             <path d="M98 106 Q100 110 102 106" stroke="var(--pd-skin-dark)" strokeWidth={2} fill="none" strokeLinecap="round" />
-            <path d="M90 120 Q100 127 110 120" stroke="#7a3b3b" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+            <path d="M90 120 Q100 127 110 120" stroke={PALETTE.mouth} strokeWidth={2.4} fill="none" strokeLinecap="round" />
             <HairFront style={appearance.hair} />
           </g>
         </g>

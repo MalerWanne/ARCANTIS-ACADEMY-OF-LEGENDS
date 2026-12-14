@@ -1,6 +1,7 @@
 // Wird per dynamischem Import geladen, damit Phaser nicht im Start-Bundle landet.
 import Phaser from 'phaser';
-import { WorldScene, type SceneHandle, type SceneInit } from './WorldScene';
+import { RIGS_REGISTRY, WorldScene, type SceneHandle, type SceneInit } from './WorldScene';
+import type { RigLayouts, RigSet } from './sprites';
 import { SPRITES_REGISTRY, loadManifest, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 
 function loadImg(url: string): Promise<HTMLImageElement | null> {
@@ -40,7 +41,8 @@ export interface GameHandle {
   destroy(): void;
 }
 
-export function createGame(parent: HTMLElement, init: SceneInit, images: Record<string, HTMLImageElement>): GameHandle {
+/** rigs: Figuren-Teile je Besitzer (einmal geladen); Texturen entstehen erst nach READY, einmal je Figur. */
+export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[]): GameHandle {
   const dpr = init.pixelRatio;
   const size = () => ({ w: Math.max(1, Math.round(parent.clientWidth * dpr)), h: Math.max(1, Math.round(parent.clientHeight * dpr)) });
   const start = size();
@@ -64,7 +66,12 @@ export function createGame(parent: HTMLElement, init: SceneInit, images: Record<
   };
   let destroyed = false;
   game.events.once(Phaser.Core.Events.READY, () => {
-    for (const [key, img] of Object.entries(images)) if (!game.textures.exists(key)) game.textures.addImage(key, img);
+    const layouts: Record<string, RigLayouts> = {};
+    for (const rig of rigs) {
+      layouts[rig.owner] = rig.layouts;
+      for (const [key, img] of Object.entries(rig.images)) if (!game.textures.exists(key)) game.textures.addImage(key, img);
+    }
+    game.registry.set(RIGS_REGISTRY, layouts);
     fitCanvas();
     void loadWorldSprites(game).catch(() => []).then((sprites) => {
       if (destroyed) return;

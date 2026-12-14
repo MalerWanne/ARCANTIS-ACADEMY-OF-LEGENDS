@@ -9,12 +9,16 @@ import { findPath, nearestWalkable } from './pathfinding';
 import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
+import { FOOT_X, FOOT_Y, LAYERS, RIG_PARTS, rigTextureKey, viewForDir, type RigPart, type View } from './rig/views';
+import type { RigLayouts } from './sprites';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
 /** Laufgeschwindigkeit in Kacheln/s – der Server erlaubt bis 4,725 (inkl. Toleranz). */
 export const WALK_SPEED = 3.2;
 const NPC_TALK_RANGE = 1.9;
 const SPRITE_SCALE = 0.24;
+/** Registry-Schlüssel: Teil-Lagen aller Figuren (owner → RigLayouts), gesetzt von createGame. */
+export const RIGS_REGISTRY = 'rigs';
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
 
@@ -22,7 +26,8 @@ export interface SceneInit {
   map: MapData;
   position: WorldPosition;
   playerName: string;
-  playerTexture: string;
+  /** Rig-Besitzer der Spielfigur (Texturen rig:<owner>:…). */
+  playerRig: string;
   npcs: NpcDef[];
   targetNpc: string | null;
   particles: number;
@@ -42,8 +47,20 @@ export interface SceneHandle {
   walkTo(x: number, y: number, npc?: string): boolean;
 }
 
-/** shadow = Kontaktschatten unter den Füßen, cast = Schlagschatten weg von der nächsten Lichtquelle. */
-interface Actor { sprite: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; cast: Phaser.GameObjects.Image; label?: Phaser.GameObjects.Text }
+/**
+ * Figur aus Rig-Teilen: sprite ist der Container am Fußpunkt, parts die Einzelbilder (je Teil eine Textur,
+ * Ursprung = Drehpunkt). shadow = Kontaktschatten, cast = Schlagschatten weg von der nächsten Lichtquelle.
+ */
+interface Actor {
+  sprite: Phaser.GameObjects.Container;
+  parts: Map<RigPart, Phaser.GameObjects.Image>;
+  owner: string;
+  view: View | null;
+  flip: boolean;
+  shadow: Phaser.GameObjects.Image;
+  cast: Phaser.GameObjects.Image;
+  label?: Phaser.GameObjects.Text;
+}
 
 export class WorldScene extends Phaser.Scene implements SceneHandle {
   private cfg!: SceneInit;
@@ -110,7 +127,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.buildMap();
     this.buildLights(outdoor);
     for (const npc of data.npcs) this.addNpc(npc);
-    this.player = this.addActor(data.playerTexture, null, false);
+    this.player = this.addActor(data.playerRig, null, false);
+    this.setView(this.player, this.dir);
     this.buildPortals();
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
     this.setTarget(data.targetNpc);
@@ -304,13 +322,38 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     return label;
   }
 
-  private addActor(texture: string, name: string | null, isNpc: boolean): Actor {
+  private addActor(owner: string, name: string | null, isNpc: boolean): Actor {
     const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
-    const sprite = this.add.image(0, 0, texture).setOrigin(0.5, 0.965).setScale(SPRITE_SCALE);
-    const actor: Actor = { sprite, shadow, cast };
+    const sprite = this.add.container(0, 0);
+    const parts = new Map<RigPart, Phaser.GameObjects.Image>();
+    for (const part of RIG_PARTS) parts.set(part, this.make.image({ x: 0, y: 0, key: '__DEFAULT', add: false }).setScale(SPRITE_SCALE));
+    const actor: Actor = { sprite, parts, owner, view: null, flip: false, shadow, cast };
     if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
     return actor;
+  }
+
+  /**
+   * Setzt die gezeichnete Ansicht für eine Blickrichtung: Texturen, Drehpunkte und Zeichenreihenfolge der
+   * Teile; Westen ist der gespiegelte Osten. Nur bei Wechsel der Ansicht, nicht pro Bild.
+   */
+  private setView(a: Actor, dir: Dir): void {
+    const { view, flip } = viewForDir(dir);
+    if (flip !== a.flip) { a.flip = flip; a.sprite.scaleX = Math.abs(a.sprite.scaleX) * (flip ? -1 : 1); }
+    if (view === a.view) return;
+    a.view = view;
+    const layouts = (this.registry.get(RIGS_REGISTRY) as Record<string, RigLayouts> | undefined)?.[a.owner]?.[view] ?? {};
+    a.sprite.removeAll(false);
+    for (const part of LAYERS[view]) {
+      const img = a.parts.get(part)!;
+      const l = layouts[part];
+      const key = rigTextureKey(a.owner, view, part);
+      if (!l || !this.textures.exists(key)) continue;
+      img.setTexture(key)
+        .setOrigin((l.px - l.x) / l.w, (l.py - l.y) / l.h)
+        .setPosition((l.px - FOOT_X) * SPRITE_SCALE, (l.py - FOOT_Y) * SPRITE_SCALE);
+      a.sprite.add(img);
+    }
   }
 
   /** Durchgänge: Lichtschein am Boden und ein Schild mit dem Ziel. */
@@ -338,14 +381,16 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private addNpc(def: NpcDef): void {
-    const actor = this.addActor(`char:npc:${def.key}`, def.name, true);
-    actor.sprite.setFlipX(['w', 'sw', 'nw'].includes(def.dir));
-    actor.sprite.setInteractive({ useHandCursor: true, pixelPerfect: false });
+    const actor = this.addActor(`npc-${def.key}`, def.name, true);
+    this.setView(actor, (def.dir as Dir) ?? 's');
+    // Trefferfläche in Container-Koordinaten (Fußpunkt = 0,0): Figurenrahmen ohne Ränder.
+    const hit = new Phaser.Geom.Rectangle(-34 * SPRITE_SCALE * 1.4, -(FOOT_Y - 24) * SPRITE_SCALE, 68 * SPRITE_SCALE * 1.4, (FOOT_Y - 20) * SPRITE_SCALE);
+    actor.sprite.setInteractive({ hitArea: hit, hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
     actor.sprite.on('pointerdown', () => { this.walkToNpc(def.key); });
     this.placeActor(actor, def.x, def.y);
     this.npcActors.set(def.key, { ...actor, def });
     if (this.cfg.particles > 0) {
-      this.tweens.add({ targets: actor.sprite, scaleY: SPRITE_SCALE * 1.012, duration: 1600 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: actor.sprite, scaleY: 1.012, duration: 1600 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
 
@@ -544,8 +589,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   private face(dir: Dir): void {
-    if (dir === 'n' || dir === 's') return;
-    this.player.sprite.setFlipX(dir === 'w' || dir === 'sw' || dir === 'nw');
+    this.setView(this.player, dir);
   }
 
   private updateNearNpc(): void {
@@ -587,6 +631,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.px = pos.x;
     this.py = pos.y;
     if (pos.dir) this.dir = pos.dir as Dir;
+    this.face(this.dir);
     this.cancelPath();
     this.recorder.reset(this.map, this.px, this.py);
     this.lastOutside = { x: this.px, y: this.py };

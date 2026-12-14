@@ -10,7 +10,7 @@ import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
 import { MAPS, NPCS, TUTORIAL, routeTarget } from '../../game/content';
 import { toScreen } from '../../game/iso';
-import { characterDataUrl, loadImage } from '../../game/sprites';
+import { characterDataUrl, loadRig } from '../../game/sprites';
 import { WorldController } from '../../game/WorldController';
 import type { GameHandle } from '../../game/createGame';
 import type { SceneInit } from '../../game/WorldScene';
@@ -44,7 +44,7 @@ export function WorldScreen() {
       map: MAPS[state.map.key]!,
       position: state.position,
       playerName: state.character.name,
-      playerTexture: `char:player:${state.character.id}`,
+      playerRig: 'player',
       npcs: NPCS.filter((n) => n.map === state.map.key),
       targetNpc: step && step.target.map === state.map.key ? step.target.npc ?? null : null,
       particles,
@@ -81,9 +81,11 @@ export function WorldScreen() {
         if (cancelled) return;
         store.setState(state);
         setPos({ x: state.position.x, y: state.position.y });
-        const images: Record<string, HTMLImageElement> = {};
-        images[`char:player:${state.character.id}`] = await loadImage(characterDataUrl(state.character.appearance as Appearance, state.character.school as SchoolKey));
-        for (const n of NPCS) images[`char:npc:${n.key}`] = await loadImage(characterDataUrl(n.appearance, n.school, n.extras));
+        // Figuren-Rigs (fünf Ansichten × Teile) einmal je Figur; Texturen legt createGame nach READY an.
+        const rigs = await Promise.all([
+          loadRig('player', state.character.appearance as Appearance, state.character.school as SchoolKey),
+          ...NPCS.map((n) => loadRig(`npc-${n.key}`, n.appearance, n.school, n.extras)),
+        ]);
         const { createGame } = await import('../../game/createGame');
         if (cancelled || !hostRef.current) return;
         const ctrl = new WorldController({
@@ -92,7 +94,7 @@ export function WorldScreen() {
           lost: (reason) => { if (reason === 'session') { void logout(); } else { go('characters'); } },
         });
         ctrlRef.current = ctrl;
-        gameRef.current = createGame(hostRef.current, sceneInit(state), images);
+        gameRef.current = createGame(hostRef.current, sceneInit(state), rigs);
         ctrl.start();
       } catch (e) {
         if (cancelled) return;

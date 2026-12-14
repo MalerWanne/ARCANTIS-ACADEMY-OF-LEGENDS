@@ -36,7 +36,7 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 
 ## Grafik und UX
 
-12. Die SVG-Paperdoll ist einfach und kindlich proportioniert. In der Welt gibt es nur die Frontalansicht (gespiegelt je Richtung) und ein Wippen statt Laufanimation. Ein Figurenstil mit 8 Richtungen und Laufzyklus steht weiter aus.
+12. Die Welt-Figuren kommen aus dem Richtungs-Rig (`client/src/game/rig/`, fünf gezeichnete Ansichten, Westen gespiegelt, rund vier Kopflängen). Bisher stehen sie in einer statischen Pose und wippen beim Laufen; der Laufzyklus folgt. Die Editor-Vorschau ist weiterhin die einfachere, kindlich proportionierte SVG-Paperdoll (gleiche Farbtabelle `ui/palette.ts`). Je Figur werden beim Betreten der Welt rund 45 SVG-Teilbilder dekodiert (Desktop simuliert: ~0,1–0,4 s für fünf NPCs).
 13. Nur fünf KI-Bilder (Testbatch). Weltgrafiken, Karten, Porträts der Lehrer fehlen.
 14. Der Schulquiz-Dialog scrollt auf 844×390, weil nicht alle Antworten auf einmal passen.
 15. Kein Kontrast-Audit mit Werkzeug durchgeführt; Farben wurden nur visuell geprüft.

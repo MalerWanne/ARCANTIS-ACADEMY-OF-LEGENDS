@@ -116,6 +116,7 @@ Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt ni
 | Asset | Datei | Lizenz |
 |---|---|---|
 | Paperdoll-Spielfigur (SVG, alle Ebenen) | `client/src/ui/Paperdoll.tsx` | wie Code |
+| Richtungs-Rig der Welt-Figuren (SVG je Ansicht und Teil, prozedural aus eigenem Code erzeugt, 2026-12-14) | `client/src/game/rig/rigSvg.ts` | wie Code |
 | Rangsymbole, Schulsiegel (SVG) | `client/src/ui/glyphs.tsx` | wie Code |
 | Rahmen, Ecken, Buttons (SVG/CSS) | `client/src/ui/components.tsx`, `ui.css` | wie Code |
 | Titel-Kreaturen, Wolken, Partikel | `client/src/app/screens/TitleBackdrop.tsx` | wie Code |

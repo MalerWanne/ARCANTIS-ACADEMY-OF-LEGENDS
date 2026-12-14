@@ -1,52 +1,53 @@
-// Figuren in der Welt entstehen aus derselben Vektor-Paperdoll wie im Charakter-Editor.
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+// Figuren in der Welt entstehen aus dem Richtungs-Rig (rig/rigSvg.ts): je Ansicht neun Teile als eigene
+// Texturen. Farben und Körperbau teilen sich Rig und Editor-Paperdoll (ui/palette.ts).
 import type { Appearance, SchoolKey } from '@shared/data';
-import { Paperdoll } from '../ui/Paperdoll';
+import { rigPart, type NpcExtras } from './rig/rigSvg';
+import { FRAME_H, FRAME_W, LAYERS, RIG_PARTS, VIEWS, rigTextureKey, type PartLayout, type RigPart, type View } from './rig/views';
 
-export interface Extras { beard?: string; staff?: boolean; glasses?: boolean }
+export type Extras = NpcExtras;
 
-const BODY: Record<string, { x: number; y: number; dy: number }> = {
-  slender: { x: 0.86, y: 1.02, dy: -4 }, average: { x: 1, y: 1, dy: 0 }, sturdy: { x: 1.18, y: 0.98, dy: 2 }, small: { x: 0.94, y: 0.9, dy: 22 },
-};
+/** Lage aller Teile einer Figur je Ansicht; fehlende Teile (z. B. Extras ohne Extras) sind leer. */
+export type RigLayouts = Record<View, Partial<Record<RigPart, PartLayout>>>;
 
-function extrasSvg(appearance: Appearance, extras: Extras): string {
-  const b = BODY[appearance.body] ?? BODY.average!;
-  const headDy = b.dy + 92 * (b.y - 1);
-  let out = '';
-  if (extras.staff) {
-    const hx = 100 - 100 * b.x + b.x * 52, hy = b.dy + b.y * 228;
-    out += `<g><path d="M${hx - 4} ${hy + 62} L${hx + 6} ${hy - 150}" stroke="#5a3b1d" stroke-width="7" stroke-linecap="round"/>`
-      + `<circle cx="${hx + 7}" cy="${hy - 158}" r="11" fill="#9fd4ff"/><circle cx="${hx + 7}" cy="${hy - 158}" r="22" fill="#9fd4ff" opacity="0.3"/>`
-      + '</g>';
-  }
-  out += `<g transform="translate(0 ${headDy})">`;
-  if (extras.beard === 'long') {
-    out += '<path d="M70 112 Q72 150 88 176 Q100 196 112 176 Q128 150 130 112 Q118 128 100 130 Q82 128 70 112 Z" fill="#e8e4dc"/>'
-      + '<path d="M86 120 Q100 128 114 120" stroke="#cfc9bd" stroke-width="3" fill="none"/>';
-  }
-  if (extras.glasses) {
-    out += '<g fill="none" stroke="#c9a85e" stroke-width="2.5"><circle cx="82" cy="98" r="11"/><circle cx="118" cy="98" r="11"/><path d="M93 97 Q100 93 107 97"/></g>';
-  }
-  return out + '</g>';
+export interface RigSet {
+  owner: string;
+  layouts: RigLayouts;
+  /** Texturschlüssel rig:<owner>:<view>:<part> → geladenes Bild. */
+  images: Record<string, HTMLImageElement>;
 }
 
-/** SVG-Markup der Figur; CSS-Variablen werden aufgelöst, damit das Bild eigenständig ist. */
-export function characterSvg(appearance: Appearance, school: SchoolKey, extras: Extras = {}): string {
-  let svg = renderToStaticMarkup(createElement(Paperdoll, { appearance, school, animated: false, label: 'Figur' }));
-  const vars = new Map<string, string>([['--c-gold', '#DDB66B']]);
-  const style = /style="([^"]*)"/.exec(svg)?.[1] ?? '';
-  for (const decl of style.split(';')) {
-    const [k, v] = decl.split(':');
-    if (k && v) vars.set(k.trim(), v.trim());
+const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** Ganze Figur einer Ansicht als ein SVG (Porträt, Kontaktbogen): die Teile in Zeichenreihenfolge. */
+export function characterSvg(appearance: Appearance, school: SchoolKey, extras: Extras = {}, view: View = 's'): string {
+  let inner = '';
+  for (const part of LAYERS[view]) {
+    const p = rigPart(appearance, school, view, part, extras);
+    if (!p.empty) inner += p.svg.replace('<svg ', `<svg x="${p.layout.x}" y="${p.layout.y}" `);
   }
-  svg = svg.replace(/var\((--[\w-]+)\)/g, (_, name: string) => vars.get(name) ?? '#888');
-  svg = svg.replace(/<svg /, '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" ');
-  return svg.replace(/<\/svg>$/, `${extrasSvg(appearance, extras)}</svg>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME_W}" height="${FRAME_H}" viewBox="0 0 ${FRAME_W} ${FRAME_H}">${inner}</svg>`;
 }
 
-export function characterDataUrl(appearance: Appearance, school: SchoolKey, extras: Extras = {}): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(characterSvg(appearance, school, extras))}`;
+export function characterDataUrl(appearance: Appearance, school: SchoolKey, extras: Extras = {}, view: View = 's'): string {
+  return svgUrl(characterSvg(appearance, school, extras, view));
+}
+
+/** Alle Teile aller Ansichten einer Figur als Bilder; einmal je Figur beim Betreten der Welt. */
+export async function loadRig(owner: string, appearance: Appearance, school: SchoolKey, extras: Extras = {}): Promise<RigSet> {
+  const layouts = { n: {}, ne: {}, e: {}, se: {}, s: {} } as RigLayouts;
+  const jobs: Promise<void>[] = [];
+  const images: Record<string, HTMLImageElement> = {};
+  for (const view of VIEWS) {
+    for (const part of RIG_PARTS) {
+      const p = rigPart(appearance, school, view, part, extras);
+      if (p.empty) continue;
+      layouts[view][part] = p.layout;
+      const key = rigTextureKey(owner, view, part);
+      jobs.push(loadImage(svgUrl(p.svg)).then((img) => { images[key] = img; }));
+    }
+  }
+  await Promise.all(jobs);
+  return { owner, layouts, images };
 }
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
