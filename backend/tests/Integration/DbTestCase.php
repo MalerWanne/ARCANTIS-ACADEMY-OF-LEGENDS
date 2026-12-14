@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arcantis\Tests\Integration;
 
 use Arcantis\Domain\System\Seeder;
+use Arcantis\Infra\Clock;
 use Arcantis\Infra\Config;
 use Arcantis\Infra\Database;
 use Arcantis\Infra\Migrator;
@@ -47,16 +48,21 @@ abstract class DbTestCase extends TestCase
     {
         $db = self::connection();
         $db->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['characters', 'account_sessions', 'account_permissions', 'account_operators', 'accounts', 'rate_limits',
+        foreach (['character_positions', 'character_flags', 'character_dialogue_state', 'anti_cheat_events', 'characters', 'account_sessions', 'account_permissions', 'account_operators', 'accounts', 'rate_limits',
             'security_events', 'admin_audit_logs', 'announcements', 'system_settings', 'idempotency_keys'] as $table) {
             $db->pdo->exec("DELETE FROM {$table}");
         }
         $db->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
         (new Seeder($db))->run();
-        $this->app = new App(new Config([
+        $this->app = $this->makeApp();
+    }
+
+    protected function makeApp(?Clock $clock = null): App
+    {
+        return new App(new Config([
             'app' => ['key' => base64_encode(str_repeat('k', 32)), 'allowed_origins' => ['http://arcantis.test']],
             'session' => ['secure' => false],
-        ]), $db);
+        ]), self::connection(), $clock);
     }
 
     protected function createAccount(string $email = 'spieler@arcantis.test', string $password = 'sternenstaub42'): int

@@ -1,0 +1,248 @@
+// Erzeugt die Karten in content/maps/*.json im Tiled-Format (orientation "isometric").
+// Quelle sind die ASCII-Grundrisse unten; die erzeugten Dateien lassen sich mit dem Tiled-Editor öffnen.
+// Aufruf: node tools/content/build-maps.mjs
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT = join(ROOT, 'content', 'maps');
+const TW = 64;
+const TH = 32;
+
+// Kachelsatz: Böden (begehbar außer Wasser/Leere) und Blöcke (immer blockierend).
+const TILES = [
+  // id, name, kind, walkable, ascii
+  [1, 'marble', 'ground', true, '.'],
+  [2, 'stone', 'ground', true, ','],
+  [3, 'grass', 'ground', true, '"'],
+  [4, 'path', 'ground', true, ':'],
+  [5, 'carpet', 'ground', true, '='],
+  [6, 'water', 'ground', false, '~'],
+  [7, 'wood', 'ground', true, '_'],
+  [8, 'rune', 'ground', true, '*'],
+  [20, 'wall', 'block', false, 'W'],
+  [21, 'bookshelf', 'block', false, 'B'],
+  [22, 'hedge', 'block', false, 'H'],
+  [23, 'pillar', 'block', false, 'P'],
+  [24, 'tree', 'block', false, 'T'],
+  [25, 'lamp', 'block', false, 'L'],
+  [26, 'railing', 'block', false, 'R'],
+  [27, 'fountain', 'block', false, 'F'],
+  [28, 'statue', 'block', false, 'S'],
+  [29, 'desk', 'block', false, 'K'],
+  [30, 'dais', 'block', false, 'O'],
+  [31, 'crates', 'block', false, 'X'],
+  [32, 'orrery', 'block', false, 'Q'],
+  [33, 'gate', 'block', false, 'G'],
+  [34, 'flowerbed', 'block', false, 'Y'],
+];
+const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
+
+/**
+ * @param {object} def
+ * @param {string} def.key
+ * @param {string} def.name
+ * @param {string} def.floor  ASCII-Zeichen des Standardbodens unter Blöcken
+ * @param {string[]} def.rows ASCII-Grundriss, Zeile = y, Spalte = x
+ */
+function buildMap(def) {
+  const height = def.rows.length;
+  const width = Math.max(...def.rows.map((r) => r.length));
+  const ground = [];
+  const blocks = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const ch = def.rows[y][x] ?? ' ';
+      if (ch === ' ') { ground.push(0); blocks.push(0); continue; }
+      const t = BY_CHAR.get(ch);
+      if (!t) throw new Error(`${def.key}: unbekanntes Zeichen '${ch}' bei ${x},${y}`);
+      if (t[2] === 'ground') { ground.push(t[0]); blocks.push(0); }
+      else { ground.push(BY_CHAR.get(def.floor)[0]); blocks.push(t[0]); }
+    }
+  }
+  let id = 1;
+  const obj = (type, name, x, y, props = {}, w = 1, h = 1) => ({
+    id: id++, name, type, x: x * TH, y: y * TH, width: w * TH, height: h * TH, rotation: 0, visible: true,
+    properties: Object.entries(props).map(([pname, value]) => ({
+      name: pname, type: typeof value === 'number' ? (Number.isInteger(value) ? 'int' : 'float') : typeof value === 'boolean' ? 'bool' : 'string', value,
+    })),
+  });
+  const objects = [
+    ...def.spawns.map((s) => obj('spawn', s.name, s.x, s.y, { dir: s.dir })),
+    ...def.portals.map((p) => obj('portal', p.name, p.x, p.y, {
+      target: p.target, targetSpawn: p.targetSpawn, label: p.label, ...(p.requiresFlag ? { requiresFlag: p.requiresFlag, lockedText: p.lockedText } : {}),
+    }, p.w, p.h)),
+    ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius })),
+  ];
+  return {
+    compressionlevel: -1,
+    type: 'map',
+    version: '1.10',
+    tiledversion: '1.11.0',
+    orientation: 'isometric',
+    renderorder: 'right-down',
+    infinite: false,
+    width, height, tilewidth: TW, tileheight: TH,
+    nextlayerid: 4, nextobjectid: id,
+    properties: [
+      { name: 'key', type: 'string', value: def.key },
+      { name: 'name', type: 'string', value: def.name },
+      { name: 'music', type: 'string', value: def.music },
+      { name: 'ambient', type: 'string', value: def.ambient },
+    ],
+    layers: [
+      { id: 1, name: 'ground', type: 'tilelayer', width, height, x: 0, y: 0, opacity: 1, visible: true, data: ground },
+      { id: 2, name: 'blocks', type: 'tilelayer', width, height, x: 0, y: 0, opacity: 1, visible: true, data: blocks },
+      { id: 3, name: 'objects', type: 'objectgroup', draworder: 'topdown', x: 0, y: 0, opacity: 1, visible: true, objects },
+    ],
+    tilesets: [{
+      firstgid: 1,
+      name: 'arcantis-procedural',
+      tilewidth: TW, tileheight: TH * 3, tilecount: TILES.length, columns: 0, margin: 0, spacing: 0,
+      grid: { orientation: 'isometric', width: TW, height: TH },
+      tiles: TILES.map(([tid, name, kind, walkable]) => ({
+        id: tid - 1,
+        // Grafiken entstehen im Client prozedural; das Bild dient nur der Anzeige im Tiled-Editor.
+        image: `../../tools/content/tiled-preview/${name}.png`, imagewidth: TW, imageheight: TH * 3,
+        properties: [
+          { name: 'name', type: 'string', value: name },
+          { name: 'kind', type: 'string', value: kind },
+          { name: 'walkable', type: 'bool', value: walkable },
+        ],
+      })),
+    }],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Portalhalle: Ankunft, Tutorialbeginn. Hinten (oben) Wände, vorne Geländer mit Durchgang.
+const portalHall = buildMap({
+  key: 'arcantis.portal_hall',
+  name: 'Portalhalle',
+  music: 'hall',
+  ambient: 'indoor',
+  floor: '.',
+  rows: [
+    'WWWWWWWWWWWWWWWWWW',
+    'WL......OOOO.....L',
+    'W..P....OOOO...P.R',
+    'W.......*==*.....R',
+    'W..P....====...P.R',
+    'W.......====.....R',
+    'W..P.....==....P.R',
+    'W.........=......R',
+    'WK........=......K',
+    'W.........=......R',
+    'W..P......=....P.R',
+    'W.........=......R',
+    'WL........=......L',
+    'W.........=......R',
+    'RRRRRRRR..=..RRRRR',
+    '        ..=..     ',
+  ],
+  spawns: [
+    { name: 'start', x: 10.5, y: 4.5, dir: 's' },
+    { name: 'from_plaza', x: 10.5, y: 13.5, dir: 'n' },
+  ],
+  portals: [
+    { name: 'to_plaza', x: 8, y: 15, w: 5, h: 1, target: 'arcantis.plaza', targetSpawn: 'from_hall', label: 'Akademieplatz',
+      requiresFlag: 'met_liora', lockedText: 'Liora winkt dir zu: „He, nicht so schnell! Erst ein Hallo, dann die große Welt.“' },
+  ],
+  lights: [
+    { name: 'portal', x: 10, y: 2, color: '#9A6CE0', radius: 6 },
+    { x: 1.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 17.5, y: 1.5, color: '#FFD27A', radius: 3 },
+    { x: 1.5, y: 12.5, color: '#FFD27A', radius: 3 }, { x: 17.5, y: 12.5, color: '#FFD27A', radius: 3 },
+  ],
+});
+
+// Akademieplatz: Knotenpunkt mit Brunnen. Zugänge: Portalhalle (links hinten), Bibliothek (rechts hinten).
+const plaza = buildMap({
+  key: 'arcantis.plaza',
+  name: 'Akademieplatz',
+  music: 'plaza',
+  ambient: 'outdoor',
+  floor: ',',
+  rows: [
+    'WWWWWW,,,WWWWWWWWWGGGWWWWWWWW',
+    'WT"""",,,""""L,,,,,,,,L"""""T',
+    'W""Y""::::"""",,,,,,,,""""Y"H',
+    'W""""::,,::"""",,,,,,"""""""H',
+    'WL"":,,,,,,:,,,,,,,,,,,,,"""H',
+    'W""":,,,,,,,,,,,,,,,,,,,,:""H',
+    'WH""::,,,,,,,,,,,,,,,,,,,:"TH',
+    'WH"""::,,,,,,~~~,,,,,,,,::""H',
+    'WH""""::,,,,~FFF~,,,,,,::"""H',
+    'W,,,,,,,,,,,~FSF~,,,,,,,,,,,H',
+    'W,,,,,,,,,,,~FFF~,,,,,,,,,,,H',
+    'WH""""::,,,,,~~~,,,,,,,::"""H',
+    'WH"""::,,,,,,,,,,,,,,,,,::""H',
+    'WH""::,,,,,,,,,,,,,,,,,,,:"TH',
+    'W""":,,,,,,,,,,,,,,,,,,,,:""H',
+    'WL"":,,,,X,,,,,,,,,,,,,,,"""H',
+    'W""""::,XX,,,,,,,,,,,,,::"""H',
+    'W""Y""::,,,,::::::::,,::"""YH',
+    'WT""""""""""":::""""""""""""T',
+    'HHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
+  ],
+  spawns: [
+    { name: 'from_hall', x: 7.5, y: 1.5, dir: 'se' },
+    { name: 'from_library', x: 19.5, y: 2.5, dir: 's' },
+  ],
+  portals: [
+    { name: 'to_hall', x: 6, y: 0, w: 3, h: 1, target: 'arcantis.portal_hall', targetSpawn: 'from_plaza', label: 'Portalhalle' },
+    { name: 'to_library', x: 18, y: 1, w: 3, h: 1, target: 'arcantis.library', targetSpawn: 'from_plaza', label: 'Bibliothek' },
+  ],
+  lights: [
+    { x: 13.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 1.5, color: '#FFD27A', radius: 3 },
+    { x: 1.5, y: 4.5, color: '#FFD27A', radius: 3 }, { x: 1.5, y: 15.5, color: '#FFD27A', radius: 3 },
+    { name: 'fountain', x: 14.5, y: 9.5, color: '#59CBE8', radius: 4 },
+  ],
+});
+
+// Bibliothek: Wenna Quill, Regalreihen, Orrery.
+const library = buildMap({
+  key: 'arcantis.library',
+  name: 'Bibliothek',
+  music: 'library',
+  ambient: 'indoor',
+  floor: '_',
+  rows: [
+    'WWWWWWWWWWWWWWWWWWWWWWW',
+    'WBBBBB_L____L__BBBBBBBB',
+    'W_____________________R',
+    'W_BBB__BBB____BBB__BBBR',
+    'W_____________________R',
+    'W_BBB__BBB____BBB__BBBR',
+    'W__________==_________R',
+    'WL________====________L',
+    'W_K__K___==QQ==___K__KR',
+    'W________==QQ==_______R',
+    'W_________====________R',
+    'W__________==_________R',
+    'W_BBB__BBB_==_BBB__BBBR',
+    'W__________==_________R',
+    'W_BBB__BBB_==_BBB__BBBR',
+    'WL_________==_________L',
+    'RRRRRRRRRR_==_RRRRRRRRR',
+    '          _==_         ',
+  ],
+  spawns: [
+    { name: 'from_plaza', x: 12, y: 15.5, dir: 'n' },
+  ],
+  portals: [
+    { name: 'to_plaza', x: 10, y: 17, w: 4, h: 1, target: 'arcantis.plaza', targetSpawn: 'from_library', label: 'Akademieplatz' },
+  ],
+  lights: [
+    { name: 'orrery', x: 12, y: 9, color: '#E8C15A', radius: 5 },
+    { x: 1.5, y: 7.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 7.5, color: '#FFD27A', radius: 3 },
+    { x: 1.5, y: 15.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 15.5, color: '#FFD27A', radius: 3 },
+  ],
+});
+
+mkdirSync(OUT, { recursive: true });
+for (const map of [portalHall, plaza, library]) {
+  const key = map.properties.find((p) => p.name === 'key').value;
+  writeFileSync(join(OUT, `${key}.json`), JSON.stringify(map, null, 1) + '\n');
+  console.log(`geschrieben: content/maps/${key}.json (${map.width}×${map.height})`);
+}

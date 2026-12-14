@@ -1,0 +1,105 @@
+{
+ "npc": "vaelorian",
+ "entries": [
+  {
+   "if": {
+    "notFlag": "met_vaelorian"
+   },
+   "node": "intro"
+  },
+  {
+   "if": {
+    "flag": "riddle_solved"
+   },
+   "node": "done"
+  },
+  {
+   "node": "reminder"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "{name}. Willkommen in Arcantis. Ich hatte gehofft, dass der Brief dich rechtzeitig findet.",
+   "choices": [
+    {
+     "text": "Rechtzeitig wofür?",
+     "next": "why"
+    }
+   ]
+  },
+  "why": {
+   "text": "Das Portal ist heute Morgen erwacht – nur für einen Herzschlag. Seitdem fehlt in der Bibliothek ein Buch, das niemand ausleihen kann. Zufälle mag ich nicht.",
+   "choices": [
+    {
+     "text": "Was habe ich damit zu tun?",
+     "next": "school"
+    }
+   ]
+  },
+  "school": {
+   "text": "Du trägst die Farben von {school}. {teacher} wird dich unterrichten, sobald der Unterricht beginnt. Bis dahin habe ich eine Bitte an dich.",
+   "choices": [
+    {
+     "text": "Welche Bitte?",
+     "next": "task"
+    }
+   ]
+  },
+  "task": {
+   "text": "Bring diesen versiegelten Brief zu Wenna Quill in die Bibliothek – hinter dem großen Tor im Norden des Platzes. Und, {name}: Erzähl niemandem davon.",
+   "choices": [
+    {
+     "text": "Ich bin unterwegs.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_vaelorian"
+      },
+      {
+       "setFlag": "has_letter"
+      }
+     ]
+    },
+    {
+     "text": "Warum gerade ich?",
+     "next": "whyme"
+    }
+   ]
+  },
+  "whyme": {
+   "text": "Weil der Brief dich gefunden hat und nicht umgekehrt. Das genügt mir fürs Erste.",
+   "choices": [
+    {
+     "text": "Ich bin unterwegs.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_vaelorian"
+      },
+      {
+       "setFlag": "has_letter"
+      }
+     ]
+    }
+   ]
+  },
+  "reminder": {
+   "text": "Die Bibliothek, {name}. Wenna mag keine Verspätungen – und noch weniger Bücher, die verschwinden.",
+   "choices": [
+    {
+     "text": "Schon unterwegs.",
+     "next": null
+    }
+   ]
+  },
+  "done": {
+   "text": "Wenna hat mir berichtet. Ein Rätsel beim ersten Besuch gelöst – das gelingt nicht vielen. Ruh dich aus. Was als Nächstes kommt, wird mehr verlangen als kluge Worte.",
+   "choices": [
+    {
+     "text": "Ich bin bereit.",
+     "next": null
+    }
+   ]
+  }
+ }
+}

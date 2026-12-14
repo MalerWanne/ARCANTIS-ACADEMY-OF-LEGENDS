@@ -17,6 +17,12 @@ class Clock
         return $this->now()->getTimestamp();
     }
 
+    /** Unix-Zeit mit Millisekunden. */
+    public function micro(): float
+    {
+        return (float) $this->now()->format('U.v');
+    }
+
     public function sql(?int $offsetSeconds = 0): string
     {
         return $this->now()->modify(sprintf('%+d seconds', $offsetSeconds ?? 0))->format('Y-m-d H:i:s.v');

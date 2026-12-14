@@ -1,0 +1,34 @@
+{
+  "npcs": [
+    {
+      "key": "liora", "name": "Liora Feywick", "title": "Tempest, zweites Jahr",
+      "map": "arcantis.portal_hall", "x": 12.5, "y": 5.5, "dir": "sw", "school": "tempest",
+      "appearance": { "body": "slender", "skin": "s2", "face": "freckled", "eyes": "bright", "eyeColor": "green", "hair": "ponytail", "hairColor": "copper", "outfit": "apprentice", "robeColor": "violet" },
+      "extras": {}
+    },
+    {
+      "key": "vaelorian", "name": "Erzmagister Vaelorian", "title": "Leiter der Akademie",
+      "map": "arcantis.plaza", "x": 14.5, "y": 12.5, "dir": "s", "school": "celestial", "portrait": "/art/portrait-vaelorian-512.webp",
+      "appearance": { "body": "average", "skin": "s2", "face": "long", "eyes": "calm", "eyeColor": "grey", "hair": "long", "hairColor": "white", "outfit": "scholar", "robeColor": "midnight" },
+      "extras": { "beard": "long", "staff": true }
+    },
+    {
+      "key": "cassian", "name": "Cassian Drey", "title": "Umbra, zweites Jahr",
+      "map": "arcantis.plaza", "x": 21.5, "y": 6.5, "dir": "sw", "school": "umbra",
+      "appearance": { "body": "slender", "skin": "s3", "face": "angular", "eyes": "sly", "eyeColor": "violet", "hair": "short", "hairColor": "black", "outfit": "apprentice", "robeColor": "slate" },
+      "extras": {}
+    },
+    {
+      "key": "mirela", "name": "Mirela Pim", "title": "Händlerin",
+      "map": "arcantis.plaza", "x": 10.5, "y": 15.5, "dir": "se", "school": "nature",
+      "appearance": { "body": "sturdy", "skin": "s4", "face": "round", "eyes": "wide", "eyeColor": "hazel", "hair": "bun", "hairColor": "blonde", "outfit": "traveler", "robeColor": "ochre" },
+      "extras": { "glasses": true }
+    },
+    {
+      "key": "wenna", "name": "Wenna Quill", "title": "Bibliothekarin",
+      "map": "arcantis.library", "x": 12.5, "y": 11.5, "dir": "s", "school": "chronos",
+      "appearance": { "body": "small", "skin": "s5", "face": "heart", "eyes": "sharp", "eyeColor": "gold", "hair": "bun", "hairColor": "white", "outfit": "scholar", "robeColor": "emerald" },
+      "extras": { "glasses": true }
+    }
+  ]
+}

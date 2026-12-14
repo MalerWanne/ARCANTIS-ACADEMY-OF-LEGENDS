@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arcantis\Tests\Integration;
+
+use Arcantis\Kernel\Response;
+use Arcantis\Tests\Support\FakeClock;
+
+final class WorldApiTest extends DbTestCase
+{
+    private const APPEARANCE = ['body' => 'average', 'skin' => 's3', 'face' => 'soft', 'eyes' => 'bright', 'eyeColor' => 'green',
+        'hair' => 'tousled', 'hairColor' => 'copper', 'outfit' => 'novice', 'robeColor' => 'arcane'];
+
+    /** Pause zwischen zwei Abschnitten: volles Guthaben (2,5 s × 4,725 = 11,8 Kacheln). */
+    private const PAUSE = 2.5;
+
+    private FakeClock $clock;
+    private string $sid = '';
+    private int $charId = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clock = new FakeClock();
+        $this->app = $this->makeApp($this->clock);
+    }
+
+    private function player(string $email = 'welt@arcantis.test', string $name = 'Mira Sternwind', bool $select = true): void
+    {
+        $res = $this->request('POST', '/api/v1/auth/register', ['email' => $email, 'password' => 'sternenstaub42', 'acceptTerms' => true]);
+        $this->sid = self::sessionCookie($res);
+        $res = $this->request('POST', '/api/v1/characters', ['name' => $name, 'school' => 'tempest', 'appearance' => self::APPEARANCE], ['arc_sid' => $this->sid]);
+        $this->charId = (int) self::body($res)['data']['character']['id'];
+        if ($select) {
+            self::assertSame(200, $this->request('POST', '/api/v1/characters/' . $this->charId . '/select', [], ['arc_sid' => $this->sid])->status);
+        }
+    }
+
+    /** @param array<string, mixed>|null $body */
+    private function call(string $method, string $path, ?array $body = null): Response
+    {
+        return $this->request($method, '/api/v1/world/' . $path, $body, ['arc_sid' => $this->sid]);
+    }
+
+    /** @return array<string, mixed> */
+    private function data(Response $res, int $status = 200): array
+    {
+        self::assertSame($status, $res->status, $res->body);
+        return (array) (self::body($res)['data'] ?? self::body($res)['error']);
+    }
+
+    /**
+     * @param list<array{float, float}> $path
+     * @return array<string, mixed>
+     */
+    private function sync(string $map, array $path, string $dir = 's'): array
+    {
+        return $this->data($this->call('POST', 'sync', ['map' => $map, 'path' => $path, 'dir' => $dir]));
+    }
+
+    /**
+     * Läuft Punkt für Punkt mit realistischen Pausen (jeder Abschnitt muss ins Bewegungsguthaben passen).
+     * @param list<array{float, float}> $points
+     */
+    private function walk(string $map, array $points): void
+    {
+        foreach ($points as $p) {
+            $this->clock->advance(self::PAUSE);
+            $res = $this->sync($map, [$p]);
+            self::assertFalse($res['corrected'], 'Bewegung wurde korrigiert: ' . json_encode($res));
+        }
+    }
+
+    /**
+     * Spricht an und wählt so lange die erste (bzw. angegebene) Antwort, bis das Gespräch endet.
+     * @param array<string, int> $picks Knoten → Antwort-ID
+     * @return array<string, mixed>
+     */
+    private function converse(string $npc, array $picks = []): array
+    {
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => $npc]))['dialogue'];
+        $last = [];
+        for ($i = 0; $dialogue !== null && $i < 12; $i++) {
+            $choice = $picks[$dialogue['node']] ?? $dialogue['choices'][0]['id'];
+            $last = $this->data($this->call('POST', 'choose', ['npc' => $npc, 'node' => $dialogue['node'], 'choice' => $choice]));
+            $dialogue = $last['dialogue'];
+        }
+        self::assertNull($dialogue, 'Gespräch endet nicht');
+        return $last;
+    }
+
+    private function setFlag(string $flag): void
+    {
+        self::connection()->run('INSERT INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, UTC_TIMESTAMP(3))', [$this->charId, $flag]);
+    }
+
+    private function anticheatCount(string $kind): int
+    {
+        return (int) self::connection()->scalar('SELECT COUNT(*) FROM anti_cheat_events WHERE character_id = ? AND kind = ?', [$this->charId, $kind]);
+    }
+
+    public function testRequiresSelectedLivingCharacter(): void
+    {
+        $this->player(select: false);
+        self::assertSame('no_character', $this->data($this->call('GET', 'state'), 409)['code']);
+
+        $this->request('POST', '/api/v1/characters/' . $this->charId . '/select', [], ['arc_sid' => $this->sid]);
+        self::assertSame(200, $this->call('GET', 'state')->status);
+
+        $this->request('POST', '/api/v1/characters/' . $this->charId . '/delete', ['confirmName' => 'Mira Sternwind'], ['arc_sid' => $this->sid]);
+        self::assertSame(409, $this->call('POST', 'sync', ['map' => 'arcantis.portal_hall', 'path' => [], 'dir' => 's'])->status);
+        self::assertSame(401, $this->request('GET', '/api/v1/world/state')->status);
+    }
+
+    public function testInitialStateStartsInPortalHall(): void
+    {
+        $this->player();
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame('arcantis.portal_hall', $state['map']['key']);
+        self::assertSame(['map' => 'arcantis.portal_hall', 'x' => 10.5, 'y' => 4.5, 'dir' => 's'], $state['position']);
+        self::assertSame([], $state['flags']);
+        self::assertSame(['current' => 'meet_liora', 'done' => []], $state['tutorial']);
+        self::assertSame('Mira Sternwind', $state['character']['name']);
+    }
+
+    public function testValidMoveIsAccepted(): void
+    {
+        $this->player();
+        $res = $this->sync('arcantis.portal_hall', [[11.0, 4.8], [11.5, 5.0]], 'se');
+        self::assertFalse($res['corrected']);
+        self::assertEquals(['map' => 'arcantis.portal_hall', 'x' => 11.5, 'y' => 5.0, 'dir' => 'se'], $res['position']);
+        self::assertSame(0, $this->anticheatCount('move_speed') + $this->anticheatCount('move_blocked'));
+    }
+
+    public function testSpeedHackIsCorrectedAndReported(): void
+    {
+        $this->player();
+        self::assertFalse($this->sync('arcantis.portal_hall', [[10.5, 13.5]])['corrected']);
+        $this->clock->advance(0.2);
+        $res = $this->sync('arcantis.portal_hall', [[10.5, 9.0], [10.5, 4.5]]);
+        self::assertTrue($res['corrected']);
+        self::assertSame(13.5, $res['position']['y'], 'Kein Teilschritt darf über das Guthaben hinausgehen');
+        self::assertSame(1, $this->anticheatCount('move_speed'));
+    }
+
+    public function testMovementBudgetCannotBeBanked(): void
+    {
+        $this->player();
+        $this->sync('arcantis.portal_hall', [[10.5, 3.5], [1.5, 3.5]]);
+        $this->clock->advance(120);
+        $res = $this->sync('arcantis.portal_hall', [[16.5, 3.5]]);
+        self::assertTrue($res['corrected'], '15 Kacheln nach langer Pause sind trotzdem zu viel');
+        self::assertSame(1.5, $res['position']['x']);
+    }
+
+    public function testWallsCannotBeCrossed(): void
+    {
+        $this->player();
+        $res = $this->sync('arcantis.portal_hall', [[10.5, 1.5]]);
+        self::assertTrue($res['corrected']);
+        self::assertSame(['map' => 'arcantis.portal_hall', 'x' => 10.5, 'y' => 4.5, 'dir' => 's'], $res['position']);
+
+        // Ziel begehbar, aber die Strecke führt durch eine Säule.
+        $res = $this->sync('arcantis.portal_hall', [[2.5, 4.5]]);
+        self::assertTrue($res['corrected']);
+        self::assertSame(10.5, $res['position']['x']);
+        self::assertSame(2, $this->anticheatCount('move_blocked'));
+
+        // Außerhalb der Karte.
+        self::assertTrue($this->sync('arcantis.portal_hall', [[-3.0, 4.5]])['corrected']);
+    }
+
+    public function testRejectsWrongMapAndMalformedPaths(): void
+    {
+        $this->player();
+        self::assertSame('wrong_map', $this->data($this->call('POST', 'sync', ['map' => 'arcantis.plaza', 'path' => [[7.5, 2.5]], 'dir' => 's']), 409)['code']);
+        $tooLong = array_fill(0, 41, [10.5, 4.5]);
+        self::assertSame(400, $this->call('POST', 'sync', ['map' => 'arcantis.portal_hall', 'path' => $tooLong, 'dir' => 's'])->status);
+        self::assertSame(400, $this->call('POST', 'sync', ['map' => 'arcantis.portal_hall', 'path' => [['a', 'b']], 'dir' => 's'])->status);
+        self::assertSame(400, $this->call('POST', 'sync', ['map' => 'arcantis.portal_hall', 'path' => 'x', 'dir' => 's'])->status);
+    }
+
+    public function testPortalRequiresProximityAndFlag(): void
+    {
+        $this->player();
+        self::assertSame('portal_far', $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']), 409)['code']);
+        self::assertSame(404, $this->call('POST', 'portal', ['portal' => 'to_nowhere'])->status);
+
+        $this->walk('arcantis.portal_hall', [[10.5, 14.5]]);
+        $locked = $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']), 403);
+        self::assertSame('portal_locked', $locked['code']);
+        self::assertStringContainsString('Liora', $locked['message']);
+
+        // Mit Liora sprechen (Weg zurück), dann klappt der Durchgang.
+        $this->walk('arcantis.portal_hall', [[11.5, 5.5]]);
+        $last = $this->converse('liora');
+        self::assertContains('met_liora', $last['flags']);
+        self::assertSame('reach_plaza', $last['tutorial']['current']);
+
+        $this->clock->advance(2.5);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza', 'map' => 'arcantis.portal_hall', 'path' => [[10.5, 14.5]], 'dir' => 's']));
+        self::assertSame('arcantis.plaza', $state['map']['key']);
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 7.5, 'y' => 1.5, 'dir' => 'se'], $state['position']);
+        self::assertContains('visited:arcantis.plaza', $state['flags']);
+        self::assertSame('meet_vaelorian', $state['tutorial']['current']);
+        self::assertSame('arcantis.plaza', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
+        self::assertSame('arcantis.plaza', $this->data($this->call('GET', 'state'))['map']['key']);
+    }
+
+    public function testTalkRequiresNpcNearbyOnSameMap(): void
+    {
+        $this->player();
+        self::assertSame('npc_far', $this->data($this->call('POST', 'talk', ['npc' => 'liora']), 409)['code']);
+        self::assertSame(404, $this->call('POST', 'talk', ['npc' => 'vaelorian'])->status);
+        self::assertSame(404, $this->call('POST', 'talk', ['npc' => '../../config/config'])->status);
+
+        // Bewegung im selben Request mitschicken.
+        $res = $this->data($this->call('POST', 'talk', ['npc' => 'liora', 'map' => 'arcantis.portal_hall', 'path' => [[11.5, 5.0]], 'dir' => 'e']));
+        self::assertSame('intro', $res['dialogue']['node']);
+        self::assertSame('Liora Feywick', $res['dialogue']['speaker']);
+        self::assertStringNotContainsString('{name}', $res['dialogue']['text']);
+    }
+
+    public function testDialogueNodesCannotBeSkipped(): void
+    {
+        $this->player();
+        $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
+        $this->data($this->call('POST', 'talk', ['npc' => 'liora']));
+        // Direkt zum Knoten mit dem Flag-Effekt springen.
+        self::assertSame('dialogue_state', $this->data($this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'next', 'choice' => 0]), 409)['code']);
+        self::assertSame(400, $this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'intro', 'choice' => 7])->status);
+        self::assertSame(400, $this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'intro', 'choice' => '0'])->status);
+        self::assertSame([], $this->data($this->call('GET', 'state'))['flags']);
+
+        // Nach dem Gespräch ist der Zustand weg: erneutes Wählen geht nicht.
+        $this->converse('liora');
+        self::assertSame(409, $this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'next', 'choice' => 0])->status);
+    }
+
+    public function testConditionLockedChoiceIsHiddenAndRejected(): void
+    {
+        $this->player();
+        $this->setFlag('met_liora');
+        $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'liora']))['dialogue'];
+        self::assertSame('idle', $dialogue['node']);
+        self::assertSame([1], array_column($dialogue['choices'], 'id'));
+        self::assertSame('invalid_choice', $this->data($this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'idle', 'choice' => 0]), 400)['code']);
+
+        $this->setFlag('met_cassian');
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'liora']))['dialogue'];
+        self::assertSame([0, 1], array_column($dialogue['choices'], 'id'));
+        $next = $this->data($this->call('POST', 'choose', ['npc' => 'liora', 'node' => 'idle', 'choice' => 0]))['dialogue'];
+        self::assertSame('about_cassian', $next['node']);
+    }
+
+    public function testFullTutorialProgression(): void
+    {
+        $this->player();
+        $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
+        $this->converse('liora');
+        $this->walk('arcantis.portal_hall', [[10.5, 5.0], [10.5, 14.5]]);
+        $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']));
+
+        $this->walk('arcantis.plaza', [[7.5, 12.5], [13.5, 12.5]]);
+        $last = $this->converse('vaelorian');
+        self::assertContains('has_letter', $last['flags']);
+        self::assertSame('deliver_letter', $last['tutorial']['current']);
+
+        $this->walk('arcantis.plaza', [[19.5, 12.5], [19.5, 4.0], [19.5, 2.0]]);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_library']));
+        self::assertSame('arcantis.library', $state['map']['key']);
+
+        $this->walk('arcantis.library', [[12.5, 12.5]]);
+        // Falsche Antwort führt zurück zum Rätsel, die richtige löst es.
+        $last = $this->converse('wenna', ['riddle' => 1]);
+        self::assertContains('letter_delivered', $last['flags']);
+        self::assertContains('riddle_solved', $last['flags']);
+        self::assertNull($last['tutorial']['current']);
+        self::assertCount(5, $last['tutorial']['done']);
+    }
+
+    public function testPrologFlagAndIsolationBetweenAccounts(): void
+    {
+        $this->player();
+        $this->data($this->call('POST', 'prolog-complete', []));
+        $this->sync('arcantis.portal_hall', [[11.5, 5.0]]);
+        self::assertSame(['prolog_seen'], $this->data($this->call('GET', 'state'))['flags']);
+
+        $this->player('zweite@arcantis.test', 'Tamo Weide');
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame([], $state['flags']);
+        self::assertSame(10.5, $state['position']['x']);
+    }
+}

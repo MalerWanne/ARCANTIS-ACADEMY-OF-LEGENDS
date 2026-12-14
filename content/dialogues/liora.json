@@ -1,0 +1,101 @@
+{
+ "npc": "liora",
+ "entries": [
+  {
+   "if": {
+    "notFlag": "met_liora"
+   },
+   "node": "intro"
+  },
+  {
+   "if": {
+    "flag": "met_vaelorian"
+   },
+   "node": "idle_after"
+  },
+  {
+   "node": "idle"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Da bist du ja! Ich bin Liora – Liora Feywick, Tempest, zweites Jahr und heute dein offizielles Begrüßungskomitee. Du musst {name} sein. Der Brief hat dich also auch gefunden.",
+   "choices": [
+    {
+     "text": "Hallo, Liora. Wo bin ich hier genau?",
+     "next": "where"
+    },
+    {
+     "text": "Offizielles Begrüßungskomitee?",
+     "next": "committee"
+    }
+   ]
+  },
+  "where": {
+   "text": "In der Portalhalle. Das große Tor hinter uns verbindet Arcantis mit sieben anderen Welten. Seit Jahren schläft es – nur heute Morgen hat es gesummt. Komisch, oder?",
+   "choices": [
+    {
+     "text": "Und was mache ich jetzt?",
+     "next": "next"
+    }
+   ]
+  },
+  "committee": {
+   "text": "Na gut, inoffiziell. Vaelorian hat gefragt, wer freiwillig früh aufsteht. Ich war die Einzige, die nicht schnell genug weggeschaut hat.",
+   "choices": [
+    {
+     "text": "Und was mache ich jetzt?",
+     "next": "next"
+    }
+   ]
+  },
+  "next": {
+   "text": "Der Erzmagister erwartet dich am Brunnen auf dem Akademieplatz. Raus geht es vorne durch den Torbogen. Tipp: Tippe auf den Boden, um zu laufen – oder nimm den Stick unten links.",
+   "choices": [
+    {
+     "text": "Danke, Liora!",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_liora"
+      }
+     ]
+    }
+   ]
+  },
+  "idle": {
+   "text": "Vaelorian wartet am Brunnen. Ich würde ihn nicht warten lassen – er zählt die Sekunden mit einem Stundenglas, glaube ich.",
+   "choices": [
+    {
+     "text": "Kennst du eigentlich diesen Cassian?",
+     "next": "about_cassian",
+     "if": {
+      "flag": "met_cassian"
+     }
+    },
+    {
+     "text": "Bis später.",
+     "next": null
+    }
+   ]
+  },
+  "idle_after": {
+   "text": "Und, hat er dir den berühmten Blick zugeworfen? Den, bei dem man sich fühlt wie ein offenes Buch?",
+   "choices": [
+    {
+     "text": "Allerdings.",
+     "next": null
+    }
+   ]
+  },
+  "about_cassian": {
+   "text": "Cassian Drey? Zweites Jahr, Umbra, Lieblingsbeschäftigung: so tun, als wäre ihm alles egal. Ist es nicht. Er war letztes Jahr der Beste im Duellkurs – und hat es nie verwunden, dass ihn trotzdem keiner mag.",
+   "choices": [
+    {
+     "text": "Gut zu wissen.",
+     "next": null
+    }
+   ]
+  }
+ }
+}

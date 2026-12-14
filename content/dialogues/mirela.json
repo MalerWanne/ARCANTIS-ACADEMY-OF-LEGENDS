@@ -1,0 +1,32 @@
+{
+ "npc": "mirela",
+ "entries": [
+  {
+   "node": "intro"
+  }
+ ],
+ "nodes": {
+  "intro": {
+   "text": "Willkommen am Stand der Familie Pim! Leider noch geschlossen – die Lieferung aus Emberhal steckt im Portal fest. Komm wieder, wenn die Kisten da sind.",
+   "choices": [
+    {
+     "text": "Was verkaufst du denn?",
+     "next": "wares"
+    },
+    {
+     "text": "Bis bald.",
+     "next": null
+    }
+   ]
+  },
+  "wares": {
+   "text": "Tinte, die nachts leuchtet. Federkiele aus Greifenfedern – die echten, nicht die gefärbten Taubenfedern. Und Kekse. Vor allem Kekse.",
+   "choices": [
+    {
+     "text": "Ich komme wieder.",
+     "next": null
+    }
+   ]
+  }
+ }
+}
