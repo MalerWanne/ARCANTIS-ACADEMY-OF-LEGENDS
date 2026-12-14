@@ -8,7 +8,7 @@ import { Button, NpcDialog } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
 import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
-import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget, stepTarget } from '../../game/content';
+import { MAPS, NPCS, TUTORIAL, npcsForMap, questMarker, routeTarget, stepTarget } from '../../game/content';
 import { arrivalSteps, runCutscene, type CutStep, type CutsceneHost, type CutsceneResult } from '../../game/cutscene';
 import { toScreen } from '../../game/iso';
 import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
@@ -40,7 +40,13 @@ export function WorldScreen() {
   const [banner, setBanner] = useState<string | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   /** Ankunftssequenz: 'playing' = Bilder laufen (überspringbar), 'dialogue' = Vaelorians Begrüßung. */
-  const [arrival, setArrival] = useState<'off' | 'playing' | 'dialogue'>('off');
+  const [arrival, setArrivalState] = useState<'off' | 'playing' | 'dialogue'>('off');
+  /**
+   * Gleicher Wert sofort (ohne auf das nächste Effekt-Durchlaufen zu warten): Die Tastatur liest ihn, damit Escape
+   * direkt nach dem Erscheinen des Überspringen-Knopfs überspringt statt das Menü zu öffnen.
+   */
+  const arrivalRef = useRef<'off' | 'playing' | 'dialogue'>('off');
+  const setArrival = useCallback((v: 'off' | 'playing' | 'dialogue') => { arrivalRef.current = v; setArrivalState(v); }, []);
   const skipRef = useRef<(() => void) | null>(null);
   const cutStepRef = useRef<CutStep['kind'] | null>(null);
 
@@ -55,8 +61,7 @@ export function WorldScreen() {
   const quality = ambienceQuality(settings);
 
   const sceneInit = useCallback((state: WorldState): SceneInit => {
-    const step = currentStep(state.tutorial.current);
-    const target = step ? stepTarget(step, state.character.school) : null;
+    const marker = questMarker(state.tutorial.current, state.flags, state.character.school, state.map.key);
     return {
       map: MAPS[state.map.key]!,
       position: state.position,
@@ -64,7 +69,8 @@ export function WorldScreen() {
       playerRig: 'player',
       playerSchool: state.character.school as SchoolKey,
       npcs: npcsForMap(state.map.key),
-      targetNpc: target && target.map === state.map.key ? target.npc ?? null : null,
+      targetNpc: marker?.npc ?? null,
+      targetMarker: marker?.kind ?? '!',
       particles,
       quality,
       pixelRatio,
@@ -230,10 +236,12 @@ export function WorldScreen() {
   const mapKey = world.state?.map.key ?? '';
   const school = world.state?.character.school ?? '';
   const stepGoal = useMemo(() => (step ? stepTarget(step, school) : null), [step, school]);
+  // Questmarker „!“/„?“ nur aus Serverzustand (aktueller Schritt + Flags).
+  const marker = questMarker(world.tutorial.current, world.flags, school, mapKey);
+  const markerNpc = marker?.npc ?? null, markerKind = marker?.kind ?? '!';
   useEffect(() => {
-    const target = stepGoal && stepGoal.map === mapKey ? stepGoal.npc ?? null : null;
-    gameRef.current?.scene()?.setTarget(target);
-  }, [stepGoal, mapKey]);
+    gameRef.current?.scene()?.setTarget(markerNpc, markerKind);
+  }, [markerNpc, markerKind]);
 
   useEffect(() => {
     if (!banner) return;
@@ -252,8 +260,9 @@ export function WorldScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (menu || (e.target as HTMLElement)?.tagName === 'INPUT') return;
       // Während der Ankunft: Escape überspringt die Bilder; Menü und Ansprechen ruhen.
-      if (arrival !== 'off') {
-        if (e.key === 'Escape' && arrival === 'playing') { e.preventDefault(); skipRef.current?.(); }
+      const phase = arrivalRef.current;
+      if (phase !== 'off') {
+        if (e.key === 'Escape' && phase === 'playing') { e.preventDefault(); skipRef.current?.(); }
         return;
       }
       const w = useWorld.getState();
@@ -285,6 +294,12 @@ export function WorldScreen() {
       /** Laufender Schritt der Ankunftssequenz (null = keine Sequenz). */
       cutStep: () => cutStepRef.current,
       zoom: () => gameRef.current?.scene()?.zoomLevel() ?? null,
+      /** Aktueller (kosmetischer) Zustand eines NPCs der Karte. */
+      npc: (key: string) => gameRef.current?.scene()?.npcState(key) ?? null,
+      /** Questmarker über einem NPC: { npc, kind: '!' | '?' } oder null. */
+      marker: () => gameRef.current?.scene()?.markerInfo() ?? null,
+      /** Läuft neben die aktuelle Position eines NPCs (ohne ihn anzusprechen). */
+      approachNpc: (key: string) => gameRef.current?.scene()?.approachNpc(key) ?? false,
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
@@ -342,7 +357,7 @@ export function WorldScreen() {
               stats={world.state.stats}
               gold={world.state.gold}
             />
-            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} start={minimapStart} width={minimapWidth} />}
+            {map && <Minimap map={map} npcs={mapNpcs} target={minimapTarget} targetNpc={stepGoal && stepGoal.map === mapKey ? stepGoal.npc ?? null : null} start={minimapStart} width={minimapWidth} />}
           </div>
 
           <section className="hud-quest" aria-label="Aktuelles Ziel" aria-live="polite">

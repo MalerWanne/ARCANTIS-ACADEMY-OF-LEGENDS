@@ -474,10 +474,29 @@ final class WorldService
         if ($npc === null || $npc['map'] !== $pos['map']) {
             throw HttpException::notFound('Diese Person ist nicht hier.');
         }
-        if (hypot((float) $npc['x'] - $pos['x'], (float) $npc['y'] - $pos['y']) > $range) {
+        if (self::npcDistance($npc, $pos['x'], $pos['y']) > $range) {
             throw new HttpException(409, 'npc_far', 'Geh etwas näher heran.', ['position' => self::presentPos($pos)]);
         }
         return $npc;
+    }
+
+    /**
+     * Abstand zur Person für die Gesprächsreichweite. Wandernde NPCs (wander: x, y, w, h in Kacheln) bewegen sich nur
+     * im Client (kosmetisch, ohne Sync); der Server kennt ihre sichtbare Position nicht und rechnet deshalb mit dem
+     * nächsten Punkt des ganzen Wanderbereichs (0 innerhalb). Ohne wander zählt der Heimatpunkt.
+     * @param array<string, mixed> $npc
+     */
+    public static function npcDistance(array $npc, float $x, float $y): float
+    {
+        $w = $npc['wander'] ?? null;
+        if (is_array($w) && is_numeric($w['x'] ?? null) && is_numeric($w['y'] ?? null) && is_numeric($w['w'] ?? null) && is_numeric($w['h'] ?? null)) {
+            $rx = (float) $w['x'];
+            $ry = (float) $w['y'];
+            $dx = max($rx - $x, 0.0, $x - ($rx + (float) $w['w']));
+            $dy = max($ry - $y, 0.0, $y - ($ry + (float) $w['h']));
+            return hypot($dx, $dy);
+        }
+        return hypot((float) $npc['x'] - $x, (float) $npc['y'] - $y);
     }
 
     /**

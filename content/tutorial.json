@@ -3,8 +3,8 @@
     { "key": "greet_vaelorian", "title": "Sprich mit Erzmagister Vaelorian", "hint": "Er erwartet dich vor der Eingangshalle.", "doneFlag": "met_vaelorian", "target": { "map": "arcantis.plaza", "npc": "vaelorian" } },
     { "key": "meet_liora", "title": "Triff Liora in der Eingangshalle", "hint": "Die Tür hinter Vaelorian führt hinein.", "doneFlag": "met_liora", "target": { "map": "arcantis.entrance_hall", "npc": "liora" } },
     { "key": "meet_teacher", "title": "Melde dich bei deiner Lehrkraft", "hint": "In der Halle der Schulen – das linke Tor der Eingangshalle.", "doneFlag": "met_teacher", "target": { "map": "arcantis.school_hall", "teacher": true } },
-    { "key": "deliver_letter", "title": "Bring den Siegelbrief zu Wenna Quill", "hint": "Die Bibliothek liegt hinter dem rechten Tor der Eingangshalle.", "doneFlag": "letter_delivered", "target": { "map": "arcantis.library", "npc": "wenna" } },
-    { "key": "riddle", "title": "Löse Wennas Rätsel", "hint": "Sprich noch einmal mit Wenna.", "doneFlag": "riddle_solved", "target": { "map": "arcantis.library", "npc": "wenna" } }
+    { "key": "deliver_letter", "title": "Bring den Siegelbrief zu Wenna Quill", "hint": "Die Bibliothek liegt hinter dem rechten Tor der Eingangshalle.", "doneFlag": "letter_delivered", "turnInFlag": "has_letter", "target": { "map": "arcantis.library", "npc": "wenna" } },
+    { "key": "riddle", "title": "Löse Wennas Rätsel", "hint": "Sprich noch einmal mit Wenna.", "doneFlag": "riddle_solved", "turnInFlag": "letter_delivered", "target": { "map": "arcantis.library", "npc": "wenna" } }
   ],
   "completed": { "title": "Willkommen in Arcantis", "hint": "Das Tutorial ist abgeschlossen. Kapitel 1 und die ersten Kämpfe folgen mit dem nächsten Meilenstein." }
 }

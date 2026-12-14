@@ -9,6 +9,8 @@ interface Props {
   npcs: NpcDef[];
   /** Questziel bzw. nächster Durchgang dorthin (Kacheln); null = kein Ziel auf dieser Karte. */
   target: { x: number; y: number } | null;
+  /** Ist das Ziel ein NPC dieser Karte, folgt die Zielraute seiner aktuellen Position. */
+  targetNpc?: string | null;
   /** Startposition (danach folgt die Minimap dem Bus-Ereignis playerMoved, gedrosselt). */
   start: { x: number; y: number };
   /** Breite der Raute in CSS-Pixeln. */
@@ -21,12 +23,16 @@ const TAU = Math.PI * 2;
 
 /**
  * Minimap: Kartenbild einmal je Karte (minimapImage), Punkte für Figur, NPCs und Ziel in geringer Frequenz.
+ * NPC-Punkte folgen den aktuellen (kosmetischen) Positionen aus dem Bus-Ereignis npcsMoved.
  * Reine Anzeige – Antippen bewirkt nichts (keine Knopf-Rolle, kein Zeiger-Cursor).
  */
-export function Minimap({ map, npcs, target, start, width }: Props) {
+export function Minimap({ map, npcs, target, targetNpc = null, start, width }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const posRef = useRef(start);
   const targetRef = useRef(target);
+  const targetNpcRef = useRef(targetNpc);
+  /** Aktuelle NPC-Positionen (Schlüssel → Kacheln); fehlt ein Eintrag, gilt der Heimatpunkt. */
+  const npcPosRef = useRef(new Map<string, { x: number; y: number }>());
   const drawRef = useRef<() => void>(() => undefined);
   const mapRef = useRef<string | null>(null);
 
@@ -51,7 +57,7 @@ export function Minimap({ map, npcs, target, start, width }: Props) {
     base.height = img.height;
     base.getContext('2d')?.putImageData(img, 0, 0);
     // Startposition nur beim Kartenwechsel übernehmen (Größenänderung behält die zuletzt gemeldete Position).
-    if (mapRef.current !== map.key) { mapRef.current = map.key; posRef.current = start; }
+    if (mapRef.current !== map.key) { mapRef.current = map.key; posRef.current = start; npcPosRef.current.clear(); }
 
     // Punktgröße wächst mit der Minimap (gleich gut erkennbar auf Telefon und Monitor).
     const u = Math.max(1, width / 156);
@@ -94,8 +100,12 @@ export function Minimap({ map, npcs, target, start, width }: Props) {
           ctx.stroke();
         }
       }
-      for (const n of npcs) dot(n.x, n.y, 2.6 * u, '#b79cf0');
-      const t = targetRef.current;
+      for (const n of npcs) {
+        const p = npcPosRef.current.get(n.key) ?? n;
+        dot(p.x, p.y, 2.6 * u, '#b79cf0');
+      }
+      const live = targetNpcRef.current ? npcPosRef.current.get(targetNpcRef.current) : undefined;
+      const t = live ?? targetRef.current;
       if (t) {
         const p = layout.toPx(t.x, t.y);
         ctx.beginPath();
@@ -114,21 +124,29 @@ export function Minimap({ map, npcs, target, start, width }: Props) {
 
     let last = 0;
     let timer = 0;
-    const off = bus.on('playerMoved', (p) => {
-      posRef.current = { x: p.x, y: p.y };
+    const schedule = () => {
       const now = performance.now();
       if (now - last >= REDRAW_MS) { last = now; draw(); return; }
       if (!timer) timer = window.setTimeout(() => { timer = 0; last = performance.now(); draw(); }, REDRAW_MS - (now - last));
-    });
-    return () => { off(); window.clearTimeout(timer); };
+    };
+    const keys = new Set(npcs.map((n) => n.key));
+    const offs = [
+      bus.on('playerMoved', (p) => { posRef.current = { x: p.x, y: p.y }; schedule(); }),
+      bus.on('npcsMoved', (list) => {
+        for (const n of list) if (keys.has(n.key)) npcPosRef.current.set(n.key, { x: n.x, y: n.y });
+        schedule();
+      }),
+    ];
+    return () => { offs.forEach((off) => off()); window.clearTimeout(timer); };
     // start nur beim Kartenwechsel übernehmen; danach zählt playerMoved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, npcs, width]);
 
   useEffect(() => {
     targetRef.current = target;
+    targetNpcRef.current = targetNpc;
     drawRef.current();
-  }, [target]);
+  }, [target, targetNpc]);
 
   return (
     <figure className="hud-minimap">

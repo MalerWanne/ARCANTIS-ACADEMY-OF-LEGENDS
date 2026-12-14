@@ -338,6 +338,29 @@ final class WorldApiTest extends DbTestCase
         self::assertStringNotContainsString('{name}', $res['dialogue']['text']);
     }
 
+    /**
+     * Wandernde NPCs (Review-Fokus 3): Der Client zeigt Cassian irgendwo in seinem Wanderbereich (19|4, 5×5).
+     * Steht die Figur 1,5 Kacheln neben dem Rand und 4 Kacheln vom Heimatpunkt (21,5|6,5), muss das Gespräch gelingen.
+     */
+    public function testTalkUsesWanderArea(): void
+    {
+        $this->player();
+        $this->placeAt('arcantis.plaza', 25.5, 6.5);
+        $res = $this->data($this->call('POST', 'talk', ['npc' => 'cassian']));
+        self::assertSame('cassian', $res['dialogue']['npc']);
+        // Auch das Weiterführen (DIALOGUE_RANGE) rechnet mit dem Bereich.
+        $this->data($this->call('POST', 'choose', ['npc' => 'cassian', 'node' => $res['dialogue']['node'], 'choice' => $res['dialogue']['choices'][0]['id']]));
+
+        // Weiter weg als TALK_RANGE vom nächsten Randpunkt: abgelehnt.
+        $this->placeAt('arcantis.plaza', 26.5, 12.5);
+        self::assertSame('npc_far', $this->data($this->call('POST', 'talk', ['npc' => 'cassian']), 409)['code']);
+        // Ohne Wanderbereich zählt weiter der Heimatpunkt: Vaelorian (5,5|8,5) ist von 8,5|8,5 aus zu weit.
+        $this->placeAt('arcantis.plaza', 8.5, 8.5);
+        self::assertSame('npc_far', $this->data($this->call('POST', 'talk', ['npc' => 'vaelorian']), 409)['code']);
+        $this->placeAt('arcantis.plaza', 7.5, 8.5);
+        self::assertSame(200, $this->call('POST', 'talk', ['npc' => 'vaelorian'])->status);
+    }
+
     public function testDialogueNodesCannotBeSkipped(): void
     {
         $this->player();

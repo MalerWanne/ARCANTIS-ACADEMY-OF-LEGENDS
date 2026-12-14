@@ -51,3 +51,4 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 21. Eine Serverkorrektur setzt die Figur hart zurück (kein weiches Angleichen). Bei sehr langsamen Netzen und gleichzeitig niedriger Bildrate kann das spürbar sein; in Tests trat keine Korrektur bei regulärem Laufen auf.
 22. `anti_cheat_events` werden geschrieben, aber noch nirgends angezeigt (Teamoberfläche M7).
 23. Der Wegfinder plant nur innerhalb einer Karte; Ziele auf anderen Karten zeigt nur der Pfeil (über Portale).
+24. Wandernde NPCs (Task 11) bewegen sich nur im Client; jeder Spieler sieht sie an anderer Stelle (kein gemeinsamer Zustand, bewusst ohne Sync). Der Server prüft die Gesprächsreichweite gegen den ganzen Wanderbereich – ein NPC am anderen Ende seines Bereichs ist damit bis zu Bereichsgröße weiter weg ansprechbar als sichtbar (über die API, nicht über die Oberfläche).

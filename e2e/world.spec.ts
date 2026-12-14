@@ -34,6 +34,26 @@ async function converse(page: Page, npc: string, answers: (string | RegExp)[]): 
   await answer(page, npc, answers);
 }
 
+type Npc = { x: number; y: number; mode: string };
+type Hooks = { npc(key: string): Npc | null; marker(): { npc: string; kind: string } | null; approachNpc(key: string): boolean };
+const marker = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.marker());
+const npcOf = (page: Page, key: string) => page.evaluate((k) => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.npc(k), key);
+const approachNpc = (page: Page, key: string) => page.evaluate((k) => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.approachNpc(k), key);
+
+/** Wandernde NPCs: neben die aktuelle Position laufen; erst wenn die Figur steht, zählt der Interaktionsknopf. */
+async function approach(page: Page, key: string, name: string): Promise<void> {
+  const interact = page.locator('.hud-interact');
+  const pos = () => page.evaluate(() => (window as unknown as { __arcantisTest: { position(): { x: number; y: number } } }).__arcantisTest.position());
+  for (let i = 0; i < 6; i++) {
+    expect(await approachNpc(page, key)).toBe(true);
+    await page.waitForTimeout(350);
+    let last = await pos();
+    await expect.poll(async () => { const p = await pos(); const still = p.x === last.x && p.y === last.y; last = p; return still; }, { timeout: 15_000, intervals: [300] }).toBe(true);
+    if ((await interact.count()) > 0 && (await interact.getAttribute('aria-label')) === `Sprechen: ${name}`) return;
+  }
+  await expect(interact).toHaveAttribute('aria-label', `Sprechen: ${name}`);
+}
+
 const ARRIVAL_ANSWERS = ['Wo bin ich hier?', 'Was soll ich als Erstes tun?', 'Ich mache mich auf den Weg.'];
 
 type Api = Awaited<ReturnType<typeof apiSession>>;
@@ -136,6 +156,8 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await walk(page, 3.6, 9.5);
   await enter(page, 2.5, 9.5);
   await expect(page.locator('.hud-banner')).toHaveText('Eingangshalle');
+  // Questmarker „!“ über Liora (Ziel des aktuellen Schritts, aus dem Serverzustand).
+  await expect.poll(() => marker(page)).toEqual({ npc: 'liora', kind: '!' });
   await walk(page, 17.0, 7.5);
   await converse(page, 'Liora Feywick', ['Hallo, Liora. Wo bin ich hier genau?', 'Und was mache ich jetzt?', 'Danke, Liora!']);
   await expect(quest).toContainText('Melde dich bei deiner Lehrkraft');
@@ -157,7 +179,9 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await enter(page, 14.5, 1.5);
   await expect(page.locator('.hud-banner')).toHaveText('Bibliothek');
 
-  await walk(page, 12.5, 12.6);
+  // Wenna wartet auf den Siegelbrief: „?“ (Abschluss-Dialog).
+  await expect.poll(() => marker(page)).toEqual({ npc: 'wenna', kind: '?' });
+  await approach(page, 'wenna', 'Wenna Quill');
   await converse(page, 'Wenna Quill', ['Stell mich auf die Probe.', 'Ein Baum.', 'Noch einmal.', 'Ein Buch.', 'Was bedeutet das?', 'Bis bald, Wenna.']);
   await expect(quest).toContainText('Willkommen in Arcantis');
 
@@ -169,6 +193,39 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await page.getByRole('button', { name: /Fortsetzen/ }).click();
   await expect(page.locator('.hud-banner')).toHaveText('Bibliothek');
   await expect(page.getByRole('button', { name: 'Überspringen' })).toHaveCount(0);
+});
+
+test('Lebendige NPCs: Cassian wandert nur im Client in seinem Bereich, das Gespräch gelingt dort', async ({ page }) => {
+  test.setTimeout(120_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'umbra', 'wander');
+  await travel(page);
+  await page.getByRole('button', { name: 'Überspringen' }).click();
+  await answer(page, 'Erzmagister Vaelorian', ARRIVAL_ANSWERS);
+  // Aktueller Schritt „Triff Liora“: auf dem Platz kein Questmarker (Ziel in der Eingangshalle).
+  expect(await marker(page)).toBeNull();
+  const home = { x: 21.5, y: 6.5 };
+  const seen: Npc[] = [];
+  await expect.poll(async () => {
+    const n = (await npcOf(page, 'cassian'))!;
+    seen.push(n);
+    return Math.hypot(n.x - home.x, n.y - home.y);
+  }, { timeout: 30_000, intervals: [500] }).toBeGreaterThan(0.5);
+  for (const n of seen) {
+    expect(n.x).toBeGreaterThanOrEqual(19); expect(n.x).toBeLessThanOrEqual(24);
+    expect(n.y).toBeGreaterThanOrEqual(4); expect(n.y).toBeLessThanOrEqual(9);
+  }
+  await approach(page, 'cassian', 'Cassian Drey');
+  const talk = page.waitForResponse((r) => r.url().endsWith('/api/v1/world/talk'));
+  await page.locator('.hud-interact').click();
+  const res = await talk;
+  expect(res.status()).toBe(200);
+  // Die Anfrage nennt nur den NPC und die eigenen Wegpunkte – keine NPC-Position (der Server rechnet mit dem Bereich).
+  expect(Object.keys(JSON.parse(res.request().postData() ?? '{}')).sort()).toEqual(expect.arrayContaining(['npc']));
+  expect(Object.keys(JSON.parse(res.request().postData() ?? '{}')).every((k) => ['npc', 'map', 'path', 'dir'].includes(k))).toBe(true);
+  await expect(page.getByRole('dialog', { name: 'Gespräch mit Cassian Drey' })).toBeVisible();
+  // In Reichweite bleibt er stehen und schaut zur Figur.
+  expect((await npcOf(page, 'cassian'))!.mode).toBe('face');
 });
 
 test('Bewegung außerhalb der Regeln wird korrigiert', async ({ page }) => {

@@ -2,7 +2,7 @@
 // nur vom Server; hier liegen Karten, NPC-Platzierungen und die Tutorialschritte.
 import npcsJson from '@content/npcs.json';
 import tutorialJson from '@content/tutorial.json';
-import { parseTiled, type MapData, type TiledMap } from './map';
+import { parseTiled, type Area, type MapData, type TiledMap } from './map';
 import type { Appearance, SchoolKey } from '@shared/data';
 
 const rawMaps = import.meta.glob<TiledMap>('../../../content/maps/*.json', { eager: true, import: 'default' });
@@ -13,8 +13,12 @@ for (const json of Object.values(rawMaps)) {
   MAPS[map.key] = map;
 }
 
+/**
+ * x/y/dir = Heimatpunkt. wander = optionaler Wanderbereich in Kacheln (npcBrain.ts, rein kosmetisch);
+ * der Server rechnet die Gesprächsreichweite gegen den ganzen Bereich (ohne wander: gegen den Heimatpunkt).
+ */
 export interface NpcDef {
-  key: string; short: string; name: string; title: string; map: string; x: number; y: number; dir: string;
+  key: string; short: string; name: string; title: string; map: string; x: number; y: number; dir: string; wander?: Area;
   school: SchoolKey; portrait?: string; appearance: Appearance;
   extras: { beard?: string; staff?: boolean; glasses?: boolean };
 }
@@ -25,8 +29,14 @@ export function npcsForMap(mapKey: string): NpcDef[] {
   return NPCS.filter((n) => n.map === mapKey);
 }
 
-/** target.teacher = die Lehrkraft der eigenen Schule (hängt von der Figur ab, siehe stepTarget). */
-export interface TutorialStep { key: string; title: string; hint: string; doneFlag: string; target: { map: string; npc?: string; teacher?: boolean } }
+/**
+ * target.teacher = die Lehrkraft der eigenen Schule (hängt von der Figur ab, siehe stepTarget).
+ * turnInFlag = ab diesem Flag wartet beim Ziel ein Abschluss-Dialog (Questmarker „?“ statt „!“).
+ */
+export interface TutorialStep {
+  key: string; title: string; hint: string; doneFlag: string; turnInFlag?: string;
+  target: { map: string; npc?: string; teacher?: boolean };
+}
 export const TUTORIAL = tutorialJson as { steps: TutorialStep[]; completed: { title: string; hint: string } };
 
 /** Ziel eines Tutorialschritts für eine Figur: „eigene Lehrkraft“ wird zur NPC derselben Schule auf der Zielkarte. */
@@ -34,6 +44,20 @@ export function stepTarget(step: TutorialStep, school: string): { map: string; n
   if (!step.target.teacher) return step.target.npc ? { map: step.target.map, npc: step.target.npc } : { map: step.target.map };
   const teacher = NPCS.find((n) => n.map === step.target.map && n.school === school);
   return teacher ? { map: step.target.map, npc: teacher.key } : { map: step.target.map };
+}
+
+export type QuestMarkerKind = '!' | '?';
+
+/**
+ * Questmarker über einem NPC, abgeleitet nur aus Serverzustand (aktueller Tutorialschritt und Flags):
+ * „!“ = Ziel des aktuellen Schritts, „?“ = dort wartet ein Abschluss-Dialog (turnInFlag gesetzt), sonst keiner.
+ */
+export function questMarker(current: string | null, flags: readonly string[], school: string, mapKey: string): { npc: string; kind: QuestMarkerKind } | null {
+  const step = TUTORIAL.steps.find((s) => s.key === current);
+  if (!step) return null;
+  const target = stepTarget(step, school);
+  if (target.map !== mapKey || !target.npc) return null;
+  return { npc: target.npc, kind: step.turnInFlag && flags.includes(step.turnInFlag) ? '?' : '!' };
 }
 
 /**

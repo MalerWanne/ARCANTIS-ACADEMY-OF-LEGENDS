@@ -4,6 +4,8 @@ import type { Dir } from './iso';
 /** Nächster Durchgang in Reichweite (Mitte der Fläche in Kacheln); barrier = versperrter Bereich ohne Zielkarte. */
 export interface NearPortal { name: string; label: string; barrier: boolean; x: number; y: number }
 
+export interface NpcPosition { key: string; x: number; y: number }
+
 export interface BusEvents {
   /** Szene → HUD */
   nearNpc: { key: string; name: string } | null;
@@ -14,6 +16,8 @@ export interface BusEvents {
   arrivedAtNpc: string;
   enteredPortal: string;
   playerMoved: { x: number; y: number; dir: Dir };
+  /** Aktuelle (kosmetische) NPC-Positionen der Karte, gedrosselt (~150 ms) und nur bei Bewegung. */
+  npcsMoved: NpcPosition[];
   sceneReady: string;
   /** HUD → Szene */
   joystick: { x: number; y: number };

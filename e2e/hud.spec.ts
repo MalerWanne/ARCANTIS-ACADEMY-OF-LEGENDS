@@ -6,7 +6,7 @@ import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLim
 // Layoutprüfung kleiner Querformate. Mobile Viewports sind Browser-Emulation (simuliert), keine echten Geräte.
 
 type Api = Awaited<ReturnType<typeof apiSession>>;
-type T = { walkTo(x: number, y: number): boolean; position(): { x: number; y: number } | null; zoom(): number | null };
+type T = { walkTo(x: number, y: number): boolean; position(): { x: number; y: number } | null; zoom(): number | null; approachNpc(key: string): boolean };
 const t = (page: Page) => page.evaluate.bind(page);
 
 async function newCharacter(api: Api, tag: string): Promise<string> {
@@ -38,6 +38,23 @@ async function walk(page: Page, x: number, y: number): Promise<void> {
   expect(await t(page)(([tx, ty]) => (window as unknown as { __arcantisTest: T }).__arcantisTest.walkTo(tx!, ty!), [x, y])).toBe(true);
   await expect.poll(() => t(page)(() => (window as unknown as { __arcantisTest: T }).__arcantisTest.position()), { timeout: 15_000 })
     .toMatchObject({ x: expect.closeTo(x, 1), y: expect.closeTo(y, 1) });
+}
+
+/**
+ * Wandernde NPCs: neben die aktuelle Position laufen (in Reichweite bleibt der NPC stehen und schaut her).
+ * Erst wenn die Figur steht, zählt der Knopf – unterwegs kann er kurz auftauchen, während der NPC noch weitergeht.
+ */
+async function approach(page: Page, key: string, name: string): Promise<void> {
+  const interact = page.locator('.hud-interact');
+  const pos = () => t(page)(() => (window as unknown as { __arcantisTest: T }).__arcantisTest.position());
+  for (let i = 0; i < 6; i++) {
+    expect(await t(page)((k) => (window as unknown as { __arcantisTest: T }).__arcantisTest.approachNpc(k), key)).toBe(true);
+    await page.waitForTimeout(350);
+    let last = await pos();
+    await expect.poll(async () => { const p = await pos(); const still = p!.x === last!.x && p!.y === last!.y; last = p; return still; }, { timeout: 15_000, intervals: [300] }).toBe(true);
+    if ((await interact.count()) > 0 && (await interact.getAttribute('aria-label')) === `Sprechen: ${name}`) return;
+  }
+  await expect(interact).toHaveAttribute('aria-label', `Sprechen: ${name}`);
 }
 
 const zoom = (page: Page) => t(page)(() => (window as unknown as { __arcantisTest: T }).__arcantisTest.zoom());
@@ -95,8 +112,7 @@ test('HUD: Plakette zeigt Serverwerte, Minimap, Zoom und kontextabhängige Inter
 
   // Interaktion: Gespräch, offener Durchgang, Barriere.
   const interact = page.locator('.hud-interact');
-  await walk(page, 20.5, 7.5);
-  await expect(interact).toHaveAttribute('aria-label', /^Sprechen: /);
+  await approach(page, 'cassian', 'Cassian Drey');
   await walk(page, 24.5, 2.6);
   await expect(interact).toHaveAttribute('aria-label', 'Untersuchen: Verbotener Garten');
   await interact.click();
@@ -185,10 +201,11 @@ for (const vp of [{ width: 740, height: 360 }, { width: 667, height: 375 }]) {
       const api = await apiSession(page.request);
       await newCharacter(api, `layout${vp.width}`);
       await enterWorld(page);
-      // Neben Cassian: kurzer Knopf „Sprechen“.
-      await walk(page, 20.5, 7.5);
-      await expect(page.locator('.hud-interact')).toBeVisible();
+      // Neben Cassian (wandert, Task 11): kurzer Knopf „Sprechen“.
+      await approach(page, 'cassian', 'Cassian Drey');
       await checkLayout(page, vp, 'Sprechen');
+      // Für die Zwei-Finger-Geste weg von Cassian: ein Finger auf ihm würde ihn ansprechen (Gespräch hält die Szene an).
+      await walk(page, 21.5, 12.5);
 
       // Zwei-Finger-Geste auf der Spielfläche (CDP-Touch, simuliert): Spreizen zoomt heran, ohne Laufbefehl.
       const before = await t(page)(() => (window as unknown as { __arcantisTest: T }).__arcantisTest.position());

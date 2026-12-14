@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import type { MovePayload, WorldPosition } from '../net/api';
 import { bus } from './bus';
-import type { NpcDef } from './content';
+import type { NpcDef, QuestMarkerKind } from './content';
+import { initialNpcState, npcStep, type NpcSpec, type NpcState } from './npcBrain';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
 import { isWalkable, nearestPortal, portalAt, type MapData, type MapProp } from './map';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_LEVELS, pinchStep, stepZoom } from './zoom';
@@ -18,6 +19,8 @@ import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, gro
 
 export { RIGS_REGISTRY };
 const NPC_TALK_RANGE = 1.9;
+/** NPC-Positionen an HUD (Minimap) höchstens so oft melden – kein React-Rendern pro Bild. */
+const NPC_REPORT_MS = 150;
 /** Reichweite (Kacheln bis zur Portalfläche), ab der der Interaktionsknopf „Betreten“/„Untersuchen“ anbietet. */
 const PORTAL_RANGE = 1.4;
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
@@ -33,6 +36,8 @@ export interface SceneInit {
   playerSchool: SchoolKey;
   npcs: NpcDef[];
   targetNpc: string | null;
+  /** Art des Questmarkers über targetNpc (content.ts questMarker): „!“ oder „?“. */
+  targetMarker?: QuestMarkerKind;
   particles: number;
   /** Qualität der lebendigen Umgebung (Energiesparmodus → 'low', siehe settings.ambienceQuality). */
   quality: Quality;
@@ -50,7 +55,14 @@ export interface SceneHandle {
   snap(pos: { x: number; y: number; dir?: string }): void;
   stepBack(): void;
   setFrozen(frozen: boolean): void;
-  setTarget(npc: string | null): void;
+  /** Questmarker über einem NPC (folgt ihm beim Wandern); null = keiner. */
+  setTarget(npc: string | null, kind?: QuestMarkerKind): void;
+  /** Aktuelle (kosmetische) Position eines NPCs dieser Karte (DEV-Testschnittstelle, Minimap, Ansprechen). */
+  npcState(key: string): NpcState | null;
+  /** Aktueller Questmarker (DEV-Testschnittstelle). */
+  markerInfo(): { npc: string; kind: QuestMarkerKind } | null;
+  /** Läuft neben die aktuelle Position eines NPCs, ohne ihn anzusprechen (DEV-Testschnittstelle). */
+  approachNpc(key: string): boolean;
   position(): { map: string; x: number; y: number; dir: Dir };
   walkTo(x: number, y: number, npc?: string): boolean;
   /**
@@ -94,7 +106,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private py = 0;
   private dir: Dir = 's';
   private player!: Actor;
-  private npcActors = new Map<string, Actor & { def: NpcDef }>();
+  /** NPCs: brain = aktueller Zustand (npcBrain.ts, nur Darstellung), spec = Heimat und Wanderbereich. */
+  private npcActors = new Map<string, Actor & { def: NpcDef; brain: NpcState; spec: NpcSpec }>();
+  private lastNpcReport = 0;
+  private npcsDirty = false;
   private recorder!: MoveRecorder;
   private path: { x: number; y: number }[] = [];
   private pathNpc: string | null = null;
@@ -106,7 +121,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private nearNpc: string | null = null;
   /** Verdeckende Aufbauten; size = halbe Fußabdruck-Summe (1×1 → 1). */
   private occluders: { img: Phaser.GameObjects.Image; x: number; y: number; size: number }[] = [];
-  private marker: Phaser.GameObjects.Image | null = null;
+  private marker: { img: Phaser.GameObjects.Image; npc: string; kind: QuestMarkerKind } | null = null;
   private tapRing!: Phaser.GameObjects.Image;
   private offBus: (() => void)[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
@@ -155,6 +170,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.npcActors.clear();
     this.labels = [];
     this.lastFrameAt = 0;
+    this.lastNpcReport = 0;
+    this.npcsDirty = true;
+    // Objekte der vorigen Szene sind abgebaut: Marker neu anlegen (setTarget unten).
+    this.marker = null;
     this.recorder = new MoveRecorder(this.map, this.px, this.py);
     this.indexSprites();
     this.propBoxes = [];
@@ -174,7 +193,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     else this.player.rig.play('appear');
     this.buildPortals();
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
-    this.setTarget(data.targetNpc);
+    this.setTarget(data.targetNpc, data.targetMarker ?? '!');
     this.buildMotes(outdoor);
     this.ambience = createAmbience(this, this.map, data.quality, data.particles > 0);
     this.setupCamera();
@@ -230,7 +249,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     add('fx:cast', castShadowCanvas);
     add('fx:mote', moteCanvas);
     add('fx:column', columnCanvas);
-    add('fx:marker', markerCanvas);
+    add('fx:marker!', () => markerCanvas('!'));
+    add('fx:marker?', () => markerCanvas('?'));
     add('fx:tap', tapRingCanvas);
     add('fx:portal', portalRingCanvas);
     for (let y = 0; y < this.map.height; y++) {
@@ -436,7 +456,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     actor.rig.container.setInteractive({ hitArea: hit, hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
     actor.rig.container.on('pointerdown', () => { this.walkToNpc(def.key); });
     this.placeActor(actor, def.x, def.y);
-    this.npcActors.set(def.key, { ...actor, def });
+    const home = { x: def.x, y: def.y, dir: (def.dir as Dir) ?? 's' };
+    // Reduzierte Bewegung: Wandern bleibt (Spielzustand), aber ruhiger – längere Pausen.
+    const spec: NpcSpec = { home, wander: def.wander, calm: this.cfg.particles <= 0 };
+    this.npcActors.set(def.key, { ...actor, def, spec, brain: initialNpcState(home, performance.now()) });
   }
 
   private placeActor(a: Actor, x: number, y: number): void {
@@ -567,12 +590,28 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private walkToNpc(key: string): void {
     const a = this.npcActors.get(key);
     if (!a || this.frozen) return;
-    if (Math.hypot(a.def.x - this.px, a.def.y - this.py) <= NPC_TALK_RANGE) {
+    if (Math.hypot(a.brain.x - this.px, a.brain.y - this.py) <= NPC_TALK_RANGE) {
       bus.emit('arrivedAtNpc', key);
       return;
     }
-    const spot = nearestWalkable(this.map, a.def.x, a.def.y, 1.6, { x: this.px, y: this.py });
+    // Ziel = aktuelle Position; kommt die Figur näher als FACE_RANGE, bleibt der NPC stehen.
+    const spot = nearestWalkable(this.map, a.brain.x, a.brain.y, 1.6, { x: this.px, y: this.py });
     if (spot) this.walkTo(spot.x, spot.y, key);
+  }
+
+  approachNpc(key: string): boolean {
+    const a = this.npcActors.get(key);
+    if (!a || this.frozen) return false;
+    const spot = nearestWalkable(this.map, a.brain.x, a.brain.y, 1.6, { x: this.px, y: this.py });
+    return spot ? this.walkTo(spot.x, spot.y) : false;
+  }
+
+  npcState(key: string): NpcState | null {
+    return this.npcActors.get(key)?.brain ?? null;
+  }
+
+  markerInfo(): { npc: string; kind: QuestMarkerKind } | null {
+    return this.marker ? { npc: this.marker.npc, kind: this.marker.kind } : null;
   }
 
   enterPortal(name: string): boolean {
@@ -624,7 +663,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     // Laufzyklus folgt der tatsächlich gelaufenen Strecke (Joystick halb ausgelenkt → halber Takt).
     this.placeActor(this.player, this.px, this.py);
     this.player.rig.update(deltaMs, moved ? Math.hypot(this.px - fromX, this.py - fromY) : 0);
-    for (const a of this.npcActors.values()) a.rig.update(deltaMs);
+    this.updateNpcs(now, deltaMs);
     this.updateNearNpc();
     this.updateNearPortal();
     this.updateOcclusion();
@@ -689,7 +728,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       const npc = this.pathNpc;
       this.pathNpc = null;
       const a = this.npcActors.get(npc);
-      if (a) this.dir = dirFromDelta(a.def.x - this.px, a.def.y - this.py, this.dir);
+      if (a) this.dir = dirFromDelta(a.brain.x - this.px, a.brain.y - this.py, this.dir);
       this.face(this.dir);
       bus.emit('arrivedAtNpc', npc);
     }
@@ -700,10 +739,41 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.player.rig.setDir(dir);
   }
 
+  /**
+   * NPCs: Verhalten (npcBrain) und Darstellung pro Bild, ohne Server und ohne Sync. Nur bewegte Figuren werden neu
+   * platziert; ihre Positionen gehen gedrosselt (NPC_REPORT_MS) über den Bus an die Minimap.
+   */
+  private updateNpcs(now: number, deltaMs: number): void {
+    const player = { x: this.px, y: this.py };
+    for (const a of this.npcActors.values()) {
+      const prev = a.brain;
+      const next = npcStep(prev, { now, player, map: this.map, rng: Math.random, npc: a.spec });
+      a.brain = next;
+      const moved = Math.hypot(next.x - prev.x, next.y - prev.y);
+      if (next.dir !== prev.dir) a.rig.setDir(next.dir);
+      if (moved > 0) { this.placeActor(a, next.x, next.y); this.npcsDirty = true; }
+      a.rig.update(deltaMs, moved);
+    }
+    if (this.marker) {
+      const a = this.npcActors.get(this.marker.npc);
+      if (a) {
+        const s = toScreen(a.brain.x, a.brain.y);
+        // Sanftes Schweben (reduzierte Bewegung: ruhig).
+        const bob = this.cfg.particles > 0 ? Math.sin(now / 450) * 3 : 0;
+        this.marker.img.setPosition(s.x, s.y - 95 + bob);
+      }
+    }
+    if (this.npcsDirty && now - this.lastNpcReport >= NPC_REPORT_MS) {
+      this.lastNpcReport = now;
+      this.npcsDirty = false;
+      bus.emit('npcsMoved', [...this.npcActors.values()].map((a) => ({ key: a.def.key, x: a.brain.x, y: a.brain.y })));
+    }
+  }
+
   private updateNearNpc(): void {
     let best: string | null = null, bestD = NPC_TALK_RANGE;
     for (const [key, a] of this.npcActors) {
-      const d = Math.hypot(a.def.x - this.px, a.def.y - this.py);
+      const d = Math.hypot(a.brain.x - this.px, a.brain.y - this.py);
       if (d <= bestD) { best = key; bestD = d; }
     }
     if (best !== this.nearNpc) {
@@ -723,7 +793,9 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
 
   private updateOcclusion(): void {
     for (const o of this.occluders) {
-      const hidden = occludes(o, this.px, this.py);
+      // Auch wandernde NPCs hinter hohen Aufbauten lassen diese durchscheinen (wie die Spielfigur).
+      let hidden = occludes(o, this.px, this.py);
+      if (!hidden) for (const a of this.npcActors.values()) if (a.spec.wander && occludes(o, a.brain.x, a.brain.y)) { hidden = true; break; }
       const target = hidden ? 0.42 : 1;
       if (o.img.alpha !== target) {
         const next = Phaser.Math.Linear(o.img.alpha, target, 0.25);
@@ -774,14 +846,15 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
   }
 
-  setTarget(npc: string | null): void {
-    this.marker?.destroy();
+  setTarget(npc: string | null, kind: QuestMarkerKind = '!'): void {
+    if (this.marker && this.marker.npc === npc && this.marker.kind === kind) return;
+    this.marker?.img.destroy();
     this.marker = null;
     const a = npc ? this.npcActors.get(npc) : undefined;
-    if (!a) return;
-    const s = toScreen(a.def.x, a.def.y);
-    this.marker = this.add.image(s.x, s.y - 92, 'fx:marker').setScale(0.5).setDepth(7100);
-    this.tweens.add({ targets: this.marker, y: s.y - 98, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (!a || !npc) return;
+    const s = toScreen(a.brain.x, a.brain.y);
+    // Position folgt dem NPC in updateNpcs.
+    this.marker = { img: this.add.image(s.x, s.y - 95, `fx:marker${kind}`).setScale(0.5).setDepth(7100), npc, kind };
   }
 
   teleport(): Promise<void> {
@@ -808,9 +881,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   interact(npc: string): void {
     const a = this.npcActors.get(npc);
     if (a) {
-      this.dir = dirFromDelta(a.def.x - this.px, a.def.y - this.py, this.dir);
+      this.dir = dirFromDelta(a.brain.x - this.px, a.brain.y - this.py, this.dir);
       this.face(this.dir);
-      a.rig.setDir(dirFromDelta(this.px - a.def.x, this.py - a.def.y, (a.def.dir as Dir) ?? 's'));
+      // Der NPC bleibt im Modus face, solange die Figur nah ist (npcBrain); danach schaut er wieder weg bzw. wandert weiter.
+      const dir = dirFromDelta(this.px - a.brain.x, this.py - a.brain.y, a.brain.dir);
+      a.brain = { x: a.brain.x, y: a.brain.y, dir, mode: 'face', until: performance.now() + 1200 };
+      a.rig.setDir(dir);
       a.rig.play('interact');
     }
     this.player.rig.play('interact');

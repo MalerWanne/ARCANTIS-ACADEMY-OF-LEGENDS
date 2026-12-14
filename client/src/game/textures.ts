@@ -505,13 +505,22 @@ export function castShadowCanvas(): HTMLCanvasElement {
 }
 
 /** Schwebende Raute über Personen, die gerade das Ziel sind. */
-export function markerCanvas(): HTMLCanvasElement {
+/** Questmarker über einem NPC: goldene Raute mit „!“ (neue Aufgabe) oder „?“ (Abschluss wartet). */
+export function markerCanvas(kind: '!' | '?' = '!'): HTMLCanvasElement {
   const [c, ctx] = canvas(40, 56);
-  glow(ctx, 20, 22, 20, 'rgba(255,214,120,0.6)');
+  glow(ctx, 20, 22, 20, kind === '?' ? 'rgba(190,225,255,0.55)' : 'rgba(255,214,120,0.6)');
   ctx.beginPath(); ctx.moveTo(20, 4); ctx.lineTo(34, 22); ctx.lineTo(20, 40); ctx.lineTo(6, 22); ctx.closePath();
   ctx.fillStyle = '#f2cf7a'; ctx.fill();
   ctx.strokeStyle = '#6b4a14'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#3b2608'; ctx.fillRect(18, 12, 4, 14); ctx.fillRect(18, 29, 4, 4);
+  ctx.fillStyle = '#3b2608';
+  if (kind === '!') {
+    ctx.fillRect(18, 12, 4, 14); ctx.fillRect(18, 29, 4, 4);
+  } else {
+    // Fragezeichen als Linienzug (keine Schriftabhängigkeit).
+    ctx.strokeStyle = '#3b2608'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(20, 17, 4.6, Math.PI * 1.05, Math.PI * 0.45); ctx.quadraticCurveTo(20, 22, 20, 25); ctx.stroke();
+    ctx.fillRect(18, 29, 4, 4);
+  }
   return c;
 }
 

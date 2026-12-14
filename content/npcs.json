@@ -2,7 +2,7 @@
   "npcs": [
     {
       "key": "liora", "short": "Liora", "name": "Liora Feywick", "title": "Tempest, zweites Jahr",
-      "map": "arcantis.entrance_hall", "x": 16.5, "y": 6.5, "dir": "se", "school": "tempest",
+      "map": "arcantis.entrance_hall", "x": 16.5, "y": 6.5, "dir": "se", "wander": { "x": 13, "y": 4, "w": 5, "h": 5 }, "school": "tempest",
       "appearance": { "body": "slender", "skin": "s2", "face": "freckled", "eyes": "bright", "eyeColor": "green", "hair": "ponytail", "hairColor": "copper", "outfit": "apprentice", "robeColor": "violet" },
       "extras": {}
     },
@@ -14,19 +14,19 @@
     },
     {
       "key": "cassian", "short": "Cassian", "name": "Cassian Drey", "title": "Umbra, zweites Jahr",
-      "map": "arcantis.plaza", "x": 21.5, "y": 6.5, "dir": "sw", "school": "umbra",
+      "map": "arcantis.plaza", "x": 21.5, "y": 6.5, "dir": "sw", "wander": { "x": 19, "y": 4, "w": 5, "h": 5 }, "school": "umbra",
       "appearance": { "body": "slender", "skin": "s3", "face": "angular", "eyes": "sly", "eyeColor": "violet", "hair": "short", "hairColor": "black", "outfit": "apprentice", "robeColor": "slate" },
       "extras": {}
     },
     {
       "key": "mirela", "short": "Mirela", "name": "Mirela Pim", "title": "Händlerin",
-      "map": "arcantis.plaza", "x": 10.5, "y": 15.5, "dir": "se", "school": "nature",
+      "map": "arcantis.plaza", "x": 10.5, "y": 15.5, "dir": "se", "wander": { "x": 10, "y": 14, "w": 6, "h": 4 }, "school": "nature",
       "appearance": { "body": "sturdy", "skin": "s4", "face": "round", "eyes": "wide", "eyeColor": "hazel", "hair": "bun", "hairColor": "blonde", "outfit": "traveler", "robeColor": "ochre" },
       "extras": { "glasses": true }
     },
     {
       "key": "wenna", "short": "Wenna", "name": "Wenna Quill", "title": "Bibliothekarin",
-      "map": "arcantis.library", "x": 12.5, "y": 11.5, "dir": "s", "school": "chronos",
+      "map": "arcantis.library", "x": 12.5, "y": 11.5, "dir": "s", "wander": { "x": 8, "y": 10, "w": 9, "h": 2 }, "school": "chronos",
       "appearance": { "body": "small", "skin": "s5", "face": "heart", "eyes": "sharp", "eyeColor": "gold", "hair": "bun", "hairColor": "white", "outfit": "scholar", "robeColor": "emerald" },
       "extras": { "glasses": true }
     },
