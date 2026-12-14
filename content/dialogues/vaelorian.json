@@ -46,7 +46,7 @@
    ]
   },
   "task": {
-   "text": "Bring diesen versiegelten Brief zu Wenna Quill in die Bibliothek – hinter dem großen Tor im Norden des Platzes. Und, {name}: Erzähl niemandem davon.",
+   "text": "Bring diesen versiegelten Brief zu Wenna Quill in die Bibliothek – durch die Eingangshalle, dann das rechte Tor. Und, {name}: Erzähl niemandem davon.",
    "choices": [
     {
      "text": "Ich bin unterwegs.",

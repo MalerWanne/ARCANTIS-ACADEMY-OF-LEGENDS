@@ -1,7 +1,7 @@
 // Erzeugt die Karten in content/maps/*.json im Tiled-Format (orientation "isometric").
 // Quelle sind die ASCII-Grundrisse unten; die erzeugten Dateien lassen sich mit dem Tiled-Editor öffnen.
 // Aufruf: node tools/content/build-maps.mjs
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,7 +37,21 @@ const TILES = [
   [33, 'gate', 'block', false, 'G'],
   [34, 'flowerbed', 'block', false, 'Y'],
   [35, 'crystal', 'block', false, 'C'],
+  [36, 'barrier', 'block', false, '#'],
 ];
+
+// Versperrte Bereiche: dahinter liegt (noch) keine Karte. Die Flags setzt kein Code – der Server
+// lehnt den Durchgang ab (403 portal_locked) und schickt den Sperrtext; ohne Zielkarte bleibt er auch
+// mit Flag zu. Texte stehen nur hier (Karteninhalt), Server und Client lesen sie aus der Karte.
+const CHAPTER1_LOCK = 'Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).';
+const WORLDS_LOCK = 'Andere Welten folgen nach Kapitel 1.';
+/** Barriere-Portal vor einer Barrierekachel '#' in der Rückwand (y = 0); das Sprite liegt darüber. */
+function barrier(name, x, w, sprite, label, area, flag, text) {
+  return {
+    portal: { name, x, y: 1, w, h: 1, target: `arcantis.${area}`, targetSpawn: 'entry', label, requiresFlag: flag, lockedText: text, barrier: true },
+    prop: { name: `${name}_barrier`, sprite, x, y: 0, w, h: 1 },
+  };
+}
 const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
 
 /**
@@ -56,6 +70,7 @@ const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
 function buildMap(def) {
   const height = def.rows.length;
   const width = Math.max(...def.rows.map((r) => r.length));
+  def.rows.forEach((r, y) => { if (r.length !== width) throw new Error(`${def.key}: Zeile ${y} hat ${r.length} statt ${width} Zeichen`); });
   const ground = [];
   const blocks = [];
   for (let y = 0; y < height; y++) {
@@ -79,6 +94,7 @@ function buildMap(def) {
     ...def.spawns.map((s) => obj('spawn', s.name, s.x, s.y, { dir: s.dir })),
     ...def.portals.map((p) => obj('portal', p.name, p.x, p.y, {
       target: p.target, targetSpawn: p.targetSpawn, label: p.label, ...(p.requiresFlag ? { requiresFlag: p.requiresFlag, lockedText: p.lockedText } : {}),
+      ...(p.barrier ? { barrier: true } : {}),
     }, p.w, p.h)),
     ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius, ...(l.kind ? { kind: l.kind } : {}) })),
     ...(def.flags ?? []).map((f) => obj('flag', f.name, f.x, f.y, { color: f.color, face: f.face })),
@@ -106,6 +122,9 @@ function buildMap(def) {
   for (const f of def.flags ?? []) {
     const [fx, fy] = f.face === 'sw' ? [f.x, f.y + 1] : [f.x + 1, f.y];
     if (charAt(f.x, f.y) !== 'W' || charAt(fx, fy) === 'W') throw new Error(`${def.key}: Fahne ${f.name} hängt nicht an einer freien Mauerseite`);
+  }
+  for (const p of def.portals.filter((q) => q.barrier)) {
+    for (let x = p.x; x < p.x + p.w; x++) if (charAt(x, p.y - 1) !== '#') throw new Error(`${def.key}: Barriere ${p.name} ohne Barrierekachel bei ${x},${p.y - 1}`);
   }
   if (def.creatureArea && def.ambient !== 'outdoor') throw new Error(`${def.key}: Kreaturen nur über Außenkarten`);
   return {
@@ -148,8 +167,22 @@ function buildMap(def) {
   };
 }
 
+
 // ---------------------------------------------------------------------------
-// Portalhalle: Ankunft, Tutorialbeginn. Hinten (oben) Wände, vorne Geländer mit Durchgang.
+// Zehn Gebiete: sieben begehbare Karten, drei sichtbar versperrte Bereiche (nur als Barriere-Portal).
+//   Portalhalle ↔ Eingangshalle ↔ Akademieplatz ↔ Marktplatz / Trainingsarena
+//                 Eingangshalle ↔ Halle der Schulen, Bibliothek
+//   Versperrt: Verbotener Garten (Platz), Wohnviertel (Markt), Katakomben-Eingang (Bibliothek),
+//   dazu die schlafenden Weltportale der Portalhalle.
+// Sprites schauen nach Südwest (Tore, Bögen, Türen: Rückwand y = 0) bzw. Südost (Fassaden: Westwand x = 0).
+
+const SCHOOL_KEYS = ['inferno', 'frost', 'tempest', 'nature', 'umbra', 'celestial', 'astral', 'chronos'];
+const SCHOOLS = new Map(JSON.parse(readFileSync(join(ROOT, 'shared', 'data', 'schools.json'), 'utf8')).schools.map((s) => [s.key, s]));
+const schoolColor = (key) => SCHOOLS.get(key).colors[0];
+
+// Portalhalle: Ankunft, Tutorialbeginn. Hinten der Portalring mit zwei schlafenden Weltportalen, vorne der Ausgang.
+const worldWest = barrier('to_world_west', 4, 2, 'barrier_arch', 'Schlafendes Weltportal', 'worlds', 'chapter1.complete', WORLDS_LOCK);
+const worldEast = barrier('to_world_east', 13, 2, 'barrier_arch', 'Schlafendes Weltportal', 'worlds', 'chapter1.complete', WORLDS_LOCK);
 const portalHall = buildMap({
   key: 'arcantis.portal_hall',
   name: 'Portalhalle',
@@ -157,7 +190,7 @@ const portalHall = buildMap({
   ambient: 'indoor',
   floor: '.',
   rows: [
-    'WWWWWWWWWWWWWWWWWW',
+    'WWWW##WWWWWWW##WWW',
     'WL.....COOOOC....L',
     'W..P....OOOO...P.R',
     'W.......*==*.....R',
@@ -176,14 +209,16 @@ const portalHall = buildMap({
   ],
   props: [
     { name: 'portal_dais', sprite: 'dais', x: 8, y: 1, w: 4, h: 2 },
+    worldWest.prop, worldEast.prop,
   ],
   spawns: [
     { name: 'start', x: 10.5, y: 4.5, dir: 's' },
-    { name: 'from_plaza', x: 10.5, y: 13.5, dir: 'n' },
+    { name: 'from_entrance', x: 10.5, y: 13.5, dir: 'n' },
   ],
   portals: [
-    { name: 'to_plaza', x: 8, y: 15, w: 5, h: 1, target: 'arcantis.plaza', targetSpawn: 'from_hall', label: 'Akademieplatz',
+    { name: 'to_entrance', x: 8, y: 15, w: 5, h: 1, target: 'arcantis.entrance_hall', targetSpawn: 'from_portal_hall', label: 'Eingangshalle',
       requiresFlag: 'met_liora', lockedText: 'Liora winkt dir zu: „He, nicht so schnell! Erst ein Hallo, dann die große Welt.“' },
+    worldWest.portal, worldEast.portal,
   ],
   lights: [
     { name: 'portal', x: 10, y: 2, color: '#9A6CE0', radius: 6 },
@@ -191,17 +226,120 @@ const portalHall = buildMap({
     { x: 1.5, y: 12.5, color: '#FFD27A', radius: 3 }, { x: 17.5, y: 12.5, color: '#FFD27A', radius: 3 },
     { name: 'crystal_west', kind: 'crystal', x: 7.5, y: 1.5, color: '#9A6CE0', radius: 2.5 },
     { name: 'crystal_east', kind: 'crystal', x: 12.5, y: 1.5, color: '#9A6CE0', radius: 2.5 },
+    { name: 'world_west', x: 5, y: 1.3, color: '#9FD4FF', radius: 2.2 },
+    { name: 'world_east', x: 14, y: 1.3, color: '#9FD4FF', radius: 2.2 },
   ],
-  // Fahnensatz der Akademie: Violett und Gold an der Rückwand, Mitternachtsblau an der Seitenwand.
+  // Fahnensatz der Akademie: Violett an der Rückwand, Mitternachtsblau an der Seitenwand.
   flags: [
-    { name: 'banner_back_1', x: 5, y: 0, face: 'sw', color: '#5A3A9A' },
-    { name: 'banner_back_2', x: 14, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_back_1', x: 2, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_back_2', x: 16, y: 0, face: 'sw', color: '#5A3A9A' },
     { name: 'banner_side_1', x: 0, y: 6, face: 'se', color: '#2A3F7A' },
     { name: 'banner_side_2', x: 0, y: 10, face: 'se', color: '#2A3F7A' },
   ],
 });
 
-// Akademieplatz: Knotenpunkt mit Brunnen. Zugänge: Portalhalle (links hinten), Bibliothek (rechts hinten).
+// Eingangshalle: Verteiler im Inneren. Hinten die Tore zur Halle der Schulen und zur Bibliothek,
+// rechts vorne das große Tor auf den Platz, vorne der Gang zur Portalhalle.
+const entranceHall = buildMap({
+  key: 'arcantis.entrance_hall',
+  name: 'Eingangshalle',
+  music: 'hall',
+  ambient: 'indoor',
+  floor: '.',
+  rows: [
+    'WWWWWGGGWWWWWGGGWWWW ',
+    'WL....=.......=...LR ',
+    'W.....=.......=....R ',
+    'W..P..=.......=..P.R ',
+    'W.....=...S...=....R ',
+    'W.....=.......=....R ',
+    'W.....=.......=......',
+    'W.....===============',
+    'W.........=..........',
+    'W.........=........R ',
+    'W.........=........R ',
+    'W..P......=......P.R ',
+    'WL......C.=.C.....LR ',
+    'RRRRRRRRR.=.RRRRRRRR ',
+    '         .=.         ',
+  ],
+  props: [
+    { name: 'school_gate', sprite: 'gate', x: 5, y: 0, w: 3, h: 1 },
+    { name: 'library_gate', sprite: 'gate', x: 13, y: 0, w: 3, h: 1 },
+  ],
+  spawns: [
+    { name: 'from_portal_hall', x: 10.5, y: 12.5, dir: 'n' },
+    { name: 'from_plaza', x: 18.5, y: 7.5, dir: 'nw' },
+    { name: 'from_school_hall', x: 6.5, y: 2.5, dir: 's' },
+    { name: 'from_library', x: 14.5, y: 2.5, dir: 's' },
+  ],
+  portals: [
+    { name: 'to_school_hall', x: 5, y: 1, w: 3, h: 1, target: 'arcantis.school_hall', targetSpawn: 'from_entrance', label: 'Halle der Schulen' },
+    { name: 'to_library', x: 13, y: 1, w: 3, h: 1, target: 'arcantis.library', targetSpawn: 'from_entrance', label: 'Bibliothek' },
+    { name: 'to_plaza', x: 20, y: 6, w: 1, h: 3, target: 'arcantis.plaza', targetSpawn: 'from_entrance', label: 'Akademieplatz' },
+    { name: 'to_portal_hall', x: 9, y: 14, w: 3, h: 1, target: 'arcantis.portal_hall', targetSpawn: 'from_entrance', label: 'Portalhalle' },
+  ],
+  lights: [
+    { x: 1.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 18.5, y: 1.5, color: '#FFD27A', radius: 3 },
+    { x: 1.5, y: 12.5, color: '#FFD27A', radius: 3 }, { x: 18.5, y: 12.5, color: '#FFD27A', radius: 3 },
+    { name: 'founders', x: 10.5, y: 6, color: '#E8C15A', radius: 4 },
+    { name: 'crystal_west', kind: 'crystal', x: 8.5, y: 12.5, color: '#9A6CE0', radius: 2.5 },
+    { name: 'crystal_east', kind: 'crystal', x: 12.5, y: 12.5, color: '#9A6CE0', radius: 2.5 },
+  ],
+  flags: [
+    { name: 'banner_back_1', x: 3, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_back_2', x: 10, y: 0, face: 'sw', color: '#7A2433' },
+    { name: 'banner_back_3', x: 17, y: 0, face: 'sw', color: '#5A3A9A' },
+    { name: 'banner_side_1', x: 0, y: 4, face: 'se', color: '#2A3F7A' },
+    { name: 'banner_side_2', x: 0, y: 9, face: 'se', color: '#2A3F7A' },
+  ],
+});
+
+// Halle der Schulen: acht Stationen an der Rückwand (Fahne in Schulfarbe, Pult, Runenfeld für die
+// Lehrkraft – die Lehrkräfte selbst folgen in Task 10), in der Mitte ein Lehrpodium.
+const schoolHall = buildMap({
+  key: 'arcantis.school_hall',
+  name: 'Halle der Schulen',
+  music: 'hall',
+  ambient: 'indoor',
+  floor: '.',
+  rows: [
+    'W'.repeat(33),
+    'W' + '...P'.repeat(7) + '...' + 'R',
+    'W' + 'K*..'.repeat(7) + 'K*.' + 'R',
+    'W' + '.'.repeat(31) + 'R',
+    'W' + '.'.repeat(31) + 'R',
+    'W' + '='.repeat(31) + 'R',
+    'W' + '.'.repeat(13) + 'OOOO' + '.'.repeat(14) + 'R',
+    'W' + '.'.repeat(7) + 'S' + '.'.repeat(5) + 'OOOO' + '.'.repeat(6) + 'S' + '.'.repeat(7) + 'R',
+    'W' + '.'.repeat(15) + '=' + '.'.repeat(15) + 'R',
+    'WL' + '.'.repeat(12) + 'C.=.C' + '.'.repeat(12) + 'LR',
+    'R'.repeat(15) + '.=.' + 'R'.repeat(15),
+    ' '.repeat(15) + '.=.' + ' '.repeat(15),
+  ],
+  props: [
+    { name: 'teaching_dais', sprite: 'dais', x: 14, y: 6, w: 4, h: 2 },
+  ],
+  spawns: [
+    { name: 'from_entrance', x: 16.5, y: 8.5, dir: 'n' },
+  ],
+  portals: [
+    { name: 'to_entrance', x: 15, y: 11, w: 3, h: 1, target: 'arcantis.entrance_hall', targetSpawn: 'from_school_hall', label: 'Eingangshalle' },
+  ],
+  lights: [
+    // Station i: Runenfeld (2 + 4i, 2) im Licht der Schulfarbe.
+    ...SCHOOL_KEYS.map((key, i) => ({ name: `station_${key}`, x: 2.5 + 4 * i, y: 2.5, color: schoolColor(key), radius: 2.2 })),
+    { name: 'dais', x: 16, y: 7, color: '#9A6CE0', radius: 4 },
+    { x: 1.5, y: 9.5, color: '#FFD27A', radius: 3 }, { x: 31.5, y: 9.5, color: '#FFD27A', radius: 3 },
+    { name: 'crystal_west', kind: 'crystal', x: 14.5, y: 9.5, color: '#9A6CE0', radius: 2.5 },
+    { name: 'crystal_east', kind: 'crystal', x: 18.5, y: 9.5, color: '#9A6CE0', radius: 2.5 },
+  ],
+  flags: SCHOOL_KEYS.map((key, i) => ({ name: `banner_${key}`, x: 2 + 4 * i, y: 0, face: 'sw', color: schoolColor(key) })),
+});
+
+// Akademieplatz: Knotenpunkt mit Brunnen. Westen: Fassade der Eingangshalle; Norden: Arenator, Markttor,
+// Runenbarriere zum Verbotenen Garten.
+const garden = barrier('to_garden', 24, 2, 'barrier_arch', 'Verbotener Garten', 'garden', 'chapter1.garden', CHAPTER1_LOCK);
 const plaza = buildMap({
   key: 'arcantis.plaza',
   name: 'Akademieplatz',
@@ -209,18 +347,18 @@ const plaza = buildMap({
   ambient: 'outdoor',
   floor: ',',
   rows: [
-    'WWWWWW,,,WWWWWWWWWGGGWWWWWWWW',
-    'WT"""",,,""""L,,,C,,,CL"""""T',
+    'WWWWGGGGWWWWWWWWWWGGGWWW##WWW',
+    'WT"",,,,,""""L,,,C,,,CL"""""T',
     'W""Y""::::"""",,,,,,,,""""Y"H',
     'W""""::,,::"""",,,,,,"""""""H',
     'WL"":,,,,,,:,,,,,,,,,,,,,"""H',
     'W""":,,,,,,,,,,,,,,,,,,,,:""H',
     'WH""::,,,,,,,,,,,,,,,,,,,:"TH',
     'WH"""::,,,,,,~~~,,,,,,,,::""H',
-    'WH""""::,,,,~FFF~,,,,,,::"""H',
-    'W,,,,,,,,,,,~FSF~,,,,,,,,,,,H',
-    'W,,,,,,,,,,,~FFF~,,,,,,,,,,,H',
-    'WH""""::,,,,,~~~,,,,,,,::"""H',
+    'WW""""::,,,,~FFF~,,,,,,::"""H',
+    'WW,,,,,,,,,,~FSF~,,,,,,,,,,,H',
+    'WW,,,,,,,,,,~FFF~,,,,,,,,,,,H',
+    'WW""""::,,,,,~~~,,,,,,,::"""H',
     'WH"""::,,,,,,,,,,,,,,,,,::""H',
     'WH""::,,,,,,,,,,,,,,,,,,,:"TH',
     'W""":,,,,,,,,,,,,,,,,,,,,:""H',
@@ -231,37 +369,47 @@ const plaza = buildMap({
     'HHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
   ],
   props: [
-    // Brunnenbecken samt Wasserring (Ecken des 5×5-Felds sind Pflaster) und Bibliothekstor in der Mauer.
+    // Brunnenbecken samt Wasserring (Ecken des 5×5-Felds sind Pflaster).
     { name: 'fountain', sprite: 'fountain', x: 12, y: 7, w: 5, h: 5 },
-    { name: 'library_gate', sprite: 'gate', x: 18, y: 0, w: 3, h: 1 },
+    { name: 'entrance_facade', sprite: 'facade_hall', x: 0, y: 8, w: 2, h: 4 },
+    { name: 'arena_gate', sprite: 'arena_arch', x: 4, y: 0, w: 4, h: 1 },
+    { name: 'market_gate', sprite: 'gate', x: 18, y: 0, w: 3, h: 1 },
+    garden.prop,
   ],
   spawns: [
-    { name: 'from_hall', x: 7.5, y: 1.5, dir: 'se' },
-    { name: 'from_library', x: 19.5, y: 2.5, dir: 's' },
+    { name: 'from_entrance', x: 4.5, y: 9.5, dir: 'se' },
+    { name: 'from_market', x: 19.5, y: 2.5, dir: 's' },
+    { name: 'from_arena', x: 5.5, y: 2.5, dir: 's' },
   ],
   portals: [
-    { name: 'to_hall', x: 6, y: 0, w: 3, h: 1, target: 'arcantis.portal_hall', targetSpawn: 'from_plaza', label: 'Portalhalle' },
-    { name: 'to_library', x: 18, y: 1, w: 3, h: 1, target: 'arcantis.library', targetSpawn: 'from_plaza', label: 'Bibliothek' },
+    { name: 'to_entrance', x: 2, y: 9, w: 1, h: 2, target: 'arcantis.entrance_hall', targetSpawn: 'from_plaza', label: 'Eingangshalle' },
+    { name: 'to_arena', x: 4, y: 1, w: 4, h: 1, target: 'arcantis.arena', targetSpawn: 'from_plaza', label: 'Trainingsarena' },
+    { name: 'to_market', x: 18, y: 1, w: 3, h: 1, target: 'arcantis.market', targetSpawn: 'from_plaza', label: 'Marktplatz' },
+    garden.portal,
   ],
   lights: [
     { x: 13.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 1.5, color: '#FFD27A', radius: 3 },
     { x: 1.5, y: 4.5, color: '#FFD27A', radius: 3 }, { x: 1.5, y: 15.5, color: '#FFD27A', radius: 3 },
     { name: 'fountain', x: 14.5, y: 9.5, color: '#59CBE8', radius: 4 },
+    { name: 'entrance_door', x: 2.6, y: 10, color: '#FFD27A', radius: 3 },
+    { name: 'arena_braziers', x: 6, y: 1.3, color: '#FF9A4A', radius: 3 },
+    { name: 'garden_barrier', x: 25, y: 1.3, color: '#9FD4FF', radius: 2.5 },
     { name: 'crystal_gate_west', kind: 'crystal', x: 17.5, y: 1.5, color: '#7FD8F0', radius: 2.5 },
     { name: 'crystal_gate_east', kind: 'crystal', x: 21.5, y: 1.5, color: '#7FD8F0', radius: 2.5 },
   ],
   flags: [
-    { name: 'banner_hall_west', x: 5, y: 0, face: 'sw', color: '#5A3A9A' },
-    { name: 'banner_hall_east', x: 9, y: 0, face: 'sw', color: '#5A3A9A' },
-    { name: 'banner_library_west', x: 15, y: 0, face: 'sw', color: '#1F5E5A' },
-    { name: 'banner_library_east', x: 25, y: 0, face: 'sw', color: '#1F5E5A' },
-    { name: 'banner_west_wall', x: 0, y: 9, face: 'se', color: '#7A2433' },
-    { name: 'banner_west_wall_2', x: 0, y: 10, face: 'se', color: '#7A2433' },
+    { name: 'banner_arena_west', x: 2, y: 0, face: 'sw', color: '#7A2433' },
+    { name: 'banner_arena_east', x: 9, y: 0, face: 'sw', color: '#7A2433' },
+    { name: 'banner_market', x: 15, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_garden', x: 27, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_west_wall', x: 0, y: 5, face: 'se', color: '#5A3A9A' },
+    { name: 'banner_west_wall_2', x: 0, y: 14, face: 'se', color: '#5A3A9A' },
   ],
   creatureArea: { x: 0, y: 0, w: 29, h: 20 },
 });
 
-// Bibliothek: Wenna Quill, Regalreihen, Orrery.
+// Bibliothek: Wenna Quill, Regalreihen, Orrery. In der Rückwand die verschlossene Tür zu den Katakomben.
+const catacombs = barrier('to_catacombs', 9, 2, 'locked_door', 'Katakomben-Eingang', 'catacombs', 'chapter1.catacombs', CHAPTER1_LOCK);
 const library = buildMap({
   key: 'arcantis.library',
   name: 'Bibliothek',
@@ -269,7 +417,7 @@ const library = buildMap({
   ambient: 'indoor',
   floor: '_',
   rows: [
-    'WWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWW##WWWWWWWWWWWW',
     'WBBBBB_L____L__BBBBBBBB',
     'W_____________________R',
     'W_BBB__BBB____BBB__BBBR',
@@ -290,28 +438,142 @@ const library = buildMap({
   ],
   props: [
     { name: 'orrery', sprite: 'orrery', x: 11, y: 8, w: 2, h: 2 },
+    catacombs.prop,
   ],
   spawns: [
-    { name: 'from_plaza', x: 12, y: 15.5, dir: 'n' },
+    { name: 'from_entrance', x: 12, y: 15.5, dir: 'n' },
   ],
   portals: [
-    { name: 'to_plaza', x: 10, y: 17, w: 4, h: 1, target: 'arcantis.plaza', targetSpawn: 'from_library', label: 'Akademieplatz' },
+    { name: 'to_entrance', x: 10, y: 17, w: 4, h: 1, target: 'arcantis.entrance_hall', targetSpawn: 'from_library', label: 'Eingangshalle' },
+    catacombs.portal,
   ],
   lights: [
     { name: 'orrery', x: 12, y: 9, color: '#E8C15A', radius: 5 },
     { x: 1.5, y: 7.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 7.5, color: '#FFD27A', radius: 3 },
     { x: 1.5, y: 15.5, color: '#FFD27A', radius: 3 }, { x: 22.5, y: 15.5, color: '#FFD27A', radius: 3 },
+    { x: 7.5, y: 1.5, color: '#FFD27A', radius: 2.5 }, { x: 12.5, y: 1.5, color: '#FFD27A', radius: 2.5 },
   ],
   flags: [
-    { name: 'banner_back_1', x: 9, y: 0, face: 'sw', color: '#1F5E5A' },
+    { name: 'banner_back_1', x: 6, y: 0, face: 'sw', color: '#1F5E5A' },
     { name: 'banner_back_2', x: 14, y: 0, face: 'sw', color: '#1F5E5A' },
     { name: 'banner_side_1', x: 0, y: 4, face: 'se', color: '#5A3A9A' },
     { name: 'banner_side_2', x: 0, y: 11, face: 'se', color: '#5A3A9A' },
   ],
 });
 
+// Marktplatz: Stände an der Rückwand (seitlich mit Kisten/Beeten abgeschlossen, damit niemand hinter einem
+// Stand verschwindet), Pflanzinsel mit Laternen in der Mitte, hinten das verschlossene Tor zum Wohnviertel.
+const residential = barrier('to_residential', 11, 2, 'locked_door', 'Wohnviertel', 'residential', 'chapter1.residential', CHAPTER1_LOCK);
+const market = buildMap({
+  key: 'arcantis.market',
+  name: 'Marktplatz',
+  music: 'plaza',
+  ambient: 'outdoor',
+  floor: ',',
+  rows: [
+    'WWWWWWWWWWW##WWWWWWWWWWW',
+    'WYXXYXXL,,,,,,,,LXXYXXYH',
+    'WYXXYXX,,,,,,,,,YXXYXX,H',
+    'W,,,,,,,,,,::,,,,,,,,,,H',
+    'W,,,,,,,,,,::,,,,,,,,,,H',
+    'WT,,,,,,,,,::,,,,,,,,,TH',
+    'W,,,,,,,,,,::,,,,,,,,,,H',
+    'W,,,,X,,,,,::,,,,,X,,,,H',
+    'W,,,,,,,,L::::L,,,,,,,,H',
+    'W,,,,,,,,,:YY:,,,,,,,,,H',
+    'W,,,,,,,,,:YY:,,,,,,,,,H',
+    'W,,,,,,,,L::::L,,,,,,,,H',
+    'W,,,,,,,,,,::,,,,,,,,,,H',
+    'WT,,,,,,,,,::,,,,,,,,,TH',
+    'W,,,X,,,,,,::,,,,,,X,,,H',
+    'W,,,,,,,,,,::,,,,,,,,,,H',
+    'HHHHHHHHHHH::HHHHHHHHHHH',
+    '           ::           ',
+  ],
+  props: [
+    { name: 'stall_potions_west', sprite: 'stall_potions', x: 2, y: 1, w: 2, h: 2 },
+    { name: 'stall_books_west', sprite: 'stall_books', x: 5, y: 1, w: 2, h: 2 },
+    { name: 'stall_books_east', sprite: 'stall_books', x: 17, y: 1, w: 2, h: 2 },
+    { name: 'stall_potions_east', sprite: 'stall_potions', x: 20, y: 1, w: 2, h: 2 },
+    residential.prop,
+  ],
+  spawns: [
+    { name: 'from_plaza', x: 12, y: 15.5, dir: 'n' },
+  ],
+  portals: [
+    { name: 'to_plaza', x: 11, y: 17, w: 2, h: 1, target: 'arcantis.plaza', targetSpawn: 'from_market', label: 'Akademieplatz' },
+    residential.portal,
+  ],
+  lights: [
+    { x: 7.5, y: 1.5, color: '#FFD27A', radius: 3 }, { x: 16.5, y: 1.5, color: '#FFD27A', radius: 3 },
+    { x: 9.5, y: 8.5, color: '#FFD27A', radius: 3 }, { x: 14.5, y: 8.5, color: '#FFD27A', radius: 3 },
+    { x: 9.5, y: 11.5, color: '#FFD27A', radius: 3 }, { x: 14.5, y: 11.5, color: '#FFD27A', radius: 3 },
+    { name: 'stall_potions', x: 3, y: 3.2, color: '#C07AF0', radius: 2 },
+    { name: 'stall_books', x: 18, y: 3.2, color: '#5FD0C0', radius: 2 },
+  ],
+  flags: [
+    { name: 'banner_back_1', x: 9, y: 0, face: 'sw', color: '#8A5A1F' },
+    { name: 'banner_back_2', x: 14, y: 0, face: 'sw', color: '#8A5A1F' },
+    { name: 'banner_west_1', x: 0, y: 4, face: 'se', color: '#1F5E5A' },
+    { name: 'banner_west_2', x: 0, y: 11, face: 'se', color: '#1F5E5A' },
+  ],
+  creatureArea: { x: 0, y: 0, w: 24, h: 18 },
+});
+
+// Trainingsarena: Kampffläche im Geländerring mit Sternbild-Runen in der Mitte, Fahnen aller acht Schulen.
+// Zurück auf den Platz durch denselben Arenabogen (Rückwand).
+const arenaBanners = [2, 4, 6, 8, 15, 17, 19, 21];
+const arena = buildMap({
+  key: 'arcantis.arena',
+  name: 'Trainingsarena',
+  music: 'plaza',
+  ambient: 'outdoor',
+  floor: ',',
+  rows: [
+    'WWWWWWWWWWGGGGWWWWWWWWWW',
+    'WL' + ','.repeat(20) + 'LR',
+    'W' + ','.repeat(22) + 'R',
+    'W,,RRRRRRRR,,RRRRRRRR,,R',
+    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'WS,R' + ':'.repeat(16) + 'R,SR',
+    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'W,,R::::::****::::::R,,R',
+    'W,,R::::::****::::::R,,R',
+    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'WS,R' + ':'.repeat(16) + 'R,SR',
+    'W,,R' + ':'.repeat(16) + 'R,,R',
+    'W,,RRRRRRRR,,RRRRRRRR,,R',
+    'WL' + ','.repeat(20) + 'LR',
+    'R'.repeat(24),
+  ],
+  props: [
+    { name: 'arena_gate', sprite: 'arena_arch', x: 10, y: 0, w: 4, h: 1 },
+  ],
+  spawns: [
+    { name: 'from_plaza', x: 12, y: 2.5, dir: 's' },
+  ],
+  portals: [
+    { name: 'to_plaza', x: 10, y: 1, w: 4, h: 1, target: 'arcantis.plaza', targetSpawn: 'from_arena', label: 'Akademieplatz' },
+  ],
+  lights: [
+    { x: 1.5, y: 1.5, color: '#FF9A4A', radius: 3 }, { x: 22.5, y: 1.5, color: '#FF9A4A', radius: 3 },
+    { x: 1.5, y: 15.5, color: '#FF9A4A', radius: 3 }, { x: 22.5, y: 15.5, color: '#FF9A4A', radius: 3 },
+    { name: 'arena_braziers', x: 12, y: 1.3, color: '#FF9A4A', radius: 3 },
+    { name: 'constellation', x: 12, y: 9, color: '#7FA8FF', radius: 5 },
+  ],
+  flags: SCHOOL_KEYS.map((key, i) => ({ name: `banner_${key}`, x: arenaBanners[i], y: 0, face: 'sw', color: schoolColor(key) })),
+  creatureArea: { x: 0, y: 0, w: 24, h: 17 },
+});
+
 mkdirSync(OUT, { recursive: true });
-for (const map of [portalHall, plaza, library]) {
+const maps = [portalHall, entranceHall, schoolHall, plaza, library, market, arena];
+const keys = new Set(maps.map((m) => m.properties.find((p) => p.name === 'key').value));
+for (const old of readdirSync(OUT)) {
+  if (old.endsWith('.json') && !keys.has(old.slice(0, -5))) throw new Error(`content/maps/${old} gehört zu keiner Karte – bitte prüfen und von Hand entfernen`);
+}
+for (const map of maps) {
   const key = map.properties.find((p) => p.name === 'key').value;
   writeFileSync(join(OUT, `${key}.json`), JSON.stringify(map, null, 1) + '\n');
   console.log(`geschrieben: content/maps/${key}.json (${map.width}×${map.height})`);

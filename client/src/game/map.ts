@@ -1,7 +1,14 @@
 // Clientseitige Sicht auf eine Tiled-Karte – spiegelt backend/src/Domain/World/MapGrid.php,
 // damit Wegfindung und Server-Prüfung dieselben Wände kennen.
 
-export interface Portal { name: string; x: number; y: number; w: number; h: number; target: string; targetSpawn: string; label: string; requiresFlag: string | null }
+/**
+ * Durchgang. barrier = versperrter Bereich ohne Karte dahinter (Runenwand/verschlossene Tür): der Server lehnt ihn
+ * immer ab (403 portal_locked mit lockedText); der Client zeigt dort ein Schild statt eines Wegweisers.
+ */
+export interface Portal {
+  name: string; x: number; y: number; w: number; h: number; target: string; targetSpawn: string; label: string;
+  requiresFlag: string | null; lockedText: string | null; barrier: boolean;
+}
 export interface Spawn { x: number; y: number; dir: string }
 /** kind 'crystal' = schwebender Kristall auf einer Kristallkachel (Licht + Sprite, siehe ambience.ts). */
 export interface Light { name: string; kind: 'point' | 'crystal'; x: number; y: number; color: string; radius: number }
@@ -94,6 +101,8 @@ export function parseTiled(json: TiledMap): MapData {
             name: o.name, x, y, w: o.width / unit, h: o.height / unit,
             target: String(op.target ?? ''), targetSpawn: String(op.targetSpawn ?? ''), label: String(op.label ?? ''),
             requiresFlag: op.requiresFlag ? String(op.requiresFlag) : null,
+            lockedText: op.lockedText ? String(op.lockedText) : null,
+            barrier: op.barrier === true,
           });
         } else if (o.type === 'light') {
           lights.push({ name: o.name, kind: op.kind === 'crystal' ? 'crystal' : 'point', x, y, color: String(op.color ?? '#FFD27A'), radius: Number(op.radius ?? 3) });

@@ -135,7 +135,7 @@ Beim ersten Aufruf wird die Position am Startpunkt der Charakterkarte angelegt.
 Body: `MovePayload`. Antwort `{ "position": Position, "corrected": bool }`. Der Client meldet höchstens einmal pro Sekunde.
 
 #### `POST /api/v1/world/portal` – Auth: ja · CSRF: ja
-Body: `{ "portal": string } + MovePayload` (die letzten Wegpunkte werden zuerst in eigener Transaktion angewendet). Antwort wie `GET state` für die Zielkarte. Setzt das Flag `visited:<karte>` und verwirft offene Dialoge. Fehler: `404` unbekannter Durchgang, `409 portal_far` (weiter als 1,0 Kachel; `details.position` = Serverposition), `403 portal_locked` (Flag fehlt; Meldung = Sperrtext der Karte).
+Body: `{ "portal": string } + MovePayload` (die letzten Wegpunkte werden zuerst in eigener Transaktion angewendet). Antwort wie `GET state` für die Zielkarte. Setzt das Flag `visited:<karte>` und verwirft offene Dialoge. Fehler: `404` unbekannter Durchgang, `409 portal_far` (weiter als 1,0 Kachel; `details.position` = Serverposition), `403 portal_locked` (Flag fehlt oder versperrter Bereich ohne Zielkarte – bleibt auch mit Flag zu; Meldung = Sperrtext der Karte).
 
 #### `POST /api/v1/world/talk` – Auth: ja · CSRF: ja
 Body: `{ "npc": string } + MovePayload`. Antwort `{ "dialogue": Dialogue, "position": Position }`. Startknoten hängt von Flags ab. Fehler: `404` unbekannter NPC oder NPC auf anderer Karte, `409 npc_far` (weiter als 2,2 Kacheln).

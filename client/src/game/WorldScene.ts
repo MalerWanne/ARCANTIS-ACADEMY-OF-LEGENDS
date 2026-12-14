@@ -328,6 +328,21 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     return label;
   }
 
+  /** Schild an einem versperrten Bereich: Name und „versperrt“ auf dunkler Tafel. */
+  private makeSign(name: string, x: number, y: number): void {
+    const label = this.add.text(x, y, [name, 'versperrt'], {
+      fontFamily: 'Alegreya Sans, sans-serif',
+      fontSize: '26px',
+      color: '#cfe6ff',
+      align: 'center',
+      backgroundColor: '#1a1430',
+      padding: { x: 14, y: 6 },
+      lineSpacing: -4,
+    }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(7000);
+    label.setStroke('#120d1c', 4);
+    this.labels.push(label);
+  }
+
   private addActor(owner: string, name: string | null, isNpc: boolean, school: SchoolKey): Actor {
     const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
@@ -339,14 +354,18 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     return actor;
   }
 
-  /** Durchgänge: Lichtschein am Boden und ein Schild mit dem Ziel. */
+  /**
+   * Durchgänge: Lichtschein am Boden und ein Wegweiser mit dem Ziel. Versperrte Bereiche (barrier) bekommen
+   * kühles Runenlicht und ein Schild „versperrt“ über der Barriere; den Grund nennt der Server beim Betreten.
+   */
   private buildPortals(): void {
     for (const p of this.map.portals) {
       const c = toScreen(p.x + p.w / 2, p.y + p.h / 2);
-      const glow = this.add.image(c.x, c.y, 'fx:light').setTint(0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(0.5).setDepth(9000);
-      if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
+      const glow = this.add.image(c.x, c.y, 'fx:light').setTint(p.barrier ? 0x9fd4ff : 0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(p.barrier ? 0.35 : 0.5).setDepth(9000);
+      if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (p.barrier) this.makeSign(p.label, c.x, c.y - 18);
+      else this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
     }
     const ring = this.map.lights.find((l) => l.name === 'portal');
     if (ring) {

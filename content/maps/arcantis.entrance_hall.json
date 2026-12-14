@@ -1,0 +1,1807 @@
+{
+ "compressionlevel": -1,
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "orientation": "isometric",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 21,
+ "height": 15,
+ "tilewidth": 64,
+ "tileheight": 32,
+ "nextlayerid": 4,
+ "nextobjectid": 23,
+ "properties": [
+  {
+   "name": "key",
+   "type": "string",
+   "value": "arcantis.entrance_hall"
+  },
+  {
+   "name": "name",
+   "type": "string",
+   "value": "Eingangshalle"
+  },
+  {
+   "name": "music",
+   "type": "string",
+   "value": "hall"
+  },
+  {
+   "name": "ambient",
+   "type": "string",
+   "value": "indoor"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "ground",
+   "type": "tilelayer",
+   "width": 21,
+   "height": 15,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    5,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 2,
+   "name": "blocks",
+   "type": "tilelayer",
+   "width": 21,
+   "height": 15,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    33,
+    33,
+    33,
+    20,
+    20,
+    20,
+    20,
+    20,
+    33,
+    33,
+    33,
+    20,
+    20,
+    20,
+    20,
+    0,
+    20,
+    25,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    25,
+    26,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    23,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    23,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    28,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    20,
+    0,
+    0,
+    23,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    23,
+    0,
+    26,
+    0,
+    20,
+    25,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    35,
+    0,
+    0,
+    0,
+    35,
+    0,
+    0,
+    0,
+    0,
+    0,
+    25,
+    26,
+    0,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    0,
+    0,
+    0,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    26,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3,
+   "name": "objects",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 1,
+     "name": "from_portal_hall",
+     "type": "spawn",
+     "x": 336,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "n"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "from_plaza",
+     "type": "spawn",
+     "x": 592,
+     "y": 240,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "nw"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "from_school_hall",
+     "type": "spawn",
+     "x": 208,
+     "y": 80,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "s"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "from_library",
+     "type": "spawn",
+     "x": 464,
+     "y": 80,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "s"
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "to_school_hall",
+     "type": "portal",
+     "x": 160,
+     "y": 32,
+     "width": 96,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.school_hall"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "from_entrance"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Halle der Schulen"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "to_library",
+     "type": "portal",
+     "x": 416,
+     "y": 32,
+     "width": 96,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.library"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "from_entrance"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Bibliothek"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "to_plaza",
+     "type": "portal",
+     "x": 640,
+     "y": 192,
+     "width": 32,
+     "height": 96,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.plaza"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "from_entrance"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Akademieplatz"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "to_portal_hall",
+     "type": "portal",
+     "x": 288,
+     "y": 448,
+     "width": 96,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.portal_hall"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "from_entrance"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Portalhalle"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "light9",
+     "type": "light",
+     "x": 48,
+     "y": 48,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "light10",
+     "type": "light",
+     "x": 592,
+     "y": 48,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "light11",
+     "type": "light",
+     "x": 48,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "light12",
+     "type": "light",
+     "x": 592,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "founders",
+     "type": "light",
+     "x": 336,
+     "y": 192,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#E8C15A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "crystal_west",
+     "type": "light",
+     "x": 272,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#9A6CE0"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.5
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "crystal"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "crystal_east",
+     "type": "light",
+     "x": 400,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#9A6CE0"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.5
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "crystal"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "banner_back_1",
+     "type": "flag",
+     "x": 96,
+     "y": 0,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#5A3A9A"
+      },
+      {
+       "name": "face",
+       "type": "string",
+       "value": "sw"
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "banner_back_2",
+     "type": "flag",
+     "x": 320,
+     "y": 0,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#7A2433"
+      },
+      {
+       "name": "face",
+       "type": "string",
+       "value": "sw"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "banner_back_3",
+     "type": "flag",
+     "x": 544,
+     "y": 0,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#5A3A9A"
+      },
+      {
+       "name": "face",
+       "type": "string",
+       "value": "sw"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "banner_side_1",
+     "type": "flag",
+     "x": 0,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#2A3F7A"
+      },
+      {
+       "name": "face",
+       "type": "string",
+       "value": "se"
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "banner_side_2",
+     "type": "flag",
+     "x": 0,
+     "y": 288,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#2A3F7A"
+      },
+      {
+       "name": "face",
+       "type": "string",
+       "value": "se"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "school_gate",
+     "type": "prop",
+     "x": 160,
+     "y": 0,
+     "width": 96,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "gate"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "library_gate",
+     "type": "prop",
+     "x": 416,
+     "y": 0,
+     "width": 96,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "gate"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "name": "arcantis-procedural",
+   "tilewidth": 64,
+   "tileheight": 96,
+   "tilecount": 25,
+   "columns": 0,
+   "margin": 0,
+   "spacing": 0,
+   "grid": {
+    "orientation": "isometric",
+    "width": 64,
+    "height": 32
+   },
+   "tiles": [
+    {
+     "id": 0,
+     "image": "../../tools/content/tiled-preview/marble.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "marble"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "image": "../../tools/content/tiled-preview/stone.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "stone"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "image": "../../tools/content/tiled-preview/grass.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "grass"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "image": "../../tools/content/tiled-preview/path.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "path"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "image": "../../tools/content/tiled-preview/carpet.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "carpet"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "image": "../../tools/content/tiled-preview/water.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "water"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "image": "../../tools/content/tiled-preview/wood.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "wood"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "image": "../../tools/content/tiled-preview/rune.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "rune"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "ground"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "image": "../../tools/content/tiled-preview/wall.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "wall"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "image": "../../tools/content/tiled-preview/bookshelf.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "bookshelf"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "image": "../../tools/content/tiled-preview/hedge.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "hedge"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "image": "../../tools/content/tiled-preview/pillar.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "pillar"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "image": "../../tools/content/tiled-preview/tree.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "tree"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "image": "../../tools/content/tiled-preview/lamp.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "lamp"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "image": "../../tools/content/tiled-preview/railing.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "railing"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "image": "../../tools/content/tiled-preview/fountain.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "fountain"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "image": "../../tools/content/tiled-preview/statue.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "statue"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "image": "../../tools/content/tiled-preview/desk.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "desk"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "image": "../../tools/content/tiled-preview/dais.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "dais"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "image": "../../tools/content/tiled-preview/crates.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "crates"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "image": "../../tools/content/tiled-preview/orrery.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "orrery"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "image": "../../tools/content/tiled-preview/gate.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "gate"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "image": "../../tools/content/tiled-preview/flowerbed.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "flowerbed"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "image": "../../tools/content/tiled-preview/crystal.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "crystal"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "image": "../../tools/content/tiled-preview/barrier.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "barrier"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

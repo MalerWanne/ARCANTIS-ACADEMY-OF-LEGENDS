@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 21,
+ "nextobjectid": 30,
  "properties": [
   {
    "name": "key",
@@ -79,8 +79,8 @@
     2,
     3,
     3,
-    3,
-    3,
+    2,
+    2,
     2,
     2,
     2,
@@ -643,11 +643,11 @@
     20,
     20,
     20,
+    33,
+    33,
+    33,
+    33,
     20,
-    20,
-    0,
-    0,
-    0,
     20,
     20,
     20,
@@ -663,8 +663,8 @@
     20,
     20,
     20,
-    20,
-    20,
+    36,
+    36,
     20,
     20,
     20,
@@ -872,7 +872,7 @@
     0,
     22,
     20,
-    22,
+    20,
     0,
     0,
     0,
@@ -901,7 +901,7 @@
     0,
     22,
     20,
-    0,
+    20,
     0,
     0,
     0,
@@ -930,7 +930,7 @@
     0,
     22,
     20,
-    0,
+    20,
     0,
     0,
     0,
@@ -959,7 +959,7 @@
     0,
     22,
     20,
-    22,
+    20,
     0,
     0,
     0,
@@ -1233,10 +1233,10 @@
    "objects": [
     {
      "id": 1,
-     "name": "from_hall",
+     "name": "from_entrance",
      "type": "spawn",
-     "x": 240,
-     "y": 48,
+     "x": 144,
+     "y": 304,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1251,7 +1251,7 @@
     },
     {
      "id": 2,
-     "name": "from_library",
+     "name": "from_market",
      "type": "spawn",
      "x": 624,
      "y": 80,
@@ -1269,19 +1269,37 @@
     },
     {
      "id": 3,
-     "name": "to_hall",
-     "type": "portal",
-     "x": 192,
-     "y": 0,
-     "width": 96,
+     "name": "from_arena",
+     "type": "spawn",
+     "x": 176,
+     "y": 80,
+     "width": 32,
      "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "string",
+       "value": "s"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "to_entrance",
+     "type": "portal",
+     "x": 64,
+     "y": 288,
+     "width": 32,
+     "height": 64,
      "rotation": 0,
      "visible": true,
      "properties": [
       {
        "name": "target",
        "type": "string",
-       "value": "arcantis.portal_hall"
+       "value": "arcantis.entrance_hall"
       },
       {
        "name": "targetSpawn",
@@ -1291,13 +1309,41 @@
       {
        "name": "label",
        "type": "string",
-       "value": "Portalhalle"
+       "value": "Eingangshalle"
       }
      ]
     },
     {
-     "id": 4,
-     "name": "to_library",
+     "id": 5,
+     "name": "to_arena",
+     "type": "portal",
+     "x": 128,
+     "y": 32,
+     "width": 128,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.arena"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "from_plaza"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Trainingsarena"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "to_market",
      "type": "portal",
      "x": 576,
      "y": 32,
@@ -1309,7 +1355,7 @@
       {
        "name": "target",
        "type": "string",
-       "value": "arcantis.library"
+       "value": "arcantis.market"
       },
       {
        "name": "targetSpawn",
@@ -1319,13 +1365,56 @@
       {
        "name": "label",
        "type": "string",
-       "value": "Bibliothek"
+       "value": "Marktplatz"
       }
      ]
     },
     {
-     "id": 5,
-     "name": "light5",
+     "id": 7,
+     "name": "to_garden",
+     "type": "portal",
+     "x": 768,
+     "y": 32,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.garden"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "entry"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Verbotener Garten"
+      },
+      {
+       "name": "requiresFlag",
+       "type": "string",
+       "value": "chapter1.garden"
+      },
+      {
+       "name": "lockedText",
+       "type": "string",
+       "value": "Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5)."
+      },
+      {
+       "name": "barrier",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "light8",
      "type": "light",
      "x": 432,
      "y": 48,
@@ -1347,8 +1436,8 @@
      ]
     },
     {
-     "id": 6,
-     "name": "light6",
+     "id": 9,
+     "name": "light9",
      "type": "light",
      "x": 720,
      "y": 48,
@@ -1370,8 +1459,8 @@
      ]
     },
     {
-     "id": 7,
-     "name": "light7",
+     "id": 10,
+     "name": "light10",
      "type": "light",
      "x": 48,
      "y": 144,
@@ -1393,8 +1482,8 @@
      ]
     },
     {
-     "id": 8,
-     "name": "light8",
+     "id": 11,
+     "name": "light11",
      "type": "light",
      "x": 48,
      "y": 496,
@@ -1416,7 +1505,7 @@
      ]
     },
     {
-     "id": 9,
+     "id": 12,
      "name": "fountain",
      "type": "light",
      "x": 464,
@@ -1439,7 +1528,76 @@
      ]
     },
     {
-     "id": 10,
+     "id": 13,
+     "name": "entrance_door",
+     "type": "light",
+     "x": 83.2,
+     "y": 320,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "arena_braziers",
+     "type": "light",
+     "x": 192,
+     "y": 41.6,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FF9A4A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "garden_barrier",
+     "type": "light",
+     "x": 800,
+     "y": 41.6,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#9FD4FF"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.5
+      }
+     ]
+    },
+    {
+     "id": 16,
      "name": "crystal_gate_west",
      "type": "light",
      "x": 560,
@@ -1467,7 +1625,7 @@
      ]
     },
     {
-     "id": 11,
+     "id": 17,
      "name": "crystal_gate_east",
      "type": "light",
      "x": 688,
@@ -1495,10 +1653,10 @@
      ]
     },
     {
-     "id": 12,
-     "name": "banner_hall_west",
+     "id": 18,
+     "name": "banner_arena_west",
      "type": "flag",
-     "x": 160,
+     "x": 64,
      "y": 0,
      "width": 32,
      "height": 32,
@@ -1508,7 +1666,7 @@
       {
        "name": "color",
        "type": "string",
-       "value": "#5A3A9A"
+       "value": "#7A2433"
       },
       {
        "name": "face",
@@ -1518,8 +1676,8 @@
      ]
     },
     {
-     "id": 13,
-     "name": "banner_hall_east",
+     "id": 19,
+     "name": "banner_arena_east",
      "type": "flag",
      "x": 288,
      "y": 0,
@@ -1531,7 +1689,7 @@
       {
        "name": "color",
        "type": "string",
-       "value": "#5A3A9A"
+       "value": "#7A2433"
       },
       {
        "name": "face",
@@ -1541,8 +1699,8 @@
      ]
     },
     {
-     "id": 14,
-     "name": "banner_library_west",
+     "id": 20,
+     "name": "banner_market",
      "type": "flag",
      "x": 480,
      "y": 0,
@@ -1564,10 +1722,10 @@
      ]
     },
     {
-     "id": 15,
-     "name": "banner_library_east",
+     "id": 21,
+     "name": "banner_garden",
      "type": "flag",
-     "x": 800,
+     "x": 864,
      "y": 0,
      "width": 32,
      "height": 32,
@@ -1587,11 +1745,11 @@
      ]
     },
     {
-     "id": 16,
+     "id": 22,
      "name": "banner_west_wall",
      "type": "flag",
      "x": 0,
-     "y": 288,
+     "y": 160,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1600,7 +1758,7 @@
       {
        "name": "color",
        "type": "string",
-       "value": "#7A2433"
+       "value": "#5A3A9A"
       },
       {
        "name": "face",
@@ -1610,11 +1768,11 @@
      ]
     },
     {
-     "id": 17,
+     "id": 23,
      "name": "banner_west_wall_2",
      "type": "flag",
      "x": 0,
-     "y": 320,
+     "y": 448,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1623,7 +1781,7 @@
       {
        "name": "color",
        "type": "string",
-       "value": "#7A2433"
+       "value": "#5A3A9A"
       },
       {
        "name": "face",
@@ -1633,7 +1791,7 @@
      ]
     },
     {
-     "id": 18,
+     "id": 24,
      "name": "sky",
      "type": "creature_path",
      "x": 0,
@@ -1645,7 +1803,7 @@
      "properties": []
     },
     {
-     "id": 19,
+     "id": 25,
      "name": "fountain",
      "type": "prop",
      "x": 384,
@@ -1663,8 +1821,44 @@
      ]
     },
     {
-     "id": 20,
-     "name": "library_gate",
+     "id": 26,
+     "name": "entrance_facade",
+     "type": "prop",
+     "x": 0,
+     "y": 256,
+     "width": 64,
+     "height": 128,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "facade_hall"
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "arena_gate",
+     "type": "prop",
+     "x": 128,
+     "y": 0,
+     "width": 128,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "arena_arch"
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "market_gate",
      "type": "prop",
      "x": 576,
      "y": 0,
@@ -1679,6 +1873,24 @@
        "value": "gate"
       }
      ]
+    },
+    {
+     "id": 29,
+     "name": "to_garden_barrier",
+     "type": "prop",
+     "x": 768,
+     "y": 0,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "barrier_arch"
+      }
+     ]
     }
    ]
   }
@@ -1689,7 +1901,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 24,
+   "tilecount": 25,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -2238,6 +2450,29 @@
        "name": "name",
        "type": "string",
        "value": "crystal"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "image": "../../tools/content/tiled-preview/barrier.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "barrier"
       },
       {
        "name": "kind",

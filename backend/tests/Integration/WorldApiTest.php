@@ -184,11 +184,11 @@ final class WorldApiTest extends DbTestCase
     public function testPortalRequiresProximityAndFlag(): void
     {
         $this->player();
-        self::assertSame('portal_far', $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']), 409)['code']);
+        self::assertSame('portal_far', $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']), 409)['code']);
         self::assertSame(404, $this->call('POST', 'portal', ['portal' => 'to_nowhere'])->status);
 
         $this->walk('arcantis.portal_hall', [[10.5, 14.5]]);
-        $locked = $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']), 403);
+        $locked = $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']), 403);
         self::assertSame('portal_locked', $locked['code']);
         self::assertStringContainsString('Liora', $locked['message']);
 
@@ -199,13 +199,77 @@ final class WorldApiTest extends DbTestCase
         self::assertSame('reach_plaza', $last['tutorial']['current']);
 
         $this->clock->advance(2.5);
-        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza', 'map' => 'arcantis.portal_hall', 'path' => [[10.5, 14.5]], 'dir' => 's']));
-        self::assertSame('arcantis.plaza', $state['map']['key']);
-        self::assertSame(['map' => 'arcantis.plaza', 'x' => 7.5, 'y' => 1.5, 'dir' => 'se'], $state['position']);
-        self::assertContains('visited:arcantis.plaza', $state['flags']);
-        self::assertSame('meet_vaelorian', $state['tutorial']['current']);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance', 'map' => 'arcantis.portal_hall', 'path' => [[10.5, 14.5]], 'dir' => 's']));
+        self::assertSame('arcantis.entrance_hall', $state['map']['key']);
+        self::assertSame(['map' => 'arcantis.entrance_hall', 'x' => 10.5, 'y' => 12.5, 'dir' => 'n'], $state['position']);
+        self::assertContains('visited:arcantis.entrance_hall', $state['flags']);
+        self::assertSame('reach_plaza', $state['tutorial']['current']);
+        self::assertSame('arcantis.entrance_hall', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
+        self::assertSame('arcantis.entrance_hall', $this->data($this->call('GET', 'state'))['map']['key']);
+    }
+
+    /** Setzt die Position direkt (Testaufbau), als wäre die Figur dorthin gelaufen. */
+    private function placeAt(string $map, float $x, float $y): void
+    {
+        $this->data($this->call('GET', 'state'));
+        self::connection()->run('UPDATE character_positions SET map_key = ?, x = ?, y = ? WHERE character_id = ?', [$map, $x, $y, $this->charId]);
+        self::connection()->run('UPDATE characters SET map_key = ? WHERE id = ?', [$map, $this->charId]);
+    }
+
+    public function testLockedAreasCannotBeEnteredByManipulation(): void
+    {
+        $this->player();
+        $this->placeAt('arcantis.plaza', 24.5, 2.5);
+        $text = 'Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).';
+
+        // (a) Barriere-Portal direkt daneben: gesperrt, Text aus den Karteninhalten.
+        $locked = $this->data($this->call('POST', 'portal', ['portal' => 'to_garden']), 403);
+        self::assertSame('portal_locked', $locked['code']);
+        self::assertSame($text, $locked['message']);
+        // Auch mit gesetztem Flag bleibt der Bereich zu: dahinter gibt es (noch) keine Karte.
+        $this->setFlag('chapter1.garden');
+        self::assertSame('portal_locked', $this->data($this->call('POST', 'portal', ['portal' => 'to_garden']), 403)['code']);
+        // (b) Portalnamen anderer Karten gibt es hier nicht.
+        foreach (['to_catacombs', 'to_residential', 'to_world_west', 'to_school_hall'] as $foreign) {
+            self::assertSame(404, $this->call('POST', 'portal', ['portal' => $foreign])->status, $foreign);
+        }
+
+        // (c) Bewegung „auf“ der Zielkarte des versperrten Bereichs.
+        foreach (['arcantis.garden', 'arcantis.residential', 'arcantis.catacombs', 'arcantis.market'] as $map) {
+            self::assertSame('wrong_map', $this->data($this->call('POST', 'sync', ['map' => $map, 'path' => [[1.5, 1.5]], 'dir' => 's']), 409)['code'], $map);
+        }
+
+        // (d) Position und Karte unverändert, kein Besuch des Bereichs vermerkt.
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 24.5, 'y' => 2.5], array_slice($state['position'], 0, 3));
         self::assertSame('arcantis.plaza', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
-        self::assertSame('arcantis.plaza', $this->data($this->call('GET', 'state'))['map']['key']);
+        self::assertNotContains('visited:arcantis.garden', $state['flags']);
+
+        // (e) Mitgeschickte Bewegung in die Barriere hinein wird korrigiert (Barriere blockiert), das Portal bleibt zu.
+        $this->clock->advance(self::PAUSE);
+        $res = $this->call('POST', 'portal', ['portal' => 'to_garden', 'map' => 'arcantis.plaza', 'path' => [[24.5, 1.5], [24.5, 0.5]], 'dir' => 'n']);
+        self::assertSame(403, $res->status);
+        self::assertSame(1, $this->anticheatCount('move_blocked'));
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['map' => 'arcantis.plaza', 'x' => 24.5, 'y' => 1.5], array_slice($state['position'], 0, 3));
+    }
+
+    public function testAllPortalsLeadToMapsOrAreLockedForGood(): void
+    {
+        $content = new \Arcantis\Domain\World\ContentRepository();
+        $keys = $content->mapKeys();
+        self::assertCount(7, $keys);
+        foreach ($keys as $key) {
+            foreach ((array) $content->map($key)?->portals as $name => $portal) {
+                $target = $content->map($portal['target']);
+                if ($target === null) {
+                    self::assertNotNull($portal['requiresFlag'], "$key/$name");
+                    self::assertNotNull($portal['lockedText'], "$key/$name");
+                } else {
+                    self::assertArrayHasKey($portal['targetSpawn'], $target->spawns, "$key/$name");
+                }
+            }
+        }
     }
 
     public function testTalkRequiresNpcNearbyOnSameMap(): void
@@ -261,14 +325,23 @@ final class WorldApiTest extends DbTestCase
         $this->walk('arcantis.portal_hall', [[11.5, 5.0]]);
         $this->converse('liora');
         $this->walk('arcantis.portal_hall', [[10.5, 5.0], [10.5, 14.5]]);
-        $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']));
+        $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']));
+
+        // Eingangshalle: vom Südeingang zum Tor auf den Platz (Osten).
+        $this->walk('arcantis.entrance_hall', [[10.5, 7.5], [19.5, 7.5]]);
+        $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_plaza']));
+        self::assertSame('arcantis.plaza', $state['map']['key']);
+        self::assertSame('meet_vaelorian', $state['tutorial']['current']);
 
         $this->walk('arcantis.plaza', [[7.5, 12.5], [13.5, 12.5]]);
         $last = $this->converse('vaelorian');
         self::assertContains('has_letter', $last['flags']);
         self::assertSame('deliver_letter', $last['tutorial']['current']);
 
-        $this->walk('arcantis.plaza', [[19.5, 12.5], [19.5, 4.0], [19.5, 2.0]]);
+        // Zurück durch die Eingangshalle in die Bibliothek.
+        $this->walk('arcantis.plaza', [[7.5, 12.5], [3.5, 9.5], [2.5, 9.5]]);
+        $this->data($this->call('POST', 'portal', ['portal' => 'to_entrance']));
+        $this->walk('arcantis.entrance_hall', [[14.5, 7.5], [14.5, 1.5]]);
         $state = $this->data($this->call('POST', 'portal', ['portal' => 'to_library']));
         self::assertSame('arcantis.library', $state['map']['key']);
 
@@ -279,6 +352,23 @@ final class WorldApiTest extends DbTestCase
         self::assertContains('riddle_solved', $last['flags']);
         self::assertNull($last['tutorial']['current']);
         self::assertCount(5, $last['tutorial']['done']);
+    }
+
+    public function testEveryPassageLeadsToItsTarget(): void
+    {
+        $this->player();
+        $content = new \Arcantis\Domain\World\ContentRepository();
+        $this->setFlag('met_liora');
+        foreach ($content->mapKeys() as $key) {
+            foreach ($content->map($key)?->portals ?? [] as $name => $portal) {
+                if ($content->map($portal['target']) === null) {
+                    continue;
+                }
+                $this->placeAt($key, $portal['x'] + $portal['w'] / 2, $portal['y'] + $portal['h'] / 2);
+                $state = $this->data($this->call('POST', 'portal', ['portal' => $name]));
+                self::assertSame($portal['target'], $state['map']['key'], "$key/$name");
+            }
+        }
     }
 
     public function testPrologFlagAndIsolationBetweenAccounts(): void

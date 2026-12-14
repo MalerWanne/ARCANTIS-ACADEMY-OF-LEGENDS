@@ -3,6 +3,7 @@ import { dirFromDelta, screenDirToWorld, toScreen, toWorld } from './iso';
 import { isWalkable, portalAt, segmentClear } from './map';
 import { findPath, nearestWalkable } from './pathfinding';
 import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget } from './content';
+import { SCHOOLS } from '@shared/data';
 
 describe('Iso-Projektion', () => {
   it('ist umkehrbar', () => {
@@ -62,13 +63,13 @@ describe('Wegfindung', () => {
 
 describe('Inhalte (Referenzen)', () => {
   it('hat gültige Portale, Startpunkte und NPC-Positionen', () => {
-    expect(Object.keys(MAPS).sort()).toEqual(['arcantis.library', 'arcantis.plaza', 'arcantis.portal_hall']);
+    expect(Object.keys(MAPS).sort()).toEqual(MAP_KEYS);
     for (const map of Object.values(MAPS)) {
       for (const s of Object.values(map.spawns)) {
         expect(isWalkable(map, s.x, s.y), `${map.key} Startpunkt`).toBe(true);
         expect(portalAt(map, s.x, s.y), `${map.key}: Startpunkt liegt in einem Portal`).toBeNull();
       }
-      for (const p of map.portals) {
+      for (const p of map.portals.filter((q) => !q.barrier)) {
         const target = MAPS[p.target];
         expect(target, `${map.key}/${p.name} Ziel`).toBeDefined();
         expect(target!.spawns[p.targetSpawn], `${map.key}/${p.name} Zielpunkt`).toBeDefined();
@@ -136,8 +137,10 @@ describe('Inhalte (Referenzen)', () => {
     }
   });
   it('Zielpfeil führt über Portale', () => {
-    expect(routeTarget('arcantis.portal_hall', { map: 'arcantis.library' })?.label).toBe('Akademieplatz');
-    expect(routeTarget('arcantis.plaza', { map: 'arcantis.library', npc: 'wenna' })?.label).toBe('Bibliothek');
+    expect(routeTarget('arcantis.portal_hall', { map: 'arcantis.library' })?.label).toBe('Eingangshalle');
+    expect(routeTarget('arcantis.plaza', { map: 'arcantis.library', npc: 'wenna' })?.label).toBe('Eingangshalle');
+    expect(routeTarget('arcantis.entrance_hall', { map: 'arcantis.library', npc: 'wenna' })?.label).toBe('Bibliothek');
+    expect(routeTarget('arcantis.market', { map: 'arcantis.school_hall' })?.label).toBe('Akademieplatz');
     expect(routeTarget('arcantis.plaza', { map: 'arcantis.plaza', npc: 'vaelorian' })?.label).toBe('Erzmagister Vaelorian');
   });
 
@@ -163,6 +166,105 @@ describe('Inhalte (Referenzen)', () => {
     // Jeder Tutorialschritt muss durch einen Dialog oder einen Kartenbesuch erreichbar sein.
     for (const step of TUTORIAL.steps) {
       expect(flags.has(step.doneFlag) || step.doneFlag.startsWith('visited:'), step.doneFlag).toBe(true);
+    }
+  });
+});
+
+const MAP_KEYS = ['arcantis.arena', 'arcantis.entrance_hall', 'arcantis.library', 'arcantis.market', 'arcantis.plaza', 'arcantis.portal_hall', 'arcantis.school_hall'];
+const START = 'arcantis.portal_hall';
+const CHAPTER1_TEXT = 'Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).';
+const WORLDS_TEXT = 'Andere Welten folgen nach Kapitel 1.';
+
+describe('Zehn Gebiete: sieben Karten und drei versperrte Bereiche', () => {
+  const passages = (key: string) => MAPS[key]!.portals.filter((p) => !p.barrier);
+
+  it('Verbindungen laut Plan, jeweils mit Rückweg', () => {
+    const edges = new Set<string>();
+    for (const key of Object.keys(MAPS)) for (const p of passages(key)) edges.add([key, p.target].sort().join(' ↔ '));
+    expect([...edges].sort()).toEqual([
+      'arcantis.arena ↔ arcantis.plaza',
+      'arcantis.entrance_hall ↔ arcantis.library',
+      'arcantis.entrance_hall ↔ arcantis.plaza',
+      'arcantis.entrance_hall ↔ arcantis.portal_hall',
+      'arcantis.entrance_hall ↔ arcantis.school_hall',
+      'arcantis.market ↔ arcantis.plaza',
+    ]);
+    for (const key of Object.keys(MAPS)) {
+      for (const p of passages(key)) expect(passages(p.target).some((q) => q.target === key), `${key}/${p.name} ohne Rückweg`).toBe(true);
+    }
+  });
+
+  it('jede Karte ist über Portale vom Startpunkt erreichbar (Graph)', () => {
+    const seen = new Set([START]);
+    const queue = [START];
+    while (queue.length) {
+      for (const p of passages(queue.shift()!)) {
+        if (!seen.has(p.target)) { seen.add(p.target); queue.push(p.target); }
+      }
+    }
+    expect([...seen].sort()).toEqual(MAP_KEYS);
+    expect(MAPS[START]!.spawns.start).toBeDefined();
+  });
+
+  it('jedes Portal zielt auf eine existierende Karte mit Zielpunkt; Barrieren auf keine', () => {
+    for (const map of Object.values(MAPS)) {
+      for (const p of map.portals) {
+        if (p.barrier) {
+          expect(MAPS[p.target], `${map.key}/${p.name}: Barriere führt in eine begehbare Karte`).toBeUndefined();
+          expect(p.requiresFlag, `${map.key}/${p.name}`).toMatch(/^chapter1\./);
+          expect(p.lockedText, `${map.key}/${p.name}`).toBeTruthy();
+        } else {
+          expect(MAPS[p.target]?.spawns[p.targetSpawn], `${map.key}/${p.name} → ${p.target}#${p.targetSpawn}`).toBeDefined();
+        }
+      }
+    }
+  });
+
+  it('versperrte Bereiche: Garten (Platz), Wohnviertel (Markt), Katakomben (Bibliothek), Weltportale (Portalhalle)', () => {
+    const barriers = Object.values(MAPS).flatMap((m) => m.portals.filter((p) => p.barrier).map((p) => ({ map: m.key, name: p.name, flag: p.requiresFlag, text: p.lockedText })));
+    expect(barriers.filter((b) => b.text === CHAPTER1_TEXT).map((b) => `${b.map}/${b.name}/${b.flag}`).sort()).toEqual([
+      'arcantis.library/to_catacombs/chapter1.catacombs',
+      'arcantis.market/to_residential/chapter1.residential',
+      'arcantis.plaza/to_garden/chapter1.garden',
+    ]);
+    const worlds = barriers.filter((b) => b.text === WORLDS_TEXT);
+    expect(worlds.length).toBeGreaterThanOrEqual(1);
+    for (const w of worlds) expect(w.map).toBe('arcantis.portal_hall');
+    expect(barriers).toHaveLength(3 + worlds.length);
+  });
+
+  it('Barrieren sind sichtbar: das Portal liegt direkt vor Barrierekacheln mit Sprite (Runenwand oder verschlossene Tür)', () => {
+    for (const map of Object.values(MAPS)) {
+      for (const p of map.portals.filter((q) => q.barrier)) {
+        // Barriere-Portale liegen in der Rückwand (y = 0) – die Sprites schauen nach Südwest.
+        expect(p.y, `${map.key}/${p.name}`).toBe(1);
+        for (let x = p.x; x < p.x + p.w; x++) expect(map.blocks[0]![x], `${map.key}/${p.name} ${x}`).toBe('barrier');
+        const prop = map.props.find((q) => q.y === 0 && q.x <= p.x && q.x + q.w >= p.x + p.w);
+        expect(['barrier_arch', 'locked_door'], `${map.key}/${p.name}`).toContain(prop?.sprite);
+      }
+    }
+  });
+
+  it('jede Karte hat geschlossene Ränder (Ausgänge nur über Portale)', () => {
+    for (const map of Object.values(MAPS)) {
+      const isVoid = (x: number, y: number) => x < 0 || y < 0 || x >= map.width || y >= map.height || map.ground[y]![x] === '';
+      for (let y = 0; y < map.height; y++) {
+        for (let x = 0; x < map.width; x++) {
+          if (!map.walkable[y]![x]) continue;
+          const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isVoid(x + dx!, y + dy!));
+          if (open) expect(portalAt(map, x + 0.5, y + 0.5), `${map.key}: offener Rand bei ${x},${y}`).not.toBeNull();
+        }
+      }
+    }
+  });
+
+  it('Halle der Schulen: eine Station je Schule (Fahne in Schulfarbe, freier Platz davor)', () => {
+    const hall = MAPS['arcantis.school_hall']!;
+    for (const school of SCHOOLS) {
+      const flag = hall.flags.find((f) => f.color.toLowerCase() === school.colors[0].toLowerCase());
+      expect(flag, school.key).toBeDefined();
+      // Platz für die Lehrkraft (Task 10): zwei Felder vor der Fahne sind frei begehbar.
+      expect(isWalkable(hall, flag!.x + 0.5, flag!.y + 2.5), school.key).toBe(true);
     }
   });
 });

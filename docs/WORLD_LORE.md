@@ -1,10 +1,10 @@
 # ARCANTIS – Weltenlore
 
-> Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
+> Status: Entwurf (Konzept). Nichts hiervon ist implementiert, sofern nicht ausdrücklich vermerkt (Gebiete: §2.1.1).
 
 Implementiert ist von der Welt bisher nur, was im Titelbildschirm (Nachtansicht der Akademie),
-in den Ladebildschirm-Illustrationen (Bibliothek, Verbotener Garten) und in den Ladebildschirm-Tipps
-sichtbar ist. Begehbare Karten folgen ab M2.
+in den Ladebildschirm-Illustrationen (Bibliothek, Verbotener Garten), in den Ladebildschirm-Tipps
+und in den begehbaren Karten (§2.1.1) sichtbar ist.
 
 ---
 
@@ -48,8 +48,29 @@ die Fenster; im Verbotenen Garten glimmen Pflanzen; unter der Stadt liegen älte
 | Alte Katakomben | Lvl 12–20, Dungeon „Katakomben von Arcantis“ | dynamisches Licht |
 
 Alpha-Zusatz: Dungeon 3 **„Das Gefängnis der Schatten“** unter den Katakomben (Kapitelende).
-Technisch wird jede Karte eine Tiled-JSON-Datei mit Metadaten (Portale, Spawns, NPC-Platzierungen,
-Musik, Wetter, Licht) – geplant für M2.
+Technisch ist jede Karte eine Tiled-JSON-Datei mit Metadaten (Portale, Spawns, Licht, Props, Fahnen),
+erzeugt von `tools/content/build-maps.mjs`; NPC-Platzierungen stehen in `content/npcs.json`.
+
+### 2.1.1 Umgesetzter Stand (M2 Quality): zehn Gebiete
+
+Implementiert sind sieben begehbare Karten und drei **sichtbar versperrte** Bereiche. Die „Halle der
+Orden“ heißt im Spiel **Halle der Schulen**.
+
+| Karte (Schlüssel) | Verbindungen | Versperrt (Barriere-Portal) | Inhalt heute |
+|---|---|---|---|
+| Portalhalle (`arcantis.portal_hall`) | vorne → Eingangshalle (erst nach Lioras Gruß) | zwei schlafende Weltportale (Runenbögen): „Andere Welten folgen nach Kapitel 1.“ | Startpunkt, Portalring, Liora |
+| Eingangshalle (`arcantis.entrance_hall`) | hinten links → Halle der Schulen, hinten rechts → Bibliothek, rechts vorne → Akademieplatz, vorne → Portalhalle | – | Gründerstatue, Kristalle, Säulen |
+| Halle der Schulen (`arcantis.school_hall`) | vorne → Eingangshalle | – | acht Stationen an der Rückwand (Fahne in Schulfarbe, Pult, farbiges Runenfeld); die Lehrkräfte folgen mit Task 10 |
+| Akademieplatz (`arcantis.plaza`) | Fassade im Westen → Eingangshalle, Arenabogen → Trainingsarena, Markttor → Marktplatz | Runenwand → **Verbotener Garten** | Brunnen, Vaelorian, Cassian, Mirela |
+| Bibliothek (`arcantis.library`) | vorne → Eingangshalle | verschlossene Tür → **Katakomben-Eingang** | Regale, Orrery, Wenna |
+| Marktplatz (`arcantis.market`) | vorne → Akademieplatz | verschlossenes Tor → **Wohnviertel** | vier Stände (Tränke, Bücher), Laternen, Pflanzinsel – Händlerfunktionen folgen später |
+| Trainingsarena (`arcantis.arena`) | Arenabogen → Akademieplatz | – | Kampffläche im Geländerring, Sternbild-Runen, Fahnen aller acht Schulen – Kämpfe folgen mit M3 |
+
+Versperrte Bereiche zeigen ein Schild „versperrt“; wer hineinlaufen will, erhält vom Server den Text
+„Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).“ Sie verlangen die Flags
+`chapter1.garden`, `chapter1.residential`, `chapter1.catacombs` (Weltportale: `chapter1.complete`),
+die heute kein Code setzt; da hinter ihnen noch keine Karte liegt, bleiben sie serverseitig auch mit
+Flag geschlossen.
 
 ### 2.2 Ortsbeschreibungen
 

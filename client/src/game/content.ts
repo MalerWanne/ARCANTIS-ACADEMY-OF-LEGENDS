@@ -44,7 +44,7 @@ export function routeTarget(currentMap: string, target: { map: string; npc?: str
   while (queue.length) {
     const key = queue.shift()!;
     for (const p of MAPS[key]?.portals ?? []) {
-      if (seen.has(p.target)) continue;
+      if (p.barrier || seen.has(p.target)) continue;
       seen.add(p.target);
       first.set(p.target, key === currentMap ? p.name : first.get(key)!);
       if (p.target === target.map) {

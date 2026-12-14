@@ -8,10 +8,10 @@ const H = 32 * RES; // Rautenhöhe
 /** Höhe (in 1×-Pixeln) der Aufbauten über dem Boden – bestimmt Bildgröße und Verdeckung. */
 export const BLOCK_HEIGHT: Record<string, number> = {
   wall: 78, bookshelf: 58, hedge: 24, pillar: 86, tree: 96, lamp: 58, railing: 16, fountain: 16, statue: 74,
-  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60,
+  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60, barrier: 92,
 };
 /** Hohe Aufbauten werden durchscheinend, wenn die Figur dahinter steht. */
-export const OCCLUDES = new Set(['wall', 'bookshelf', 'pillar', 'tree', 'statue', 'gate', 'orrery', 'lamp']);
+export const OCCLUDES = new Set(['wall', 'bookshelf', 'pillar', 'tree', 'statue', 'gate', 'orrery', 'lamp', 'barrier']);
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -405,6 +405,20 @@ const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: (
     ctx.fillStyle = 'rgba(130,95,210,0.55)';
     ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-22, -hh * 0.55); ctx.quadraticCurveTo(0, -hh * 0.82, 22, -hh * 0.55); ctx.lineTo(22, 0); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#c9a85e'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  },
+  barrier(ctx, by) {
+    // Rückfall ohne Weltgrafik: Mauerstück mit versiegeltem Bogen aus blassblauem Runenlicht.
+    box(ctx, by, BLOCK_HEIGHT.barrier!, { top: '#4b4566', left: '#2e2a42', right: '#24213a' });
+    const base = by - H / 2, hh = BLOCK_HEIGHT.barrier! * RES;
+    ctx.save();
+    ctx.translate(W * 0.25, base + H * 0.25);
+    ctx.transform(1, 0.5, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-22, -hh * 0.55); ctx.quadraticCurveTo(0, -hh * 0.82, 22, -hh * 0.55); ctx.lineTo(22, 0); ctx.closePath();
+    ctx.fillStyle = 'rgba(170,215,255,0.75)'; ctx.shadowColor = '#9fd4ff'; ctx.shadowBlur = 14; ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#c9a85e'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -hh * 0.7); ctx.lineTo(14, -hh * 0.38); ctx.lineTo(0, -hh * 0.08); ctx.lineTo(-14, -hh * 0.38); ctx.closePath(); ctx.stroke();
     ctx.restore();
   },
   flowerbed(ctx, by, r) {

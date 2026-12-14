@@ -58,13 +58,14 @@
 | Funktion | Status | Beleg |
 |---|---|---|
 | Migration 0003 (Positionen, Flags, Dialogzustand, Anti-Cheat-Meldungen) | Getestet | `MigrationTest`, `WorldApiTest` |
-| Tiled-Import (Server `MapGrid`, Client `map.ts`), 3 Karten: Portalhalle, Akademieplatz, Bibliothek | Getestet | `WorldApiTest`, `world.test.ts` (Inhaltsreferenzen, Dialoggraph) |
+| Tiled-Import (Server `MapGrid`, Client `map.ts`), 7 Karten: Portalhalle, Eingangshalle, Halle der Schulen, Akademieplatz, Bibliothek, Marktplatz, Trainingsarena | Getestet | `WorldApiTest`, `MapGridTest`, `world.test.ts` (Inhaltsreferenzen, Verbindungsgraph, geschlossene Ränder, Dialoggraph) |
+| Zehn Gebiete: 7 begehbare Karten + 3 sichtbar versperrte Bereiche (Verbotener Garten, Wohnviertel, Katakomben-Eingang) als Runenwand/verschlossene Tür mit Schild; schlafende Weltportale in der Portalhalle | Getestet (Sperre serverseitig, auch gegen manipulierte Anfragen) | `WorldApiTest::testLockedAreasCannotBeEnteredByManipulation`, `world.test.ts`, `world.spec.ts` (Hinweis an der Gartenbarriere); Screenshots `screenshots/t9-*-1180.png` |
 | Isometrischer Renderer (Phaser 4): prozedurale Kacheln und Objekte, Nachtlicht mit flackernden Lichtquellen, Partikel, Verdeckung, Portalringe | Implementiert | Screenshots 4 Viewports (Halle, Gespräch, Platz, Bibliothek, Menü) |
 | Bewegung per Tippen (A*-Wegfindung), Joystick (Touch), Tastatur (WASD/Pfeile) | Tippen getestet; Joystick/Tastatur implementiert | `world.spec.ts` nutzt dieselbe Wegfindung wie das Antippen; Joystick nur per Screenshot, Tastatur nicht automatisiert |
 | Serverautoritative Bewegung (Bewegungsuhr, Kollision, Korrektur, Meldung) | Getestet | `WorldApiTest`, `world.spec.ts` („Bewegung außerhalb der Regeln“) |
 | NPCs mit Dialogen, bedingten Antworten, Platzhaltern; Gesprächsfenster mit Porträt | Getestet | `WorldApiTest`, `world.spec.ts` |
 | Kartenwechsel über Portale inkl. gesperrtem Ausgang | Getestet | `WorldApiTest`, `world.spec.ts` |
-| Tutorial (Liora → Vaelorian → Bibliothek → Wennas Rätsel), Questziel mit Richtungspfeil | Getestet (Ablauf, Fortschritt nach Neuladen) | `world.spec.ts`; Pfeilrichtung per Screenshot geprüft |
+| Tutorial (Liora → Eingangshalle → Vaelorian → Bibliothek → Wennas Rätsel), Questziel mit Richtungspfeil | Getestet (Ablauf, Fortschritt nach Neuladen) | `world.spec.ts`; Pfeilrichtung per Screenshot geprüft |
 | Weltmenü (Weiterspielen, Einstellungen, Charakter wechseln, Abmelden) | Implementiert | Screenshot; Abmelden/Wechseln nicht automatisiert in der Welt |
 | Bildrate | gemessen, **nur simuliert** | Headless-Chromium mit Software-Rendering im Container: ca. 45 fps bei 844×390, 17–33 fps bei 1280×800. Keine Messung auf echten Geräten |
 

@@ -1,9 +1,9 @@
 {
   "steps": [
     { "key": "meet_liora", "title": "Sprich mit Liora", "hint": "Sie wartet neben dem großen Portal.", "doneFlag": "met_liora", "target": { "map": "arcantis.portal_hall", "npc": "liora" } },
-    { "key": "reach_plaza", "title": "Betritt den Akademieplatz", "hint": "Der Ausgang liegt am vorderen Ende der Halle.", "doneFlag": "visited:arcantis.plaza", "target": { "map": "arcantis.plaza" } },
+    { "key": "reach_plaza", "title": "Betritt den Akademieplatz", "hint": "Vorne aus der Halle, dann durch die Eingangshalle hinaus.", "doneFlag": "visited:arcantis.plaza", "target": { "map": "arcantis.plaza" } },
     { "key": "meet_vaelorian", "title": "Melde dich bei Erzmagister Vaelorian", "hint": "Er erwartet dich am Brunnen.", "doneFlag": "met_vaelorian", "target": { "map": "arcantis.plaza", "npc": "vaelorian" } },
-    { "key": "deliver_letter", "title": "Bring den Siegelbrief zu Wenna Quill", "hint": "Die Bibliothek liegt hinter dem Tor im Norden des Platzes.", "doneFlag": "letter_delivered", "target": { "map": "arcantis.library", "npc": "wenna" } },
+    { "key": "deliver_letter", "title": "Bring den Siegelbrief zu Wenna Quill", "hint": "Die Bibliothek erreichst du über die Eingangshalle.", "doneFlag": "letter_delivered", "target": { "map": "arcantis.library", "npc": "wenna" } },
     { "key": "riddle", "title": "Löse Wennas Rätsel", "hint": "Sprich noch einmal mit Wenna.", "doneFlag": "riddle_solved", "target": { "map": "arcantis.library", "npc": "wenna" } }
   ],
   "completed": { "title": "Willkommen in Arcantis", "hint": "Das Tutorial ist abgeschlossen. Kapitel 1 und die ersten Kämpfe folgen mit dem nächsten Meilenstein." }

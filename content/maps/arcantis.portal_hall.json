@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 16,
+ "nextobjectid": 22,
  "properties": [
   {
    "name": "key",
@@ -351,6 +351,8 @@
     20,
     20,
     20,
+    36,
+    36,
     20,
     20,
     20,
@@ -358,10 +360,8 @@
     20,
     20,
     20,
-    20,
-    20,
-    20,
-    20,
+    36,
+    36,
     20,
     20,
     20,
@@ -667,7 +667,7 @@
     },
     {
      "id": 2,
-     "name": "from_plaza",
+     "name": "from_entrance",
      "type": "spawn",
      "x": 336,
      "y": 432,
@@ -685,7 +685,7 @@
     },
     {
      "id": 3,
-     "name": "to_plaza",
+     "name": "to_entrance",
      "type": "portal",
      "x": 256,
      "y": 480,
@@ -697,17 +697,17 @@
       {
        "name": "target",
        "type": "string",
-       "value": "arcantis.plaza"
+       "value": "arcantis.entrance_hall"
       },
       {
        "name": "targetSpawn",
        "type": "string",
-       "value": "from_hall"
+       "value": "from_portal_hall"
       },
       {
        "name": "label",
        "type": "string",
-       "value": "Akademieplatz"
+       "value": "Eingangshalle"
       },
       {
        "name": "requiresFlag",
@@ -723,6 +723,92 @@
     },
     {
      "id": 4,
+     "name": "to_world_west",
+     "type": "portal",
+     "x": 128,
+     "y": 32,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.worlds"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "entry"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Schlafendes Weltportal"
+      },
+      {
+       "name": "requiresFlag",
+       "type": "string",
+       "value": "chapter1.complete"
+      },
+      {
+       "name": "lockedText",
+       "type": "string",
+       "value": "Andere Welten folgen nach Kapitel 1."
+      },
+      {
+       "name": "barrier",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "to_world_east",
+     "type": "portal",
+     "x": 416,
+     "y": 32,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.worlds"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "entry"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Schlafendes Weltportal"
+      },
+      {
+       "name": "requiresFlag",
+       "type": "string",
+       "value": "chapter1.complete"
+      },
+      {
+       "name": "lockedText",
+       "type": "string",
+       "value": "Andere Welten folgen nach Kapitel 1."
+      },
+      {
+       "name": "barrier",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 6,
      "name": "portal",
      "type": "light",
      "x": 320,
@@ -745,57 +831,11 @@
      ]
     },
     {
-     "id": 5,
-     "name": "light5",
-     "type": "light",
-     "x": 48,
-     "y": 48,
-     "width": 32,
-     "height": 32,
-     "rotation": 0,
-     "visible": true,
-     "properties": [
-      {
-       "name": "color",
-       "type": "string",
-       "value": "#FFD27A"
-      },
-      {
-       "name": "radius",
-       "type": "int",
-       "value": 3
-      }
-     ]
-    },
-    {
-     "id": 6,
-     "name": "light6",
-     "type": "light",
-     "x": 560,
-     "y": 48,
-     "width": 32,
-     "height": 32,
-     "rotation": 0,
-     "visible": true,
-     "properties": [
-      {
-       "name": "color",
-       "type": "string",
-       "value": "#FFD27A"
-      },
-      {
-       "name": "radius",
-       "type": "int",
-       "value": 3
-      }
-     ]
-    },
-    {
      "id": 7,
      "name": "light7",
      "type": "light",
      "x": 48,
-     "y": 400,
+     "y": 48,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -818,7 +858,7 @@
      "name": "light8",
      "type": "light",
      "x": 560,
-     "y": 400,
+     "y": 48,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -838,6 +878,52 @@
     },
     {
      "id": 9,
+     "name": "light9",
+     "type": "light",
+     "x": 48,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "light10",
+     "type": "light",
+     "x": 560,
+     "y": 400,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 11,
      "name": "crystal_west",
      "type": "light",
      "x": 240,
@@ -865,7 +951,7 @@
      ]
     },
     {
-     "id": 10,
+     "id": 12,
      "name": "crystal_east",
      "type": "light",
      "x": 400,
@@ -893,10 +979,56 @@
      ]
     },
     {
-     "id": 11,
+     "id": 13,
+     "name": "world_west",
+     "type": "light",
+     "x": 160,
+     "y": 41.6,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#9FD4FF"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.2
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "world_east",
+     "type": "light",
+     "x": 448,
+     "y": 41.6,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#9FD4FF"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.2
+      }
+     ]
+    },
+    {
+     "id": 15,
      "name": "banner_back_1",
      "type": "flag",
-     "x": 160,
+     "x": 64,
      "y": 0,
      "width": 32,
      "height": 32,
@@ -916,10 +1048,10 @@
      ]
     },
     {
-     "id": 12,
+     "id": 16,
      "name": "banner_back_2",
      "type": "flag",
-     "x": 448,
+     "x": 512,
      "y": 0,
      "width": 32,
      "height": 32,
@@ -939,7 +1071,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 17,
      "name": "banner_side_1",
      "type": "flag",
      "x": 0,
@@ -962,7 +1094,7 @@
      ]
     },
     {
-     "id": 14,
+     "id": 18,
      "name": "banner_side_2",
      "type": "flag",
      "x": 0,
@@ -985,7 +1117,7 @@
      ]
     },
     {
-     "id": 15,
+     "id": 19,
      "name": "portal_dais",
      "type": "prop",
      "x": 256,
@@ -1001,6 +1133,42 @@
        "value": "dais"
       }
      ]
+    },
+    {
+     "id": 20,
+     "name": "to_world_west_barrier",
+     "type": "prop",
+     "x": 128,
+     "y": 0,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "barrier_arch"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "to_world_east_barrier",
+     "type": "prop",
+     "x": 416,
+     "y": 0,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "barrier_arch"
+      }
+     ]
     }
    ]
   }
@@ -1011,7 +1179,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 24,
+   "tilecount": 25,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -1560,6 +1728,29 @@
        "name": "name",
        "type": "string",
        "value": "crystal"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "image": "../../tools/content/tiled-preview/barrier.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "barrier"
       },
       {
        "name": "kind",

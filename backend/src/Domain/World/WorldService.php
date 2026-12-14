@@ -108,10 +108,11 @@ final class WorldService
             if ($map->distanceToPortal($portalName, $pos['x'], $pos['y']) > self::PORTAL_RANGE) {
                 throw new HttpException(409, 'portal_far', 'Du bist zu weit vom Durchgang entfernt.', ['position' => self::presentPos($pos)]);
             }
-            if ($portal['requiresFlag'] !== null && !$this->hasFlag($char['id'], $portal['requiresFlag'])) {
+            // Versperrte Bereiche (Barrieren) haben keine Zielkarte: sie bleiben auch mit gesetztem Flag zu.
+            $target = $this->content->map($portal['target']);
+            if ($target === null || ($portal['requiresFlag'] !== null && !$this->hasFlag($char['id'], $portal['requiresFlag']))) {
                 throw new HttpException(403, 'portal_locked', $portal['lockedText'] ?? 'Dieser Weg ist noch versperrt.');
             }
-            $target = $this->mapOrFail($portal['target']);
             $spawn = $target->spawns[$portal['targetSpawn']] ?? throw new \UnexpectedValueException('Zielpunkt fehlt: ' . $portal['targetSpawn']);
             $new = ['map' => $target->key, 'x' => $spawn['x'], 'y' => $spawn['y'], 'dir' => $spawn['dir'], 'clock' => $this->clock->micro() - self::BANK_SECONDS];
             $this->savePosition($char['id'], $new);

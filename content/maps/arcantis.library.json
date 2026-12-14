@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 13,
+ "nextobjectid": 17,
  "properties": [
   {
    "name": "key",
@@ -482,8 +482,8 @@
     20,
     20,
     20,
-    20,
-    20,
+    36,
+    36,
     20,
     20,
     20,
@@ -901,7 +901,7 @@
    "objects": [
     {
      "id": 1,
-     "name": "from_plaza",
+     "name": "from_entrance",
      "type": "spawn",
      "x": 384,
      "y": 496,
@@ -919,7 +919,7 @@
     },
     {
      "id": 2,
-     "name": "to_plaza",
+     "name": "to_entrance",
      "type": "portal",
      "x": 320,
      "y": 544,
@@ -931,7 +931,7 @@
       {
        "name": "target",
        "type": "string",
-       "value": "arcantis.plaza"
+       "value": "arcantis.entrance_hall"
       },
       {
        "name": "targetSpawn",
@@ -941,12 +941,55 @@
       {
        "name": "label",
        "type": "string",
-       "value": "Akademieplatz"
+       "value": "Eingangshalle"
       }
      ]
     },
     {
      "id": 3,
+     "name": "to_catacombs",
+     "type": "portal",
+     "x": 288,
+     "y": 32,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "arcantis.catacombs"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "entry"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Katakomben-Eingang"
+      },
+      {
+       "name": "requiresFlag",
+       "type": "string",
+       "value": "chapter1.catacombs"
+      },
+      {
+       "name": "lockedText",
+       "type": "string",
+       "value": "Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5)."
+      },
+      {
+       "name": "barrier",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 4,
      "name": "orrery",
      "type": "light",
      "x": 384,
@@ -969,33 +1012,10 @@
      ]
     },
     {
-     "id": 4,
-     "name": "light4",
-     "type": "light",
-     "x": 48,
-     "y": 240,
-     "width": 32,
-     "height": 32,
-     "rotation": 0,
-     "visible": true,
-     "properties": [
-      {
-       "name": "color",
-       "type": "string",
-       "value": "#FFD27A"
-      },
-      {
-       "name": "radius",
-       "type": "int",
-       "value": 3
-      }
-     ]
-    },
-    {
      "id": 5,
      "name": "light5",
      "type": "light",
-     "x": 720,
+     "x": 48,
      "y": 240,
      "width": 32,
      "height": 32,
@@ -1018,8 +1038,8 @@
      "id": 6,
      "name": "light6",
      "type": "light",
-     "x": 48,
-     "y": 496,
+     "x": 720,
+     "y": 240,
      "width": 32,
      "height": 32,
      "rotation": 0,
@@ -1041,7 +1061,7 @@
      "id": 7,
      "name": "light7",
      "type": "light",
-     "x": 720,
+     "x": 48,
      "y": 496,
      "width": 32,
      "height": 32,
@@ -1062,9 +1082,78 @@
     },
     {
      "id": 8,
+     "name": "light8",
+     "type": "light",
+     "x": 720,
+     "y": 496,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "light9",
+     "type": "light",
+     "x": 240,
+     "y": 48,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.5
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "light10",
+     "type": "light",
+     "x": 400,
+     "y": 48,
+     "width": 32,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "string",
+       "value": "#FFD27A"
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 2.5
+      }
+     ]
+    },
+    {
+     "id": 11,
      "name": "banner_back_1",
      "type": "flag",
-     "x": 288,
+     "x": 192,
      "y": 0,
      "width": 32,
      "height": 32,
@@ -1084,7 +1173,7 @@
      ]
     },
     {
-     "id": 9,
+     "id": 12,
      "name": "banner_back_2",
      "type": "flag",
      "x": 448,
@@ -1107,7 +1196,7 @@
      ]
     },
     {
-     "id": 10,
+     "id": 13,
      "name": "banner_side_1",
      "type": "flag",
      "x": 0,
@@ -1130,7 +1219,7 @@
      ]
     },
     {
-     "id": 11,
+     "id": 14,
      "name": "banner_side_2",
      "type": "flag",
      "x": 0,
@@ -1153,7 +1242,7 @@
      ]
     },
     {
-     "id": 12,
+     "id": 15,
      "name": "orrery",
      "type": "prop",
      "x": 352,
@@ -1169,6 +1258,24 @@
        "value": "orrery"
       }
      ]
+    },
+    {
+     "id": 16,
+     "name": "to_catacombs_barrier",
+     "type": "prop",
+     "x": 288,
+     "y": 0,
+     "width": 64,
+     "height": 32,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "locked_door"
+      }
+     ]
     }
    ]
   }
@@ -1179,7 +1286,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 24,
+   "tilecount": 25,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -1728,6 +1835,29 @@
        "name": "name",
        "type": "string",
        "value": "crystal"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "image": "../../tools/content/tiled-preview/barrier.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "barrier"
       },
       {
        "name": "kind",
