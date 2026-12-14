@@ -20,3 +20,4 @@ dist/
 *.log
 .DS_Store
 /backend/tools/*.phar
+/tools/assets/raw/
