@@ -502,7 +502,7 @@ const residential = barrier('to_residential', 11, 2, 'locked_door', 'Wohnviertel
 const market = buildMap({
   key: 'arcantis.market',
   name: 'Marktplatz',
-  music: 'plaza',
+  music: 'market',
   ambient: 'outdoor',
   floor: ',',
   rows: [
@@ -561,7 +561,7 @@ const arenaBanners = [2, 4, 6, 8, 15, 17, 19, 21];
 const arena = buildMap({
   key: 'arcantis.arena',
   name: 'Trainingsarena',
-  music: 'plaza',
+  music: 'arena',
   ambient: 'outdoor',
   floor: ',',
   rows: [

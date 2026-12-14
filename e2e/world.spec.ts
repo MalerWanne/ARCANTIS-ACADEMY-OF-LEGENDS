@@ -65,6 +65,8 @@ async function newCharacter(api: Api, school: string, tag: string): Promise<void
 async function flags(api: Api): Promise<string[]> {
   return (await (await api.get('/api/v1/world/state')).json()).data.flags as string[];
 }
+/** Gewünschter Weltklang (music/ambient der aktuellen Karte, Rezept) – Anhören ist nicht automatisierbar. */
+const sound = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest: { sound(): unknown } }).__arcantisTest.sound());
 const cutStep = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest?: { cutStep(): string | null } }).__arcantisTest?.cutStep() ?? null);
 
 /** Vom Titel über den Prolog-Brief in die Welt (ohne Vorwissen, ob die Ankunft folgt). */
@@ -137,6 +139,7 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await answer(page, 'Erzmagister Vaelorian', ARRIVAL_ANSWERS);
   const quest = page.getByRole('region', { name: 'Aktuelles Ziel' });
   await expect(quest).toContainText('Triff Liora in der Eingangshalle');
+  await expect.poll(() => sound(page)).toMatchObject({ music: 'plaza', ambient: 'outdoor', recipe: 'plaza' });
 
   // Versperrter Bereich: Runenbarriere zum Verbotenen Garten – Text vom Server, kein Teleport.
   await walk(page, 24.5, 2.6);
@@ -156,6 +159,8 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await walk(page, 3.6, 9.5);
   await enter(page, 2.5, 9.5);
   await expect(page.locator('.hud-banner')).toHaveText('Eingangshalle');
+  // Kartenwechsel über das Portal startet den Klang der neuen Karte (Werte aus der Karte).
+  await expect.poll(() => sound(page)).toMatchObject({ music: 'hall', ambient: 'indoor', recipe: 'hall', playing: true });
   // Questmarker „!“ über Liora (Ziel des aktuellen Schritts, aus dem Serverzustand).
   await expect.poll(() => marker(page)).toEqual({ npc: 'liora', kind: '!' });
   await walk(page, 17.0, 7.5);
@@ -178,6 +183,7 @@ test('Tutorial: Ankunft → Eingangshalle → Halle der Schulen → Bibliothek, 
   await walk(page, 14.5, 2.6);
   await enter(page, 14.5, 1.5);
   await expect(page.locator('.hud-banner')).toHaveText('Bibliothek');
+  await expect.poll(() => sound(page)).toMatchObject({ music: 'library', ambient: 'indoor', recipe: 'library', playing: true });
 
   // Wenna wartet auf den Siegelbrief: „?“ (Abschluss-Dialog).
   await expect.poll(() => marker(page)).toEqual({ npc: 'wenna', kind: '?' });

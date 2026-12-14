@@ -201,6 +201,11 @@ Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt ni
 
 Musik und Klicklaute werden zur Laufzeit per WebAudio synthetisiert (`client/src/audio/engine.ts`). Es gibt keine Audiodateien im Repository.
 
+| Klang | Quelle | Herkunft |
+|---|---|---|
+| Titelmusik, UI-Klicks | `client/src/audio/engine.ts` | prozedural, kein Fremdmaterial (eigener Code, Oszillatoren + synthetischer Hall) |
+| Gebietsmusik je Karte (Akkordthemen `hall`, `library`, `plaza`, `market`, `arena`) und Umgebungsklang (Rezepte `indoor`, `plaza`, `library`, `market`, `arena`, `hall`: gefiltertes Rauschen, Tropfen/Wasser, Wind, Glocken, Feuerknistern, fernes Stimmen-Pad), 14.12.2026 | `client/src/audio/ambient.ts` | prozedural, kein Fremdmaterial – zur Laufzeit per WebAudio aus Oszillatoren und selbst erzeugtem Rauschen synthetisiert; kein KI-Werkzeug, keine Samples, keine Aufnahmen. Nicht mit dem Ohr geprüft. |
+
 ## Schriften
 
 | Schrift | Paket | Version | Lizenz |

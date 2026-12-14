@@ -8,6 +8,7 @@ import { Button, NpcDialog } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
 import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
+import { audio } from '../../audio/engine';
 import { MAPS, NPCS, TUTORIAL, discoveriesForMap, foundDiscoveries, hiddenPortals, npcsForMap, questMarker, routeTarget, stepTarget } from '../../game/content';
 import { arrivalSteps, runCutscene, type CutStep, type CutsceneHost, type CutsceneResult } from '../../game/cutscene';
 import { toScreen } from '../../game/iso';
@@ -249,6 +250,15 @@ export function WorldScreen() {
   // Zielmarkierung nachführen, wenn sich der Tutorialschritt ändert.
   const step = currentStep(world.tutorial.current);
   const mapKey = world.state?.map.key ?? '';
+
+  // Gebietsmusik und Umgebungsklang: beim Laden und bei jedem Kartenwechsel (Portal-Antwort setzt den
+  // Kartenschlüssel) mit Überblendung; Energiesparen/niedrige Effekte halbieren die Schichten.
+  useEffect(() => {
+    const m = mapKey ? MAPS[mapKey] : undefined;
+    audio.setAmbienceQuality(quality);
+    if (m) audio.startWorld(m.music, m.ambient);
+  }, [mapKey, quality]);
+  useEffect(() => () => audio.stopWorld(), []);
   const school = world.state?.character.school ?? '';
   const stepGoal = useMemo(() => (step ? stepTarget(step, school) : null), [step, school]);
   // Questmarker „!“/„?“ nur aus Serverzustand (aktueller Schritt + Flags).
@@ -324,6 +334,8 @@ export function WorldScreen() {
       approachNpc: (key: string) => gameRef.current?.scene()?.approachNpc(key) ?? false,
       /** Funkeln der Karte: { key, found, particles } je Entdeckung (Fundzustand aus den Serverflags). */
       discoveries: () => gameRef.current?.scene()?.discoveryState() ?? [],
+      /** Gewünschter Weltklang: { music, ambient, recipe, playing }. */
+      sound: () => audio.worldState(),
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);

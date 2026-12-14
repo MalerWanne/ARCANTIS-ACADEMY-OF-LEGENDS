@@ -1,15 +1,29 @@
 /**
  * Eigene, prozedural erzeugte Klangkulisse (WebAudio) – keine fremden Audiodateien.
  * Titelmusik: langsame modale Akkordflächen (D-Dorisch) mit Glockenmotiv und Hall.
+ * Welt: Gebietsmusik und Umgebungsklang je Karte (`ambient.ts`), Überblendung beim Kartenwechsel.
  * Startet erst nach einer Nutzerinteraktion (Autoplay-Regeln der Browser).
  */
 
+import { CROSSFADE_S, recipeKeyFor, startWorldSound, type AmbientKey, type WorldSound } from './ambient';
+
 type Ctx = AudioContext;
 
-class AudioEngine {
+const GESTURES = ['pointerdown', 'keydown', 'touchstart'] as const;
+
+export class AudioEngine {
   private ctx: Ctx | null = null;
   private music: GainNode | null = null;
   private sfx: GainNode | null = null;
+  /** Umgebungsbus der Welt (folgt der Effektlautstärke). */
+  private ambient: GainNode | null = null;
+  private world: WorldSound | null = null;
+  /** Gewünschter Weltklang (auch vor der ersten Geste gemerkt). */
+  private wanted: { music: string; ambient: string } | null = null;
+  private worldQuality: 'low' | 'high' = 'high';
+  private playingQuality: 'low' | 'high' = 'high';
+  private gestureArmed = false;
+  private readonly onGesture = () => { this.disarmGesture(); void this.unlock(); };
   private reverb: ConvolverNode | null = null;
   private timer: number | null = null;
   private step = 0;
@@ -20,7 +34,8 @@ class AudioEngine {
     if (this.ctx) return this.ctx;
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
-    const ctx = new AC();
+    let ctx: Ctx;
+    try { ctx = new AC(); } catch { return null; }
     this.ctx = ctx;
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.impulse(ctx, 3.8);
@@ -35,6 +50,10 @@ class AudioEngine {
     this.sfx.gain.value = this.sfxVol * 0.5;
     this.sfx.connect(ctx.destination);
     this.sfx.connect(this.reverb);
+    this.ambient = ctx.createGain();
+    this.ambient.gain.value = this.sfxVol * 0.5;
+    this.ambient.connect(ctx.destination);
+    this.ambient.connect(this.reverb);
     return ctx;
   }
 
@@ -54,12 +73,24 @@ class AudioEngine {
     if (this.ctx && this.music && this.sfx) {
       this.music.gain.setTargetAtTime(this.musicVol * 0.35, this.ctx.currentTime, 0.3);
       this.sfx.gain.setTargetAtTime(this.sfxVol * 0.5, this.ctx.currentTime, 0.1);
+      this.ambient?.gain.setTargetAtTime(this.sfxVol * 0.5, this.ctx.currentTime, 0.3);
     }
   }
 
+  /** Aktuelle Pegel der Welt-Busse (Musik, Umgebung) – für Tests. */
+  busLevels(): { music: number; ambient: number } {
+    return { music: this.music?.gain.value ?? 0, ambient: this.ambient?.gain.value ?? 0 };
+  }
+
   async unlock() {
-    const ctx = this.ensure();
-    if (ctx && ctx.state === 'suspended') await ctx.resume();
+    try {
+      const ctx = this.ensure();
+      if (ctx && ctx.state === 'suspended') await ctx.resume();
+      // Vor der ersten Geste gewünschter Weltklang startet jetzt.
+      if (ctx && this.wanted && !this.world) this.buildWorld();
+    } catch {
+      /* Audio ist Zierde: niemals das Spiel stören */
+    }
   }
 
   suspend() {
@@ -106,6 +137,7 @@ class AudioEngine {
 
   /** Titelthema „Die Tore öffnen sich“ – 4 Akkorde à 8 s, Glockenmotiv darüber. */
   startTitleMusic() {
+    this.stopWorld();
     const ctx = this.ensure();
     if (!ctx || this.timer !== null) return;
     const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -126,6 +158,71 @@ class AudioEngine {
   stopMusic() {
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
+  }
+
+  titlePlaying(): boolean {
+    return this.timer !== null;
+  }
+
+  /**
+   * Gebietsmusik und Umgebungsklang einer Karte (Werte `music`/`ambient` der Tiled-Karte).
+   * Wechsel blendet über 1,5 s über; dieselbe Karte startet nicht neu. Vor der ersten
+   * Nutzergeste wird nur gemerkt und bei der Geste gestartet. Wirft nie.
+   */
+  startWorld(music: string, ambient: string): void {
+    try {
+      this.stopMusic();
+      const same = this.wanted && this.wanted.music === music && this.wanted.ambient === ambient;
+      this.wanted = { music, ambient };
+      if (same && this.world && this.playingQuality === this.worldQuality) return;
+      this.fadeOutWorld();
+      if (!recipeKeyFor(music, ambient)) return;
+      if (!this.ctx) { this.armGesture(); return; }
+      this.buildWorld();
+    } catch {
+      /* Audio ist Zierde: niemals das Spiel stören */
+    }
+  }
+
+  /** Beendet den Weltklang (Ausblendung 1,5 s, danach werden alle Knoten getrennt). */
+  stopWorld(): void {
+    this.wanted = null;
+    this.disarmGesture();
+    try { this.fadeOutWorld(); } catch { /* nie werfen */ }
+  }
+
+  /** Qualität der Umgebung (Energiesparen/niedrige Effekte halbieren die Schichten); wirkt beim nächsten startWorld (auch für dieselbe Karte). */
+  setAmbienceQuality(q: 'low' | 'high'): void {
+    this.worldQuality = q;
+  }
+
+  worldState(): { music: string | null; ambient: string | null; recipe: AmbientKey | null; playing: boolean } {
+    const w = this.wanted;
+    return { music: w?.music ?? null, ambient: w?.ambient ?? null, recipe: w ? recipeKeyFor(w.music, w.ambient) : null, playing: !!this.world };
+  }
+
+  private buildWorld() {
+    const ctx = this.ctx;
+    if (!ctx || !this.wanted || !this.music || !this.ambient) return;
+    this.world = startWorldSound(ctx, { music: this.music, ambient: this.ambient }, this.wanted.music, this.wanted.ambient, { quality: this.worldQuality });
+    this.playingQuality = this.worldQuality;
+  }
+
+  private fadeOutWorld() {
+    this.world?.fadeOut(CROSSFADE_S);
+    this.world = null;
+  }
+
+  private armGesture() {
+    if (this.gestureArmed || typeof window === 'undefined') return;
+    this.gestureArmed = true;
+    GESTURES.forEach((ev) => window.addEventListener(ev, this.onGesture, { passive: true }));
+  }
+
+  private disarmGesture() {
+    if (!this.gestureArmed) return;
+    this.gestureArmed = false;
+    GESTURES.forEach((ev) => window.removeEventListener(ev, this.onGesture));
   }
 
   /** Kurzer, magischer UI-Klang. */
