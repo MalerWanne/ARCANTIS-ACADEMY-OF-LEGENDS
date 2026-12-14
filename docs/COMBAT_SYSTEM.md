@@ -3,8 +3,9 @@
 > Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
 
 > **NICHT IMPLEMENTIERT.** Das gesamte Kampfsystem ist Planung für Meilenstein **M3 „The First
-> Duel“** (einzige Ausnahme: die vorbereitenden Schnittstellen aus M2 in Abschnitt 14) (Erweiterung auf alle Schulen in M4, Koop in M6, PvP in M9). Es gibt derzeit weder
-> Kampf-Engine noch Kampftabellen noch Karteninhalte. Vorhanden sind nur UI-Bausteine zur
+> Duel“** (Erweiterung auf alle Schulen in M4, Koop in M6, PvP in M9; einzige Ausnahme: die vorbereitenden
+> Schnittstellen aus M2 in Abschnitt 14). Es gibt derzeit weder Kampf-Engine noch Kampftabellen (außer
+> `character_combat_state`, Abschnitt 14) noch Kampfinhalte (außer Kampfzonen und Übungspuppen als Kartenobjekte). Vorhanden sind nur UI-Bausteine zur
 > Darstellung (`SpellCard`, `EnergyGems`, `ResourceBar`) auf der Designseite mit Beispieldaten.
 
 ---
@@ -236,15 +237,24 @@ Serveranfrage.
 - **Kein HTTP-Endpunkt** ruft `enter`/`leave` auf (`CombatStateTest::testNoHttpEndpointStartsOrEndsCombat`): Nichts,
   was ein Client schickt, kann in M2 einen Kampf beginnen.
 
-**Welt im Kampf (`WorldService`)**: `sync`, `portal`, `talk`, `choose`, `discover` und `arrival-complete` antworten mit
-**`409 in_combat`**, geprüft vor jeder Bewegungsprüfung – die Position bleibt unverändert, und wiederholte
+**Welt im Kampf (`WorldService`)**: `sync`, `portal`, `talk`, `choose`, `discover`, `arrival-complete` und
+`prolog-complete` antworten mit **`409 in_combat`**, geprüft vor jeder Bewegungsprüfung – die Position bleibt unverändert, und wiederholte
 Sync-Anfragen im Kampf sind kein Verstoß (kein Eintrag in `anti_cheat_events`). `GET /world/state` bleibt
 erreichbar (Wiederverbinden) und liefert `combat: { status: "idle" | "in_combat" }`; eine Kampfoberfläche dafür
-gibt es noch nicht.
+gibt es noch nicht. Auch die Ankunftsplatzierung (Figur ohne `arrival_seen` → Ankunftspunkt des Akademieplatzes)
+entfällt im Kampf: `GET /world/state` verändert die Position einer Figur im Kampf nie.
+
+**Offene Wettlaufbedingung (für M3 zu lösen):** Die Kampfprüfung (`assertNotInCombat`) liest `character_combat_state`
+ohne Sperre **vor** der Welt-Transaktion. Laufen ein `enter` und z. B. ein `sync` gleichzeitig, kann der Sync die
+Prüfung passieren, `enter` die Rückkehrposition P speichern und der Sync die Figur danach noch nach P′ bewegen. In M2
+ist das nicht erreichbar, weil nichts `enter` aufruft. **Anforderung an M3:** `enter` muss innerhalb der
+Positionssperre laufen (zuerst `character_positions … FOR UPDATE`, Rückkehrposition aus genau dieser Zeile, dann der
+Kampfzustand – in einer Transaktion), oder die Welt prüft den Kampfzustand innerhalb ihrer Transaktion nach
+`lockPosition` mit `SELECT … FOR UPDATE` auf die Kampfzeile.
 
 Belege: `CombatStateTest` (Migration up → down → up, fehlende Zeile = idle ohne Schreibzugriff, 409 `in_combat` für
-alle sechs Aktionen, kein Anti-Cheat-Eintrag, `leave` mit Rückkehrposition und freigegebener Bewegung,
-`not_in_combat`, doppeltes `enter`, ungültige Eingaben, CASCADE), `MapGridTest` (Parser, Arena-Zone),
+alle sieben Aktionen, kein Anti-Cheat-Eintrag, `leave` mit Rückkehrposition und freigegebener Bewegung,
+`not_in_combat`, doppeltes `enter`, ungültige Eingaben, CASCADE, keine Ankunftsplatzierung im Kampf), `MapGridTest` (Parser, Arena-Zone),
 `combat.test.ts` (Parser, Platzierung, Interaktion), `world.spec.ts` „Trainingsarena“ (Desktop + 844×390
 **simuliert**).
 

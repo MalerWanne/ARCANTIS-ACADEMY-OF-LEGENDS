@@ -32,14 +32,16 @@ final class CombatStateTest extends DbTestCase
         $this->app = $this->makeApp($this->clock);
     }
 
-    private function player(string $email = 'kampf@arcantis.test', string $name = 'Talin Eisglut'): void
+    private function player(string $email = 'kampf@arcantis.test', string $name = 'Talin Eisglut', bool $arrived = true): void
     {
         $res = $this->request('POST', '/api/v1/auth/register', ['email' => $email, 'password' => 'sternenstaub42', 'acceptTerms' => true]);
         $this->sid = self::sessionCookie($res);
         $res = $this->request('POST', '/api/v1/characters', ['name' => $name, 'school' => 'frost', 'appearance' => self::APPEARANCE], ['arc_sid' => $this->sid]);
         $this->charId = (int) self::body($res)['data']['character']['id'];
         self::assertSame(200, $this->request('POST', '/api/v1/characters/' . $this->charId . '/select', [], ['arc_sid' => $this->sid])->status);
-        $this->data($this->call('POST', 'arrival-complete', []));
+        if ($arrived) {
+            $this->data($this->call('POST', 'arrival-complete', []));
+        }
     }
 
     /** @param array<string, mixed>|null $body */
@@ -145,6 +147,7 @@ final class CombatStateTest extends DbTestCase
             ['choose', ['npc' => 'vaelorian', 'node' => 'start', 'choice' => 0]],
             ['discover', ['key' => 'arena_constellations', 'map' => 'arcantis.arena', 'path' => null, 'dir' => 's']],
             ['arrival-complete', []],
+            ['prolog-complete', []],
         ];
         foreach ($requests as [$path, $body]) {
             $err = $this->data($this->call('POST', $path, $body), 409);
@@ -156,6 +159,26 @@ final class CombatStateTest extends DbTestCase
         // GET /world/state bleibt erreichbar (Wiederverbinden) und meldet den Zustand.
         $state = $this->data($this->call('GET', 'state'));
         self::assertSame(['status' => 'in_combat'], $state['combat']);
+    }
+
+    /** Ohne arrival_seen holt GET /world/state die Figur sonst zum Ankunftspunkt – im Kampf nicht (keine Positionsänderung). */
+    public function testStateDoesNotPlaceInCombatCharacterForArrival(): void
+    {
+        $this->player('ankunft-kampf@arcantis.test', 'Ondra Sturmlicht', false);
+        $this->placeInArena(17.5, 9.5);
+        // Gegenprobe ohne Kampf: GET holt die Figur zum Ankunftspunkt des Akademieplatzes.
+        self::assertSame('arcantis.plaza', $this->data($this->call('GET', 'state'))['position']['map']);
+        self::connection()->run('UPDATE character_positions SET map_key = ?, x = ?, y = ? WHERE character_id = ?', ['arcantis.arena', 17.5, 9.5, $this->charId]);
+        self::connection()->run('UPDATE characters SET map_key = ? WHERE id = ?', ['arcantis.arena', $this->charId]);
+        self::combat()->enter($this->charId, 'arena.training:1', self::RETURN_POS);
+        $before = $this->storedPosition();
+
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['map' => 'arcantis.arena', 'x' => 17.5, 'y' => 9.5], array_intersect_key($state['position'], ['map' => 1, 'x' => 1, 'y' => 1]));
+        self::assertSame(['status' => 'in_combat'], $state['combat']);
+        self::assertEquals($before, $this->storedPosition());
+        self::assertSame('arcantis.arena', self::connection()->scalar('SELECT map_key FROM characters WHERE id = ?', [$this->charId]));
+        self::assertNotContains('arrival_seen', $state['flags']);
     }
 
     public function testHammeringSyncInCombatIsNotCheating(): void

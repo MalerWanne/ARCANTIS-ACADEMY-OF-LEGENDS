@@ -92,7 +92,11 @@ final class WorldService
         $char = $this->selectedCharacter($accountId);
         $pos = $this->db->transaction(function () use ($char): array {
             $pos = $this->lockPosition($char);
-            return $this->hasFlag($char['id'], self::ARRIVAL_FLAG) ? $pos : $this->placeForArrival($char, $pos);
+            // Im Kampf versetzt auch die Ankunft die Figur nicht (GET schreibt dann keine Position).
+            if ($this->hasFlag($char['id'], self::ARRIVAL_FLAG) || $this->combat->isInCombat($char['id'])) {
+                return $pos;
+            }
+            return $this->placeForArrival($char, $pos);
         });
         $char['map_key'] = $pos['map'];
         return $this->snapshot($char, $pos);
@@ -248,6 +252,7 @@ final class WorldService
     public function completeProlog(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
+        $this->assertNotInCombat($char['id']);
         $this->setFlag($char['id'], 'prolog_seen');
         return ['flags' => $this->flags($char['id'])];
     }
