@@ -627,4 +627,73 @@ final class WorldApiTest extends DbTestCase
             self::assertDoesNotMatchRegularExpression('/gold|wallet|currency/i', $path);
         }
     }
+
+    /**
+     * Setzt den Zähler eines Welt-Ratenlimits (Fenster 60 s, Schlüssel wie im WorldController) auf $hits –
+     * so bleibt der Test schnell, statt hunderte Anfragen zu schicken. Die Uhr steht (FakeClock), das Fenster wechselt nicht.
+     */
+    private function fillWorldBucket(string $bucket, int $hits): void
+    {
+        $accountId = (int) self::connection()->scalar('SELECT id FROM accounts WHERE email = ?', ['welt@arcantis.test']);
+        $window = intdiv($this->clock->timestamp(), 60) * 60;
+        self::connection()->run(
+            'INSERT INTO rate_limits (bucket_key, window_start, hits) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE hits = VALUES(hits)',
+            [hash('sha256', 'world-' . $bucket . ':' . $accountId), $window, $hits],
+        );
+    }
+
+    private function assertRateLimited(Response $res): void
+    {
+        self::assertSame(429, $res->status, $res->body);
+        self::assertSame('rate_limited', self::body($res)['error']['code']);
+    }
+
+    public function testActionBucketAllows120PerMinuteThen429ForAllActions(): void
+    {
+        $this->player();
+        $this->fillWorldBucket('action', 119);
+        // Die 120. Aktion der Minute geht noch durch …
+        $this->data($this->call('POST', 'arrival-complete', []));
+        // … jede weitere Aktion teilt sich denselben Eimer und wird abgelehnt – vor jeder Spiellogik.
+        $this->assertRateLimited($this->call('POST', 'talk', ['npc' => 'vaelorian']));
+        $this->assertRateLimited($this->call('POST', 'discover', ['key' => 'plaza_fountain']));
+        $this->assertRateLimited($this->call('POST', 'portal', ['portal' => 'to_entrance']));
+        $this->assertRateLimited($this->call('POST', 'choose', ['npc' => 'vaelorian', 'node' => 'start', 'choice' => 1]));
+        $this->assertRateLimited($this->call('POST', 'prolog-complete', []));
+        $this->assertRateLimited($this->call('POST', 'arrival-complete', []));
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertNotContains('discovered:plaza_fountain', $state['flags'], 'abgelehnte Entdeckung hat nichts gesetzt');
+        self::assertSame(0, (int) self::connection()->scalar('SELECT COUNT(*) FROM anti_cheat_events WHERE character_id = ?', [$this->charId]));
+        // Ein anderer Eimer ist unabhängig: state und sync antworten weiter.
+        $this->data($this->call('POST', 'sync', ['map' => 'arcantis.plaza', 'path' => [], 'dir' => 's']));
+        // Nach Ablauf des Fensters ist der Eimer wieder leer.
+        $this->clock->advance(60);
+        $this->data($this->call('POST', 'arrival-complete', []));
+    }
+
+    public function testSyncBucketAllows240PerMinuteThen429WithoutMoving(): void
+    {
+        $this->player();
+        $before = $this->data($this->call('GET', 'state'))['position'];
+        $this->fillWorldBucket('sync', 239);
+        $this->data($this->call('POST', 'sync', ['map' => 'arcantis.plaza', 'path' => [], 'dir' => 's']));
+        $this->clock->advance(self::PAUSE);
+        $this->assertRateLimited($this->call('POST', 'sync', ['map' => 'arcantis.plaza', 'path' => [[(float) $before['x'] + 1.0, (float) $before['y']]], 'dir' => 'e']));
+        $after = $this->data($this->call('GET', 'state'))['position'];
+        self::assertSame([$before['x'], $before['y']], [$after['x'], $after['y']], 'abgelehnter Sync bewegt die Figur nicht');
+        $this->clock->advance(60);
+        $this->data($this->call('POST', 'sync', ['map' => 'arcantis.plaza', 'path' => [], 'dir' => 's']));
+    }
+
+    public function testStateBucketAllows60PerMinuteThen429(): void
+    {
+        $this->player();
+        $this->fillWorldBucket('state', 59);
+        $this->data($this->call('GET', 'state'));
+        $this->assertRateLimited($this->call('GET', 'state'));
+        // Aktionen haben einen eigenen Eimer.
+        $this->data($this->call('POST', 'arrival-complete', []));
+        $this->clock->advance(60);
+        $this->data($this->call('GET', 'state'));
+    }
 }

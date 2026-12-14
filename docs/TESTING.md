@@ -11,7 +11,7 @@
 | `npm run typecheck` (tsc strict) | sauber |
 | `npm run lint` (ESLint) | sauber |
 | `npm test` (Vitest) | 170 Tests in 20 Dateien grün |
-| PHPUnit 11 | 128 Tests / 3984 Assertions grün |
+| PHPUnit 11 | 132 Tests / 4023 Assertions grün (inkl. Ratenbegrenzung: Login, Registrierung, Welt `state`/`sync`/Aktionen) |
 | PHPStan 2, Level 8 | keine Fehler |
 | `npx playwright test --trace off` | 32 von 32 Tests grün (Desktop + **simuliertes** Smartphone 844×390) |
 | `npm run build` | erfolgreich; Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |

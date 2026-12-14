@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Integration;
 
+use Arcantis\Tests\Support\FakeClock;
+
 final class AuthApiTest extends DbTestCase
 {
     public function testRegisterLoginMeLogout(): void
@@ -65,6 +67,20 @@ final class AuthApiTest extends DbTestCase
         }
         self::assertContains(429, $statuses);
         self::assertSame(401, $statuses[0]);
+    }
+
+    public function testRegistrationIsRateLimitedPerIpFivePerHour(): void
+    {
+        $this->app = $this->makeApp($clock = new FakeClock());
+        $statuses = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $statuses[] = $this->request('POST', '/api/v1/auth/register', ['email' => "neu{$i}@arcantis.test", 'password' => 'sternenstaub42', 'acceptTerms' => true])->status;
+        }
+        self::assertSame([200, 200, 200, 200, 200, 429], $statuses);
+        self::assertSame(5, (int) self::connection()->scalar('SELECT COUNT(*) FROM accounts'));
+        // Nach Ablauf der Stunde geht es wieder.
+        $clock->advance(3600);
+        self::assertSame(200, $this->request('POST', '/api/v1/auth/register', ['email' => 'neu7@arcantis.test', 'password' => 'sternenstaub42', 'acceptTerms' => true])->status);
     }
 
     public function testCsrfIsRequiredForWrites(): void

@@ -17,7 +17,7 @@ Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 - 13 Entdeckungen (`POST /world/discover`), Lesefenster im Buchstil, verstecktes Stilles Archiv
 - M3-Schnittstellen: Kampfzonen und Gegner-Spawns als Kartendaten, Kampfzustand (Migration 0005, `409 in_combat`), Übungspuppen mit ehrlichem Hinweis „Übungskämpfe folgen mit M3.“ – kein Kampf, keine Belohnung
 - Gebietsmusik und Umgebungsklang je Karte (WebAudio, synthetisiert; nicht mit dem Ohr geprüft)
-- Abnahme nach §11 (Task 15): E2E für Position nach Ab- und Anmelden, Robenfarbe per Pixelprobe, Kollision per echtem Antippen, Steuerung per Tastatur und Joystick, Browser-Konsole ohne unerwartete Fehler in allen Welt-Tests; DEV-Testschnittstelle `pagePoint`/`robePoint`; Abnahmetabelle der 14 §11-Bedingungen in `PROGRESS.md` (13 erfüllt, Bedingung 14 mit Lücke: Ratenbegrenzung der Welt-Endpunkte ungetestet, KNOWN_ISSUES #32)
+- Abnahme nach §11 (Task 15): E2E für Position nach Ab- und Anmelden, Robenfarbe per Pixelprobe, Kollision per echtem Antippen, Steuerung per Tastatur und Joystick, Browser-Konsole ohne unerwartete Fehler in allen Welt-Tests; DEV-Testschnittstelle `pagePoint`/`robePoint`; PHPUnit-Tests für alle Ratenbegrenzungen (Registrierung 5/h je IP, Welt `state` 60, `sync` 240, Aktionen 120 je Minute → 429); Abnahmetabelle der 14 §11-Bedingungen in `PROGRESS.md` (alle erfüllt, mobile Viewports nur simuliert)
 
 ### Geändert
 - Version 0.3.0-m2q (`backend/bootstrap.php`, `package.json`); `php backend/bin/arcantis seed` zieht die Einstellung `game.version` jetzt bei jedem Lauf aus `ARCANTIS_VERSION` nach (vorher blieb eine bestehende Installation auf der zuerst eingespielten Version stehen – lokal meldete `/status` noch `0.1.0-m1`)

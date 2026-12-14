@@ -9,7 +9,7 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 128 Tests, 3984 Assertions (Stand Task 15: zusätzlich `testSeederRefreshesGameVersion`) |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 132 Tests, 4023 Assertions (Stand Task 15: zusätzlich `testSeederRefreshesGameVersion` und vier Tests der Ratenbegrenzung) |
 | PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler |
 | TypeScript `tsc --noEmit` (strict) | 0 Fehler |
 | ESLint | 0 Fehler |
@@ -109,10 +109,10 @@ Grundlage ist §11 „QUALITÄTSABNAHME“ der Direktive „ARCANTIS – M2 QUAL
 | 8 | Das Tutorial spielbar ist. | erfüllt | `world.spec.ts` „Tutorial“ vollständig bis „Willkommen in Arcantis“ mit Fortschritt nach Neuladen; `WorldApiTest::testFullTutorialProgression`, `…OldTutorialProgressMapsToTheNewSteps`; `npcBrain.test.ts` (Questmarker) | automatisiert + simuliert; echtes Gerät: nicht getestet |
 | 9 | Die Benutzeroberfläche auf mobilen Viewports funktioniert. | erfüllt **nur simuliert** | `world.spec.ts` und `journey.spec.ts` vollständig zusätzlich auf 844×390 mit Touch-Emulation (24 Tests); `hud.spec.ts` „Layout 740×360/667×375“ (keine Überlappung, alles im Bild, Tippflächen ≥ 44 px, kurze und lange Knopftexte); Joystick in „Steuerung“; Screenshots aller Motive auf 667×375, 740×360, 844×390, 932×430 | simuliert; **echtes Gerät: nicht getestet**; Safe-Area-Insets nicht emuliert |
 | 10 | Keine kritischen Browserfehler auftreten. | erfüllt | Jeder der 10 Tests in `world.spec.ts` (beide Projekte) sammelt Konsolenfehler und Seitenausnahmen und schlägt bei jedem Fehler fehl. Erlaubt sind nur der dokumentierte 401 von `/auth/me` ohne Sitzung und, nur im Tutorial, der gewollte 403 an der Gartenbarriere (KNOWN_ISSUES #11). Screenshot-Lauf über 6 Viewports: ebenfalls nur diese beiden Meldungen, keine Seitenausnahme. `hud.spec.ts`, `journey.spec.ts`, `security.spec.ts`, `two-factor.spec.ts` sammeln die Konsole nicht | simuliert (Chromium; Safari/Firefox nicht geprüft) |
-| 11 | Bestehende M0- und M1-Tests weiterhin bestehen. | erfüllt | PHPUnit 128/128 (darin u. a. `AuthApiTest`, `CharacterApiTest`, `RanksAndPermissionsTest`, `TwoFactorLoginTest`, `MigrationTest`, `RouterTest`, `TotpTest`, `PasswordPolicyTest`, `CharacterNameTest`); Vitest 170/170 (darin `content.test.ts`, `reconnect.test.ts`, `settings.test.ts`); E2E `journey.spec.ts` (beide Projekte), `security.spec.ts`, `two-factor.spec.ts` grün im Gesamtlauf (32/32) | automatisiert + simuliert |
-| 12 | Neue automatisierte Tests für M2 vorhanden sind. | erfüllt | PHPUnit: `WorldApiTest` (29), `DiscoveryApiTest` (9), `CombatStateTest` (10), `MapGridTest`, `CharacterStatsTest` u. a.; Vitest: `world.test.ts`, `npcBrain.test.ts`, `rig.test.ts`, `animator.test.ts`, `cutscene.test.ts`, `hud.test.ts`, `ambient.test.ts`, `depth.test.ts`, `discoveries.test.ts`, `combat.test.ts` u. a.; E2E: `world.spec.ts` (10 Tests × 2 Projekte), `hud.spec.ts` (3) | automatisiert + simuliert |
+| 11 | Bestehende M0- und M1-Tests weiterhin bestehen. | erfüllt | PHPUnit 132/132 (darin u. a. `AuthApiTest`, `CharacterApiTest`, `RanksAndPermissionsTest`, `TwoFactorLoginTest`, `MigrationTest`, `RouterTest`, `TotpTest`, `PasswordPolicyTest`, `CharacterNameTest`); Vitest 170/170 (darin `content.test.ts`, `reconnect.test.ts`, `settings.test.ts`); E2E `journey.spec.ts` (beide Projekte), `security.spec.ts`, `two-factor.spec.ts` grün im Gesamtlauf (32/32) | automatisiert + simuliert |
+| 12 | Neue automatisierte Tests für M2 vorhanden sind. | erfüllt | PHPUnit: `WorldApiTest` (32), `DiscoveryApiTest` (9), `CombatStateTest` (10), `MapGridTest`, `CharacterStatsTest` u. a.; Vitest: `world.test.ts`, `npcBrain.test.ts`, `rig.test.ts`, `animator.test.ts`, `cutscene.test.ts`, `hud.test.ts`, `ambient.test.ts`, `depth.test.ts`, `discoveries.test.ts`, `combat.test.ts` u. a.; E2E: `world.spec.ts` (10 Tests × 2 Projekte), `hud.spec.ts` (3) | automatisiert + simuliert |
 | 13 | Aussagekräftige Screenshots der tatsächlichen Spielwelt vorliegen. | erfüllt | 84 Screenshots `screenshots/t15-*` (gitignored, lokal): 14 Motive (Ankunft: Portal und Erscheinen, Gespräch, Platz mit HUD, Lesefenster, Arena, Markt, Gartenbarriere mit Sperrtext, Eingangshalle, Portalhalle, Halle der Schulen, Bibliothek, Stilles Archiv, Weltmenü) × 6 Viewports, alle angesehen; dazu frühere `t9-*`, `t10-*`, `hud-*`, `npc-*`, `discovery-*`, `arena-*`. Befund unten | simuliert (Headless-Chromium) |
-| 14 | Sicherheitsrelevante API-Manipulationen getestet wurden. | erfüllt, mit einer Lücke | siehe Aufstellung unten. **Lücke:** Die Ratenbegrenzung der Welt-Endpunkte (`state` 60, `sync` 240, Aktionen 120 je Minute) ist implementiert, aber **nicht automatisiert getestet**; getestet ist nur das Login-Limit je E-Mail | automatisiert (PHPUnit gegen MariaDB) + simuliert (E2E gegen laufenden Server) |
+| 14 | Sicherheitsrelevante API-Manipulationen getestet wurden. | erfüllt | siehe Aufstellung unten, einschließlich aller Ratenbegrenzungen (Login, Registrierung, Welt: `state`, `sync`, Aktionen) | automatisiert (PHPUnit gegen MariaDB) + simuliert (E2E gegen laufenden Server) |
 
 Aufstellung zu Bedingung 14 (Testnamen):
 - **IDOR / fremde Daten:**
@@ -161,12 +161,15 @@ Aufstellung zu Bedingung 14 (Testnamen):
   - `security.spec.ts` (manipulierte Erscheinung → 400)
   - `AuthApiTest::testUnknownRouteAndInvalidJson`
   - `RouterTest::testRejectsNonNumericIdsAndWrongMethods`
-- **Ratenbegrenzung:**
-  - `AuthApiTest::testLoginIsRateLimitedPerEmail` (429)
-  - Welt-Endpunkte und Registrierung: **nicht automatisiert getestet** (siehe oben, KNOWN_ISSUES #32)
+- **Ratenbegrenzung** (alle mit 429 `rate_limited`; Welt-Eimer per vorbelegter `rate_limits`-Zeile und stehender Test-Uhr, damit der Test schnell bleibt):
+  - `AuthApiTest::testLoginIsRateLimitedPerEmail` (Login je E-Mail)
+  - `AuthApiTest::testRegistrationIsRateLimitedPerIpFivePerHour` (5 Registrierungen, die 6. → 429, nur 5 Konten; nach einer Stunde wieder frei)
+  - `WorldApiTest::testActionBucketAllows120PerMinuteThen429ForAllActions` (120. Aktion geht durch; danach `talk`, `discover`, `portal`, `choose`, `prolog-complete`, `arrival-complete` → 429, ohne Flag und ohne Anti-Cheat-Meldung; `sync` bleibt erreichbar; nach 60 s wieder frei)
+  - `WorldApiTest::testSyncBucketAllows240PerMinuteThen429WithoutMoving` (241. Sync → 429, Figur bleibt stehen)
+  - `WorldApiTest::testStateBucketAllows60PerMinuteThen429` (61. Abruf → 429, Aktionen unabhängig)
 - **Rechte:** `RanksAndPermissionsTest` (genau sechs Ränge, kritische Rechte nie über Rollen, Deny schlägt Rolle, Betreiber-Schutzregeln)
 
-Ergebnis: **13 von 14 Bedingungen erfüllt**. Bedingung 14 ist erfüllt mit einer Lücke: Die Ratenbegrenzung der Welt-Endpunkte ist ungetestet. Bedingung 9 gilt nur für simulierte Viewports. Die Zusatzforderung von §11, ehrlich zu dokumentieren, was auf echten Smartphones getestet wurde, ist oben beantwortet: **nichts**.
+Ergebnis: **alle 14 Bedingungen erfüllt** – mit der Einschränkung, dass Bedingung 9 (mobile Viewports) nur in simulierten Browser-Viewports geprüft ist. Die Zusatzforderung von §11, ehrlich zu dokumentieren, was auf echten Smartphones getestet wurde, ist oben beantwortet: **nichts**.
 
 ### Weitere Abnahmepunkte aus Spec und Plan (ergänzend)
 
