@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Api, onConnectionChange, type ServerStatus } from '../net/api';
 import { backoffDelay } from '../net/reconnect';
 import { useSession } from '../state/session';
@@ -10,6 +10,9 @@ import { TitleScreen } from './screens/TitleScreen';
 import { CharacterSelect } from './screens/CharacterSelect';
 import { CharacterCreate } from './screens/CharacterCreate';
 import { EnterScreen } from './screens/EnterScreen';
+
+// Die Welt (HUD, Karten, Figuren-Rendering und das noch größere Phaser-Paket) wird erst beim Betreten geladen.
+const WorldScreen = lazy(() => import('./screens/WorldScreen').then((m) => ({ default: m.WorldScreen })));
 
 function ConnectionBanner() {
   const [offline, setOffline] = useState(false);
@@ -96,6 +99,11 @@ export function App() {
       {screen === 'characters' && <CharacterSelect />}
       {screen === 'create' && <CharacterCreate />}
       {screen === 'enter' && <EnterScreen />}
+      {screen === 'world' && (
+        <Suspense fallback={<LoadingScreen progress={0.5} label="Die Welt wird geladen …" />}>
+          <WorldScreen />
+        </Suspense>
+      )}
       <ConnectionBanner />
       <RotateHint />
     </div>

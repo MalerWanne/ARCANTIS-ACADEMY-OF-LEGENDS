@@ -1,0 +1,114 @@
+// Clientseitige Sicht auf eine Tiled-Karte – spiegelt backend/src/Domain/World/MapGrid.php,
+// damit Wegfindung und Server-Prüfung dieselben Wände kennen.
+
+export interface Portal { name: string; x: number; y: number; w: number; h: number; target: string; targetSpawn: string; label: string; requiresFlag: string | null }
+export interface Spawn { x: number; y: number; dir: string }
+export interface Light { name: string; x: number; y: number; color: string; radius: number }
+
+export interface MapData {
+  key: string;
+  name: string;
+  music: string;
+  ambient: 'indoor' | 'outdoor';
+  width: number;
+  height: number;
+  /** Bodenkachel-Name je Feld ([y][x]); '' = leer. */
+  ground: string[][];
+  /** Aufbau-Name je Feld ([y][x]); '' = keiner. */
+  blocks: string[][];
+  walkable: boolean[][];
+  portals: Portal[];
+  spawns: Record<string, Spawn>;
+  lights: Light[];
+}
+
+interface TiledProp { name: string; value: unknown }
+interface TiledObject { name: string; type: string; x: number; y: number; width: number; height: number; properties?: TiledProp[] }
+interface TiledLayer { name: string; type: string; data?: number[]; objects?: TiledObject[] }
+export interface TiledMap {
+  width: number; height: number; tileheight: number; orientation: string;
+  properties?: TiledProp[];
+  layers: TiledLayer[];
+  tilesets: { firstgid: number; tiles?: { id: number; properties?: TiledProp[] }[] }[];
+}
+
+function props(list: TiledProp[] | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const p of list ?? []) out[p.name] = p.value;
+  return out;
+}
+
+export function parseTiled(json: TiledMap): MapData {
+  const { width, height } = json;
+  const unit = json.tileheight || 32;
+  const mp = props(json.properties);
+  const names = new Map<number, { name: string; walkable: boolean }>();
+  for (const ts of json.tilesets) {
+    for (const t of ts.tiles ?? []) {
+      const tp = props(t.properties);
+      names.set(ts.firstgid + t.id, { name: String(tp.name ?? ''), walkable: tp.walkable === true });
+    }
+  }
+  const grid = <T,>(v: T) => Array.from({ length: height }, () => Array.from({ length: width }, () => v));
+  const ground = grid('');
+  const blocks = grid('');
+  const walkable = grid(false);
+  const portals: Portal[] = [];
+  const spawns: Record<string, Spawn> = {};
+  const lights: Light[] = [];
+  for (const layer of json.layers) {
+    if (layer.type === 'tilelayer' && layer.data) {
+      if (layer.data.length !== width * height) throw new Error(`Ebene ${layer.name} passt nicht zur Kartengröße`);
+      const isGround = layer.name === 'ground';
+      layer.data.forEach((gid, i) => {
+        const x = i % width, y = Math.floor(i / width);
+        const info = names.get(gid);
+        if (isGround) {
+          ground[y]![x] = info?.name ?? '';
+          walkable[y]![x] = gid !== 0 && (info?.walkable ?? false);
+        } else if (gid !== 0) {
+          blocks[y]![x] = info?.name ?? '';
+          if (!(info?.walkable ?? false)) walkable[y]![x] = false;
+        }
+      });
+    } else if (layer.type === 'objectgroup') {
+      for (const o of layer.objects ?? []) {
+        const op = props(o.properties);
+        const x = o.x / unit, y = o.y / unit;
+        if (o.type === 'spawn') spawns[o.name] = { x, y, dir: String(op.dir ?? 's') };
+        else if (o.type === 'portal') {
+          portals.push({
+            name: o.name, x, y, w: o.width / unit, h: o.height / unit,
+            target: String(op.target ?? ''), targetSpawn: String(op.targetSpawn ?? ''), label: String(op.label ?? ''),
+            requiresFlag: op.requiresFlag ? String(op.requiresFlag) : null,
+          });
+        } else if (o.type === 'light') lights.push({ name: o.name, x, y, color: String(op.color ?? '#FFD27A'), radius: Number(op.radius ?? 3) });
+      }
+    }
+  }
+  return {
+    key: String(mp.key ?? ''), name: String(mp.name ?? ''), music: String(mp.music ?? ''),
+    ambient: mp.ambient === 'outdoor' ? 'outdoor' : 'indoor',
+    width, height, ground, blocks, walkable, portals, spawns, lights,
+  };
+}
+
+export function isWalkable(map: MapData, x: number, y: number): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
+  return map.walkable[Math.floor(y)]![Math.floor(x)]!;
+}
+
+/** Gleiche Regel wie der Server: Abtastung alle 0,25 Kacheln. */
+export function segmentClear(map: MapData, ax: number, ay: number, bx: number, by: number): boolean {
+  const dist = Math.hypot(bx - ax, by - ay);
+  const steps = Math.max(1, Math.ceil(dist / 0.25));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!isWalkable(map, ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+  }
+  return true;
+}
+
+export function portalAt(map: MapData, x: number, y: number): Portal | null {
+  return map.portals.find((p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) ?? null;
+}

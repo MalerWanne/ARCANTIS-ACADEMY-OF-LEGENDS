@@ -11,7 +11,7 @@ export default defineConfig({
   base: '/',
   plugins: [react()],
   resolve: {
-    alias: { '@shared': r('../shared/src'), '@': r('./src') },
+    alias: { '@shared': r('../shared/src'), '@content': r('../content'), '@': r('./src') },
   },
   server: {
     host: '127.0.0.1',

@@ -113,6 +113,19 @@ export interface ServerStatus {
 }
 export interface NewsItem { id: number; kind: 'news' | 'event' | 'maintenance' | 'patch'; title: string; body: string; publishedAt: string }
 
+export interface WorldPosition { map: string; x: number; y: number; dir: string }
+export interface TutorialState { current: string | null; done: string[] }
+export interface WorldState {
+  character: { id: number; name: string; school: string; level: number; appearance: Record<string, string> };
+  map: { key: string; name: string };
+  position: WorldPosition;
+  flags: string[];
+  tutorial: TutorialState;
+  serverTime: number;
+}
+export interface DialogueNode { npc: string; speaker: string; title: string; node: string; text: string; choices: { id: number; text: string; ends: boolean }[] }
+export interface MovePayload { map: string; path: [number, number][]; dir: string }
+
 export const Api = {
   status: () => api<ServerStatus>('GET', '/status'),
   news: () => api<{ items: NewsItem[] }>('GET', '/news'),
@@ -124,4 +137,11 @@ export const Api = {
   createCharacter: (name: string, school: string, appearance: Record<string, string>) => api<{ character: Character }>('POST', '/characters', { name, school, appearance }),
   selectCharacter: (id: number) => api<{ selected: number }>('POST', `/characters/${id}/select`),
   deleteCharacter: (id: number, confirmName: string) => api<{ deleted: number }>('POST', `/characters/${id}/delete`, { confirmName }),
+  worldState: () => api<WorldState>('GET', '/world/state'),
+  worldSync: (move: MovePayload) => api<{ position: WorldPosition; corrected: boolean }>('POST', '/world/sync', move),
+  worldPortal: (portal: string, move?: MovePayload) => api<WorldState>('POST', '/world/portal', { portal, ...move }),
+  worldTalk: (npc: string, move?: MovePayload) => api<{ dialogue: DialogueNode; position: WorldPosition }>('POST', '/world/talk', { npc, ...move }),
+  worldChoose: (npc: string, node: string, choice: number) =>
+    api<{ dialogue: DialogueNode | null; flags: string[]; tutorial: TutorialState }>('POST', '/world/choose', { npc, node, choice }),
+  prologComplete: () => api<{ flags: string[] }>('POST', '/world/prolog-complete'),
 };

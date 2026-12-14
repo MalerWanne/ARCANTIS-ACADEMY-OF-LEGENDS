@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Api, type Account, type Character } from '../net/api';
 
-export type Screen = 'loading' | 'title' | 'characters' | 'create' | 'enter';
+export type Screen = 'loading' | 'title' | 'characters' | 'create' | 'enter' | 'world';
 
 interface SessionStore {
   screen: Screen;

@@ -1,0 +1,38 @@
+// Typisierter Ereigniskanal zwischen React-HUD und Phaser-Szene.
+import type { Dir } from './iso';
+
+export interface BusEvents {
+  /** Szene → HUD */
+  nearNpc: { key: string; name: string } | null;
+  arrivedAtNpc: string;
+  enteredPortal: string;
+  playerMoved: { x: number; y: number; dir: Dir };
+  sceneReady: string;
+  /** HUD → Szene */
+  joystick: { x: number; y: number };
+  interact: undefined;
+  snap: { x: number; y: number; dir?: string };
+  stepBack: undefined;
+  freeze: boolean;
+  walkTo: { x: number; y: number; npc?: string };
+}
+
+type Handler<T> = (payload: T) => void;
+
+class Bus {
+  private handlers = new Map<keyof BusEvents, Set<Handler<never>>>();
+  on<K extends keyof BusEvents>(event: K, fn: Handler<BusEvents[K]>): () => void {
+    let set = this.handlers.get(event);
+    if (!set) this.handlers.set(event, (set = new Set()));
+    set.add(fn as Handler<never>);
+    return () => set.delete(fn as Handler<never>);
+  }
+  emit<K extends keyof BusEvents>(event: K, ...payload: BusEvents[K] extends undefined ? [] : [BusEvents[K]]): void {
+    this.handlers.get(event)?.forEach((fn) => (fn as Handler<unknown>)(payload[0]));
+  }
+  clear(): void {
+    this.handlers.clear();
+  }
+}
+
+export const bus = new Bus();

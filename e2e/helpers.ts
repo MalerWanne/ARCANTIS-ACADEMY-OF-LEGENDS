@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import type { Page, APIRequestContext } from '@playwright/test';
 
 export const PASSWORD = 'Mondlicht über der Akademie';
@@ -55,4 +56,12 @@ export async function totpCode(secretBase32: string, timestamp = Math.floor(Date
   const off = h[h.length - 1]! & 0xf;
   const bin = ((h[off]! & 0x7f) << 24) | (h[off + 1]! << 16) | (h[off + 2]! << 8) | h[off + 3]!;
   return String(bin % 1_000_000).padStart(6, '0');
+}
+
+/**
+ * Hebt die Ratenbegrenzung der lokalen Testinstallation über den regulären Shell-Befehl auf.
+ * Nötig, weil die Suite mehr Konten anlegt, als das Registrierungslimit (5 pro Stunde und IP) erlaubt.
+ */
+export function clearRateLimits(): void {
+  execFileSync('php', ['backend/bin/arcantis', 'ratelimit:clear'], { stdio: 'ignore' });
 }

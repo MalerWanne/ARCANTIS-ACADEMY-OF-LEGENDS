@@ -1,0 +1,524 @@
+import Phaser from 'phaser';
+import type { MovePayload, WorldPosition } from '../net/api';
+import { bus } from './bus';
+import type { NpcDef } from './content';
+import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
+import { isWalkable, portalAt, type MapData } from './map';
+import { MoveRecorder } from './movement';
+import { findPath, nearestWalkable } from './pathfinding';
+import { OCCLUDES, blockCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
+
+/** Laufgeschwindigkeit in Kacheln/s – der Server erlaubt bis 4,725 (inkl. Toleranz). */
+export const WALK_SPEED = 3.2;
+const NPC_TALK_RANGE = 1.9;
+const SPRITE_SCALE = 0.24;
+
+export interface SceneInit {
+  map: MapData;
+  position: WorldPosition;
+  playerName: string;
+  playerTexture: string;
+  npcs: NpcDef[];
+  targetNpc: string | null;
+  particles: number;
+  pixelRatio: number;
+}
+
+export interface SceneHandle {
+  takeMove(): MovePayload | null;
+  mark(): void;
+  snap(pos: { x: number; y: number; dir?: string }): void;
+  stepBack(): void;
+  setFrozen(frozen: boolean): void;
+  setTarget(npc: string | null): void;
+  position(): { map: string; x: number; y: number; dir: Dir };
+  walkTo(x: number, y: number, npc?: string): boolean;
+}
+
+interface Actor { sprite: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; label?: Phaser.GameObjects.Text }
+
+export class WorldScene extends Phaser.Scene implements SceneHandle {
+  private cfg!: SceneInit;
+  private map!: MapData;
+  private px = 0;
+  private py = 0;
+  private dir: Dir = 's';
+  private player!: Actor;
+  private npcActors = new Map<string, Actor & { def: NpcDef }>();
+  private recorder!: MoveRecorder;
+  private path: { x: number; y: number }[] = [];
+  private pathNpc: string | null = null;
+  private joy = { x: 0, y: 0 };
+  private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
+  private frozen = false;
+  private portalLock: string | null = null;
+  private lastOutside = { x: 0, y: 0 };
+  private nearNpc: string | null = null;
+  private walkPhase = 0;
+  private occluders: { img: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+  private marker: Phaser.GameObjects.Image | null = null;
+  private tapRing!: Phaser.GameObjects.Image;
+  private offBus: (() => void)[] = [];
+  private labels: Phaser.GameObjects.Text[] = [];
+  private lastFrameAt = 0;
+
+  constructor() {
+    super('world');
+  }
+
+  create(data: SceneInit): void {
+    this.cfg = data;
+    this.map = data.map;
+    this.px = data.position.x;
+    this.py = data.position.y;
+    this.dir = (data.position.dir as Dir) ?? 's';
+    this.lastOutside = { x: this.px, y: this.py };
+    this.path = [];
+    this.pathNpc = null;
+    this.frozen = false;
+    this.portalLock = null;
+    this.nearNpc = null;
+    this.occluders = [];
+    this.npcActors.clear();
+    this.labels = [];
+    this.lastFrameAt = 0;
+    this.recorder = new MoveRecorder(this.map, this.px, this.py);
+    this.ensureTextures();
+
+    const outdoor = this.map.ambient === 'outdoor';
+    this.cameras.main.setBackgroundColor(outdoor ? '#0d1226' : '#0a0a16');
+    this.buildMap();
+    this.buildLights(outdoor);
+    for (const npc of data.npcs) this.addNpc(npc);
+    this.player = this.addActor(data.playerTexture, null, false);
+    this.buildPortals();
+    this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
+    this.setTarget(data.targetNpc);
+    this.buildMotes(outdoor);
+    this.setupCamera();
+    this.setupInput();
+
+    this.offBus.push(
+      bus.on('joystick', (v) => { this.joy = v; if (v.x || v.y) this.cancelPath(); }),
+      bus.on('walkTo', (t) => { this.walkTo(t.x, t.y, t.npc); }),
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.offBus.forEach((off) => off());
+      this.offBus = [];
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
+    });
+    this.placeActor(this.player, this.px, this.py);
+    bus.emit('sceneReady', this.map.key);
+  }
+
+  /* ---------------------------------------------------------------- Aufbau */
+
+  private ensureTextures(): void {
+    const tex = this.textures;
+    const add = (key: string, make: () => HTMLCanvasElement) => { if (!tex.exists(key)) tex.addCanvas(key, make()); };
+    add('fx:light', lightCanvas);
+    add('fx:shadow', shadowCanvas);
+    add('fx:mote', moteCanvas);
+    add('fx:marker', markerCanvas);
+    add('fx:tap', tapRingCanvas);
+    add('fx:portal', portalRingCanvas);
+    for (let y = 0; y < this.map.height; y++) {
+      for (let x = 0; x < this.map.width; x++) {
+        const g = this.map.ground[y]![x]!;
+        if (g) add(`g:${g}:${(x * 7 + y * 13) % 4}`, () => groundCanvas(g, (x * 7 + y * 13) % 4));
+        const b = this.map.blocks[y]![x]!;
+        if (b && !tex.exists(`b:${b}:${(x + y) % 2}`)) {
+          const { canvas, originY } = blockCanvas(b, (x + y) % 2);
+          tex.addCanvas(`b:${b}:${(x + y) % 2}`, canvas);
+          this.blockOrigins.set(`b:${b}:${(x + y) % 2}`, originY);
+        }
+      }
+    }
+  }
+
+  private static origins = new Map<string, number>();
+  private get blockOrigins(): Map<string, number> {
+    return WorldScene.origins;
+  }
+
+  private buildMap(): void {
+    for (let y = 0; y < this.map.height; y++) {
+      for (let x = 0; x < this.map.width; x++) {
+        const s = toScreen(x + 0.5, y + 0.5);
+        const g = this.map.ground[y]![x]!;
+        if (g) this.add.image(s.x, s.y, `g:${g}:${(x * 7 + y * 13) % 4}`).setScale(0.5).setDepth(-10000);
+        const b = this.map.blocks[y]![x]!;
+        if (b) {
+          const key = `b:${b}:${(x + y) % 2}`;
+          const img = this.add.image(s.x, s.y, key).setOrigin(0.5, this.blockOrigins.get(key) ?? 0.8).setScale(0.5).setDepth(x + y + 1);
+          if (OCCLUDES.has(b)) this.occluders.push({ img, x: x + 0.5, y: y + 0.5 });
+        }
+      }
+    }
+  }
+
+  private mapBounds(): { x: number; y: number; w: number; h: number } {
+    const left = toScreen(0, this.map.height).x, right = toScreen(this.map.width, 0).x;
+    const bottom = toScreen(this.map.width, this.map.height).y;
+    const pad = 160;
+    return { x: left - pad, y: -pad - 120, w: right - left + pad * 2, h: bottom + pad * 2 + 120 };
+  }
+
+  private buildLights(outdoor: boolean): void {
+    // Nachtstimmung: Abdunkeln per Multiplikation, Lichtquellen additiv darüber.
+    const b = this.mapBounds();
+    this.add.rectangle(b.x, b.y, b.w, b.h, outdoor ? 0x7480c0 : 0x8a7fb0).setOrigin(0).setBlendMode(Phaser.BlendModes.MULTIPLY).setDepth(8000);
+    for (const l of this.map.lights) {
+      const s = toScreen(l.x, l.y);
+      const color = Phaser.Display.Color.HexStringToColor(l.color).color;
+      const img = this.add.image(s.x, s.y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
+        .setScale((l.radius * 64) / 256 * 1.6).setAlpha(0.55).setDepth(9000);
+      if (this.cfg.particles > 0) {
+        this.tweens.add({ targets: img, alpha: { from: 0.45, to: 0.62 }, duration: 900 + Math.random() * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+    }
+  }
+
+  private buildMotes(outdoor: boolean): void {
+    if (this.cfg.particles <= 0) return;
+    const b = this.mapBounds();
+    this.add.particles(0, 0, 'fx:mote', {
+      x: { min: b.x + 160, max: b.x + b.w - 160 },
+      y: { min: b.y + 200, max: b.y + b.h - 160 },
+      lifespan: 5000,
+      speedY: { min: -14, max: -4 },
+      speedX: { min: -6, max: 6 },
+      scale: { start: 0.5, end: 0.1 },
+      alpha: { start: 0.8, end: 0 },
+      tint: outdoor ? 0xbfe6ff : 0xffd98a,
+      blendMode: Phaser.BlendModes.ADD,
+      frequency: Math.max(60, 6000 / this.cfg.particles),
+      maxAliveParticles: this.cfg.particles,
+    }).setDepth(9500);
+  }
+
+  private makeLabel(text: string, color: string): Phaser.GameObjects.Text {
+    const label = this.add.text(0, 0, text, {
+      fontFamily: 'Alegreya Sans, sans-serif',
+      fontSize: '28px',
+      color,
+      stroke: '#120d1c',
+      strokeThickness: 6,
+    }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(7000);
+    this.labels.push(label);
+    return label;
+  }
+
+  private addActor(texture: string, name: string | null, isNpc: boolean): Actor {
+    const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
+    const sprite = this.add.image(0, 0, texture).setOrigin(0.5, 0.965).setScale(SPRITE_SCALE);
+    const actor: Actor = { sprite, shadow };
+    if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
+    return actor;
+  }
+
+  /** Durchgänge: Lichtschein am Boden und ein Schild mit dem Ziel. */
+  private buildPortals(): void {
+    for (const p of this.map.portals) {
+      const c = toScreen(p.x + p.w / 2, p.y + p.h / 2);
+      const glow = this.add.image(c.x, c.y, 'fx:light').setTint(0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(0.5).setDepth(9000);
+      if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
+    }
+    const ring = this.map.lights.find((l) => l.name === 'portal');
+    if (ring) {
+      const s = toScreen(ring.x + 0.5, ring.y + 0.5);
+      const back = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.5).setDepth(ring.x + ring.y + 0.5).setBlendMode(Phaser.BlendModes.ADD);
+      const front = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.42, 0.5).setDepth(ring.x + ring.y + 0.6).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
+      if (this.cfg.particles > 0) {
+        this.tweens.add({ targets: front, scaleX: { from: 0.18, to: 0.5 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: back, alpha: { from: 0.7, to: 1 }, duration: 1300, yoyo: true, repeat: -1 });
+      }
+    }
+  }
+
+  private addNpc(def: NpcDef): void {
+    const actor = this.addActor(`char:npc:${def.key}`, def.name, true);
+    actor.sprite.setFlipX(['w', 'sw', 'nw'].includes(def.dir));
+    actor.sprite.setInteractive({ useHandCursor: true, pixelPerfect: false });
+    actor.sprite.on('pointerdown', () => { this.walkToNpc(def.key); });
+    this.placeActor(actor, def.x, def.y);
+    this.npcActors.set(def.key, { ...actor, def });
+    if (this.cfg.particles > 0) {
+      this.tweens.add({ targets: actor.sprite, scaleY: SPRITE_SCALE * 1.012, duration: 1600 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+
+  private placeActor(a: Actor, x: number, y: number, bob = 0): void {
+    const s = toScreen(x, y);
+    const depth = x + y + 0.02;
+    a.shadow.setPosition(s.x, s.y).setDepth(depth - 0.01);
+    a.sprite.setPosition(s.x, s.y - bob).setDepth(depth);
+    a.label?.setPosition(s.x, s.y - 74 - bob).setDepth(7000);
+  }
+
+  private setupCamera(): void {
+    const b = this.mapBounds();
+    const cam = this.cameras.main;
+    cam.setBounds(b.x, b.y, b.w, b.h);
+    cam.setRoundPixels(true);
+    this.fitCamera();
+    cam.startFollow(this.player.sprite, true, 0.14, 0.14, 0, 30);
+    cam.centerOn(this.player.sprite.x, this.player.sprite.y - 30);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
+  }
+
+  /** Namensschilder bleiben unabhängig vom Zoom etwa 13 CSS-Pixel hoch. */
+  private labelScale(): number {
+    return (13 * this.cfg.pixelRatio) / (28 * this.cameras.main.zoom);
+  }
+
+  private fitCamera(): void {
+    const dpr = this.cfg.pixelRatio;
+    const cssH = this.scale.height / dpr, cssW = this.scale.width / dpr;
+    const zoom = Phaser.Math.Clamp(Math.min(cssH / 430, cssW / 700), 1, 2) * dpr;
+    this.cameras.main.setZoom(zoom);
+    for (const l of this.labels) l.setScale(this.labelScale());
+  }
+
+  private setupInput(): void {
+    const kb = this.input.keyboard!;
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keys = {
+      up: kb.addKey(K.UP, false), down: kb.addKey(K.DOWN, false), left: kb.addKey(K.LEFT, false), right: kb.addKey(K.RIGHT, false),
+      w: kb.addKey(K.W, false), a: kb.addKey(K.A, false), s: kb.addKey(K.S, false), d: kb.addKey(K.D, false),
+    };
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length > 0 || this.frozen) return;
+      const w = toWorld(p.worldX, p.worldY);
+      let target: { x: number; y: number } | null = { x: w.x, y: w.y };
+      if (!isWalkable(this.map, w.x, w.y)) target = nearestWalkable(this.map, w.x, w.y, 1.5, { x: this.px, y: this.py });
+      if (target) this.walkTo(target.x, target.y);
+    });
+  }
+
+  /* ---------------------------------------------------------------- Steuerung */
+
+  walkTo(x: number, y: number, npc?: string): boolean {
+    if (this.frozen) return false;
+    const path = findPath(this.map, this.px, this.py, x, y);
+    if (!path) return false;
+    this.path = path;
+    this.pathNpc = npc ?? null;
+    const s = toScreen(x, y);
+    this.tapRing.setPosition(s.x, s.y).setAlpha(1);
+    this.tweens.killTweensOf(this.tapRing);
+    this.tweens.add({ targets: this.tapRing, alpha: 0, duration: 700, delay: 200 });
+    return true;
+  }
+
+  private walkToNpc(key: string): void {
+    const a = this.npcActors.get(key);
+    if (!a || this.frozen) return;
+    if (Math.hypot(a.def.x - this.px, a.def.y - this.py) <= NPC_TALK_RANGE) {
+      bus.emit('arrivedAtNpc', key);
+      return;
+    }
+    const spot = nearestWalkable(this.map, a.def.x, a.def.y, 1.6, { x: this.px, y: this.py });
+    if (spot) this.walkTo(spot.x, spot.y, key);
+  }
+
+  private cancelPath(): void {
+    this.path = [];
+    this.pathNpc = null;
+  }
+
+  override update(time: number): void {
+    // Echte vergangene Zeit statt Phasers geglättetem delta (das bei ungleichmäßigen Bildern zu klein ausfällt).
+    // Bewegung in kleinen Teilschritten: gleiche Geschwindigkeit auch bei niedriger Bildrate,
+    // ohne dass ein großer Schritt eine Wand überspringt.
+    const now = performance.now();
+    const deltaMs = this.lastFrameAt === 0 ? 16 : now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    const total = Math.min(deltaMs, 250) / 1000;
+    const slices = Math.max(1, Math.ceil(total / 0.034));
+    const dt = total / slices;
+    let moved = false;
+    for (let i = 0; i < slices && !this.frozen; i++) {
+      const kx = (this.keys.right.isDown || this.keys.d.isDown ? 1 : 0) - (this.keys.left.isDown || this.keys.a.isDown ? 1 : 0);
+      const ky = (this.keys.down.isDown || this.keys.s.isDown ? 1 : 0) - (this.keys.up.isDown || this.keys.w.isDown ? 1 : 0);
+      const sx = kx || this.joy.x, sy = ky || this.joy.y;
+      let stepped = false;
+      if (sx || sy) {
+        if (kx || ky) this.cancelPath();
+        const d = screenDirToWorld(sx, sy);
+        const mag = kx || ky ? 1 : Math.min(1, Math.hypot(this.joy.x, this.joy.y));
+        stepped = this.step(d.x * WALK_SPEED * mag * dt, d.y * WALK_SPEED * mag * dt);
+      } else if (this.path.length > 0) {
+        stepped = this.followPath(WALK_SPEED * dt);
+      }
+      if (!stepped) break;
+      moved = true;
+      this.recorder.track(this.px, this.py, time + (i + 1) * dt * 1000 - total * 1000);
+      if (this.checkPortal()) break;
+    }
+    const dtAll = total;
+    if (moved) {
+      this.walkPhase += dtAll * 11;
+      bus.emit('playerMoved', { x: this.px, y: this.py, dir: this.dir });
+    } else {
+      this.walkPhase = 0;
+    }
+    const bob = moved ? Math.abs(Math.sin(this.walkPhase)) * 3 : 0;
+    this.player.sprite.setRotation(moved ? Math.sin(this.walkPhase) * 0.04 : 0);
+    this.placeActor(this.player, this.px, this.py, bob);
+    this.updateNearNpc();
+    this.updateOcclusion();
+  }
+
+  /** Prüft das Betreten eines Durchgangs; true = Bewegung für dieses Bild anhalten. */
+  private checkPortal(): boolean {
+    const portal = portalAt(this.map, this.px, this.py);
+    if (!portal) {
+      this.lastOutside = { x: this.px, y: this.py };
+      this.portalLock = null;
+      return false;
+    }
+    if (this.portalLock === portal.name) return false;
+    this.portalLock = portal.name;
+    this.cancelPath();
+    this.recorder.mark(this.px, this.py);
+    bus.emit('enteredPortal', portal.name);
+    return true;
+  }
+
+  /** Tatsächliche Bildrate (für Leistungsmessungen). */
+  fps(): number {
+    return Math.round(this.game.loop.actualFps);
+  }
+
+  private step(dx: number, dy: number): boolean {
+    const nx = this.px + dx, ny = this.py + dy;
+    const ok = (x: number, y: number) => isWalkable(this.map, x, y)
+      && isWalkable(this.map, x + 0.18 * Math.sign(dx), y) && isWalkable(this.map, x, y + 0.18 * Math.sign(dy));
+    let fx = this.px, fy = this.py;
+    if (ok(nx, ny)) { fx = nx; fy = ny; } else if (ok(nx, this.py)) { fx = nx; } else if (ok(this.px, ny)) { fy = ny; }
+    if (fx === this.px && fy === this.py) return false;
+    this.dir = dirFromDelta(fx - this.px, fy - this.py, this.dir);
+    this.face(this.dir);
+    this.px = fx;
+    this.py = fy;
+    return true;
+  }
+
+  private followPath(budget: number): boolean {
+    let moved = false;
+    while (budget > 0 && this.path.length > 0) {
+      const t = this.path[0]!;
+      const dist = Math.hypot(t.x - this.px, t.y - this.py);
+      if (dist < 1e-4) { this.path.shift(); continue; }
+      const k = Math.min(1, budget / dist);
+      const dx = (t.x - this.px) * k, dy = (t.y - this.py) * k;
+      this.dir = dirFromDelta(dx, dy, this.dir);
+      this.face(this.dir);
+      this.px += dx;
+      this.py += dy;
+      moved = true;
+      // Budget nicht per Subtraktion abbauen: budget − dist·(budget/dist) kann durch Rundung
+      // dauerhaft minimal positiv bleiben und die Schleife nie verlassen.
+      if (k < 1) break;
+      budget -= dist;
+      this.path.shift();
+      this.recorder.mark(this.px, this.py);
+    }
+    if (this.path.length === 0 && this.pathNpc) {
+      const npc = this.pathNpc;
+      this.pathNpc = null;
+      const a = this.npcActors.get(npc);
+      if (a) this.dir = dirFromDelta(a.def.x - this.px, a.def.y - this.py, this.dir);
+      this.face(this.dir);
+      bus.emit('arrivedAtNpc', npc);
+    }
+    return moved;
+  }
+
+  private face(dir: Dir): void {
+    if (dir === 'n' || dir === 's') return;
+    this.player.sprite.setFlipX(dir === 'w' || dir === 'sw' || dir === 'nw');
+  }
+
+  private updateNearNpc(): void {
+    let best: string | null = null, bestD = NPC_TALK_RANGE;
+    for (const [key, a] of this.npcActors) {
+      const d = Math.hypot(a.def.x - this.px, a.def.y - this.py);
+      if (d <= bestD) { best = key; bestD = d; }
+    }
+    if (best !== this.nearNpc) {
+      this.nearNpc = best;
+      const a = best ? this.npcActors.get(best) : null;
+      bus.emit('nearNpc', a ? { key: a.def.key, name: a.def.name } : null);
+    }
+  }
+
+  private updateOcclusion(): void {
+    const ps = this.px + this.py, pd = this.px - this.py;
+    for (const o of this.occluders) {
+      const ahead = o.x + o.y - ps;
+      const hidden = ahead > 0.4 && ahead < 5 && Math.abs(o.x - o.y - pd) < 1.6 + ahead * 0.15;
+      const target = hidden ? 0.42 : 1;
+      if (o.img.alpha !== target) {
+        const next = Phaser.Math.Linear(o.img.alpha, target, 0.25);
+        o.img.setAlpha(Math.abs(next - target) < 0.02 ? target : next);
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- Schnittstelle für den Controller */
+
+  takeMove(): MovePayload | null {
+    if (this.recorder.pending === 0) return null;
+    return { map: this.map.key, path: this.recorder.take(), dir: this.dir };
+  }
+
+  mark(): void {
+    this.recorder.mark(this.px, this.py);
+  }
+
+  snap(pos: { x: number; y: number; dir?: string }): void {
+    this.px = pos.x;
+    this.py = pos.y;
+    if (pos.dir) this.dir = pos.dir as Dir;
+    this.cancelPath();
+    this.recorder.reset(this.map, this.px, this.py);
+    this.lastOutside = { x: this.px, y: this.py };
+    this.placeActor(this.player, this.px, this.py);
+  }
+
+  stepBack(): void {
+    this.px = this.lastOutside.x;
+    this.py = this.lastOutside.y;
+    this.cancelPath();
+    this.recorder.mark(this.px, this.py);
+    this.placeActor(this.player, this.px, this.py);
+    // Portal bleibt gesperrt, bis die Figur das Feld wirklich verlassen hat.
+    this.portalLock = portalAt(this.map, this.px, this.py)?.name ?? null;
+  }
+
+  setFrozen(frozen: boolean): void {
+    this.frozen = frozen;
+    if (frozen) {
+      this.cancelPath();
+      this.joy = { x: 0, y: 0 };
+    }
+  }
+
+  setTarget(npc: string | null): void {
+    this.marker?.destroy();
+    this.marker = null;
+    const a = npc ? this.npcActors.get(npc) : undefined;
+    if (!a) return;
+    const s = toScreen(a.def.x, a.def.y);
+    this.marker = this.add.image(s.x, s.y - 92, 'fx:marker').setScale(0.5).setDepth(7100);
+    this.tweens.add({ targets: this.marker, y: s.y - 98, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  position(): { map: string; x: number; y: number; dir: Dir } {
+    return { map: this.map.key, x: this.px, y: this.py, dir: this.dir };
+  }
+}

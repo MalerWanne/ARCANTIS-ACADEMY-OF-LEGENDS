@@ -1,0 +1,393 @@
+// Prozedurale Kachel- und Objektgrafiken (eigene Kunst, im Browser gezeichnet).
+// Alles wird in doppelter Auflösung gezeichnet und mit Maßstab 0,5 angezeigt.
+
+export const RES = 2;
+const W = 64 * RES; // Rautenbreite
+const H = 32 * RES; // Rautenhöhe
+
+/** Höhe (in 1×-Pixeln) der Aufbauten über dem Boden – bestimmt Bildgröße und Verdeckung. */
+export const BLOCK_HEIGHT: Record<string, number> = {
+  wall: 78, bookshelf: 58, hedge: 24, pillar: 86, tree: 96, lamp: 58, railing: 16, fountain: 16, statue: 74,
+  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12,
+};
+/** Hohe Aufbauten werden durchscheinend, wenn die Figur dahinter steht. */
+export const OCCLUDES = new Set(['wall', 'bookshelf', 'pillar', 'tree', 'statue', 'gate', 'orrery', 'lamp']);
+
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')!];
+}
+
+function diamond(ctx: CanvasRenderingContext2D, cx: number, top: number, w = W, h = H): void {
+  ctx.beginPath();
+  ctx.moveTo(cx, top);
+  ctx.lineTo(cx + w / 2, top + h / 2);
+  ctx.lineTo(cx, top + h);
+  ctx.lineTo(cx - w / 2, top + h / 2);
+  ctx.closePath();
+}
+
+function mix(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c: number) => Math.max(0, Math.min(255, Math.round(amount < 0 ? c * (1 + amount) : c + (255 - c) * amount)));
+  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+/* ------------------------------------------------------------------ Boden */
+
+const GROUND: Record<string, (ctx: CanvasRenderingContext2D, r: () => number) => void> = {
+  marble(ctx, r) {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#4a4366'); g.addColorStop(1, '#383252');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(220,210,255,0.10)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath();
+      let x = r() * W, y = r() * H;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { x += (r() - 0.3) * 40; y += (r() - 0.5) * 18; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  },
+  stone(ctx, r) {
+    ctx.fillStyle = '#4a4a5c'; ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let i = 0; i < 4; i++) {
+      const cx = W * (0.25 + (i % 2) * 0.5), top = H * (i < 2 ? 0.06 : 0.5) - (i % 2) * 2;
+      diamond(ctx, cx + (i > 1 ? (i === 2 ? 16 : -16) : 0), top, W * 0.48, H * 0.44);
+      ctx.fillStyle = mix('#555569', (r() - 0.5) * 0.25); ctx.fill();
+    }
+    ctx.restore();
+  },
+  grass(ctx, r) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2f5d3d'); g.addColorStop(1, '#264d33');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let i = 0; i < 40; i++) {
+      const x = r() * W, y = r() * H;
+      ctx.strokeStyle = r() > 0.5 ? 'rgba(120,190,110,0.35)' : 'rgba(20,50,30,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 3, y - 4 - r() * 4); ctx.stroke();
+    }
+    ctx.restore();
+  },
+  path(ctx, r) {
+    ctx.fillStyle = '#6c5c46'; ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = `rgba(${150 + r() * 40},${130 + r() * 30},${100 + r() * 20},0.35)`;
+      ctx.beginPath(); ctx.ellipse(r() * W, r() * H, 3 + r() * 5, 2 + r() * 3, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  },
+  carpet(ctx) {
+    ctx.fillStyle = '#6a1f36'; ctx.fill();
+    ctx.save(); ctx.clip();
+    diamond(ctx, W / 2, H * 0.14, W * 0.72, H * 0.72);
+    ctx.strokeStyle = 'rgba(221,182,107,0.65)'; ctx.lineWidth = 2; ctx.stroke();
+    diamond(ctx, W / 2, H * 0.36, W * 0.28, H * 0.28);
+    ctx.fillStyle = 'rgba(221,182,107,0.35)'; ctx.fill();
+    ctx.restore();
+  },
+  water(ctx, r) {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#1f5d86'); g.addColorStop(1, '#173f62');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = 'rgba(160,230,255,0.35)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      const x = r() * W, y = r() * H;
+      ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.quadraticCurveTo(x, y - 3, x + 8, y); ctx.stroke();
+    }
+    ctx.restore();
+  },
+  wood(ctx, r) {
+    ctx.fillStyle = '#5b3c27'; ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let i = -4; i < 8; i++) {
+      ctx.strokeStyle = 'rgba(25,12,5,0.45)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(i * 18, 0); ctx.lineTo(i * 18 + 64, H); ctx.stroke();
+      ctx.fillStyle = `rgba(255,220,170,${0.03 + r() * 0.05})`;
+      ctx.beginPath(); ctx.moveTo(i * 18 + 2, 0); ctx.lineTo(i * 18 + 16, 0); ctx.lineTo(i * 18 + 80, H); ctx.lineTo(i * 18 + 66, H); ctx.fill();
+    }
+    ctx.restore();
+  },
+  rune(ctx, r) {
+    GROUND.marble!(ctx, r);
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = 'rgba(178,140,255,0.85)'; ctx.lineWidth = 2;
+    ctx.shadowColor = '#9a6ce0'; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.ellipse(W / 2, H / 2, W * 0.3, H * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W / 2, H * 0.24); ctx.lineTo(W * 0.62, H * 0.5); ctx.lineTo(W / 2, H * 0.76); ctx.lineTo(W * 0.38, H * 0.5); ctx.closePath(); ctx.stroke();
+    ctx.restore();
+  },
+};
+
+export function groundCanvas(name: string, variant: number): HTMLCanvasElement {
+  const [c, ctx] = canvas(W, H + 2);
+  diamond(ctx, W / 2, 0);
+  (GROUND[name] ?? GROUND.marble!)(ctx, rng(variant * 7919 + name.length * 31));
+  diamond(ctx, W / 2, 0);
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
+  return c;
+}
+
+/* ------------------------------------------------------------------ Aufbauten */
+
+interface BoxColors { top: string; left: string; right: string }
+
+/** Quader über der Grundraute; inset verkleinert die Grundfläche (0 = ganze Kachel). */
+function box(ctx: CanvasRenderingContext2D, baseY: number, height: number, c: BoxColors, inset = 0): { topY: number } {
+  const w = W * (1 - inset), h = H * (1 - inset);
+  const cx = W / 2, by = baseY - (H - h) / 2; // Unterkante der Raute
+  const hh = height * RES;
+  const L = [cx - w / 2, by - h / 2], R = [cx + w / 2, by - h / 2], B = [cx, by], T = [cx, by - h];
+  // linke Seite
+  ctx.beginPath(); ctx.moveTo(L[0]!, L[1]!); ctx.lineTo(B[0]!, B[1]!); ctx.lineTo(B[0]!, B[1]! - hh); ctx.lineTo(L[0]!, L[1]! - hh); ctx.closePath();
+  ctx.fillStyle = c.left; ctx.fill();
+  // rechte Seite
+  ctx.beginPath(); ctx.moveTo(B[0]!, B[1]!); ctx.lineTo(R[0]!, R[1]!); ctx.lineTo(R[0]!, R[1]! - hh); ctx.lineTo(B[0]!, B[1]! - hh); ctx.closePath();
+  ctx.fillStyle = c.right; ctx.fill();
+  // Deckfläche
+  ctx.beginPath(); ctx.moveTo(T[0]!, T[1]! - hh); ctx.lineTo(R[0]!, R[1]! - hh); ctx.lineTo(B[0]!, B[1]! - hh); ctx.lineTo(L[0]!, L[1]! - hh); ctx.closePath();
+  ctx.fillStyle = c.top; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+  return { topY: by - h - hh };
+}
+
+function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: () => number) => void> = {
+  wall(ctx, by) {
+    box(ctx, by, BLOCK_HEIGHT.wall!, { top: '#4b4566', left: '#2e2a42', right: '#24213a' });
+    // Fensterbögen mit warmem Licht
+    const hh = BLOCK_HEIGHT.wall! * RES;
+    for (const [x0, slope] of [[W * 0.25, 0.5], [W * 0.75, -0.5]] as const) {
+      const yb = by - H / 2 + (x0 < W / 2 ? 0 : 0) - hh * 0.28;
+      ctx.save();
+      ctx.translate(x0, yb + (x0 < W / 2 ? H * 0.25 : H * 0.25));
+      ctx.transform(1, slope, 0, 1, 0, 0);
+      ctx.fillStyle = 'rgba(255,196,110,0.55)';
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-7, -30); ctx.quadraticCurveTo(0, -42, 7, -30); ctx.lineTo(7, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(221,182,107,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = 'rgba(221,182,107,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, by - H / 2 - hh); ctx.lineTo(W / 2, by - hh); ctx.lineTo(W, by - H / 2 - hh); ctx.stroke();
+  },
+  bookshelf(ctx, by, r) {
+    box(ctx, by, BLOCK_HEIGHT.bookshelf!, { top: '#6b4a2f', left: '#4a2f1c', right: '#3c2616' }, 0.08);
+    const hh = BLOCK_HEIGHT.bookshelf! * RES;
+    const colors = ['#8c2f3a', '#2f5b8c', '#3f7a4a', '#b08a3a', '#5e3c8c', '#7a5a3a'];
+    for (let shelf = 0; shelf < 4; shelf++) {
+      for (let i = 0; i < 9; i++) {
+        const t = (i + 0.5) / 9;
+        const x = 6 + t * (W / 2 - 10);
+        const yBase = by - H / 2 + t * (H / 2) - 6 - shelf * (hh / 4.3);
+        ctx.fillStyle = colors[Math.floor(r() * colors.length)]!;
+        ctx.fillRect(x, yBase - 14 - r() * 4, 5, 14 + r() * 4);
+      }
+    }
+  },
+  hedge(ctx, by, r) {
+    box(ctx, by, BLOCK_HEIGHT.hedge!, { top: '#3a7a46', left: '#245232', right: '#1c4228' }, 0.04);
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = r() > 0.5 ? 'rgba(110,180,100,0.45)' : 'rgba(10,40,20,0.4)';
+      ctx.beginPath(); ctx.arc(10 + r() * (W - 20), by - H / 2 - r() * BLOCK_HEIGHT.hedge! * RES, 2 + r() * 3, 0, Math.PI * 2); ctx.fill();
+    }
+  },
+  pillar(ctx, by) {
+    const hh = BLOCK_HEIGHT.pillar! * RES, cx = W / 2, base = by - H / 2, rad = 15 * RES / 2;
+    box(ctx, by, 6, { top: '#5a547a', left: '#3a3552', right: '#2e2a44' }, 0.4);
+    const g = ctx.createLinearGradient(cx - rad, 0, cx + rad, 0);
+    g.addColorStop(0, '#3a3552'); g.addColorStop(0.35, '#7b74a0'); g.addColorStop(1, '#2a2640');
+    ctx.fillStyle = g; ctx.fillRect(cx - rad, base - hh, rad * 2, hh - 8);
+    ctx.fillStyle = '#c9a85e'; ctx.fillRect(cx - rad - 4, base - hh - 6, rad * 2 + 8, 8);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let k = -2; k <= 2; k++) ctx.fillRect(cx + k * (rad / 2.6) - 1, base - hh + 4, 1.5, hh - 16);
+  },
+  tree(ctx, by, r) {
+    const cx = W / 2, base = by - H / 2;
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(cx - 6, base - 70, 12, 70);
+    const blobs = [[0, -120, 40], [-28, -96, 30], [28, -98, 30], [0, -86, 34], [-14, -140, 24], [16, -136, 24]];
+    for (const [dx, dy, rr] of blobs) {
+      ctx.fillStyle = mix('#2c6a3c', (r() - 0.5) * 0.3);
+      ctx.beginPath(); ctx.arc(cx + dx!, base + dy!, rr!, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 14; i++) glow(ctx, cx + (r() - 0.5) * 70, base - 80 - r() * 80, 4, 'rgba(255,230,140,0.7)');
+  },
+  lamp(ctx, by) {
+    const cx = W / 2, base = by - H / 2, hh = BLOCK_HEIGHT.lamp! * RES;
+    ctx.fillStyle = '#2a2433'; ctx.fillRect(cx - 3, base - hh, 6, hh);
+    ctx.fillRect(cx - 9, base - 6, 18, 6);
+    glow(ctx, cx, base - hh - 6, 30, 'rgba(255,210,122,0.75)');
+    ctx.fillStyle = '#ffe2a0'; ctx.fillRect(cx - 7, base - hh - 16, 14, 18);
+    ctx.strokeStyle = '#2a2433'; ctx.lineWidth = 2; ctx.strokeRect(cx - 7, base - hh - 16, 14, 18);
+  },
+  railing(ctx, by) {
+    // Niedrige Balustrade entlang der vorderen Kante: Sockel, Docken, Handlauf.
+    const top = by - H / 2, hh = BLOCK_HEIGHT.railing! * RES;
+    const edge = (t: number) => ({ x: 6 + t * (W - 12), y: top + (t <= 0.5 ? t : 1 - t) * H * 0.9 });
+    ctx.strokeStyle = '#4a3b24'; ctx.lineWidth = 5;
+    ctx.beginPath(); for (let i = 0; i <= 10; i++) { const p = edge(i / 10); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); } ctx.stroke();
+    ctx.strokeStyle = '#8a7550'; ctx.lineWidth = 3;
+    for (let i = 0; i <= 8; i++) { const p = edge(i / 8); ctx.beginPath(); ctx.moveTo(p.x, p.y - 2); ctx.lineTo(p.x, p.y - hh + 4); ctx.stroke(); }
+    ctx.strokeStyle = '#c9a85e'; ctx.lineWidth = 4;
+    ctx.beginPath(); for (let i = 0; i <= 10; i++) { const p = edge(i / 10); if (i) ctx.lineTo(p.x, p.y - hh); else ctx.moveTo(p.x, p.y - hh); } ctx.stroke();
+  },
+  fountain(ctx, by) {
+    box(ctx, by, BLOCK_HEIGHT.fountain!, { top: '#2a6a92', left: '#5a5670', right: '#47435c' });
+    const top = by - H - BLOCK_HEIGHT.fountain! * RES;
+    diamond(ctx, W / 2, top + 6, W - 12, H - 6);
+    const g = ctx.createLinearGradient(0, top, W, top + H);
+    g.addColorStop(0, '#3aa0cc'); g.addColorStop(1, '#1d5c86');
+    ctx.fillStyle = g; ctx.fill();
+    glow(ctx, W / 2, top + H / 2, 26, 'rgba(160,240,255,0.35)');
+  },
+  statue(ctx, by) {
+    box(ctx, by, 22, { top: '#6a6488', left: '#433e5c', right: '#36324c' }, 0.3);
+    const cx = W / 2, base = by - H / 2 - 44;
+    ctx.fillStyle = '#9a96b4';
+    ctx.beginPath(); ctx.moveTo(cx - 16, base); ctx.lineTo(cx - 10, base - 70); ctx.lineTo(cx + 10, base - 70); ctx.lineTo(cx + 18, base); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, base - 82, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c9a85e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx + 14, base - 30); ctx.lineTo(cx + 26, base - 96); ctx.stroke();
+    glow(ctx, cx + 26, base - 98, 14, 'rgba(180,220,255,0.8)');
+  },
+  desk(ctx, by) {
+    box(ctx, by, BLOCK_HEIGHT.desk!, { top: '#7a5434', left: '#4e331d', right: '#3e2816' }, 0.12);
+    const top = by - H / 2 - BLOCK_HEIGHT.desk! * RES;
+    ctx.fillStyle = '#e9dcc0'; ctx.fillRect(W / 2 - 14, top - 8, 22, 9);
+    ctx.fillStyle = '#f2e6c8'; ctx.fillRect(W / 2 + 14, top - 22, 5, 14);
+    glow(ctx, W / 2 + 16, top - 26, 14, 'rgba(255,200,110,0.8)');
+  },
+  dais(ctx, by) {
+    box(ctx, by, BLOCK_HEIGHT.dais!, { top: '#3b2e66', left: '#2a2048', right: '#221a3c' });
+    const top = by - H - BLOCK_HEIGHT.dais! * RES;
+    diamond(ctx, W / 2, top + 10, W - 24, H - 20);
+    ctx.strokeStyle = 'rgba(178,140,255,0.8)'; ctx.lineWidth = 2; ctx.shadowColor = '#9a6ce0'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+  },
+  crates(ctx, by) {
+    box(ctx, by, 22, { top: '#9a7448', left: '#6a4c2c', right: '#5a3e22' }, 0.25);
+    ctx.save(); ctx.translate(-10, -44); box(ctx, by, 16, { top: '#a8814f', left: '#74542f', right: '#604424' }, 0.55); ctx.restore();
+  },
+  orrery(ctx, by) {
+    box(ctx, by, 10, { top: '#6a5a3a', left: '#4a3e26', right: '#3c321e' }, 0.3);
+    const cx = W / 2, cy = by - H / 2 - 70;
+    ctx.strokeStyle = '#d8b469'; ctx.lineWidth = 2.5;
+    for (const [rx, ry, rot] of [[38, 14, 0.2], [30, 30, 0], [44, 10, -0.5]] as const) {
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = '#2a2433'; ctx.fillRect(cx - 2, cy, 4, 50);
+    glow(ctx, cx, cy, 22, 'rgba(255,214,120,0.9)');
+    ctx.fillStyle = '#7bb6e8'; ctx.beginPath(); ctx.arc(cx + 36, cy - 6, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e07b5a'; ctx.beginPath(); ctx.arc(cx - 26, cy + 18, 4, 0, Math.PI * 2); ctx.fill();
+  },
+  gate(ctx, by) {
+    box(ctx, by, BLOCK_HEIGHT.gate!, { top: '#4b4566', left: '#2e2a42', right: '#24213a' });
+    const base = by - H / 2, hh = BLOCK_HEIGHT.gate! * RES;
+    ctx.save();
+    ctx.translate(W * 0.75, base + H * 0.25);
+    ctx.transform(1, -0.5, 0, 1, 0, 0);
+    ctx.fillStyle = 'rgba(130,95,210,0.55)';
+    ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-22, -hh * 0.55); ctx.quadraticCurveTo(0, -hh * 0.82, 22, -hh * 0.55); ctx.lineTo(22, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#c9a85e'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  },
+  flowerbed(ctx, by, r) {
+    box(ctx, by, BLOCK_HEIGHT.flowerbed!, { top: '#3d2b1e', left: '#5a5670', right: '#47435c' }, 0.1);
+    const top = by - H / 2 - BLOCK_HEIGHT.flowerbed! * RES;
+    const colors = ['#e86a8a', '#f2d06a', '#9a7ae8', '#ffffff', '#e8964a'];
+    for (let i = 0; i < 22; i++) {
+      ctx.fillStyle = colors[Math.floor(r() * colors.length)]!;
+      ctx.beginPath(); ctx.arc(W / 2 + (r() - 0.5) * (W - 30), top + (r() - 0.5) * (H - 24), 3, 0, Math.PI * 2); ctx.fill();
+    }
+  },
+};
+
+/** Liefert Bild + Ursprung (Mitte der Grundraute) eines Aufbaus. */
+export function blockCanvas(name: string, variant: number): { canvas: HTMLCanvasElement; originY: number } {
+  const lift = (BLOCK_HEIGHT[name] ?? 30) * RES + 90 * RES * (name === 'tree' ? 0.4 : 0);
+  const height = Math.ceil(H + lift + 20);
+  const [c, ctx] = canvas(W, height);
+  const baseY = height; // Unterkante der Grundraute
+  (BLOCKS[name] ?? BLOCKS.crates!)(ctx, baseY, rng(variant * 104729 + name.length));
+  return { canvas: c, originY: (height - H / 2) / height };
+}
+
+/* ------------------------------------------------------------------ Effekte */
+
+export function lightCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(256, 128);
+  const g = ctx.createRadialGradient(128, 64, 0, 128, 64, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.4, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.save(); ctx.scale(1, 0.5); ctx.translate(0, 64);
+  ctx.fillStyle = g; ctx.fillRect(0, -64, 256, 256);
+  ctx.restore();
+  return c;
+}
+
+export function shadowCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(64, 32);
+  const g = ctx.createRadialGradient(32, 16, 0, 32, 16, 32);
+  g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save(); ctx.scale(1, 0.5); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(32, 32, 32, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  return c;
+}
+
+export function moteCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(16, 16);
+  glow(ctx, 8, 8, 8, 'rgba(255,240,200,1)');
+  return c;
+}
+
+/** Schwebende Raute über Personen, die gerade das Ziel sind. */
+export function markerCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(40, 56);
+  glow(ctx, 20, 22, 20, 'rgba(255,214,120,0.6)');
+  ctx.beginPath(); ctx.moveTo(20, 4); ctx.lineTo(34, 22); ctx.lineTo(20, 40); ctx.lineTo(6, 22); ctx.closePath();
+  ctx.fillStyle = '#f2cf7a'; ctx.fill();
+  ctx.strokeStyle = '#6b4a14'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#3b2608'; ctx.fillRect(18, 12, 4, 14); ctx.fillRect(18, 29, 4, 4);
+  return c;
+}
+
+/** Zielmarkierung am Boden beim Antippen. */
+export function tapRingCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(W, H);
+  ctx.strokeStyle = 'rgba(242,207,122,0.95)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(W / 2, H / 2, W * 0.32, H * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+  return c;
+}
+
+/** Stehender Portalring über dem Podest der Portalhalle. */
+export function portalRingCanvas(): HTMLCanvasElement {
+  const [c, ctx] = canvas(200, 260);
+  glow(ctx, 100, 130, 110, 'rgba(154,108,224,0.45)');
+  for (const [rx, ry, a, w] of [[78, 112, 0.9, 6], [66, 98, 0.55, 3], [54, 84, 0.35, 2]] as const) {
+    ctx.strokeStyle = `rgba(200,170,255,${a})`; ctx.lineWidth = w; ctx.shadowColor = '#9a6ce0'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.ellipse(100, 130, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  const g = ctx.createRadialGradient(100, 130, 0, 100, 130, 70);
+  g.addColorStop(0, 'rgba(230,210,255,0.55)'); g.addColorStop(1, 'rgba(90,60,170,0.05)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(100, 130, 60, 88, 0, 0, Math.PI * 2); ctx.fill();
+  return c;
+}

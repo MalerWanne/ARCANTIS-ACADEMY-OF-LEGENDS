@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { openTitle, registerViaUi, uniqueEmail, uniqueName, PASSWORD } from './helpers';
+import { openTitle, registerViaUi, uniqueEmail, uniqueName, PASSWORD, clearRateLimits } from './helpers';
+
+test.beforeEach(() => clearRateLimits());
 
 test('Spielerweg: Registrieren → Charakter erschaffen → Prolog → Abmelden → Anmelden → Löschen', async ({ page }) => {
   const email = uniqueEmail('journey');

@@ -163,13 +163,13 @@ export function useTypewriter(text: string, speedMs = 22, enabled = true): [stri
   return [text.slice(0, count), count >= text.length, () => setCount(text.length)];
 }
 
-export function NpcDialog({ speaker, title, portrait, text, choices, reducedMotion = false }: {
-  speaker: string; title?: string; portrait: string; text: string; choices: { label: string; onSelect: () => void }[]; reducedMotion?: boolean;
+export function NpcDialog({ speaker, title, portrait, portraitClass = '', text, choices, reducedMotion = false }: {
+  speaker: string; title?: string; portrait: string; portraitClass?: string; text: string; choices: { label: string; onSelect: () => void }[]; reducedMotion?: boolean;
 }) {
   const [shown, done, skip] = useTypewriter(text, 20, !reducedMotion);
   return (
     <div className="npc-dialog" role="dialog" aria-label={`Gespräch mit ${speaker}`}>
-      <img className="npc-portrait" src={portrait} alt={`Porträt von ${speaker}`} />
+      <img className={`npc-portrait ${portraitClass}`} src={portrait} alt={`Porträt von ${speaker}`} />
       <Frame variant="panel" className="npc-box">
         <p className="npc-speaker">{speaker}{title && <span className="npc-title"> {title}</span>}</p>
         <p className="npc-text" aria-live="polite" onClick={skip}>{shown}{!done && <span className="caret" aria-hidden="true" />}</p>

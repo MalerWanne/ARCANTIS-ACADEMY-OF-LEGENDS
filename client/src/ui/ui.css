@@ -184,6 +184,7 @@
 /* ===== NPC-Dialog ===== */
 .npc-dialog { display: grid; grid-template-columns: minmax(96px, 22%) 1fr; align-items: end; gap: var(--s-3); }
 .npc-portrait { width: 100%; aspect-ratio: 1; object-fit: cover; border: 2px solid var(--c-gold); box-shadow: 0 0 0 4px var(--c-night-1), var(--glow-violet); clip-path: polygon(0 10%, 10% 0, 90% 0, 100% 10%, 100% 100%, 0 100%); }
+.npc-portrait--doll { object-fit: cover; object-position: 50% 8%; background: radial-gradient(circle at 50% 40%, #33245e, #0e1428 75%); }
 .npc-speaker { font-family: var(--f-display); font-weight: 700; color: var(--c-gold-bright); margin-bottom: 6px; }
 .npc-title { font-family: var(--f-body); font-weight: 400; color: var(--c-ink-dim); font-size: var(--t-sm); }
 .npc-text { font-size: var(--t-lg); line-height: 1.5; min-height: 3em; cursor: pointer; max-width: 70ch; }

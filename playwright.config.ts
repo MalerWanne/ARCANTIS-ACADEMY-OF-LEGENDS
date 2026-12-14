@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [
     // Simulierte Geräte (Browser-Emulation) – keine Tests auf echten iOS/Android-Geräten.
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, launchOptions } },
-    { name: 'phone-landscape-sim', use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, launchOptions }, testMatch: /journey/ },
+    { name: 'phone-landscape-sim', use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, launchOptions }, testMatch: /journey|world/ },
   ],
   webServer: [
     { command: 'php -S 127.0.0.1:8080 -t public public/router.php', url: 'http://127.0.0.1:8080/api/v1/status', reuseExistingServer: true, timeout: 20_000 },
