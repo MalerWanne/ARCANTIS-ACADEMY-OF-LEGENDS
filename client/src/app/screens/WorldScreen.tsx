@@ -58,6 +58,9 @@ export function WorldScreen() {
     else gameRef.current?.scene()?.enterPortal(action.portal.name);
   }, []);
   const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
+  // Nach dem Lesen zurück auf den (neu eingehängten) Interaktionsknopf, damit Tastaturnutzer nicht neu durchs HUD tabben.
+  const interactRef = useRef<HTMLButtonElement>(null);
+  const returnInteractFocus = useCallback(() => interactRef.current, []);
 
   const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const particles = particleBudget(settings);
@@ -428,7 +431,7 @@ export function WorldScreen() {
       {world.toast && <p className="hud-toast" role="status">{world.toast}</p>}
 
       {action && playing && (
-        <button className="hud-interact" disabled={world.busy} onClick={() => interact(action)} aria-label={interactionLabel(action)} data-kind={action.kind}>
+        <button ref={interactRef} className="hud-interact" disabled={world.busy} onClick={() => interact(action)} aria-label={interactionLabel(action)} data-kind={action.kind}>
           <span className="hud-interact-key" aria-hidden="true">{coarsePointer ? '' : 'E'}</span>
           <span className="hud-interact-text" aria-hidden="true">
             <span className="hud-interact-verb">{action.verb}</span>
@@ -456,7 +459,7 @@ export function WorldScreen() {
         </div>
       )}
 
-      {reading && <DiscoveryReader reading={reading} total={world.state?.discoveries.total ?? reading.count} onClose={closeReading} />}
+      {reading && <DiscoveryReader reading={reading} total={world.state?.discoveries.total ?? reading.count} onClose={closeReading} returnFocus={returnInteractFocus} />}
 
       {menu === 'main' && (
         <Modal title="Menü" onClose={() => setMenu(null)}>

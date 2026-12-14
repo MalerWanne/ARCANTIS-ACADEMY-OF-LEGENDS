@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import { publicDiscoveriesPlugin } from './build/publicContent.ts';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -9,7 +10,8 @@ export default defineConfig({
   root: r('.'),
   publicDir: r('./public'),
   base: '/',
-  plugins: [react()],
+  // Entdeckungen ohne Lesetexte (die liefert nur der Server), siehe build/publicContent.ts.
+  plugins: [react(), publicDiscoveriesPlugin(r('../content/discoveries.json'))],
   resolve: {
     alias: { '@shared': r('../shared/src'), '@content': r('../content'), '@': r('./src') },
   },

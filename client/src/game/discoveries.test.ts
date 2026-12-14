@@ -67,9 +67,7 @@ describe('Entdeckungen (content/discoveries.json)', () => {
       expect(d.range, d.key).toBeGreaterThanOrEqual(1.2);
       expect(d.range, d.key).toBeLessThanOrEqual(2.5);
       expect(d.title.trim().length, d.key).toBeGreaterThan(3);
-      expect(d.text.trim().length, d.key).toBeGreaterThan(80);
-      // Typografie laut Story-Bibel: deutsche Anführungszeichen, keine geraden.
-      expect(d.text, d.key).not.toMatch(/"/);
+      // Texte prüft publicDiscoveries.test.ts direkt an content/discoveries.json (der Client bekommt sie nicht).
     }
   });
 

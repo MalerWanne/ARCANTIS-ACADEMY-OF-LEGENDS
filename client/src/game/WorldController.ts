@@ -81,7 +81,9 @@ export class WorldController {
   talk(npc: string): Promise<void> {
     return this.enqueue(async () => {
       const scene = this.hooks.scene();
-      if (!scene || useWorld.getState().dialogue) return;
+      const store = useWorld.getState();
+      // Nie zwei Modale übereinander: während Dialog oder Lesefenster wird nicht angesprochen (wie discover()).
+      if (!scene || store.dialogue || store.reading) return;
       scene.interact(npc);
       scene.mark();
       const move = scene.takeMove() ?? undefined;

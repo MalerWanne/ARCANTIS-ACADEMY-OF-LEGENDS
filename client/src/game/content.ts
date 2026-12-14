@@ -1,8 +1,8 @@
-// Spielinhalte aus content/ – dieselben Dateien liest der Server. Texte von Dialogen kommen
-// nur vom Server; hier liegen Karten, NPC-Platzierungen und die Tutorialschritte.
+// Spielinhalte aus content/ – dieselben Dateien liest der Server. Texte von Dialogen und Entdeckungen kommen
+// nur vom Server; hier liegen Karten, NPC-Platzierungen, Orte der Entdeckungen und die Tutorialschritte.
 import npcsJson from '@content/npcs.json';
 import tutorialJson from '@content/tutorial.json';
-import discoveriesJson from '@content/discoveries.json';
+import discoveriesJson from 'virtual:arcantis/discoveries';
 import { parseTiled, type Area, type MapData, type TiledMap } from './map';
 import type { Appearance, SchoolKey } from '@shared/data';
 
@@ -28,10 +28,11 @@ export const NPCS = npcsJson.npcs as NpcDef[];
 /**
  * Entdeckung (content/discoveries.json): Buch, Inschrift, Kristall, Aussichtspunkt oder Geheimnis an einem Ort der Karte.
  * Der Server prüft Karte und Abstand (≤ range) und liefert den Text; ob sie gefunden ist, steht nur in den Flags
- * (discovered:<key>). Das Lesefenster zeigt nur Titel und Text aus der Serverantwort.
+ * (discovered:<key>). Das Lesefenster zeigt nur Titel und Text aus der Serverantwort. Der Client bekommt die Datei
+ * ohne `text` (virtuelles Modul aus client/build/publicContent.ts), damit die Texte nicht vorab im Bundle stehen.
  */
 export type DiscoveryKind = 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret';
-export interface DiscoveryDef { key: string; map: string; x: number; y: number; range: number; kind: DiscoveryKind; title: string; text: string }
+export interface DiscoveryDef { key: string; map: string; x: number; y: number; range: number; kind: DiscoveryKind; title: string }
 export const DISCOVERIES = discoveriesJson as DiscoveryDef[];
 export const DISCOVERY_FLAG = 'discovered:';
 

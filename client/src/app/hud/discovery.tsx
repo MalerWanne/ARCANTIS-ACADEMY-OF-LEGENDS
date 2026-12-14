@@ -25,7 +25,9 @@ const ICONS: Record<Kind, ReactNode> = {
 };
 
 /** Lesefenster einer Entdeckung: Titel, Text und Kind kommen aus der Serverantwort; Zähler aus dem Weltzustand. */
-export function DiscoveryReader({ reading, total, onClose }: { reading: DiscoverResult; total: number; onClose: () => void }) {
+export function DiscoveryReader({ reading, total, onClose, returnFocus }: {
+  reading: DiscoverResult; total: number; onClose: () => void; returnFocus?: () => HTMLElement | null;
+}) {
   const { discovery, firstTime, count } = reading;
   return (
     <BookWindow
@@ -34,6 +36,7 @@ export function DiscoveryReader({ reading, total, onClose }: { reading: Discover
       icon={ICONS[discovery.kind]}
       text={discovery.text}
       onClose={onClose}
+      returnFocus={returnFocus}
       meta={
         <>
           <span className="discovery-status" data-first={firstTime}>{firstTime ? <strong>Neu entdeckt</strong> : 'Bereits entdeckt'}</span>

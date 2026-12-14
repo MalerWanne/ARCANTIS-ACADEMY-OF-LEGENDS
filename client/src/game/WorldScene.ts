@@ -541,9 +541,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       if (p && !hidden.has(name)) this.buildPortal(p);
     }
     this.hiddenPortals = hidden;
-    // Knopf neu melden (Fundzustand) und Durchgänge neu bewerten.
-    this.nearDiscovery = null;
-    this.nearPortalName = null;
+    // Knopf sofort neu bewerten und in jedem Fall melden (Fundzustand, freigelegter Durchgang). Ein bloßes Zurücksetzen
+    // auf null würde ein „nichts in Reichweite“ im nächsten Bild als „kein Wechsel“ verschlucken.
+    this.updateNearDiscovery(true);
+    this.updateNearPortal(true);
   }
 
   discoveryState(): { key: string; found: boolean; particles: boolean }[] {
@@ -887,23 +888,24 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
   }
 
-  private updateNearPortal(): void {
+  /** force = auch ohne Wechsel melden (nach setFound). */
+  private updateNearPortal(force = false): void {
     const p = nearestPortal(this.map, this.px, this.py, PORTAL_RANGE, this.hiddenPortals);
     const name = p?.name ?? null;
-    if (name === this.nearPortalName) return;
+    if (!force && name === this.nearPortalName) return;
     this.nearPortalName = name;
     bus.emit('nearPortal', p ? { name: p.name, label: p.label, barrier: p.barrier, x: p.x + p.w / 2, y: p.y + p.h / 2 } : null);
   }
 
-  /** Nächste Entdeckung in Reichweite (höchstens eine Handvoll je Karte); gemeldet wird nur ein Wechsel. */
-  private updateNearDiscovery(): void {
+  /** Nächste Entdeckung in Reichweite (höchstens eine Handvoll je Karte); gemeldet wird nur ein Wechsel (oder force). */
+  private updateNearDiscovery(force = false): void {
     let best: { def: DiscoveryDef; found: boolean } | null = null, bestD = Infinity;
     for (const s of this.sparkles.values()) {
       if (!discoveryInReach(s.def, this.px, this.py)) continue;
       const d = Math.hypot(s.def.x - this.px, s.def.y - this.py);
       if (d < bestD) { best = s; bestD = d; }
     }
-    if (best?.def.key === this.nearDiscovery?.key && best?.found === this.nearDiscovery?.found) return;
+    if (!force && best?.def.key === this.nearDiscovery?.key && best?.found === this.nearDiscovery?.found) return;
     this.nearDiscovery = best ? { key: best.def.key, found: best.found } : null;
     bus.emit('nearDiscovery', best ? { key: best.def.key, title: best.def.title, kind: best.def.kind, x: best.def.x, y: best.def.y, found: best.found } : null);
   }

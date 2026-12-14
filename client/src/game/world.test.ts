@@ -196,7 +196,7 @@ const START = 'arcantis.plaza';
 const CHAPTER1_TEXT = 'Dieser Bereich öffnet sich mit Kapitel 1 (Meilenstein M5).';
 const WORLDS_TEXT = 'Andere Welten folgen nach Kapitel 1.';
 
-describe('Zehn Gebiete: sieben Karten und drei versperrte Bereiche', () => {
+describe('Zehn Gebiete und das Stille Archiv: acht Karten und drei versperrte Bereiche', () => {
   const passages = (key: string) => MAPS[key]!.portals.filter((p) => !p.barrier);
 
   it('Verbindungen laut Plan, jeweils mit Rückweg', () => {

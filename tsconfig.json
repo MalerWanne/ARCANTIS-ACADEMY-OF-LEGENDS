@@ -13,8 +13,9 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"],
     "paths": { "@shared/*": ["./shared/src/*"], "@content/*": ["./content/*"], "@/*": ["./client/src/*"] }
   },
-  "include": ["client/src", "shared/src", "e2e", "playwright.config.ts", "client/vite.config.ts"]
+  "include": ["client/src", "shared/src", "e2e", "playwright.config.ts", "client/vite.config.ts", "client/build"]
 }

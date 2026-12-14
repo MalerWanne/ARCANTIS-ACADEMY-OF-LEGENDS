@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
  * Schließen per Knopf, ×, Escape oder Antippen außerhalb; Escape wird abgefangen, damit dahinter kein Menü aufgeht.
  * Der Text wird als reiner Text gesetzt (kein HTML), Absätze über Leerzeilen, Zeilenumbrüche bleiben erhalten.
  */
-export function BookWindow({ eyebrow, title, icon, meta, text, onClose }: {
+export function BookWindow({ eyebrow, title, icon, meta, text, onClose, returnFocus }: {
   /** Art der Entdeckung, z. B. „Buch“, „Inschrift“. */
   eyebrow: string;
   title: string;
@@ -15,16 +15,27 @@ export function BookWindow({ eyebrow, title, icon, meta, text, onClose }: {
   meta?: ReactNode;
   text: string;
   onClose: () => void;
+  /**
+   * Fokusziel nach dem Schließen, falls das vorher fokussierte Element nicht mehr im Dokument hängt (der
+   * Interaktionsknopf wird während des Lesens ausgehängt und beim Schließen neu erzeugt).
+   */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
 
-  // Fokus beim Öffnen auf „Schließen“, beim Schließen zurück.
+  // Fokus beim Öffnen auf „Schließen“, beim Schließen zurück: an das vorherige Element, sonst an returnFocus().
+  // Läuft beim Aushängen nach den DOM-Änderungen desselben Commits, der neue Knopf ist dann schon eingehängt.
+  const returnRef = useRef(returnFocus);
+  useEffect(() => { returnRef.current = returnFocus; }, [returnFocus]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    return () => { prev?.focus?.(); };
+    return () => {
+      const target = prev && prev !== document.body && prev.isConnected ? prev : returnRef.current?.() ?? null;
+      target?.focus?.();
+    };
   }, []);
 
   useEffect(() => {

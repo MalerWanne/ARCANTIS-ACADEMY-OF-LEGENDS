@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BookWindow } from './BookWindow';
 
@@ -32,5 +33,39 @@ describe('Lesefenster (BookWindow)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lesefenster schließen' }));
     expect(onClose).toHaveBeenCalledTimes(3);
     window.removeEventListener('keydown', behind);
+  });
+
+  it('gibt den Fokus beim Schließen an den neu eingehängten Interaktionsknopf zurück', () => {
+    // Wie im Spiel: Der Knopf ist während des Lesens ausgehängt; beim Schließen entsteht ein neues Element.
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      const btn = useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          {!open && <button ref={btn} className="hud-interact" onClick={() => setOpen(true)}>Lesen</button>}
+          {open && <BookWindow eyebrow="Buch" title="Wennas Ausleihbuch" text="Text" onClose={() => setOpen(false)} returnFocus={() => btn.current} />}
+        </>
+      );
+    }
+    render(<Harness />);
+    const first = screen.getByRole('button', { name: 'Lesen' });
+    first.focus();
+    fireEvent.click(first);
+    expect(document.activeElement?.textContent).toBe('Schließen');
+    act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    const again = screen.getByRole('button', { name: 'Lesen' });
+    expect(again).not.toBe(first);
+    expect(document.activeElement).toBe(again);
+  });
+
+  it('ohne Ersatz geht der Fokus an das vorher fokussierte Element, wenn es noch da ist', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    const { unmount } = render(<BookWindow eyebrow="Buch" title="T" text="Text" onClose={() => undefined} />);
+    expect(document.activeElement).not.toBe(outside);
+    unmount();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 });

@@ -270,6 +270,8 @@ test('Entdeckung: hinlaufen, lesen, schließen – Zähler und Funkeln aus dem S
   await page.keyboard.press('Escape');
   await expect(book).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Menü' })).toHaveCount(0);
+  // Fokus zurück auf den (neu eingehängten) Interaktionsknopf – Tastaturnutzer müssen nicht neu durchs HUD tabben.
+  await expect(interact, 'Fokus zurück auf den Interaktionsknopf').toBeFocused();
   await expect.poll(async () => (await sparkles(page)).find((s) => s.key === 'plaza_fountain')?.found, { message: 'Funkeln gedämpft' }).toBe(true);
   const after = (await (await api.get('/api/v1/world/state')).json()).data;
   expect(after.discoveries).toEqual({ found: 1, total });
