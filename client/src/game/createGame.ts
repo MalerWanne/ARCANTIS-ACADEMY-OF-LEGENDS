@@ -38,6 +38,8 @@ async function loadWorldSprites(game: Phaser.Game): Promise<SpriteEntry[]> {
 export interface GameHandle {
   scene(): SceneHandle | null;
   restart(init: SceneInit): void;
+  /** Weitere Figuren (z. B. NPCs der nächsten Karte) – vor dem Neustart der Szene aufrufen. */
+  addRigs(rigs: RigSet[]): void;
   destroy(): void;
 }
 
@@ -65,13 +67,20 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[])
     if (s.w !== game.scale.width || s.h !== game.scale.height) game.scale.resize(s.w, s.h);
   };
   let destroyed = false;
-  game.events.once(Phaser.Core.Events.READY, () => {
-    const layouts: Record<string, RigLayouts> = {};
-    for (const rig of rigs) {
+  let ready = false;
+  const pending: RigSet[] = [...rigs];
+  const layouts: Record<string, RigLayouts> = {};
+  /** Texturen erst nach READY (Phaser 4 stürzt sonst ab); vorher eingereichte Figuren warten. */
+  const install = () => {
+    for (const rig of pending.splice(0)) {
       layouts[rig.owner] = rig.layouts;
       for (const [key, img] of Object.entries(rig.images)) if (!game.textures.exists(key)) game.textures.addImage(key, img);
     }
     game.registry.set(RIGS_REGISTRY, layouts);
+  };
+  game.events.once(Phaser.Core.Events.READY, () => {
+    ready = true;
+    install();
     fitCanvas();
     void loadWorldSprites(game).catch(() => []).then((sprites) => {
       if (destroyed) return;
@@ -84,6 +93,7 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[])
   return {
     scene: () => (game.scene.isActive('world') ? (game.scene.getScene('world') as WorldScene) : null),
     restart: (next) => { game.scene.getScene('world')?.scene.restart(next); },
+    addRigs: (more) => { pending.push(...more); if (ready && !destroyed) install(); },
     destroy: () => { destroyed = true; observer.disconnect(); game.destroy(true); },
   };
 }

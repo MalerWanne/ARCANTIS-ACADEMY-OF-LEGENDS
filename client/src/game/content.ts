@@ -20,6 +20,11 @@ export interface NpcDef {
 }
 export const NPCS = npcsJson.npcs as NpcDef[];
 
+/** NPCs einer Karte (nur deren Figuren werden beim Betreten geladen und gezeichnet). */
+export function npcsForMap(mapKey: string): NpcDef[] {
+  return NPCS.filter((n) => n.map === mapKey);
+}
+
 export interface TutorialStep { key: string; title: string; hint: string; doneFlag: string; target: { map: string; npc?: string } }
 export const TUTORIAL = tutorialJson as { steps: TutorialStep[]; completed: { title: string; hint: string } };
 

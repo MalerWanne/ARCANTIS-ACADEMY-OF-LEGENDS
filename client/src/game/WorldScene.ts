@@ -9,7 +9,7 @@ import { findPath, nearestWalkable } from './pathfinding';
 import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
-import { FOOT_X, FOOT_Y, LAYERS, RIG_PARTS, rigTextureKey, viewForDir, type RigPart, type View } from './rig/views';
+import { FOOT_X, FOOT_Y, LAYERS, rigTextureKey, viewForDir, type RigPart, type View } from './rig/views';
 import type { RigLayouts } from './sprites';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, tapRingCanvas } from './textures';
 
@@ -144,6 +144,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offBus.forEach((off) => off());
       this.offBus = [];
+      this.destroyParts();
       this.ambience?.destroy();
       this.ambience = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
@@ -326,8 +327,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
     const sprite = this.add.container(0, 0);
+    // Teilbilder entstehen erst, wenn eine Ansicht sie braucht (setView); Abbau beim Szenenende (destroyParts).
     const parts = new Map<RigPart, Phaser.GameObjects.Image>();
-    for (const part of RIG_PARTS) parts.set(part, this.make.image({ x: 0, y: 0, key: '__DEFAULT', add: false }).setScale(SPRITE_SCALE));
     const actor: Actor = { sprite, parts, owner, view: null, flip: false, shadow, cast };
     if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
     return actor;
@@ -337,6 +338,15 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
    * Setzt die gezeichnete Ansicht für eine Blickrichtung: Texturen, Drehpunkte und Zeichenreihenfolge der
    * Teile; Westen ist der gespiegelte Osten. Nur bei Wechsel der Ansicht, nicht pro Bild.
    */
+  /** Teilbilder, die gerade in keinem Container hängen, zerstört Phaser nicht selbst. */
+  private destroyParts(): void {
+    for (const a of [this.player, ...this.npcActors.values()]) {
+      if (!a) continue;
+      for (const img of a.parts.values()) img.destroy();
+      a.parts.clear();
+    }
+  }
+
   private setView(a: Actor, dir: Dir): void {
     const { view, flip } = viewForDir(dir);
     if (flip !== a.flip) { a.flip = flip; a.sprite.scaleX = Math.abs(a.sprite.scaleX) * (flip ? -1 : 1); }
@@ -345,10 +355,11 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const layouts = (this.registry.get(RIGS_REGISTRY) as Record<string, RigLayouts> | undefined)?.[a.owner]?.[view] ?? {};
     a.sprite.removeAll(false);
     for (const part of LAYERS[view]) {
-      const img = a.parts.get(part)!;
       const l = layouts[part];
       const key = rigTextureKey(a.owner, view, part);
       if (!l || !this.textures.exists(key)) continue;
+      let img = a.parts.get(part);
+      if (!img) { img = this.make.image({ x: 0, y: 0, key, add: false }).setScale(SPRITE_SCALE); a.parts.set(part, img); }
       img.setTexture(key)
         .setOrigin((l.px - l.x) / l.w, (l.py - l.y) / l.h)
         .setPosition((l.px - FOOT_X) * SPRITE_SCALE, (l.py - FOOT_Y) * SPRITE_SCALE);

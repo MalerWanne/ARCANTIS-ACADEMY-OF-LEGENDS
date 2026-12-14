@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld } from './iso';
 import { isWalkable, portalAt, segmentClear } from './map';
 import { findPath, nearestWalkable } from './pathfinding';
-import { MAPS, NPCS, TUTORIAL, routeTarget } from './content';
+import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget } from './content';
 
 describe('Iso-Projektion', () => {
   it('ist umkehrbar', () => {
@@ -164,5 +164,16 @@ describe('Inhalte (Referenzen)', () => {
     for (const step of TUTORIAL.steps) {
       expect(flags.has(step.doneFlag) || step.doneFlag.startsWith('visited:'), step.doneFlag).toBe(true);
     }
+  });
+});
+
+describe('npcsForMap', () => {
+  it('liefert genau die NPCs der Karte (nur deren Figuren werden geladen)', () => {
+    expect(npcsForMap('arcantis.portal_hall').map((n) => n.key)).toEqual(['liora']);
+    expect(npcsForMap('arcantis.plaza').map((n) => n.key).sort()).toEqual(['cassian', 'mirela', 'vaelorian']);
+    expect(npcsForMap('arcantis.library').map((n) => n.key)).toEqual(['wenna']);
+    expect(npcsForMap('gibt.es.nicht')).toEqual([]);
+    for (const key of Object.keys(MAPS)) for (const n of npcsForMap(key)) expect(n.map).toBe(key);
+    expect(Object.keys(MAPS).reduce((sum, k) => sum + npcsForMap(k).length, 0)).toBe(NPCS.length);
   });
 });

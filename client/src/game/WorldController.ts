@@ -7,7 +7,8 @@ import type { SceneHandle } from './WorldScene';
 
 export interface ControllerHooks {
   scene: () => SceneHandle | null;
-  changeMap: (state: WorldState) => void;
+  /** Lädt fehlende Figuren der Zielkarte und startet die Szene neu (Spiel bleibt bis dahin eingefroren). */
+  changeMap: (state: WorldState) => void | Promise<void>;
   lost: (reason: 'session' | 'character') => void;
 }
 
@@ -59,7 +60,7 @@ export class WorldController {
       try {
         const state = await Api.worldPortal(name, move);
         useWorld.getState().setState(state);
-        this.hooks.changeMap(state);
+        await this.hooks.changeMap(state);
       } catch (e) {
         scene.setFrozen(false);
         if (e instanceof ApiError && e.code === 'portal_locked') {
@@ -131,7 +132,7 @@ export class WorldController {
     const pos = (e.details as { position?: WorldPosition }).position;
     if (e.code === 'wrong_map') {
       // Client und Server sind auseinander: vollständigen Zustand neu laden.
-      void Api.worldState().then((s) => { store.setState(s); this.hooks.changeMap(s); }).catch(() => undefined);
+      void Api.worldState().then((s) => { store.setState(s); return this.hooks.changeMap(s); }).catch(() => undefined);
       return;
     }
     if (pos && pos.map === this.hooks.scene()?.position().map) this.hooks.scene()?.snap(pos);

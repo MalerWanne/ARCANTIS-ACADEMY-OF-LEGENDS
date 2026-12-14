@@ -32,21 +32,29 @@ export function characterDataUrl(appearance: Appearance, school: SchoolKey, extr
   return svgUrl(characterSvg(appearance, school, extras, view));
 }
 
-/** Alle Teile aller Ansichten einer Figur als Bilder; einmal je Figur beim Betreten der Welt. */
+/**
+ * Alle Teile aller Ansichten einer Figur als Bilder; einmal je Figur. Fehlgeschlagene Teile werden
+ * ausgelassen (die Szene zeichnet nur vorhandene Texturen) und einmal als Warnung gemeldet.
+ */
 export async function loadRig(owner: string, appearance: Appearance, school: SchoolKey, extras: Extras = {}): Promise<RigSet> {
   const layouts = { n: {}, ne: {}, e: {}, se: {}, s: {} } as RigLayouts;
   const jobs: Promise<void>[] = [];
   const images: Record<string, HTMLImageElement> = {};
+  const failed: string[] = [];
   for (const view of VIEWS) {
     for (const part of RIG_PARTS) {
-      const p = rigPart(appearance, school, view, part, extras);
-      if (p.empty) continue;
-      layouts[view][part] = p.layout;
       const key = rigTextureKey(owner, view, part);
-      jobs.push(loadImage(svgUrl(p.svg)).then((img) => { images[key] = img; }));
+      try {
+        const p = rigPart(appearance, school, view, part, extras);
+        if (p.empty) continue;
+        jobs.push(loadImage(svgUrl(p.svg)).then((img) => { images[key] = img; layouts[view][part] = p.layout; }, () => { failed.push(key); }));
+      } catch {
+        failed.push(key);
+      }
     }
   }
-  await Promise.all(jobs);
+  await Promise.allSettled(jobs);
+  if (failed.length) console.warn(`Figur ${owner}: ${failed.length} Teil(e) nicht gezeichnet`, failed);
   return { owner, layouts, images };
 }
 

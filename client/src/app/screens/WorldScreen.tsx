@@ -8,9 +8,9 @@ import { Button, NpcDialog, SchoolSigil } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
 import { SettingsPanel } from './MenuPanels';
 import { bus } from '../../game/bus';
-import { MAPS, NPCS, TUTORIAL, routeTarget } from '../../game/content';
+import { MAPS, NPCS, TUTORIAL, npcsForMap, routeTarget } from '../../game/content';
 import { toScreen } from '../../game/iso';
-import { characterDataUrl, loadRig } from '../../game/sprites';
+import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
 import { WorldController } from '../../game/WorldController';
 import type { GameHandle } from '../../game/createGame';
 import type { SceneInit } from '../../game/WorldScene';
@@ -45,7 +45,7 @@ export function WorldScreen() {
       position: state.position,
       playerName: state.character.name,
       playerRig: 'player',
-      npcs: NPCS.filter((n) => n.map === state.map.key),
+      npcs: npcsForMap(state.map.key),
       targetNpc: step && step.target.map === state.map.key ? step.target.npc ?? null : null,
       particles,
       quality,
@@ -81,16 +81,27 @@ export function WorldScreen() {
         if (cancelled) return;
         store.setState(state);
         setPos({ x: state.position.x, y: state.position.y });
-        // Figuren-Rigs (fünf Ansichten × Teile) einmal je Figur; Texturen legt createGame nach READY an.
+        // Figuren-Rigs (fünf Ansichten × Teile) einmal je Figur: Spieler + NPCs der aktuellen Karte,
+        // weitere Karten beim Wechsel. Texturen legt createGame nach READY an.
+        const loaded = new Set<string>();
+        const npcRigs = (mapKey: string): Promise<RigSet[]> => Promise.all(npcsForMap(mapKey)
+          .filter((n) => !loaded.has(n.key))
+          .map((n) => { loaded.add(n.key); return loadRig(`npc-${n.key}`, n.appearance, n.school, n.extras); }));
         const rigs = await Promise.all([
           loadRig('player', state.character.appearance as Appearance, state.character.school as SchoolKey),
-          ...NPCS.map((n) => loadRig(`npc-${n.key}`, n.appearance, n.school, n.extras)),
-        ]);
+          npcRigs(state.map.key),
+        ]).then(([player, npcs]) => [player, ...npcs]);
         const { createGame } = await import('../../game/createGame');
         if (cancelled || !hostRef.current) return;
         const ctrl = new WorldController({
           scene: () => gameRef.current?.scene() ?? null,
-          changeMap: (s) => gameRef.current?.restart(sceneInit(s)),
+          // Die Szene bleibt eingefroren (busy), bis die NPC-Figuren der Zielkarte geladen sind.
+          changeMap: async (s) => {
+            const more = await npcRigs(s.map.key).catch((e: unknown) => { console.warn('NPC-Figuren nicht geladen', e); return []; });
+            if (cancelled) return;
+            gameRef.current?.addRigs(more);
+            gameRef.current?.restart(sceneInit(s));
+          },
           lost: (reason) => { if (reason === 'session') { void logout(); } else { go('characters'); } },
         });
         ctrlRef.current = ctrl;
