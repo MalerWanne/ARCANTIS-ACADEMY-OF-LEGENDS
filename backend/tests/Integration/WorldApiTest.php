@@ -213,6 +213,22 @@ final class WorldApiTest extends DbTestCase
         self::assertSame('arcantis.entrance_hall', $this->data($this->call('GET', 'state'))['map']['key']);
     }
 
+    public function testArrivalDoesNotResendOldCharactersOnTheLetterErrand(): void
+    {
+        // Bestandsfigur, die den Brief schon abgegeben hat, aber die Ankunft noch nicht kennt.
+        $this->player(arrived: false);
+        foreach (['met_liora', 'letter_delivered', 'riddle_solved'] as $flag) {
+            $this->setFlag($flag);
+        }
+        $dialogue = $this->data($this->call('POST', 'talk', ['npc' => 'vaelorian']))['dialogue'];
+        self::assertSame('arrival_return', $dialogue['node']);
+        self::assertStringNotContainsString('Brief zu Wenna', $dialogue['text']);
+        $last = $this->converse('vaelorian');
+        self::assertContains('met_vaelorian', $last['flags']);
+        self::assertNotContains('has_letter', $last['flags'], 'kein neuer Botengang');
+        self::assertSame('meet_teacher', $last['tutorial']['current']);
+    }
+
     public function testPortalHallExitIsNoLongerLocked(): void
     {
         // Liora steht jetzt in der Eingangshalle: wer ohne sie in der Portalhalle steht, darf nicht festsitzen.

@@ -67,6 +67,7 @@ test('Ankunft: überspringbar und nur einmal', async ({ page }) => {
   await expect(skip).toBeVisible();
   await expect(skip).toBeFocused();
   await expect(page.locator('.hud-top'), 'HUD ruht während der Sequenz').toHaveCount(0);
+  await expect(page.locator('.hud-banner'), 'kein Kartenbanner über der Sequenz').toHaveCount(0);
   await expect.poll(() => cutStep(page)).not.toBeNull();
   await skip.click();
   // Übersprungen: Vaelorians Begrüßung kommt trotzdem, der Knopf ist weg.
@@ -77,6 +78,7 @@ test('Ankunft: überspringbar und nur einmal', async ({ page }) => {
   await expect.poll(async () => (await flags(api)).filter((f) => f === 'arrival_seen').length).toBe(1);
   await expect(page.getByRole('region', { name: 'Aktuelles Ziel' })).toContainText('Triff Liora');
   await expect(skip).toHaveCount(0);
+  await expect(page.locator('.hud-banner'), 'Banner erst nach der Sequenz').toHaveText('Akademieplatz');
 
   // Nach dem Neuladen keine Sequenz mehr.
   await page.goto('/');

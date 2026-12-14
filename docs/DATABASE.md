@@ -86,7 +86,7 @@ PK `(bucket_key CHAR(64), window_start INT UNSIGNED)` · `hits` INT UNSIGNED · 
 | `xp` | INT UNSIGNED, Default 0 | |
 | `appearance` | JSON | validierte Erscheinungsmerkmale |
 | `is_staff_character` | TINYINT(1) | Dienstcharakter (Nutzung ab M7) |
-| `map_key` | VARCHAR(48), Default `arcantis.portal_hall` | Startort; neue Figuren setzt `CharacterService` ausdrücklich auf `arcantis.plaza` (Ankunft, seit M2 Task 7) – der Spaltendefault ist nur Rückfall |
+| `map_key` | VARCHAR(48), Default `arcantis.portal_hall` | Startort. **Der Spaltendefault `arcantis.portal_hall` ist ein Altbestand:** jedes INSERT (`CharacterService::create`) setzt die Karte ausdrücklich (`WorldService::START_MAP` = `arcantis.plaza`, Ankunft seit M2 Task 7) |
 | `created_at`, `last_played_at`, `deleted_at` | DATETIME(3) | weiche Löschung |
 
 Index `ix_characters_account (account_id, deleted_at)`.

@@ -1,7 +1,20 @@
 {
  "npc": "vaelorian",
- "comment": "Erzmagister Vaelorian: ruhig, knapp, wägt jedes Wort. Die Knoten arrival_* gehören zur Ankunftssequenz (nur solange arrival_seen fehlt).",
+ "comment": "Erzmagister Vaelorian: ruhig, knapp, wägt jedes Wort. Die Knoten arrival_* gehören zur Ankunftssequenz (nur solange arrival_seen fehlt); arrival_return für Bestandsfiguren, die den Brief schon abgegeben haben (kein neuer Botengang).",
  "entries": [
+  {
+   "if": {
+    "all": [
+     {
+      "notFlag": "arrival_seen"
+     },
+     {
+      "flag": "letter_delivered"
+     }
+    ]
+   },
+   "node": "arrival_return"
+  },
   {
    "if": {
     "notFlag": "arrival_seen"
@@ -25,6 +38,20 @@
   }
  ],
  "nodes": {
+  "arrival_return": {
+   "text": "{name}. Willkommen zurück in Arcantis – das Portal hat dich wieder sicher hergebracht. Wenna hat mir berichtet, dass mein Siegelbrief angekommen ist. Gut gemacht. Falls du dich noch nicht bei {teacher} in der Halle der Schulen gemeldet hast: Dort wartet man auf dich.",
+   "choices": [
+    {
+     "text": "Danke, Erzmagister.",
+     "next": null,
+     "effects": [
+      {
+       "setFlag": "met_vaelorian"
+      }
+     ]
+    }
+   ]
+  },
   "arrival_welcome": {
    "text": "{name}. Willkommen in Arcantis. Das Portal hat dich sicher hergebracht – sieben Welten hätte es wählen können, und es hat dich zu uns geschickt. Ich bin Vaelorian, Leiter dieser Akademie.",
    "choices": [

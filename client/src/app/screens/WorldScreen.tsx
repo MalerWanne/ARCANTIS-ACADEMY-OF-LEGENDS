@@ -69,12 +69,15 @@ export function WorldScreen() {
     /** Aufräumen offener Warteschleifen der Ankunft beim Verlassen. */
     const waits: (() => void)[] = [];
     let arrivalAbort: AbortController | null = null;
+    /** Ankunft steht an/läuft: kein Kartenbanner über der Sequenz; Überspringen vor dem Szenenstart wird vorgemerkt. */
+    let arrivalPending = false;
+    let earlySkip = false;
     const offs = [
       bus.on('nearNpc', (n) => useWorld.getState().setNearNpc(n)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {
-        setBanner(MAPS[mapKey]?.name ?? null);
+        if (!arrivalPending) setBanner(MAPS[mapKey]?.name ?? null);
         // Die neue Szene meldet direkt danach ihre Startposition (playerMoved); die Drossel darf
         // diese Meldung nicht verwerfen, sonst rechnet der Zielpfeil mit der alten Karte.
         lastPosAt = 0;
@@ -98,16 +101,19 @@ export function WorldScreen() {
     };
 
     /**
-     * Ankunftssequenz: Bilder (überspringbar per Knopf oder Escape) → Vaelorian-Dialog → arrival-complete (genau einmal).
+     * Ankunftssequenz: Bilder (überspringbar per Knopf oder Escape) → Vaelorian-Dialog → arrival-complete (genau einmal,
+     * auch wenn der Dialog nicht geladen werden konnte – Überspringen setzt das Flag immer).
      * Verlassen oder Neuladen vorher setzt kein Flag: die Sequenz kommt beim nächsten Betreten wieder.
      */
     const playArrival = async (ctrl: WorldController): Promise<void> => {
       const scene = gameRef.current?.scene();
-      if (!scene) { setArrival('off'); return; }
+      if (!scene) { arrivalPending = false; skipRef.current = null; setArrival('off'); return; }
       scene.setFrozen(true);
       const abort = new AbortController();
       arrivalAbort = abort;
       skipRef.current = () => abort.abort();
+      // Schon vor dem Szenenstart übersprungen: sofort abbrechen (runCutscene räumt auf, der Dialog folgt).
+      if (earlySkip) abort.abort();
       let dialogue: Promise<boolean> | null = null;
       const host: CutsceneHost = {
         play: (step) => {
@@ -124,17 +130,20 @@ export function WorldScreen() {
       cutStepRef.current = null;
       if (cancelled) return;
       // Übersprungen: der Dialog kommt trotzdem (läuft er schon, wird er zu Ende geführt).
-      const shown = await (dialogue ?? (result === 'aborted' ? arrivalDialogue(ctrl) : Promise.resolve(false)));
+      await (dialogue ?? (result === 'aborted' ? arrivalDialogue(ctrl) : Promise.resolve(false)));
       if (cancelled) return;
-      if (shown) {
-        try {
-          const res = await Api.arrivalComplete();
-          if (!cancelled) useWorld.getState().setProgress(res.flags, useWorld.getState().tutorial);
-        } catch (e) {
-          if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Die Ankunft konnte nicht gespeichert werden.');
-        }
+      try {
+        const res = await Api.arrivalComplete();
+        if (!cancelled) useWorld.getState().setProgress(res.flags, useWorld.getState().tutorial);
+      } catch (e) {
+        if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Die Ankunft konnte nicht gespeichert werden.');
       }
-      if (!cancelled) setArrival('off');
+      if (cancelled) return;
+      arrivalPending = false;
+      setArrival('off');
+      // Kartenbanner erst nach der Sequenz.
+      const mapKey = useWorld.getState().state?.map.key;
+      if (mapKey) setBanner(MAPS[mapKey]?.name ?? null);
     };
 
     (async () => {
@@ -170,7 +179,12 @@ export function WorldScreen() {
         // Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz (der Server hat die Figur an den Ankunftspunkt gestellt).
         const needsArrival = !state.flags.includes('arrival_seen');
         const sceneReady = needsArrival ? new Promise<void>((resolve) => { const off = bus.on('sceneReady', () => { off(); resolve(); }); offs.push(off); }) : null;
-        if (needsArrival) setArrival('playing');
+        if (needsArrival) {
+          arrivalPending = true;
+          // Knopf ist ab sofort sichtbar; bis die Szene steht, merkt er sich das Überspringen nur vor.
+          skipRef.current = () => { earlySkip = true; };
+          setArrival('playing');
+        }
         gameRef.current = createGame(hostRef.current, { ...sceneInit(state), arrival: needsArrival }, rigs);
         ctrl.start();
         if (sceneReady) {

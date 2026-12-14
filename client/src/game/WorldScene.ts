@@ -115,7 +115,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   /** Zoom ohne Kamerafahrt (fitCamera); Zwischensequenzen zoomen relativ dazu. */
   private baseZoom = 1;
   /** Laufende Zwischensequenz: eigene Objekte, offene Wartezeiten, Zahl der Kamerafahrten. */
-  private cut = { objects: [] as Phaser.GameObjects.GameObject[], waits: new Set<() => void>(), pans: 0 };
+  private cut = { objects: [] as Phaser.GameObjects.GameObject[], waits: new Set<() => void>(), calls: [] as Phaser.Time.TimerEvent[], pans: 0 };
 
   constructor() {
     super('world');
@@ -149,7 +149,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     for (const npc of data.npcs) this.addNpc(npc);
     this.player = this.addActor(data.playerRig, null, false, data.playerSchool);
     this.player.rig.setDir(this.dir);
-    this.cut = { objects: [], waits: new Set(), pans: 0 };
+    this.cut = { objects: [], waits: new Set(), calls: [], pans: 0 };
     // Ankunft (Spielstart, Portal, Neuladen): Lichtsäule und Einblenden; blockiert nichts.
     // Mit Ankunftssequenz erscheint die Figur erst in deren Schritt „appear“ (kein doppeltes Erscheinen).
     if (data.arrival) this.player.rig.vanish();
@@ -743,12 +743,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
         const sparks = this.add.particles(p.x, p.y - 34, 'fx:mote', {
           emitZone: { type: 'edge', source: new Phaser.Geom.Circle(0, 0, 90), quantity: 36 },
           moveToX: 0, moveToY: 0,
-          lifespan: 800, scale: { start: 0.9, end: 0.25 }, alpha: { start: 0.2, end: 1 },
-          tint: [0xb48cff, 0x9fd4ff, 0xffffff], blendMode: Phaser.BlendModes.ADD,
+          lifespan: 800, scale: { start: 1.6, end: 0.5 }, alpha: { start: 0.5, end: 1 },
+          tint: [0xd2b8ff, 0xbfe6ff, 0xffffff], blendMode: Phaser.BlendModes.ADD,
           frequency: 24, quantity: 3, maxAliveParticles: Math.max(12, this.cfg.particles),
         }).setDepth(depth + 0.6);
         this.cut.objects.push(sparks);
-        this.time.delayedCall(step.ms * 0.8, () => { sparks.stop(); });
+        this.cut.calls.push(this.time.delayedCall(step.ms * 0.8, () => { sparks.stop(); }));
         break;
       }
       case 'portal': {
@@ -790,12 +790,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
           cam.setZoom(this.baseZoom);
           cam.centerOn(p.x, p.y - 30);
         }
-        this.time.delayedCall(back, () => {
+        this.cut.calls.push(this.time.delayedCall(back, () => {
           this.player.rig.play('appear');
           cam.startFollow(this.player.rig.container, true, 0.14, 0.14, 0, 30);
           const fx = this.cut.objects.filter((o) => o instanceof Phaser.GameObjects.Image);
           this.tweens.add({ targets: fx, alpha: 0, duration: Math.max(200, step.ms - back), delay: ONE_SHOT_MS.appear * 0.4 });
-        });
+        }));
         break;
       }
       case 'dialogue':
@@ -815,6 +815,9 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   cancelCut(): void {
+    // Geplante Schrittaufrufe zuerst entfernen: kein zweites Erscheinen, kein Aufruf auf zerstörten Effekten.
+    for (const call of this.cut.calls) call.remove(false);
+    this.cut.calls = [];
     for (const done of [...this.cut.waits]) done();
     for (const o of this.cut.objects) { this.tweens.killTweensOf(o); o.destroy(); }
     this.cut.objects = [];

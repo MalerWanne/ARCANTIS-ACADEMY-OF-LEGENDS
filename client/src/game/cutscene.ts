@@ -47,8 +47,14 @@ export async function runCutscene(scene: CutsceneHost, steps: readonly CutStep[]
   const finish = (result: CutsceneResult) => {
     if (finished) return;
     finished = true;
-    if (result === 'aborted') scene.cancel();
-    onDone(result);
+    try {
+      if (result === 'aborted') scene.cancel();
+    } catch (e) {
+      // Aufräumen ist bestmöglich; onDone darf nie verloren gehen (sonst bliebe die Welt eingefroren).
+      console.warn('Zwischensequenz: Aufräumen fehlgeschlagen', e);
+    } finally {
+      onDone(result);
+    }
   };
   if (signal.aborted) { finish('aborted'); return; }
   const aborted = new Promise<'aborted'>((resolve) => signal.addEventListener('abort', () => resolve('aborted'), { once: true }));

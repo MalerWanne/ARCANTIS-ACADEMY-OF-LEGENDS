@@ -88,6 +88,22 @@ describe('Ankunftssequenz', () => {
     expect(onDone).toHaveBeenCalledWith('aborted');
   });
 
+  it('wirft das Aufräumen (cancel), kommt onDone trotzdem genau einmal', async () => {
+    const onDone = vi.fn();
+    const ctrl = new AbortController();
+    const host: CutsceneHost = { play: () => new Promise<void>(() => undefined), cancel: () => { throw new Error('Szene schon weg'); } };
+    const run = runCutscene(host, ARRIVAL, onDone, ctrl.signal);
+    await tick();
+    ctrl.abort();
+    await expect(run).resolves.toBeUndefined();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith('aborted');
+    // Auch bei schon abgebrochenem Signal.
+    const onDone2 = vi.fn();
+    await expect(runCutscene(host, ARRIVAL, onDone2, ctrl.signal)).resolves.toBeUndefined();
+    expect(onDone2).toHaveBeenCalledTimes(1);
+  });
+
   it('Fehler in einem Schritt beendet die Sequenz als abgebrochen (einmal)', async () => {
     const onDone = vi.fn();
     const host: CutsceneHost = { play: () => Promise.reject(new Error('Szene weg')), cancel: vi.fn<() => void>() };
