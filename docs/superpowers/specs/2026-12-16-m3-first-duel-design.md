@@ -1,8 +1,10 @@
 # M3 – „The First Duel“ (Design)
 
-Stand: 16.12.2026, **zur Freigabe**. Grundlage: „ARCANTIS – M3 DEVELOPMENT DIRECTIVE“ (im Chat, nicht im Repository; Abschnittsnummern unten verweisen darauf) und die Entscheidungen des Nutzers vom 16.12.2026. Zielversion **0.4.0-m3**, Branch `claude/m3-the-first-duel` auf Basis von 0.3.0-m2q (PR #1, noch nicht gemergt).
+Stand: 16.12.2026, **zur Freigabe**. Grundlage: „ARCANTIS – M3 DEVELOPMENT DIRECTIVE“ (im Chat übergeben; Abschnittsnummern wie §01 verweisen darauf, die Inhalte sind hier zusammengefasst, die Abnahmekriterien in Abschnitt 10 wörtlich) und die Entscheidungen des Nutzers vom 16.12.2026. Zielversion **0.4.0-m3**, Branch `claude/m3-the-first-duel` auf Basis von 0.3.0-m2q (PR #1, noch nicht gemergt).
 
-Markierungen: **[Nutzer]** = vom Nutzer entschieden. **[Vorschlag]** = Entscheidung des Designs, korrigierbar.
+Markierungen: **[Nutzer]** = vom Nutzer entschieden. **[Vorschlag]** = Entscheidung des Designs, korrigierbar. Mit der Freigabe dieses Dokuments gelten alle [Vorschlag]-Punkte als beschlossen; Abweichungen von `COMBAT_SYSTEM.md` (Handgröße, Ressourcenname, Konstellationen) werden dort in Paket 2 nachgezogen.
+
+**Basis:** Der Branch steht auf dem Stand von PR #1 (`claude/m0-foundation`). Ändert sich PR #1 im Review, wird `claude/m3-the-first-duel` darauf rebased, bevor ein betroffenes Paket weitergeht.
 
 ---
 
@@ -234,8 +236,12 @@ Alle Werte stehen in `shared/data/combat.json` **[Vorschlag]**:
 
 ### 7.5 Karten und Deck (§08)
 
+- **Die 24 Zauber** sind genau die 3 × 8 Schulzauber aus §09; es gibt keine weiteren Karten. Kristallschild (Frost) und Lebensfunke (Nature) sind zugleich die Akademie-Lehrkarten, die jeder Charakter nach dem Tutorial zusätzlich erhält. Grundlage für Assets und Kostenschätzung: 24 Illustrationen, 24 Choreografien, 48 Zauberklänge.
+- **Ressourcenname:** „Arcane Essence“ (dt. Arkane Essenz) ersetzt „Arkane Energie“ aus `COMBAT_SYSTEM.md`; Feld `cost.essence`. In `BALANCING.md` steht „energie“ in der Budgetformel künftig für Essenz.
+- **Handgröße 5** statt 6, „Karte verwerfen“ entfällt in M3 (eine Aktion pro Runde reicht auf dem kleinen Bildschirm; Verwerfen kommt mit dem Deckbuilder in M4 zurück, falls nötig).
+- **Siegel und Bannkreise** bleiben als Statustypen erhalten: `sigil` (nächster passender Zauber stärker) gehört zur Schadensverstärkung, `ward` (Bannkreis gegen eine Schule) zur Elementarresistenz.
 - **Inhalt:** `content/spells/*.json`, validiert. Felder:
-  - `key`, `school`, `name`, `rarity` (`common`, `rare`, `signature`)
+  - `key`, `school`, `name`, `rarity` nach den Seltenheitsstufen aus `BALANCING.md` §4 (Grundzauber Gewöhnlich, zweiter Schulzauber Selten, Signaturzauber Legendär; der Seltenheitsbonus geht in die Budgetformel ein)
   - `cost {essence, mana}`, `accuracy`, `speed`, `target` (`enemy`, `self`, `all_enemies`, `ally`)
   - `effects[]` (Bausteine aus `COMBAT_SYSTEM.md` §7, erweitert um 7.6)
   - `tags[]`, `art`, `vfx`, `sfx`
@@ -297,6 +303,7 @@ Alle Werte stehen in `shared/data/combat.json` **[Vorschlag]**:
   - Kein Verlust von EP, Gold oder Fortschritt.
   - Die Gegner-Abklingzeit wird nicht gesetzt.
 - **Flucht:** erlaubt außer im Tutorial. Gelingt sofort, gibt keine Belohnung, keine Strafe; Rückkehrposition wie beim Start.
+- **Lebenspunkte [Vorschlag]:** werden in M3 nicht zwischen Kämpfen getragen. Jeder Kampf beginnt mit vollen LP und vollem Mana; danach sind beide wieder voll. Es gibt also keine neue LP-Spalte und keine Heilung außerhalb des Kampfes. Dauerhafte LP folgen frühestens mit den Dungeons (M5).
 - **Werte:** in `content/enemies.json`, Abgleich in `BALANCING.md`. Die Wiederholung der Trainingspuppe gibt nur symbolische EP (Anti-Farm-Regel).
 
 ### 7.10 API (alle unter `/api/v1/combat`, Sitzung + CSRF + Ratenbegrenzung)
@@ -416,6 +423,8 @@ KI liefert keine konsistenten Animationsframes (Erfahrung aus M2). Deshalb **[Vo
 
 **Probe-Gate wie in M2:** Zuerst ein Gegner + ein Signaturzauber + eine Karte. Erst wenn das überzeugt, folgt die Serie; sonst kommt eine Rückfrage an den Nutzer.
 
+**Solange Assets fehlen:** Engine, Choreografien und UI werden mit eigenem prozeduralem Material gebaut (Phaser-Partikel, Shader, SVG-Rahmen), damit Pakete 3 und 4 nicht warten. Was noch Platzhalter ist, steht in KNOWN_ISSUES. M3 wird erst abgeschlossen, wenn die finalen Assets eingebaut sind. Wird die Kostenfreigabe für Klang abgelehnt, bleibt der vorhandene prozedurale WebAudio-Klang, und ich frage nach, bevor M3 so abgeschlossen wird.
+
 ### 8.7 Asset-Produktion [Nutzer: Figma für Grafik, ForgeGUI für Klang]
 
 | Asset | Anzahl | Werkzeug |
@@ -475,7 +484,7 @@ Platzierung als `enemy_spawn`-Objekte in den vorhandenen Karten (Distanzprüfung
 ### 9.3 Kampftutorial (§15) [Nutzer: wiederholbar]
 
 - **Einstieg:** Nach dem bisherigen Tutorial (Rätsel gelöst) setzt die Quest „Die erste Prüfung“ ein: Vaelorian schickt den Spieler in die Trainingsarena.
-- **Ablauf:** Tutorial-Kampf gegen die Trainingspuppe mit festem Lehrdeck (Glutfunke, Kristallschild, Lebensfunke und der eigene Signaturzauber als Leihkarte). Schritte mit interaktiven Hinweisen (Pfeil, Puls, ein Satz):
+- **Ablauf:** Tutorial-Kampf gegen die Trainingspuppe mit festem Lehrdeck: Grundzauber der eigenen Schule, Kristallschild, Lebensfunke und der eigene Signaturzauber als Leihkarte (nur in diesem Kampf). Inferno-Schüler haben damit Glutfunke, Frost-Schüler Eissplitter usw. Schritte mit interaktiven Hinweisen (Pfeil, Puls, ein Satz):
   1. Karte wählen.
   2. Ziel wählen.
   3. Essenz verstehen.
@@ -524,7 +533,11 @@ Platzierung als `enemy_spawn`-Objekte in den vorhandenen Karten (Distanzprüfung
   - Belohnung genau einmal (auch parallel), Recovery ohne Belohnung.
   - IDOR (fremder Kampf), Zonenregeln, Abklingzeit.
 - **Parallelität:** mehrere PHP-Arbeitsprozesse, siehe 6.1.
-- **`sim:combat`:** derselbe Seed ergibt dasselbe Ergebnis. Keine Schule mit über 58 % Siegquote im Spiegel gegen Standardgegner (Ziel aus dem Gesamtplan; Abweichungen in BALANCING.md).
+- **`sim:combat`:** derselbe Seed ergibt dasselbe Ergebnis. PvE-Zielwerte **[Vorschlag]**, je Schule mit dem Startdeck der passenden Stufe und einer einfachen Spielstrategie simuliert:
+  - Standardgegner auf Gebietsstufe: Siegquote 75–95 %, 3–7 Runden.
+  - Boss mit Stufe 3: 35–65 %, 8–14 Runden (er soll Taktik verlangen, aber schlagbar sein).
+  - Spanne zwischen bester und schlechtester Schule je Gegner ≤ 15 Prozentpunkte.
+  - Die 58-%-Grenze aus BALANCING §5 bleibt für Schule gegen Schule (PvP, M9) und wird in M3 nur informativ gemessen.
 - **Vitest:** Kartenhand-Layout, Choreografie-Parser, Ereignis-Abspieler (ohne Wertlogik), Profil-Logik, Lade-Recovery.
 - **Playwright:** vom Betreten der Akademie bis zum ersten gewonnenen Duell (Tutorial), ein normaler Kampf je Arena, Boss (mit Test-Seed), Niederlage, Flucht, Reconnect mitten im Kampf, Ladefehler, alle sechs Viewports.
 - **Visuelle Reviews:** echte Screenshots je Arena, Signaturzauber, Sieg/Niederlage.
@@ -540,7 +553,33 @@ Platzierung als `enemy_spawn`-Objekte in den vorhandenen Karten (Distanzprüfung
 
 ## 10 · Abnahme
 
-Die 22 Bedingungen aus §22 der Direktive gelten wörtlich und stehen am Ende in PROGRESS mit Beleg. Insbesondere:
+Die 22 Bedingungen aus §22 der Direktive gelten wörtlich und stehen am Ende in PROGRESS mit Beleg. Wortlaut:
+
+> M3 darf erst abgeschlossen werden, wenn:
+> 1. Die bekannte Race Condition aus M2 geschlossen und getestet ist.
+> 2. Spieler Gegner tatsächlich herausfordern können.
+> 3. Der Übergang in die Kampfarena funktioniert.
+> 4. Das rundenbasierte Kampfsystem vollständig funktioniert.
+> 5. Mindestens 24 Zaubersprüche tatsächlich nutzbar sind.
+> 6. Jede Magieschule mindestens einen spektakulären Signaturzauber besitzt.
+> 7. Kartenziehen und Deckvalidierung funktionieren.
+> 8. Gegner eigenständige Entscheidungen treffen.
+> 9. Statuseffekte zuverlässig funktionieren.
+> 10. Der erste Boss vollständig besiegbar ist.
+> 11. Das Kampftutorial abgeschlossen werden kann.
+> 12. Sieg und Niederlage vollständig funktionieren.
+> 13. Belohnungen ausschließlich serverseitig vergeben werden.
+> 14. Kampfbelohnungen nicht dupliziert werden können.
+> 15. Wiederverbindungen funktionieren.
+> 16. Festhängende Kämpfe sicher aufgelöst werden können.
+> 17. Mobile Viewports getestet wurden.
+> 18. Keine kritischen Sicherheitsprobleme bestehen.
+> 19. Die bisherigen Tests weiterhin bestehen.
+> 20. Alle neuen relevanten Tests bestehen.
+> 21. Die bekannten Performance-Probleme untersucht und dokumentiert wurden.
+> 22. Die Dokumentation vollständig aktualisiert wurde.
+
+Insbesondere:
 - Nr. 17 „Mobile Viewports getestet“ = simuliert, echte Geräte separat ausgewiesen.
 - Nr. 21 „Performance untersucht und dokumentiert“ = PERFORMANCE.md mit Messmethode.
 
