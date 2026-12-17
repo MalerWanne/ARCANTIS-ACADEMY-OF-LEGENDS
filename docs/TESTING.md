@@ -1,6 +1,6 @@
 # Tests
 
-> Status: Stand M3-A-Paketabschluss (17.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 218, PHPUnit 200 / 7461 Assertions, Playwright 44, siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+> Status: Stand M3-A-Fix-Welle (17.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 203 / 8310 Assertions, Playwright 47; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
 
 ## Implementiert (M1)
 
@@ -10,10 +10,10 @@
 |---|---|
 | `npm run typecheck` (tsc strict) | sauber |
 | `npm run lint` (ESLint) | sauber |
-| `npm test` (Vitest) | 218 Tests in 24 Dateien grün (Lauf vom 17.12.2026, M3-A) |
-| PHPUnit 11 | 200 Tests / 7461 Assertions grün (Lauf vom 17.12.2026, M3-A; inkl. Parallelitätstests `ConcurrencyTest` mit mehreren Datenbankverbindungen, ≈ 27 s) |
+| `npm test` (Vitest) | 220 Tests in 24 Dateien grün (Lauf vom 17.12.2026, M3-A-Fix-Welle; vorher 218) |
+| PHPUnit 11 | 203 Tests / 8310 Assertions grün (Lauf vom 17.12.2026, M3-A-Fix-Welle, 1:24 min; inkl. Parallelitätstests `ConcurrencyTest` mit mehreren Datenbankverbindungen – seit der Fix-Welle auch 8 verschiedene Charaktere parallel, 0 Deadlocks; vorher 200 / 7461) |
 | PHPStan 2, Level 8 | keine Fehler |
-| `npx playwright test --trace off` | 44 von 44 Tests grün (Lauf vom 17.12.2026, M3-A; Desktop + **simuliertes** Smartphone 844×390) |
+| `npx playwright test --trace off` | 47 von 47 Tests grün (Lauf vom 17.12.2026, M3-A-Fix-Welle, 8,4 min; Desktop + **simuliertes** Smartphone 844×390; vorher 44) |
 | `npm run build` | erfolgreich; Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |
 
 Diese Ergebnisse stammen aus der lokalen Cloud-Entwicklungsumgebung (PHP 8.3, lokale MariaDB, Chromium). Eine Verifikation auf echten Geräten und auf Hetzner steht aus.
@@ -98,10 +98,10 @@ Projekte:
 | `e2e/security.spec.ts` (4) | Schreibzugriff ohne CSRF → 403 `csrf_invalid`; fremde Origin trotz Token → 403 `csrf_origin`; ohne Anmeldung keine Charaktere (401); IDOR (fremde Charaktere weder wählbar noch löschbar, manipulierte Erscheinung → 400) |
 | `e2e/two-factor.spec.ts` (1) | Login verlangt Code, falscher Code wird abgelehnt, richtiger akzeptiert. Das Geheimnis setzt das CLI-Fixture `e2e/fixtures/enable-totp.php`, das nur Accounts `e2e-…@arcantis.test` akzeptiert und nur per Shell läuft |
 | `e2e/hud.spec.ts` (3, nur Desktop-Projekt; die Layoutprüfungen stellen selbst 740×360 und 667×375 mit Touch-Emulation ein) | HUD-Plakette = Serverwerte, Gold 0, Minimap, Zoom (Knöpfe, Mausrad, Zwei-Finger-Geste per CDP), kontextabhängiger Interaktionsknopf, keine Menüknöpfe ohne Funktion; Layout kleiner Querformate ohne Überlappung |
-| `e2e/graphics.spec.ts` (10, nur Desktop-Projekt) | Alte Einstellungen (5 Fälle inkl. kaputtem JSON) → richtiges Profil ohne Absturz; Profilwechsel im Menü wirkt ohne Neuladen (Partikelbudget 15/60/120 und lebende Partikel ≤ Budget, dynamische Lichter, Leinwandgröße, gleiche Position); Energiesparen erzwingt Niedrig und sagt es; DPR-Deckel mit `deviceScaleFactor` 2 (1,5 / 2 / 0,75, simuliert); Automatik (künstliche Messwerte über die DEV-Schnittstelle: 29 → nichts, 20 → Hinweis und Niedrig; manuelles Profil bleibt); `?perf=1` zeigt die Messanzeige, ohne nicht |
+| `e2e/graphics.spec.ts` (11, nur Desktop-Projekt; seit der Fix-Welle: Schilder als DOM-Text, 13 px in Niedrig und Hoch) | Alte Einstellungen (5 Fälle inkl. kaputtem JSON) → richtiges Profil ohne Absturz; Profilwechsel im Menü wirkt ohne Neuladen (Partikelbudget 15/60/120 und lebende Partikel ≤ Budget, dynamische Lichter, Leinwandgröße, gleiche Position); Energiesparen erzwingt Niedrig und sagt es; DPR-Deckel mit `deviceScaleFactor` 2 (1,5 / 2 / 0,75, simuliert); Automatik (künstliche Messwerte über die DEV-Schnittstelle: 29 → nichts, 20 → Hinweis und Niedrig; manuelles Profil bleibt); `?perf=1` zeigt die Messanzeige, ohne nicht |
 | `e2e/world.spec.ts` (10, in beiden Projekten) | Ankunft (überspringbar, `arrival_seen` genau einmal, Neuladen mitten in der Sequenz); vollständiges Tutorial bis „Willkommen in Arcantis“ inkl. versperrter Barriere und Weltklang je Karte; wandernde NPCs; Entdeckung; Trainingsarena; Anti-Cheat-Korrektur; **seit Task 15:** Robenfarbe per Pixelprobe am Figurenmittelpunkt (Licht über eine Elfenbein-Robe an derselben Stelle geeicht, Rot/Grün/Violett müssen jeweils die nächste Palettenfarbe sein), Kollision (echter Tipp auf die Nordmauer: Figur läuft ≥ 1,5 Kacheln bis an die Mauer; 1,5 s Pfeiltaste ohne Wegfindung gegen die Mauer: alle 30 ms abgetastet nie hinter y = 1, Sync ohne Korrektur – schlägt mit abgeschalteter Client-Kollision nachweislich fehl), Position nach Abmelden im Weltmenü und erneutem Anmelden, Steuerung per Pfeiltaste (Desktop) bzw. Joystick (844×390, Zeigerziehen) mit Serverübernahme der Position. Jeder Test prüft die Browser-Konsole: erlaubt ist nur der dokumentierte 401 von `/auth/me` (KNOWN_ISSUES #11), im Tutorial zusätzlich der gewollte 403 an der Gartenbarriere |
 
-Summe: 2 × 2 + 4 + 1 + 3 + 10 × 2 = **32 Tests** (Lauf vom 14.12.2026: 32 von 32 grün). Seit M3-A zusätzlich `e2e/loading.spec.ts` (2) und `e2e/graphics.spec.ts` (10): **44 Tests** (Lauf vom 17.12.2026, Task 7: 44 von 44 grün).
+Summe: 2 × 2 + 4 + 1 + 3 + 10 × 2 = **32 Tests** (Lauf vom 14.12.2026: 32 von 32 grün). Seit M3-A zusätzlich `e2e/loading.spec.ts` (2) und `e2e/graphics.spec.ts` (10): **44 Tests** (Lauf vom 17.12.2026, Task 7: 44 von 44 grün). Fix-Welle: `loading.spec.ts` + 2 (Szenenaufbau wirft / Szene nie READY, DEV-Haken `?sceneFail=`), `graphics.spec.ts` + 1: **47 Tests** (47 von 47 grün).
 
 Die Welt-Tests steuern die Figur über die DEV-Testschnittstelle `window.__arcantisTest` (nur `import.meta.env.DEV`, nicht im Produktions-Build): `walkTo` nutzt dieselbe Wegfindung wie das Antippen, `pagePoint(x, y)` liefert die Seitenkoordinaten einer Kachel für echtes Antippen/Klicken, `robePoint()` die Robenmitte der Spielfigur für die Pixelprobe.
 
