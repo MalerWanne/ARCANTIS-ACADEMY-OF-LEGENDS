@@ -223,7 +223,7 @@ Interaktionsknopf „Untersuchen: Übungspuppe“ an (Vorrang Gespräch → Entd
 sich der Puppe zu (`SceneHandle.interactAt`), das HUD zeigt ehrlich **„Übungskämpfe folgen mit M3.“** – ohne
 Serveranfrage.
 
-**Kampfzustand (`backend/src/Domain/Combat/CombatState.php`, Tabelle `character_combat_state`, Migration 0005)**
+**Kampfzustand (`backend/src/Domain/Combat/CombatState.php`, Tabelle `character_combat_state`, Migration 0005; seit M3-A `state_version` und idle-Zeile je Figur, Migration 0006)**
 
 - `isInCombat(int $characterId): bool` – nur lesend; eine **fehlende Zeile gilt als `idle`**. Kein GET legt Zeilen an.
 - `enter(int $characterId, string $combatRef, array $returnPos): void` – `$returnPos = {map, x, y}`. Legt die Zeile an
@@ -233,7 +233,7 @@ Serveranfrage.
 - `leave(int $characterId): array` – liefert die gespeicherte Rückkehrposition `{map, x, y}` und setzt die Zeile auf
   `idle` (alle Felder `NULL`). Ohne laufenden Kampf (keine Zeile oder `idle`): **`409 not_in_combat`**
   (`HttpException`). `leave` schreibt die Position **nicht** nach `character_positions`; das entscheidet der
-  Aufrufer beim Kampfende in M3 (z. B. in derselben Transaktion mit der Auflösung).
+  Aufrufer beim Kampfende (seit M3-A erledigt `CombatGate::finish` dies in derselben Transaktion).
 - **Kein HTTP-Endpunkt** ruft `enter`/`leave` auf (`CombatStateTest::testNoHttpEndpointStartsOrEndsCombat`): Nichts,
   was ein Client schickt, kann in M2 einen Kampf beginnen.
 
@@ -244,13 +244,32 @@ erreichbar (Wiederverbinden) und liefert `combat: { status: "idle" | "in_combat"
 gibt es noch nicht. Auch die Ankunftsplatzierung (Figur ohne `arrival_seen` → Ankunftspunkt des Akademieplatzes)
 entfällt im Kampf: `GET /world/state` verändert die Position einer Figur im Kampf nie.
 
-**Offene Wettlaufbedingung (für M3 zu lösen):** Die Kampfprüfung (`assertNotInCombat`) liest `character_combat_state`
-ohne Sperre **vor** der Welt-Transaktion. Laufen ein `enter` und z. B. ein `sync` gleichzeitig, kann der Sync die
-Prüfung passieren, `enter` die Rückkehrposition P speichern und der Sync die Figur danach noch nach P′ bewegen. In M2
-ist das nicht erreichbar, weil nichts `enter` aufruft. **Anforderung an M3:** `enter` muss innerhalb der
-Positionssperre laufen (zuerst `character_positions … FOR UPDATE`, Rückkehrposition aus genau dieser Zeile, dann der
-Kampfzustand – in einer Transaktion), oder die Welt prüft den Kampfzustand innerhalb ihrer Transaktion nach
-`lockPosition` mit `SELECT … FOR UPDATE` auf die Kampfzeile.
+**Wettlauf Kampfbeginn gegen Welt-Schreibzugriffe – geschlossen in M3-A (17.12.2026, KNOWN_ISSUES Nr. 28):** Die frühere
+Lücke (Kampfprüfung ohne Sperre vor der Welt-Transaktion) besteht nicht mehr. Seither gilt überall die
+**Sperrreihenfolge `character_combat_state` → `character_positions` → `combat_sessions` → `combat_participants`/Belohnungstabellen**
+(nicht mehr „Position zuerst“):
+
+- `CombatLock::acquire(charId)` sperrt als **erste** Anweisung jeder schreibenden Transaktion die Kampfzeile
+  (`SELECT … FOR UPDATE`; fehlt sie, wird eine idle-Zeile angelegt). Alle schreibenden Weltpfade (`sync`, `portal`,
+  `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`, `moveFirst`) rufen es über `WorldService::lockWorld`
+  auf und antworten im Kampf mit `409 in_combat`; `GET /world/state` schreibt nichts.
+- `CombatState::enterLocked(charId, ref, returnPos, expectedVersion)` und `leaveLocked(charId, ref)` setzen den Zustand
+  innerhalb dieser Sperre und erhöhen `state_version` (veraltete erwartete Version → `409 stale_state`, fremde
+  Referenz → `409 combat_mismatch`). Die Rückkehrposition stammt aus der unter der Sperre gelesenen Positionszeile.
+  `enter`/`leave` bleiben als Hüllen mit eigener Transaktion.
+- Der Kampfbeginn läuft über `CombatGate::begin`: `acquire` → `IdempotencyStore::once` (Schlüssel an Charakter,
+  Endpunkt und Inhalts-Hash gebunden, 24 h, Antwort gespeichert; gleicher Schlüssel + Inhalt → gleiche Antwort,
+  sonst `422 idempotency_conflict`) → idle-Prüfung → `lockPosition` → `ChallengeRules` (Zone, Abstand ≤ 2,2, Stufe, Flags,
+  Abklingzeit) → Sitzungsfabrik → `enterLocked`. `CombatGate::finish` löst den Kampf und schreibt die Rückkehrposition.
+  Ein hängender Kampf lässt sich per `php backend/bin/arcantis combat:release <characterId>` lösen.
+- Belege: `CombatLockTest`, `CombatGateTest`, `IdempotencyStoreTest`, `ConcurrencyTest` (echte Prozesse mit eigener
+  Datenbankverbindung, je 20 Wiederholungen: genau ein Ausgang, 0 Deadlocks). Details `ARCHITECTURE.md` ADR-13/14.
+
+**Verbleibend (M3-B):** Es gibt weiterhin keinen HTTP-Endpunkt für Kampfbeginn/-ende und keine Engine; die
+Recovery mit echten Kampfsitzungen (Abschnitt 14.5 der Spec) fehlt. Testgrenzen laut KNOWN_ISSUES Nr. 28: Erkennung
+einer fehlenden Sperre je Lauf nur etwa zwei Drittel, `lockPosition` ist öffentlich und nur dokumentiert (nicht
+erzwungen) „nach `acquire`“ zu verwenden, die Entdeckungs-Transaktion mit Flag-Schreibzugriff wird von der Gegenprobe
+nicht erfasst. Jede neue Schreibroute muss `CombatLock::acquire` zuerst aufrufen.
 
 Belege: `CombatStateTest` (Migration up → down → up, fehlende Zeile = idle ohne Schreibzugriff, 409 `in_combat` für
 alle sieben Aktionen, kein Anti-Cheat-Eintrag, `leave` mit Rückkehrposition und freigegebener Bewegung,

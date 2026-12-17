@@ -1,6 +1,6 @@
 # Tests
 
-> Status: Stand M2-Quality-Abnahme (Task 15, 0.3.0-m2q, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+> Status: Stand M3-A-Paketabschluss (17.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 218, PHPUnit 200 / 7461 Assertions, Playwright 44, siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
 
 ## Implementiert (M1)
 

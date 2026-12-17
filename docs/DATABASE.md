@@ -138,7 +138,7 @@ Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stat
 
 | Tabelle | Zweck | Schlüssel / Indizes |
 |---|---|---|
-| `character_combat_state` | Kampfzustand je Charakter: `status ENUM('idle','in_combat') NOT NULL DEFAULT 'idle'`, `combat_ref VARCHAR(64) NULL`, Rückkehrposition `return_map VARCHAR(48)`, `return_x`/`return_y DECIMAL(7,3)` (alle `NULL` außerhalb eines Kampfs), `updated_at DATETIME(3) NOT NULL`. Eine fehlende Zeile gilt als `idle`; sie entsteht erst bei `CombatState::enter` (kein Schreibzugriff beim Lesen). In M2 ruft kein Endpunkt `enter`/`leave` auf. | PK `character_id`, FK → `characters` (CASCADE) |
+| `character_combat_state` | Kampfzustand je Charakter: `status ENUM('idle','in_combat') NOT NULL DEFAULT 'idle'`, `combat_ref VARCHAR(64) NULL`, Rückkehrposition `return_map VARCHAR(48)`, `return_x`/`return_y DECIMAL(7,3)` (alle `NULL` außerhalb eines Kampfs), `updated_at DATETIME(3) NOT NULL`. Eine fehlende Zeile gilt als `idle`; sie entstand in M2 erst bei `CombatState::enter`; seit Migration 0006 hat jede Figur eine idle-Zeile (Rückfüllung, `CharacterService::create` legt sie an), ein Lesezugriff schreibt weiterhin nichts. In M2 ruft kein Endpunkt `enter`/`leave` auf. | PK `character_id`, FK → `characters` (CASCADE) |
 
 Im Kampf antworten die schreibenden Welt-Endpunkte mit `409 in_combat` (siehe `COMBAT_SYSTEM.md` Abschnitt 14). Down: `DROP TABLE character_combat_state`. Getestet über `MigrationTest` (letzte Migration up → down → up) und `CombatStateTest::testMigrationUpDownUp` (gezielt 0005, inklusive Spaltentypen).
 
