@@ -1,6 +1,6 @@
 # Fortschritt
 
-> Stand: 14.12.2026, Version **0.3.0-m2q** (Abnahme M2-Quality, Task 15), Branch `claude/m0-foundation`. Nur belegte Aussagen; „Getestet“ heißt: durch die unten genannten automatisierten Läufe abgedeckt.
+> Stand: 17.12.2026, Version **0.3.0-m2q** (Abnahme M2-Quality, Task 15; seit 17.12. zusätzlich Paket M3-A „Stabilisierung und Performance“, noch ohne Versionsänderung), Branch `claude/m3-the-first-duel`. Nur belegte Aussagen; „Getestet“ heißt: durch die unten genannten automatisierten Läufe abgedeckt.
 >
 > Statusstufen: **Geplant** · **In Entwicklung** · **Implementiert** · **Getestet** · **Produktiv freigegeben** · **Bekannte Probleme** (siehe `KNOWN_ISSUES.md`).
 > Es ist noch **nichts produktiv freigegeben**: Es gab weder einen Test auf echtem Hetzner-Webspace noch auf echten iOS-/Android-Geräten.
@@ -9,13 +9,13 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – 132 Tests, 4024 Assertions (Stand Task 15: zusätzlich `testSeederRefreshesGameVersion` und vier Tests der Ratenbegrenzung) |
-| PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler |
-| TypeScript `tsc --noEmit` (strict) | 0 Fehler |
-| ESLint | 0 Fehler |
-| Vitest | OK – 218 Tests in 24 Dateien (Stand M3-A Task 7, 17.12.2026; Task 15: 170 in 20) |
-| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – **44 von 44** Tests in einem Gesamtlauf (Stand M3-A Task 7, 17.12.2026: zusätzlich `loading.spec.ts` und `graphics.spec.ts`). Davor: **32 von 32** Tests in einem Gesamtlauf (Stand Task 15, 14.12.2026: zusätzlich Robenfarbe per Pixelprobe, Kollision (Antippen der Mauer und freies Laufen gegen die Mauer), Position nach Ab- und Anmelden, Steuerung per Tastatur bzw. Joystick – je Desktop + 844×390 simuliert; jeder Welt-Test prüft die Browser-Konsole. Stand Task 14: der Tutorial-Test prüft zusätzlich den Weltklang je Karte; Stand Task 13: zusätzlich „Trainingsarena“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 12: zusätzlich „Entdeckung“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 11: zusätzlich „Lebendige NPCs“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 8: zusätzlich `hud.spec.ts` mit HUD-Werten, Zoom, Interaktion und Layoutprüfung 740×360/667×375 per Touch-Emulation – simuliert) |
-| Produktions-Build (`npm run build`) | erfolgreich (Stand Task 15); Startbundle `main` 305 kB (97 kB gzip) + CSS 58 kB (13 kB gzip); erst beim Betreten der Welt geladen: `WorldScreen` 171 kB (32 kB gzip) + CSS 5 kB und `createGame` mit Phaser 1.616 kB (436 kB gzip) – Phaser steckt weiter nur in diesem Bundle (im Startbundle nur als Wort in den Mitwirkenden); keine DEV-Testschnittstelle im Build |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **200 Tests, 7461 Assertions** (Lauf vom 17.12.2026, M3-A Paketabschluss, Dauer 1:22 min inkl. `ConcurrencyTest`; Stand Task 15: 132 Tests, 4024 Assertions, davon zusätzlich `testSeederRefreshesGameVersion` und vier Tests der Ratenbegrenzung) |
+| PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler (Lauf vom 17.12.2026, M3-A Paketabschluss: „No errors“) |
+| TypeScript `tsc --noEmit` (strict) | 0 Fehler (Lauf vom 17.12.2026) |
+| ESLint | 0 Fehler (Lauf vom 17.12.2026) |
+| Vitest | OK – **218 Tests in 24 Dateien** (Lauf vom 17.12.2026, M3-A Paketabschluss; Task 15: 170 in 20) |
+| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – **44 von 44** Tests in einem Gesamtlauf (Lauf vom 17.12.2026, M3-A Paketabschluss, 8,3 min, `--trace off` nach `ratelimit:clear`; Stand M3-A Task 7: zusätzlich `loading.spec.ts` und `graphics.spec.ts`). Davor: **32 von 32** Tests in einem Gesamtlauf (Stand Task 15, 14.12.2026: zusätzlich Robenfarbe per Pixelprobe, Kollision (Antippen der Mauer und freies Laufen gegen die Mauer), Position nach Ab- und Anmelden, Steuerung per Tastatur bzw. Joystick – je Desktop + 844×390 simuliert; jeder Welt-Test prüft die Browser-Konsole. Stand Task 14: der Tutorial-Test prüft zusätzlich den Weltklang je Karte; Stand Task 13: zusätzlich „Trainingsarena“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 12: zusätzlich „Entdeckung“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 11: zusätzlich „Lebendige NPCs“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 8: zusätzlich `hud.spec.ts` mit HUD-Werten, Zoom, Interaktion und Layoutprüfung 740×360/667×375 per Touch-Emulation – simuliert) |
+| Produktions-Build (`npm run build`) | erfolgreich (Lauf vom 17.12.2026, M3-A Paketabschluss); Startbundle `main` 311,6 kB (99,5 kB gzip) + CSS 60,7 kB (13,1 kB gzip); erst beim Betreten der Welt geladen: `WorldScreen` 182,0 kB (36,3 kB gzip) + CSS 5,5 kB; `createGame` mit Phaser 1.621 kB (437,7 kB gzip). Stand Task 15 (14.12.2026): `main` 305 kB (97 kB gzip) + CSS 58 kB (13 kB gzip); `WorldScreen` 171 kB (32 kB gzip) + CSS 5 kB und `createGame` mit Phaser 1.616 kB (436 kB gzip) – Phaser steckt weiter nur in diesem Bundle (im Startbundle nur als Wort in den Mitwirkenden); keine DEV-Testschnittstelle im Build |
 | Visuelle Prüfung per Screenshot (667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430) | Task 15: alle sieben begehbaren Karten + Stilles Archiv, Ankunft (zwei Momente), HUD, Gespräch, Lesefenster, Barrierehinweis und Weltmenü auf allen sechs Viewports (`screenshots/t15-*`, 84 Bilder, Headless-Chromium – **simuliert**) angesehen; Befund siehe Abschnitt „Abnahme M2-Quality“ |
 
 ## M0 – Foundation
@@ -193,6 +193,41 @@ Ergebnis: **alle 14 Bedingungen erfüllt** – mit der Einschränkung, dass Bedi
 
 Screenshot-Befund Task 15 (alle 84 Bilder angesehen, Headless-Chromium, **simuliert**): Keine Überlappung von HUD-Elementen, keine abgeschnittenen Texte in Gespräch, Lesefenster (auf 667×375/740×360 einseitig) und Menü, Porträt/Werte/Gold/Minimap auf allen Viewports lesbar, alle acht Karten zeichnen ihre KI-Grafik. Kein Mangel, der eine Codeänderung rechtfertigte; kleinere kosmetische Punkte als KNOWN_ISSUES #31 festgehalten (Barriereschild und Figur überdecken sich je nach Viewport unterschiedlich, Durchgangsbeschriftung über dem Gesicht der Figur am Ankunftspunkt eines Durchgangs, mittige Meldung verdeckt auf kleinen Querformaten kurz die Figur) sowie der bekannte Punkt #17 (Questziel verdeckt Namensschilder am oberen Rand, auch auf 667×375/740×360). Behoben in Task 15 wurde nur ein Nicht-Bild-Mangel: `/status` meldete lokal noch `0.1.0-m1` (Seeder, siehe CHANGELOG).
 
+## M3-A – Stabilisierung und Performance (Paketabschluss, 17.12.2026)
+
+Vorbereitungspaket für M3 „The First Duel“ (Plan `docs/superpowers/plans/2026-12-17-m3a-preflight.md`, Spec §6 und §14, 14 hat Vorrang). **Kein Kampf, kein Endpunkt zum Kampfbeginn** – das Paket härtet das Fundament. Commits `66e217a` … `881718b` (Branch `claude/m3-the-first-duel`, nicht gepusht). Version unverändert 0.3.0-m2q (0.4.0-m3 folgt am Ende von M3).
+
+| Task | Inhalt | Status | Belege |
+|---|---|---|---|
+| 1 | Sperrreihenfolge (`CombatLock` zuerst), Zustandsversion, Migration 0006 | Getestet | `CombatLockTest`, `CombatStateTest`, `MigrationTest` |
+| 2 | `IdempotencyStore` (24 h, an Charakter/Endpunkt/Hash gebunden) | Getestet | `IdempotencyStoreTest` (11 Tests) |
+| 3 | `CombatGate` mit Zonenprüfung, Abklingzeit, `combat:release` (kein HTTP-Endpunkt) | Getestet | `CombatGateTest`, `ChallengeRulesTest`, `MapGridTest` |
+| 4 | Parallelitätstests mit mehreren Datenbankverbindungen | Getestet (Wiederholungen, kein Beweis) | `ConcurrencyTest` (7 Tests, je 20 Wiederholungen, 0 Deadlocks, 0 verspätete Worker); Gegenprobe in `usePortal` schlug in der 10. Wiederholung fehl |
+| 5 | Ladezeitlimits, Ersatzgrafik, Fehlerseite, `client-errors` | Getestet (simuliert) | `loadTasks.test.ts`, `ClientErrorApiTest`, `LoadError.test.tsx`, `e2e/loading.spec.ts` |
+| 6 | Performance-Untersuchung (Füllrate), Boden backen, MSAA aus | Gemessen – nur headless/simuliert | `tools/perf/profile-world.mjs`, `PERFORMANCE.md` |
+| 7 | Grafikprofile, Energiesparen, Automatik, `?perf=1` | Getestet (simuliert) | `graphicsProfile.test.ts`, `autoQuality.test.ts`, `settings.test.ts`, `e2e/graphics.spec.ts` |
+
+### Abnahme der relevanten Bedingungen aus Spec §10 (Direktive §22)
+
+| # | Bedingung | Stand nach M3-A | Beleg |
+|---|---|---|---|
+| 1 | Die bekannte Race Condition aus M2 geschlossen und getestet | **erfüllt** | Sperrreihenfolge und Mehrverbindungstests (`CombatLockTest`, `ConcurrencyTest`: Kampfbeginn gegen Portal/Sync/Entdecken/Kampfbeginn/Kampfende, genau ein Ausgang); KNOWN_ISSUES Nr. 28. Grenzen: Erkennung einer fehlenden Sperre ca. zwei Drittel je Lauf; Entdeckungs-Flag-Transaktion von der Gegenprobe nicht erfasst |
+| 16 | Festhängende Kämpfe sicher aufgelöst werden können | **teilweise** | `combat:release <characterId>` (CLI, Audit, getestet in `CombatGateTest`). **Offen (M3-B):** Recovery mit echten Kampfsitzungen (Spec 6.2/14.5, Abwesenheit ist kein Abbruch, Auflösung ohne Daemon) – ohne Sitzungen gibt es nichts aufzulösen (Ledger-Entscheidung 4) |
+| 21 | Die bekannten Performance-Probleme untersucht und dokumentiert | **erfüllt (nur headless)** | `PERFORMANCE.md` mit Messmethode (`tools/perf/profile-world.mjs`, gezählte Bilder, SwiftShader). 1920×1080 Hoch/Ultra bleibt headless unter 30 fps; **keine Gerätemessung** – iPhone-Messung folgt über das Staging-Paket (M3-B) |
+| 19 | Die bisherigen Tests weiterhin bestehen | **erfüllt für M3-A** | Gesamtlauf siehe Tabelle „Letzte Testläufe“ oben |
+
+Die übrigen Bedingungen (2–15, 17, 18, 20, 22) werden erst mit M3-B bis M3-D und dem Abschluss von M3 bewertet; sie sind **nicht** erfüllt oder geprüft.
+
+### Offene Punkte (ehrlich)
+
+Vollständig in `KNOWN_ISSUES.md` (Nr. 18, 28, 32–43). Kurzfassung:
+- Alle Bildraten sind headless/simuliert (SwiftShader), keine Gerätewerte; 1920×1080 Hoch/Ultra < 30 fps headless; Messung auf dem iPhone steht aus.
+- Automatik „Automatisch“: echter Messpfad nicht Ende-zu-Ende abgedeckt (Playwright fixiert „Hoch“); Wiederherstellung des gebackenen Bodens nach WebGL-Kontextverlust ungetestet.
+- Niedrig: Namensschilder in der Leinwand unscharf; weiche und dynamische Schatten sehen bis M3-B gleich aus.
+- Laden: `?loadTimeout` auch in Produktion (nur verkürzend) und bleibt beim Neuladen; Gesamtlimit mit nur entbehrlichen offenen Aufgaben zeigt die Fehlerseite statt des Rückfalls; Platzhalterfiguren außerhalb des 60-s-Fensters; Szene ohne `READY` → schwarzer Bildschirm (bestand vorher); Fehlerseite läuft auf 844×390 mit offenen Details einige Pixel über.
+- Profiling-Läufe legen `perf-…@arcantis.test`-Konten in der lokalen Entwicklungsdatenbank an (nur Dev).
+- ForgeGUI: vier Probe-Generierungen (nicht eingebunden), Musikkosten je 60 s noch nicht ermittelt, Serie nicht freigegeben, prozeduraler WebAudio-Rückfall zwingend (`ASSET_LICENSES.md`).
+
 ## M3–M11
 
-Geplant, siehe `ROADMAP.md`. Noch nicht begonnen: Kampf (nur die Schnittstellen aus M2 liegen vor, siehe `COMBAT_SYSTEM.md` Abschnitt 14), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.
+Geplant, siehe `ROADMAP.md`. M3-A (Fundament) ist abgeschlossen, **M3-B bis M3-D (Kampf-Engine, Arena, Gegner/Boss) nicht begonnen**: kein Kampf (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.

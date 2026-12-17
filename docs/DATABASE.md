@@ -142,9 +142,21 @@ Level und XP liegen weiter in `characters`; HP/Mana werden aus `shared/data/stat
 
 Im Kampf antworten die schreibenden Welt-Endpunkte mit `409 in_combat` (siehe `COMBAT_SYSTEM.md` Abschnitt 14). Down: `DROP TABLE character_combat_state`. Getestet über `MigrationTest` (letzte Migration up → down → up) und `CombatStateTest::testMigrationUpDownUp` (gezielt 0005, inklusive Spaltentypen).
 
+## Migration 0006 `combat_preflight` (Implementiert, M3-A)
+
+| Objekt | Zweck | Schlüssel / Indizes |
+|---|---|---|
+| `character_combat_state.state_version` | `INT UNSIGNED NOT NULL DEFAULT 0`; steigt bei jedem `enterLocked`/`leaveLocked`; veraltete erwartete Version → `409 stale_state` | – |
+| Rückfüllung | Jede vorhandene Figur bekommt eine idle-Zeile (`INSERT IGNORE`), damit `CombatLock` immer eine Zeile zum Sperren findet; vorhandene Zeilen (auch `in_combat`) bleiben unverändert. Neue Figuren legen die Zeile in `CharacterService::create` an | – |
+| `combat_idempotency` | `character_id`, `idem_key CHAR(36)`, `endpoint VARCHAR(48)`, `request_hash CHAR(64)` (SHA-256 des kanonischen Inhalts), `response_status`, `response_body MEDIUMTEXT`, `created_at DATETIME(3)`; 24 h Aufbewahrung (`cron:run`) | PK `(character_id, idem_key)`, KEY `created_at`, FK → `characters` ON DELETE CASCADE |
+| `character_spawn_cooldowns` | `character_id`, `spawn_key VARCHAR(64)`, `available_at DATETIME(3)`; gesetzt nach einem Sieg | PK `(character_id, spawn_key)`, FK → `characters` ON DELETE CASCADE |
+| `client_error_logs` | Ladefehler des Clients: `account_id` (NULL erlaubt), `kind`, `asset`, `viewport`, `profile`, `build`, `message VARCHAR(255)`, `created_at`; keine IP, kein User-Agent; 30 Tage Aufbewahrung (`cron:run`) | PK `id`, KEY `created_at`, FK `account_id` → `accounts` ON DELETE SET NULL |
+
+Down: die drei Tabellen löschen und die Spalte entfernen; die rückgefüllten idle-Zeilen bleiben (nach 0005 gleichbedeutend mit „keine Zeile“). Getestet über `MigrationTest` (up → down → up) und `CombatLockTest`.
+
 ## Migrations-Workflow (Implementiert)
 
-- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`.
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`.
 - Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
 - `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
 - `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).
@@ -159,7 +171,7 @@ Im Kampf antworten die schreibenden Welt-Endpunkte mit `409 in_combat` (siehe `C
 | Meilenstein | Tabellen (laut Plan, Namen vorläufig) |
 |---|---|
 | M2 | umgesetzt als Migration 0003 (siehe oben); Dialoge liegen als Dateien in `content/dialogues/`, nicht in Tabellen |
-| M3 | (`character_combat_state` liegt seit M2 als Migration 0005 vor) `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
+| M3 | (`character_combat_state` liegt seit M2 als Migration 0005 vor, `combat_idempotency`, `character_spawn_cooldowns` und `client_error_logs` seit M3-A als Migration 0006) `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
 | M4 | `item_instances`, `character_equipment`, `currency_balances` (CHECK ≥ 0), `currency_transactions` (Journal, unique Idempotenzschlüssel), Deck-Tabellen |
 | M5 | `character_quests`, Laufzeittabellen `spells`, `items`, `npcs`, `quests`, `enemies`, `dungeons`, `loot_tables`, `maps` |
 | M6 | `friends`, `parties`, `party_members`, `chat_messages` (Retention 30 Tage), `player_blocks`, `player_reports` |

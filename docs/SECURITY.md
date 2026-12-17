@@ -69,6 +69,15 @@
 - Erzeugt `app.key` (32 Zufallsbytes), schreibt `config/config.php` mit Rechten **0600**, legt den Betreiber mit selbst gewähltem Passwort und TOTP-Geheimnis an.
 - Sperre über `storage/installed.lock`; ein zweiter Lauf bricht ab. Auch `createFirstOperator` verweigert einen zweiten Betreiber.
 
+### Kampffundament (M3-A, Implementiert, ohne Endpunkt)
+
+- **Race Conditions:** eine Sperrreihenfolge für alle Schreibpfade (`CombatLock` zuerst), mit zwei Datenbankverbindungen getestet; Gegenprobe (Sperre im Portalpfad entfernt) schlug erwartungsgemäß fehl. Siehe `ARCHITECTURE.md` (ADR-13).
+- **Idempotenz:** gebunden an Charakter, Endpunkt und Inhalts-Hash, in derselben Transaktion wie die Wirkung, 24 h; fremde Wiederverwendung → `422 idempotency_conflict`.
+- **Serverseitige Zonenprüfung beim Herausfordern:** Karte, Abstand, Stufe, Flags und Abklingzeit kommen aus Serverdaten; ein manipulierter, fremder oder überlanger `spawnKey` ergibt `404 unknown_spawn` ohne Schreibzugriff.
+- **Fehlerprotokoll `client_error_logs`:** datensparsam (nur Konto-ID, keine IP, kein User-Agent), Eingaben auf feste Formate und Längen begrenzt, 30 Tage Aufbewahrung, 30 Meldungen je Konto und Stunde. Der Client darf seinen Text frei wählen; die Tabelle ist deshalb nur für das Team lesbar zu machen (Oberfläche folgt M7) und nie ungefiltert in HTML auszugeben.
+- **Ladeparameter:** `?loadTimeout=<ms>` im Client kann Zeitlimits nur verkürzen, nie verlängern (reine UI-Testhilfe, kein Sicherheitsmerkmal).
+- Noch **nicht** geprüft: ein vollständiges Sicherheitsaudit; der Kampfbeginn hat keinen öffentlichen Endpunkt.
+
 ## Umgang mit Geheimnissen
 
 - Das Repository ist **öffentlich**. Es enthält keine Zugangsdaten; `config/config.example.php` ist nur eine Vorlage.
@@ -83,7 +92,7 @@
 |---|---|
 | M7 | 2FA-Selbsteinrichtung (Spieler und Team), **2FA-Pflicht** für Accounts mit Staff-Rechten, erneute Passwort-/TOTP-Bestätigung für kritische Aktionen, Session-Rotation bei Rechteänderung |
 | M2–M4 | Passwortänderung mit Widerruf aller Sessions, Passwort-Reset und E-Mail-Bestätigung (SMTP), Session-Übersicht |
-| M3 | `Idempotency-Key` für Gameplay-Schreibzugriffe (Tabelle existiert), Unique-Constraints für Belohnungen, Versionsspalten |
+| M3 | `Idempotency-Key` als Header an den Kampfendpunkten (Speicher seit M3-A vorhanden), Unique-Constraints für Belohnungen; Versionsspalte `state_version` seit M3-A vorhanden |
 | M6 | Chatfilter (Standard streng, `accounts.chat_safety`), Privatnachrichten standardmäßig nur unter Freunden, Meldefunktion |
 | M7/M8 | Uploads mit MIME-Sniffing + GD-Re-Encoding außerhalb des DocumentRoots; PII nur mit `privacy.view_pii` |
 | M10 | Security-Audit, gitleaks in CI, Prüfung gegen geleakte Passwörter, ggf. progressives Login-Throttling |

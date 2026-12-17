@@ -1,6 +1,6 @@
 # Asset-Lizenzen und Herkunft
 
-> Status: gepflegt – Stand M2 Quality (Task 10). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
+> Status: gepflegt – Stand M3-A (17.12.2026; ForgeGUI-Abschnitt ergänzt, Stand M2 Quality Task 10 sonst). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
 
 ## Grundsätze
 
@@ -205,6 +205,44 @@ Musik und Klicklaute werden zur Laufzeit per WebAudio synthetisiert (`client/src
 |---|---|---|
 | Titelmusik, UI-Klicks | `client/src/audio/engine.ts` | prozedural, kein Fremdmaterial (eigener Code, Oszillatoren + synthetischer Hall) |
 | Gebietsmusik je Karte (Akkordthemen `hall`, `library`, `plaza`, `market`, `arena`) und Umgebungsklang (Rezepte `indoor`, `plaza`, `library`, `market`, `arena`, `hall`: gefiltertes Rauschen, Tropfen/Wasser, Wind, Glocken, Feuerknistern, fernes Stimmen-Pad), 14.12.2026 | `client/src/audio/ambient.ts` | prozedural, kein Fremdmaterial – zur Laufzeit per WebAudio aus Oszillatoren und selbst erzeugtem Rauschen synthetisiert; kein KI-Werkzeug, keine Samples, keine Aufnahmen. Nicht mit dem Ohr geprüft. |
+
+## KI-generierter Klang (ForgeGUI) – Nutzungsrechte und Probe-Generierungen, 17.12.2026
+
+**Status: nichts davon ist im Repository eingebunden.** Es gibt weiterhin keine Audiodateien im Repository; alle Klänge entstehen prozedural per WebAudio (siehe Abschnitt „Audio“). Dieser Abschnitt hält fest, was für eine spätere Nutzung von ForgeGUI-Ausgaben geklärt und was offen ist (Spec `2026-12-16-m3-first-duel-design.md` §13 und §14.9).
+
+### Tarif und Nutzungsrechte (Stand 17.12.2026, vom Projektinhaber geprüft)
+
+| Punkt | Befund |
+|---|---|
+| Tarif | Der Projektinhaber hat den ForgeGUI-**Creator**-Tarif (22 $/Monat, 150.000 Credits/Monat). |
+| Kommerzielle Nutzung | Die Tarifseite führt für Creator eine „Commercial License“ auf. Der Free-Tarif hat **keine** kommerziellen Rechte. |
+| Eigentum an Ausgaben | Die FAQ auf der Anmeldeseite sagt: „Assets created using ForgeGUI are fully yours.“ Die **Nutzungsbedingungen enthalten keine ausdrückliche Eigentumsklausel** für Ausgaben; sie nennen bezahlte Generierungen standardmäßig privat und stellen klar, dass Veröffentlichen das Eigentum nicht überträgt. Es gilt US-Recht, der Dienst wird „AS IS“ geliefert, Zahlungen sind nicht erstattungsfähig. |
+| Speicherort | Erzeugte Dateien liegen bei ForgeGUI unter **nicht erratbaren, aber öffentlich abrufbaren** Speicher-URLs (wer die URL kennt, kann abrufen). Die URLs stehen deshalb nicht im Repository. |
+| Urheberrecht | Ob KI-generierte Audioausgaben urheberrechtlich schutzfähig sind, ist ungeklärt; ein garantierter Urheberrechtsschutz besteht nicht (wie bei den KI-Bildern, `KNOWN_ISSUES.md` Nr. 5). Vor einem kommerziellen Release ist eine rechtliche Prüfung nötig. |
+
+Folgerung: Die kommerzielle Lizenz stützt sich auf Tarifseite und FAQ, nicht auf eine Klausel der Nutzungsbedingungen. Das ist ein bewusst benanntes Restrisiko. Bei jeder späteren Einbindung werden Job-ID, Datum, Prompt und Tarifstand hier eingetragen.
+
+### Probe-Generierungen vom 17.12.2026
+
+Status aller vier: **Probe, nicht eingebunden** (nicht im Repository, nicht im Spiel, nicht mit dem Ohr geprüft).
+
+| Probe | Dauer | Job-ID |
+|---|---|---|
+| Soundeffekt Feuerzauber | 2 s | `14b5bfa5-8bdf-4651-af49-48a3932b81d2` |
+| Kampfmusik | 60 s | `03373a95-363a-49b6-b0e1-f02581af4660` |
+| Soundeffekt Frost „Eissplitter“ | 2 s | `5a73779b-2d11-4a9c-bde1-ae08e3e7c3b0` |
+| Boss-Thema (Entwurf) | 60 s | `996aeeda-145a-4077-ac3d-cd2cea80f86b` |
+
+### Kosten
+
+- Gemessen: **ein Soundeffekt von 2 s kostet 1,979 Credits.**
+- Musik je 60 s: **noch nicht ermittelt** (nicht geschätzt).
+- Eine **Serien-Generierung ist nicht freigegeben.** Sie erfolgt erst, nachdem der Projektinhaber eine vorgelegte Berechnung freigegeben hat (Spec §14.9).
+
+### Vorgaben für M3
+
+- Figma ist für Grafik freigegeben (Herkunft und Prompt jedes Bilds in den Abschnitten oben).
+- Für Klang ist **zwingend ein lokaler, prozeduraler WebAudio-Rückfall** für alle Zauber-, Gegner- und UI-Klänge sowie Kampf- und Bossmusik vorzusehen (Spec §14.9). Er muss auch dauerhaft genügen, falls ForgeGUI-Klänge nicht eingebunden werden.
 
 ## Schriften
 

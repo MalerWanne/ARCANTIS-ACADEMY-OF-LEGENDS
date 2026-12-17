@@ -161,6 +161,13 @@ Setzt `prolog_seen`. Antwort `{ "flags": [string] }`.
 #### `POST /api/v1/world/arrival-complete` – Auth: ja · CSRF: ja
 Setzt `arrival_seen` (Ankunftssequenz gesehen oder übersprungen). Idempotent: ein zweiter Aufruf ändert nichts. Antwort `{ "flags": [string] }`. Zählt zum Aktions-Limit (120/min).
 
+## Implementiert (M3-A)
+
+#### `POST /api/v1/client-errors` – Auth: ja · CSRF: ja
+Ladefehlerprotokoll des Clients. Body `{ kind, asset, viewport, profile, build, message }`: `kind` ∈ `timeout`, `http`, `decode` (sonst 400 `validation`), `asset` Pflichtfeld (≤ 128 Zeichen), `viewport` Format `BxH`, `profile` (`low`/`high`/`ultra`/…, nur `[a-z_-]`, ≤ 16), `build` (≤ 32, `[A-Za-z0-9._+-]`), `message` ≤ 255 Zeichen (Steuerzeichen werden entfernt); Felder in falschem Format werden leer gespeichert, nicht abgelehnt. Gespeichert werden nur die Konto-ID der Sitzung und diese Felder (keine IP, kein User-Agent); Aufbewahrung 30 Tage. Limit 30 Meldungen je Konto und Stunde. Antwort `204` ohne Body. Der Client sendet je Seitenaufruf höchstens 10 Meldungen und dieselbe Art mit demselben Asset nur einmal.
+
+**Kampfbeginn:** Es gibt in M3-A bewusst **keinen** HTTP-Endpunkt (keine Engine). `CombatGate::begin` ist nur im Code und in Tests aufrufbar; die Planung für `/api/v1/combat/*` steht unten.
+
 ### Nicht ratenbegrenzt
 
 `status`, `news`, `csrf`, `me`, `logout`, `GET characters`, `select`, `delete` haben derzeit kein eigenes Limit.
@@ -175,6 +182,6 @@ Alle folgenden Endpunkte existieren **noch nicht**; Namen und Formen sind Planst
 | M6 | `POST /api/v1/sync` | Ein Endpunkt für Bewegung, sichtbare Spieler-Deltas, Chat, Benachrichtigungen, Serverzeit (siehe `MULTIPLAYER.md`) |
 | M7 | GM-Befehle (z. B. `/api/v1/staff/*`) | Dienstmodus, Moderation – siehe `GAME_MASTER.md` |
 | M7/M8 | `/api/v1/admin/*` | Control Center: Spieler, Ränge/Rechte (über `OperatorGuard`), Tickets, Content, Events, Einstellungen; jede Aktion mit Berechtigung, Begründung und Audit-Log |
-| M3+ | Header `Idempotency-Key` | Wiederholungssichere Gameplay-Schreibzugriffe (Tabelle `idempotency_keys` existiert bereits) |
+| M3+ | Header `Idempotency-Key` | Wiederholungssichere Gameplay-Schreibzugriffe. Der Speicher `IdempotencyStore` (Tabelle `combat_idempotency`, M3-A) existiert für die Kampfendpunkte; der Header und die Endpunkte folgen mit M3-B. Fehler: `422 idempotency_conflict` bei gleichem Schlüssel mit anderem Inhalt oder Endpunkt |
 
 Konto-Funktionen wie Passwortänderung, E-Mail-Bestätigung, Passwort-Reset und **2FA-Selbsteinrichtung** (Geheimnis erzeugen, bestätigen, deaktivieren) sind noch nicht als Endpunkte vorhanden. Ein TOTP-Geheimnis setzt derzeit nur der Installer für den Betreiberaccount (bzw. in E2E-Tests das Fixture `e2e/fixtures/enable-totp.php`). Eine 2FA-Pflicht für Accounts mit Staff-Berechtigungen ist geplant (M7), aber nicht erzwungen.

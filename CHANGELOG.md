@@ -2,6 +2,35 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 
+## Unveröffentlicht – M3-A (Stabilisierung und Performance, 17.12.2026)
+
+Vorbereitungspaket für M3 „The First Duel“. Die Version bleibt 0.3.0-m2q; 0.4.0-m3 folgt erst am Ende von M3. **Es gibt weiterhin keinen Kampf und keinen HTTP-Endpunkt zum Kampfbeginn.**
+
+### Hinzugefügt
+- Migration 0006: `character_combat_state.state_version`, `combat_idempotency`, `character_spawn_cooldowns`, `client_error_logs`
+- `CombatLock` und eine einheitliche Sperrreihenfolge (Kampfzustand → Position → Sitzungen) für alle schreibenden Weltpfade; Zustandsversion (`409 stale_state`)
+- `IdempotencyStore` (24 h, an Charakter, Endpunkt und Inhalts-Hash gebunden, `422 idempotency_conflict`); `cron:run` löscht abgelaufene Einträge
+- `CombatGate::begin/finish` mit serverseitiger Zonenprüfung (`ChallengeRules`: `unknown_spawn`, `wrong_map`, `too_far` ≤ 2,2 Kacheln, `level_too_low`, `locked` über `requiresFlag` an Zone oder Spawn, `cooldown`, `in_combat`) und Abklingzeit (Standard 60 s, Puppe 0, Boss 600 s) – nur im Code und in Tests, ohne Route
+- CLI `php backend/bin/arcantis combat:release <characterId>` mit Audit-Eintrag
+- Echte Parallelitätstests mit mehreren Datenbankverbindungen (`ConcurrencyTest`, Worker-Prozesse)
+- Ladewiederherstellung: Zeitlimits (15 s je Asset, 60 s gesamt, eine Wiederholung), Ersatzgrafik für entbehrliche Assets, Fehlerseite „Die Welt konnte nicht geladen werden“ („Erneut laden“, „Zum Hauptmenü“, „Technische Details“)
+- `POST /api/v1/client-errors` (30 Meldungen je Konto und Stunde, 30 Tage Aufbewahrung) und Client-Fehlerprotokoll
+- Grafikprofile Niedrig/Hoch/Ultra/Automatisch (reine Funktion `profileParams`), echter Energiesparmodus (Niedrig, 30 Bilder/s), Automatik (Median < 28 fps in 10 s → eine Stufe tiefer), Messanzeige `?perf=1`; Einstellungsmigration aus 0.3.0
+- Messwerkzeug `tools/perf/profile-world.mjs` und Performance-Untersuchung (`docs/PERFORMANCE.md`; alle Werte headless/simuliert)
+- ForgeGUI-Nutzungsrechte und vier Probe-Generierungen vom 17.12.2026 in `docs/ASSET_LICENSES.md` (nichts eingebunden)
+
+### Geändert
+- Welt-Schreibzugriffe sperren zuerst den Kampfzustand; `CharacterService::create` legt die idle-Zeile an
+- Gebackene Bodentextur, WebGL-Multisampling aus, Kamera-Hintergrundfläche durch Löschfarbe ersetzt (Füllrate): headless 844×390 32–49 → 57–60 fps, 1920×1080 5,7–11,7 → 11,8–21,5 fps
+- Menütext zum Energiesparen entspricht jetzt dem Verhalten; Einstellungen `graphics`/`effects` ersetzt durch `graphicsProfile`
+- Zählung der Bildrate in Messungen: gezählte Bilder statt Phasers geglättetem `actualFps` (frühere 1920×1080-Werte waren zu optimistisch)
+
+### Behoben
+- Wettlauf zwischen Kampfbeginn und Welt-Schreibzugriffen (KNOWN_ISSUES Nr. 28, früher als „offene Wettlaufbedingung“ geführt): geschlossen und mit Mehrverbindungstests belegt
+
+### Bekannte offene Punkte
+Siehe `docs/KNOWN_ISSUES.md` (Nr. 28 und 32–43), insbesondere: keine Gerätemessung, Recovery mit Kampfsitzungen erst in M3-B.
+
 ## [0.3.0-m2q] – unveröffentlicht (M2-Quality „The World Comes Alive“)
 
 ### Hinzugefügt

@@ -26,6 +26,13 @@ Der Client ist öffentlich und vollständig manipulierbar (Repository öffentlic
 
 Kampf, Wirtschaft und Handel existieren noch nicht – entsprechende Schutzmaßnahmen sind geplant.
 
+## Implementiert (M3-A) – Kampffundament
+
+- **Gleichzeitiger Kampfbeginn und Bewegung/Portal:** genau ein Ausgang (Kampf mit unveränderter Rückkehrposition **oder** Bewegung ohne Kampf, nie beides). `ConcurrencyTest` startet echte Prozesse mit eigener Datenbankverbindung (Kampfbeginn gegen Portal, Sync, Entdecken, zweiten Kampfbeginn, Zustandsabfrage, Kampfende gegen Kampfende; je 20 Wiederholungen, 0 Deadlocks, 0 verspätete Worker; Lauf der Suite ≈ 27 s). Bekannte Grenze: die Erkennung einer fehlenden Sperre liegt je Lauf bei etwa zwei Dritteln (Gegenprobe im Portalpfad schlug in der 10. Wiederholung fehl) – siehe `KNOWN_ISSUES.md`.
+- **Wiederholte Anfrage nach Netzabbruch:** gleicher Schlüssel und Inhalt → identische gespeicherte Antwort, kein zweiter Kampf (4 parallele Aufrufe → 4× identisch, 1 Sitzung).
+- **Manipulierter `spawnKey`:** `unknown_spawn` (404) bei fremder Karte, Spawn ohne Zone, Leerstring oder überlangem Wert; Abstand, Stufe und Flag werden serverseitig gegen die Kartendaten geprüft. Diese Ablehnungen erzeugen derzeit **keine** `anti_cheat_events`-Meldung (kein Aufrufer ohne Endpunkt).
+- **Festhängender Kampf:** `combat:release` (nur CLI auf dem Server, mit Audit).
+
 ## STRIDE-Bedrohungsmodell
 
 | Kategorie | Bereich | Bedrohung | Gegenmaßnahme | Status |
@@ -38,7 +45,7 @@ Kampf, Wirtschaft und Handel existieren noch nicht – entsprechende Schutzmaßn
 | Tampering | Charakter-API | Fremde Charakter-IDs | Besitzprüfung, `404` | Implementiert |
 | Tampering | Kampf | Gefälschte Schadenswerte, Karten, Ziele | Kampf-Engine nur in PHP; Client sendet nur `cardInstanceId`/`targetId`; Prüfung von Runde und `stateVersion` | Geplant M3 |
 | Tampering | Bewegung | Speedhack, Teleport, Wanddurchgang | Distanz/Zeit-Prüfung, Kollisionsraster, Portalprüfung, Positionskorrektur | Geplant M6 |
-| Tampering | Wirtschaft | Dupes durch parallele Requests, Replay | Transaktionen, Zeilensperren, Unique-Constraints (`combat_rewards`), `Idempotency-Key`, Item-Bewegung nur per `location`-Update | Geplant M3/M4/M9 |
+| Tampering | Wirtschaft | Dupes durch parallele Requests, Replay | Transaktionen, Zeilensperren, Unique-Constraints (`combat_rewards`), `Idempotency-Key`, Item-Bewegung nur per `location`-Update | Sperrreihenfolge und Idempotenzspeicher seit M3-A (ohne Endpunkt); Belohnungen M3-B, Wirtschaft M4/M9 geplant |
 | **R**epudiation | Admin | Staff bestreitet Eingriff | Append-only `admin_audit_logs` mit Pflichtbegründung | Implementiert (für `OperatorGuard` + CLI) |
 | Repudiation | Wirtschaft | Spieler bestreitet Transaktion | Währungsjournal `currency_transactions` | Geplant M4 |
 | **I**nformation disclosure | Auth | Account-Enumeration | Neutrale Fehler bei Login und Registrierung, Timing-Ausgleich, 2FA-Status erst nach korrektem Passwort | Implementiert |

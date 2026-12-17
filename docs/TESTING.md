@@ -10,10 +10,10 @@
 |---|---|
 | `npm run typecheck` (tsc strict) | sauber |
 | `npm run lint` (ESLint) | sauber |
-| `npm test` (Vitest) | 170 Tests in 20 Dateien grün |
-| PHPUnit 11 | 132 Tests / 4024 Assertions grün (inkl. Ratenbegrenzung: Login, Registrierung, Welt `state`/`sync`/Aktionen) |
+| `npm test` (Vitest) | 218 Tests in 24 Dateien grün (Lauf vom 17.12.2026, M3-A) |
+| PHPUnit 11 | 200 Tests / 7461 Assertions grün (Lauf vom 17.12.2026, M3-A; inkl. Parallelitätstests `ConcurrencyTest` mit mehreren Datenbankverbindungen, ≈ 27 s) |
 | PHPStan 2, Level 8 | keine Fehler |
-| `npx playwright test --trace off` | 32 von 32 Tests grün (Desktop + **simuliertes** Smartphone 844×390) |
+| `npx playwright test --trace off` | 44 von 44 Tests grün (Lauf vom 17.12.2026, M3-A; Desktop + **simuliertes** Smartphone 844×390) |
 | `npm run build` | erfolgreich; Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |
 
 Diese Ergebnisse stammen aus der lokalen Cloud-Entwicklungsumgebung (PHP 8.3, lokale MariaDB, Chromium). Eine Verifikation auf echten Geräten und auf Hetzner steht aus.
