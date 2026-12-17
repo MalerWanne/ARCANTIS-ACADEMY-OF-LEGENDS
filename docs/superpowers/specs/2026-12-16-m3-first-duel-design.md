@@ -1,6 +1,6 @@
 # M3 – „The First Duel“ (Design)
 
-Stand: 16.12.2026, **zur Freigabe**. Grundlage: „ARCANTIS – M3 DEVELOPMENT DIRECTIVE“ (im Chat übergeben; Abschnittsnummern wie §01 verweisen darauf, die Inhalte sind hier zusammengefasst, die Abnahmekriterien in Abschnitt 10 wörtlich) und die Entscheidungen des Nutzers vom 16.12.2026. Zielversion **0.4.0-m3**, Branch `claude/m3-the-first-duel` auf Basis von 0.3.0-m2q (PR #1, noch nicht gemergt).
+Stand: 17.12.2026, **freigegeben mit verbindlichen Ergänzungen (Abschnitt 14; bei Widerspruch gilt Abschnitt 14)**. Grundlage: „ARCANTIS – M3 DEVELOPMENT DIRECTIVE“ (im Chat übergeben; Abschnittsnummern wie §01 verweisen darauf, die Inhalte sind hier zusammengefasst, die Abnahmekriterien in Abschnitt 10 wörtlich) und die Entscheidungen des Nutzers vom 16.12.2026. Zielversion **0.4.0-m3**, Branch `claude/m3-the-first-duel` auf Basis von 0.3.0-m2q (PR #1, noch nicht gemergt).
 
 Markierungen: **[Nutzer]** = vom Nutzer entschieden. **[Vorschlag]** = Entscheidung des Designs, korrigierbar. Mit der Freigabe dieses Dokuments gelten alle [Vorschlag]-Punkte als beschlossen; Abweichungen von `COMBAT_SYSTEM.md` (Handgröße, Ressourcenname, Konstellationen) werden dort in Paket 2 nachgezogen.
 
@@ -110,7 +110,7 @@ Pakete 1 und 2 brauchen keine kostenpflichtigen Assets und können sofort beginn
   - Jede Kampfanfrage löst abgelaufene Runden auf. Fehlende Aktionen gelten als „Aussetzen“.
   - Jede Weltanfrage eines Charakters mit `in_combat` prüft, ob sein Kampf verwaist oder ungültig ist.
   - Cron `combat:sweep` macht dasselbe für alle. Optional; das Spiel funktioniert auch ohne Cron.
-- **Verwaist:** Ein Kampf gilt als verwaist nach 3 abgelaufenen Runden ohne Spieleraktion oder 15 Minuten ohne Anfrage **[Vorschlag, konfigurierbar]**. Er endet als `ABORTED`, ohne Belohnung und ohne Verlust. Der Charakter wird freigegeben und zur Rückkehrposition gesetzt.
+- **Abwesenheit und Abbruch:** siehe Abschnitt 14.5 (ersetzt die frühere 3-Runden-/15-Minuten-Regel).
 - **Ungültige Zustände:** etwa eine fehlende Sitzung, ein unbekannter Gegner oder Inhalte, die sich nicht mehr laden lassen. Sie führen zu `ABORTED` und einem Eintrag in `anti_cheat_events`, Typ `combat_invalid`, nur als Meldung.
 - **Keine doppelte Auszahlung:** Belohnungen werden nur im Übergang zu `VICTORY` geschrieben, in derselben Transaktion. `combat_rewards(combat_id, character_id)` ist UNIQUE. Recovery schreibt nie Belohnungen.
 - **Doppelte Requests:**
@@ -207,7 +207,7 @@ Die Phasen entsprechen der Direktive und werden in `combat_sessions.phase` gespe
 1. **ROUND_START:** Statuseffekte mit Auslöser „Rundenbeginn“ ticken, in Prioritätsreihenfolge (7.6).
 2. **Arcane Essence:** +Zuwachs (7.4).
 3. **DRAW_CARDS:** Die Hand wird bis 5 Karten aufgefüllt **[Vorschlag; 5 passt auf 667 px Breite]**. Ein leerer Ziehstapel wird durch die gemischte Ablage ersetzt (Seed).
-4. **Auswahl:** Der Spieler wählt Karte und Ziel, „Aussetzen“ oder „Flucht“. Bestätigen ist bis zum Ende der Frist änderbar. Die KI wählt beim Rundenbeginn und speichert verdeckt.
+4. **Auswahl:** Der Spieler wählt Karte und Ziel, „Aussetzen“ oder „Flucht“. Die Auswahl bleibt im Client, bis der Spieler „Wirken“ drückt; erst das ist die verbindliche, unveränderliche Aktion der Runde (Abschnitt 14.4). Die KI wählt beim Rundenbeginn und speichert verdeckt.
 5. **RESOLVE_ACTIONS:**
    - Reihenfolge nach Initiative: Grundwert je Teilnehmer + Kartentempo (schnell/normal/langsam), Gleichstand per Seed.
    - Jede Aktion wird gegen den **dann aktuellen** Zustand geprüft. Ein besiegtes Ziel ergibt einen Wechsel auf ein gültiges Ziel oder einen verpufften Zauber, als Regel dokumentiert.
@@ -236,7 +236,7 @@ Alle Werte stehen in `shared/data/combat.json` **[Vorschlag]**:
 
 ### 7.5 Karten und Deck (§08)
 
-- **Die 24 Zauber** sind genau die 3 × 8 Schulzauber aus §09; es gibt keine weiteren Karten. Kristallschild (Frost) und Lebensfunke (Nature) sind zugleich die Akademie-Lehrkarten, die jeder Charakter nach dem Tutorial zusätzlich erhält. Grundlage für Assets und Kostenschätzung: 24 Illustrationen, 24 Choreografien, 48 Zauberklänge.
+- **Die 24 Zauber** sind genau die 3 × 8 Schulzauber aus §09; es gibt keine weiteren Karten. Kristallschild (Frost) und Lebensfunke (Nature) sind zugleich die Akademie-Lehrkarten, die jeder Charakter nach dem Tutorial zusätzlich erhält; dazu kommt der Grundzauber der Partnerschule (Abschnitt 14.3). Grundlage für Assets und Kostenschätzung: 24 Illustrationen, 24 Choreografien, 48 Zauberklänge.
 - **Ressourcenname:** „Arcane Essence“ (dt. Arkane Essenz) ersetzt „Arkane Energie“ aus `COMBAT_SYSTEM.md`; Feld `cost.essence`. In `BALANCING.md` steht „energie“ in der Budgetformel künftig für Essenz.
 - **Handgröße 5** statt 6, „Karte verwerfen“ entfällt in M3 (eine Aktion pro Runde reicht auf dem kleinen Bildschirm; Verwerfen kommt mit dem Deckbuilder in M4 zurück, falls nötig).
 - **Siegel und Bannkreise** bleiben als Statustypen erhalten: `sigil` (nächster passender Zauber stärker) gehört zur Schadensverstärkung, `ward` (Bannkreis gegen eine Schule) zur Elementarresistenz.
@@ -311,7 +311,9 @@ Alle Werte stehen in `shared/data/combat.json` **[Vorschlag]**:
 | Endpunkt | Zweck |
 |---|---|
 | `POST start {spawnKey}` | atomarer Start (6.1, 6.3) → Zustand + Ereignisse |
-| `GET state?since=seq` | vollständiger eigener Zustand + Ereignisse seit `seq`; löst Abgelaufenes lazy auf |
+| `GET state?since=seq` | vollständiger eigener Zustand + Ereignisse seit `seq`; **rein lesend** (Abschnitt 14.4) |
+| `POST resume {combatRef}` + `Idempotency-Key` | Wiederverbindung: holt abgelaufene Runden nach (begrenzt) und hebt eine Pause auf |
+| `POST exchange {combatRef, round, expectedVersion, cardInstance}` + `Idempotency-Key` | Karte tauschen (Abschnitt 14.2) |
 | `POST action {combatRef, round, expectedVersion, action, cardInstance?, targetSlot?}` + `Idempotency-Key` | Wahl der Runde; bei Solo-PvE sofortige Auflösung, wenn alle bestätigt haben |
 | `POST flee {combatRef, expectedVersion}` + `Idempotency-Key` | Flucht |
 | `POST tutorial/start` | Kampftutorial (eigene Sitzung `kind=tutorial`) |
@@ -496,7 +498,7 @@ Platzierung als `enemy_spawn`-Objekte in den vorhandenen Karten (Distanzprüfung
   9. Sieg.
 - Die Puppe verhält sich skriptgesteuert, aber regelkonform: gleiche Engine, die KI folgt einem Lehrskript.
 - **Wiederholbar:** EP, Gold und Freischaltungen gibt es genau einmal (UNIQUE-Belohnung + Flag `tutorial.combat_done`); jede Wiederholung zeigt „Bereits abgeschlossen – keine erneute Belohnung“.
-- Überspringen ist erlaubt (setzt das Flag, gibt die Lehrkarten, keine EP).
+- Überspringen ist erlaubt (setzt das Flag, gibt die Lehrkarten, keine EP). Abschluss und Überspringen laufen atomar über denselben Meilenstein-Schlüssel (Abschnitt 14.8).
 
 ### 9.4 Sieg- und Niederlagenbildschirm (§16)
 
@@ -626,3 +628,86 @@ Quellen: forgegui.com/plans, forgegui.com/terms.
 - Ein Preis pro Bild ist über das Werkzeug nicht sichtbar.
 - Herkunft und Prompt jedes Bilds stehen in `ASSET_LICENSES.md`.
 - Der Urheberrechtsstatus KI-generierter Bilder ist weiterhin ungeklärt (KNOWN_ISSUES #5).
+
+---
+
+## 14 · Verbindliche Ergänzungen der Freigabe (17.12.2026)
+
+Der Nutzer hat das Dokument mit diesen Ergänzungen freigegeben. Wo sie früheren Abschnitten widersprechen, gelten sie. Markierung **[Nutzer]** = Vorgabe, **[Umsetzung]** = meine Ausgestaltung dieser Vorgabe.
+
+### 14.1 Zauberübersicht vor der Engine [Nutzer]
+
+Vor dem Bau der Kampf-Engine (erste Aufgabe von Paket 2) entsteht eine vollständige Tabelle aller 24 Zauber mit Schaden, Heilung, Essenz- und Manakosten, Trefferchance, Tempo, Effekten, Effektdauer, Zieltyp, Freischaltstufe, Seltenheit und taktischem Zweck. Sie steht in `BALANCING.md` und identisch in `content/spells/*.json` (ein Test vergleicht beide). Jede Schule hat eine eigene Stärke und muss alle regulären M3-Inhalte (8 Gegner, Boss, Tutorial) schaffen; `sim:combat` belegt das je Schule.
+
+### 14.2 Karten tauschen [Nutzer: kontrolliert, ressourcenneutral, begrenzt]
+
+[Umsetzung]
+- „Karte tauschen“: Vor der Aktion einer Runde darf der Spieler **eine** Handkarte unter den Ziehstapel legen und die oberste Karte ziehen. Das verbraucht nicht die Aktion der Runde.
+- Höchstens **1× pro Runde** und **3× pro Kampf** (konfigurierbar in `combat.json`). Kein Essenz-, Mana- oder Kartengewinn; die Handgröße bleibt gleich.
+- Zusätzlich: Hat der Spieler zu Rundenbeginn keine einzige spielbare Karte, wird automatisch eine Karte mit Kosten ≤ verfügbarer Essenz nachgezogen, falls der Stapel eine enthält (Schutz vor dauerhaft toter Hand, ebenfalls ressourcenneutral, Ereignis `mercy_draw`).
+- Serverseitig geprüft, idempotent, im Protokoll sichtbar.
+
+### 14.3 Elementarreaktionen solo erreichbar [Nutzer]
+
+[Umsetzung] Die vier Reaktionspaare teilen die acht Schulen genau in Partnerschulen auf: Inferno↔Nature, Frost↔Tempest, Umbra↔Celestial, Astral↔Chronos.
+- Jeder Charakter erhält nach dem Tutorial den **Grundzauber seiner Partnerschule** als dritte Akademiekarte. So kann jeder Spieler „seine“ Reaktion allein auslösen (eigener Zauber legt Status, Partnerzauber löst aus, oder umgekehrt).
+- Zusätzlich tragen passende Gegner auslösbare Zustände (Feuergeist brennt dauerhaft → Wildfeuer mit Nature; Frostling ist unterkühlt → Kristallentladung mit Tempest; Schattengeist trägt Umbra-Schleier → Arkane Finsternis mit Celestial; Runengolem trägt Zeitrunen → Raumzeitbruch mit Astral).
+- Test: je Reaktion ein vollständiger, per Seed reproduzierbarer Kampf vom Start bis zum Sieg, in dem die Reaktion nachweislich auftritt (Integrationstest gegen die echte API + ein Playwright-Lauf).
+
+### 14.4 Serverautorität: Idempotenz, Bestätigung, Leseanfragen [Nutzer]
+
+- **Sperrreihenfolge** überall gleich: `character_combat_state` → `character_positions` → `combat_sessions` → `combat_participants`/Belohnungstabellen. Eine zentrale Helferklasse erzwingt sie; ein Test prüft, dass alle schreibenden Kampf- und Weltpfade sie nutzen.
+- **Idempotenz für alle schreibenden Kampfendpunkte inklusive `start`, `tutorial/start`, `tutorial/skip`, `resume`, `exchange`, `action`, `flee`.** Tabelle `combat_idempotency`: Schlüssel, Charakter, Endpunkt, SHA-256 des kanonischen Request-Inhalts, gespeicherte Antwort (Status + Body), Ablauf 24 h. UNIQUE `(character_id, idem_key)`.
+  - Gleicher Schlüssel, gleicher Charakter, gleicher Endpunkt und gleicher Inhalt → exakt die gespeicherte Antwort, keine zweite Wirkung.
+  - Gleicher Schlüssel mit anderem Inhalt oder Endpunkt → 422 `idempotency_conflict`, keine Wirkung.
+  - Schlüssel anderer Charaktere sind unsichtbar (kein Informationsleck).
+  - Der Eintrag wird in derselben Transaktion wie die Wirkung geschrieben.
+- **Auswahl vs. Bestätigung (Auflösung des Widerspruchs):** Karte und Ziel wählen ist reine Client-Darstellung ohne Serveraufruf. „Wirken“, „Aussetzen“ und „Flucht“ sind die **eine verbindliche Aktion pro Runde**; danach gibt es keine Änderung. Im Solo-Kampf löst diese Bestätigung die Runde sofort auf. Die frühere Formulierung „bis zum Ende der Frist änderbar“ entfällt; Mehrspieler (M6) übernimmt dieselbe Regel (wer bestätigt hat, wartet).
+- **Leseanfragen ändern nichts.** `GET combat/state` und `GET world/state` schreiben keinen Kampfzustand. Abgelaufene Fristen werden in der Antwort nur angezeigt; nachgeholt wird ausschließlich durch schreibende Anfragen (`resume`, `action`, `flee`, `exchange`) oder den Cron-Lauf.
+- **Parallelitätstests** mit mehreren echten Datenbankverbindungen: PHP-Testserver mit mehreren Arbeitsprozessen plus `curl_multi`, ergänzt durch PHPUnit-Tests mit zwei PDO-Verbindungen, die Sperren gegeneinander halten.
+
+### 14.5 Recovery: Abwesenheit ist kein Abbruch [Nutzer]
+
+[Umsetzung] Unterschiedene Fälle:
+
+| Fall | Erkennung | Folge |
+|---|---|---|
+| Reguläre Wiederverbindung | Anfrage nach Abbruch, Kampf aktiv | Zustand + Ereignisse seit `seq`, weiterspielen |
+| Abgelaufene Entscheidungsfrist | `deadline_at` überschritten | diese Runde gilt als „Aussetzen“, Gegner handelt |
+| Inaktivität | 2 Fristen in Folge ohne Spieleraktion | Kampf wird **pausiert** (`paused`): keine weiteren Runden ohne Spieler, keine Niederlage durch Abwesenheit; `resume` setzt fort, neue Frist |
+| Lange Abwesenheit | 24 h pausiert **[konfigurierbar]** | `ABORTED` ohne Belohnung und ohne Verlust, Charakter frei |
+| Beschädigter Zustand | Validierung beim Laden schlägt fehl | `ABORTED`, Meldung `combat_invalid`, Charakter frei |
+| Niederlage | eigene LP 0 bei `CHECK_RESULT` | `DEFEAT` nach 7.9 |
+| Technisch notwendiger Abbruch | Inhalte nicht mehr ladbar, Wartung, GM-Befehl (später) | `ABORTED`, Protokolleintrag |
+
+- Pro Anfrage werden höchstens **2 Runden** nachgeholt (danach ist der Kampf ohnehin pausiert); der Cron-Lauf verarbeitet höchstens 50 Kämpfe pro Durchgang. Keine lange Verarbeitung auf Shared Hosting.
+- App-Wechsel, Netzabbruch, kurzes Schließen: Der Client sendet beim Zurückkehren `resume`; ein kurzer Abbruch kostet höchstens die laufende Runde.
+- Recovery schreibt nie Belohnungen (Code-Pfad ohne Zugriff auf den Belohnungsdienst, per Test belegt).
+
+### 14.6 The Forgotten Guardian: Sonderfälle [Nutzer]
+
+[Umsetzung]
+- **Phasenschwellen:** Schaden, der eine Phasenschwelle überschreitet, endet an der Schwelle; der Überschuss verfällt, die Phase wechselt. Jede Phase wird also erlebt, ein Sofortsieg durch einen Riesentreffer ist ausgeschlossen. Mehrere Schwellen in einem Treffer sind damit unmöglich.
+- **Einmalige Übergänge:** Phasen-Flags im Kampfzustand, jeder Übergang genau einmal; die +3 Essenz gibt es nur beim Übergang.
+- **Niederlage während des Phasenwechsels:** `CHECK_RESULT` prüft zuerst den Spieler. Fällt er in derselben Runde, endet der Kampf als `DEFEAT`; der Phasenwechsel verfällt mit dem Kampf, es gibt keine Belohnung und keinen Fortschritt außerhalb des Kampfes.
+- **Keine Immunität:** Der Runenschild der Phase 1 absorbiert 75 % (nicht 100 %) des Schadens der angezeigten Schule. Jede Schule hat über ihre Akademiekarten (Frost, Nature, Partnerschule) und Statusschaden (Verbrennung, Gift, Fluch zählen ohne Schule) eine Ausweichmöglichkeit. Die Simulation prüft die Siegquote jeder Schule gegen den Boss (Zielbereich aus 9.7).
+- **Hinweise:** Schildschule als großes Symbol am Boss, angekündigter Angriff mit Rundenzähler, Kristalle mit Verbindungsstrahl zum Boss, Phasenwechsel mit kurzem Zwischenspiel.
+
+### 14.7 Spielgefühl [Nutzer]
+
+Signaturzauber bestehen nicht nur aus Partikeln: jeder braucht eine eigene Beschwörung (KI-Bild, zerlegt und animiert), Kamerafahrt, Licht, abgestimmten Klang und Trefferreaktion. Der Qualitätsmaßstab ist ein eigenständiges kommerzielles Fantasy-Handyspiel; das Probe-Gate (8.6) wird an diesem Maßstab bewertet und dem Nutzer mit Screenshots und Video-Frames vorgelegt.
+
+### 14.8 Tutorial und Erstbelohnungen [Nutzer]
+
+- Tabelle `character_milestones` (`character_id`, `milestone_key`, UNIQUE-Paar, `source`, `created_at`). Tutorial-Abschluss und -Überspringen schreiben `tutorial.combat` in derselben Transaktion wie die Belohnung bzw. Freischaltung; ein zweiter Versuch scheitert an UNIQUE und gibt nichts.
+- Erstsieg über den Guardian: `boss.forgotten_guardian.first` ebenso. Parallel ausgelöste Siege werden in Tests nachgestellt.
+
+### 14.9 Assets und Audio [Nutzer]
+
+- Figma für Grafik: freigegeben.
+- ForgeGUI: grundsätzlich genehmigt, **aber kein Abo und keine Generierung ohne gesonderte Freigabe**. Bis dahin entsteht eine vollständig lokale Audio-Alternative (prozedurales WebAudio für alle Zauber-, Gegner- und UI-Klänge sowie Kampf- und Bossmusik), die auch dauerhaft genügt, falls ForgeGUI nicht kommt.
+- Herkunft und Lizenz jedes Assets in `ASSET_LICENSES.md`.
+
+### 14.10 Staging-Paket für das eigene iPhone [Nutzer]
+
+Nach M3 entsteht ein vollständiges Hetzner-Staging-Paket mit Schritt-für-Schritt-Anleitungen (Installation, Aktualisierung, Datenbankmigration, Sicherung und Wiederherstellung) in `docs/DEPLOYMENT.md`, verständlich ohne Entwicklerwissen. Keine produktive Installation ohne Zustimmung. PR #1 bleibt offen. Nach jedem Paket ein vollständiges Review.
