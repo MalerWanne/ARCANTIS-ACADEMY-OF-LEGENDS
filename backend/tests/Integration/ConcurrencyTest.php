@@ -16,6 +16,11 @@ use Arcantis\Infra\Clock;
  * Kampfbeginn nicht mehr), Sitzungszähler der Attrappe = Zahl der erfolgreichen Kampfbeginne. 20 Wiederholungen je
  * Szenario.
  *
+ * Seit M3-B Task 12 bauen die Worker die Welt wie App MIT dem Kampf-Recovery-Haken. Die Szenarien, in denen eine
+ * schreibende Weltanfrage (Portal, Sync, Entdecken) gegen einen Kampfbeginn läuft, nutzen deshalb den echten
+ * Kampfbeginn (`start`, CombatService::start mit echter Sitzung) statt der Attrappe – eine Attrappe ohne Sitzung gäbe die
+ * Recovery zu Recht als verwaist frei. Die übrigen Szenarien bleiben bei der zählenden Attrappe (`begin`).
+ *
  * Testinhalte: Auf der echten Arena liegt kein Gegner in Reichweite (2,2) eines Portals (1,0) oder einer Entdeckung,
  * ein gleichzeitiger Kampfbeginn und Portalsprung aus DERSELBEN Position wäre also nie möglich. Der Test kopiert
  * content/ deshalb in ein Temp-Verzeichnis und ergänzt dort zwei Übungspuppen: race_gate (12/4, 1,5 Kacheln vor dem
@@ -94,7 +99,7 @@ final class ConcurrencyTest extends DbTestCase
         for ($i = 0; $i < self::REPETITIONS; $i++) {
             $this->reset($start);
             [$begin, $portal] = $this->race([
-                ['begin', ['spawn' => self::ARENA . ':race_gate', 'key' => self::uuid()]],
+                ['start', ['spawn' => self::ARENA . ':race_gate', 'key' => self::uuid()]],
                 ['portal', ['portal' => 'to_plaza', 'map' => self::ARENA]],
             ]);
             $this->assertCommon([$begin]);
@@ -119,7 +124,7 @@ final class ConcurrencyTest extends DbTestCase
         for ($i = 0; $i < self::REPETITIONS; $i++) {
             $this->reset($start);
             [$begin, $sync] = $this->race([
-                ['begin', ['spawn' => self::ARENA . ':dummy_nw', 'key' => self::uuid()]],
+                ['start', ['spawn' => self::ARENA . ':dummy_nw', 'key' => self::uuid()]],
                 ['sync', ['map' => self::ARENA, 'path' => [[10.5, 6.5]]]],
             ]);
             $this->assertCommon([$begin]);
@@ -228,7 +233,7 @@ final class ConcurrencyTest extends DbTestCase
             $this->reset($start);
             [$begin, $discover] = $this->race([
                 // Kampfbeginn reihum 0–9 ms später, damit auch „Entdecken zuerst“ vorkommt.
-                ['begin', ['spawn' => self::ARENA . ':race_center', 'key' => self::uuid(), 'offsetMs' => ($i % 4) * 3]],
+                ['start', ['spawn' => self::ARENA . ':race_center', 'key' => self::uuid(), 'offsetMs' => ($i % 4) * 3]],
                 ['discover', ['discovery' => 'arena_constellations', 'map' => self::ARENA, 'path' => [[12.0, 9.5]]]],
             ]);
             $this->assertCommon([$begin]);
@@ -381,6 +386,9 @@ final class ConcurrencyTest extends DbTestCase
             }
         }
         $calls = is_file($this->counter) ? count(array_filter(explode("\n", (string) file_get_contents($this->counter)))) : 0;
+        // Echte Kampfbeginne (Szenario `start`, M3-B Task 12) legen statt eines Attrappenaufrufs eine Sitzung an; reset()
+        // beendet alte Sitzungen, aktive Sitzungen stammen also aus diesem Rennen.
+        $calls += $this->activeSessions();
         self::assertSame(count($refs), $calls, 'Sitzungszähler ≠ erfolgreiche Kampfbeginne');
     }
 
@@ -420,7 +428,10 @@ final class ConcurrencyTest extends DbTestCase
     private function reset(array $pos): void
     {
         $db = self::connection();
-        $db->run("UPDATE character_combat_state SET status = 'idle', combat_ref = NULL, return_map = NULL, return_x = NULL, return_y = NULL WHERE character_id = ?", [$this->charId]);
+        // Echte Sitzungen der Vorrunde (Szenario `start`) beenden, sonst blieben sie als aktive Waisen stehen.
+        $db->run("UPDATE combat_sessions SET status = 'aborted' WHERE status IN ('active', 'paused')
+                    AND id IN (SELECT combat_id FROM combat_participants WHERE character_id = ? AND kind = 'character')", [$this->charId]);
+        $db->run("UPDATE character_combat_state SET status = 'idle', combat_ref = NULL, combat_id = NULL, return_map = NULL, return_x = NULL, return_y = NULL WHERE character_id = ?", [$this->charId]);
         $db->run('DELETE FROM combat_idempotency WHERE character_id = ?', [$this->charId]);
         $db->run('DELETE FROM character_spawn_cooldowns WHERE character_id = ?', [$this->charId]);
         $db->run('DELETE FROM anti_cheat_events WHERE character_id = ?', [$this->charId]);
@@ -431,6 +442,16 @@ final class ConcurrencyTest extends DbTestCase
         if (is_file($this->counter)) {
             unlink($this->counter);
         }
+    }
+
+    /** Aktive echte Kampfsitzungen der Testfigur (Szenario `start`). */
+    private function activeSessions(): int
+    {
+        return (int) self::connection()->scalar(
+            "SELECT COUNT(*) FROM combat_sessions s JOIN combat_participants p ON p.combat_id = s.id AND p.character_id = ? AND p.kind = 'character'
+              WHERE s.status IN ('active', 'paused')",
+            [$this->charId],
+        );
     }
 
     /** @return array<string, mixed>|null */

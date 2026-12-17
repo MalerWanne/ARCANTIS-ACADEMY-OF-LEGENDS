@@ -239,6 +239,12 @@ final class CombatFixture
         return [];
     }
 
+    /** Sitzungscookie (arc_sid) des Testkontos – z. B. für Anfragen über einen echten HTTP-Server (HttpRaceTest). */
+    public function sessionId(): string
+    {
+        return $this->sid;
+    }
+
     /** @return array<string, mixed> */
     public function view(): array
     {

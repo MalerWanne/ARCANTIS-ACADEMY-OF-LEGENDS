@@ -9,6 +9,7 @@
   <testsuites>
     <testsuite name="unit"><directory>tests/Unit</directory></testsuite>
     <testsuite name="integration"><directory>tests/Integration</directory></testsuite>
+    <testsuite name="http-race"><directory>tests/Concurrency</directory></testsuite>
   </testsuites>
   <php>
     <env name="ARCANTIS_TEST_DB_HOST" value="127.0.0.1"/>
