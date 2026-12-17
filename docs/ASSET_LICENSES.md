@@ -234,11 +234,30 @@ Status aller vier: **Probe, nicht eingebunden** (nicht im Repository, nicht im S
 | Boss-Thema (Entwurf) | 60 s | `996aeeda-145a-4077-ac3d-cd2cea80f86b` |
 | Messauftrag Inferno-Wirkklang, 3 Varianten | je 1,5 s | `c301ffb4-59cb-4ecd-97cc-c481fc8d4803` |
 
+### Serie Abschnitt 1 (freigegeben, erzeugt 17.12.2026)
+
+Status aller Einträge: **erzeugt, nicht angehört, nicht eingebunden.** Prompts stehen im Ledger der Generierung bei ForgeGUI (Job-ID); alle Prompts beschreiben eigenständige Klänge ohne Bezug auf fremde Werke.
+
+| Klang | Dauer | Job-ID |
+|---|---|---|
+| Musik Tutorial-Thema (Schleife) | 60 s | `494df23a-851f-449e-902a-b9a64597db31` |
+| Musik Sieg-Fanfare | 12 s | `2afc0bad-962f-4281-bf7d-276a1a196ec6` |
+| Musik Niederlage-Stück | 15 s | `ed2aec24-9ce0-405e-86cc-57c3e2d0c91f` |
+| Inferno Treffer | 1,5 s | `516ee9f9-04c9-44bc-b252-8324d4215a37` |
+| Frost Wirken / Treffer | 1,5 s | `5552e24f-8c79-4f66-8f4b-25602e801de7` / `a2c25c25-d1f8-4205-b246-28866d1d4351` |
+| Tempest Wirken / Treffer | 1,5 s | `3a7f6ed5-6a4d-4172-b7b8-4590fffb8f51` / `ba7175d6-698f-4578-ab15-042613d71d95` |
+| Nature Wirken / Treffer | 1,5 s | `b4dae15d-d6be-4c7f-8119-a5b952805c95` / `39f25822-e56a-487e-8763-3d1cacef38d6` |
+| Umbra Wirken / Treffer | 1,5 s | `3d9f2a00-3c64-473f-8f20-d54088898275` / `0540a949-1126-4cff-8988-3cdf1c3184bc` |
+| Celestial Wirken / Treffer | 1,5 s | `4b08cda2-cc8f-432b-a714-30186aece584` / `388449c0-dcda-485c-9452-2408856fd486` |
+| Astral Wirken / Treffer | 1,5 s | `a07ff073-01d1-4eaa-93ff-d3a8d994c04d` / `ced46eae-0415-46a4-8641-6de95b2ec6ec` |
+| Chronos Wirken / Treffer | 1,5 s | `7c0b9854-7c77-4b44-8199-902bafa50425` / `0aadf690-2aba-4954-b35b-65ca0e535b12` |
+| Reaktion Wildfeuer | 2,5 s | `76879120-797f-42c9-854a-52be231de97d` |
+
 ### Kosten
 
 - Gemessen: **ein Soundeffekt von 2 s kostet 1,979 Credits.**
 - Gemessen: **ein Musikstück von 60 s kostet 2.365 Credits** (Kontostand 64.184 → 61.819).
-- Kosten eines Auftrags mit 3 Varianten: Messung läuft (Kontostand nach dem Messauftrag steht noch aus).
+- Gemessen: **ein Auftrag mit 3 Varianten (je 1,5 s) kostet 7.111 Credits** (61.819 → 54.708), also etwa 2.370 je Variante – Varianten sparen nichts; es wird einzeln erzeugt.
 - Kontingent erneuert sich laut Konto am **14.01.2027**.
 - **Kalkulation freigegeben (17.12.2026, Variante B „Baustein-Klänge“):** etwa 64 Soundeffekt-Generierungen + 5–7 Musikstücke, zusammen etwa 138.000–143.000 Credits, verteilt auf zwei Abschnitte: bis 13.01.2027 etwa 55.000 Credits (Messauftrag, 4 Musikstücke, 20 Kern-Soundeffekte), ab 14.01.2027 etwa 87.100 Credits (Signaturzauber, Gegner, Oberfläche, Reserve). Varianten pro Klang entstehen zusätzlich prozedural per WebAudio (Tonhöhe, Filter, Schichtung).
 
