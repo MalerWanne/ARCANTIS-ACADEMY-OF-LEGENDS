@@ -118,12 +118,18 @@ final class CombatStateTest extends DbTestCase
         self::assertSame('datetime(3)', $cols['updated_at']['Type']);
     }
 
-    public function testNoHttpEndpointStartsOrEndsCombat(): void
+    /** Seit M3-B Task 9 gibt es Kampfendpunkte – ausschließlich unter /api/v1/combat/ (CombatController). */
+    public function testCombatEndpointsOnlyUnderCombatPrefix(): void
     {
+        $combat = 0;
         foreach ($this->app->routePaths() as $route) {
-            self::assertStringNotContainsStringIgnoringCase('combat', $route);
             self::assertStringNotContainsStringIgnoringCase('kampf', $route);
+            if (stripos($route, 'combat') !== false) {
+                self::assertStringContainsString('#^/api/v1/combat/', $route);
+                $combat++;
+            }
         }
+        self::assertSame(8, $combat);
     }
 
     public function testMissingRowIsIdleAndStateDoesNotWriteIt(): void

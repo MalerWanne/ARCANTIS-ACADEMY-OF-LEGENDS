@@ -1,0 +1,525 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arcantis\Tests\Integration;
+
+use Arcantis\Domain\Combat\CombatService;
+use Arcantis\Infra\Config;
+use Arcantis\Kernel\App;
+use Arcantis\Kernel\Request;
+use Arcantis\Kernel\Response;
+use Arcantis\Tests\Support\FakeClock;
+
+/**
+ * HTTP-Kampfendpunkte (M3-B Task 9) über den echten Router: Sitzung, CSRF, Idempotency-Key, Validierung,
+ * Fehlerabbildung, Ratenbegrenzung, Anti-Cheat-Meldungen, Testseed-Kopf und reines Lesen von GET state.
+ */
+final class CombatApiTest extends DbTestCase
+{
+    private const APPEARANCE = ['body' => 'average', 'skin' => 's3', 'face' => 'soft', 'eyes' => 'bright', 'eyeColor' => 'green',
+        'hair' => 'tousled', 'hairColor' => 'copper', 'outfit' => 'novice', 'robeColor' => 'arcane'];
+    private const SPAWN = 'arcantis.arena:dummy_nw';
+    private const SEED = '5eed0009';
+    private const POSTS = ['start', 'tutorial/start', 'tutorial/skip', 'resume', 'exchange', 'action', 'flee'];
+
+    private FakeClock $clock;
+    private string $sid = '';
+    private int $accountId = 0;
+    private int $charId = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clock = new FakeClock();
+        $this->app = $this->testApp('testing');
+    }
+
+    // ------------------------------------------------------------------ Hilfen
+
+    private function testApp(string $env): App
+    {
+        return new App(new Config([
+            'app' => ['env' => $env, 'key' => base64_encode(str_repeat('k', 32)), 'allowed_origins' => ['http://arcantis.test']],
+            'session' => ['secure' => false],
+        ]), self::connection(), $this->clock);
+    }
+
+    private function player(string $email = 'arena@arcantis.test', string $name = 'Talin Eisglut'): void
+    {
+        self::connection()->run('DELETE FROM rate_limits'); // mehrere Konten je Test (Registrierung: 5 je Stunde und IP)
+        $res = $this->request('POST', '/api/v1/auth/register', ['email' => $email, 'password' => 'sternenstaub42', 'acceptTerms' => true]);
+        $this->sid = self::sessionCookie($res);
+        $res = $this->request('POST', '/api/v1/characters', ['name' => $name, 'school' => 'frost', 'appearance' => self::APPEARANCE], ['arc_sid' => $this->sid]);
+        $this->charId = (int) self::body($res)['data']['character']['id'];
+        $this->accountId = (int) self::connection()->scalar('SELECT account_id FROM characters WHERE id = ?', [$this->charId]);
+        self::assertSame(200, $this->request('POST', '/api/v1/characters/' . $this->charId . '/select', [], ['arc_sid' => $this->sid])->status);
+        self::assertSame(200, $this->request('POST', '/api/v1/world/arrival-complete', [], ['arc_sid' => $this->sid])->status);
+        self::assertSame(200, $this->request('GET', '/api/v1/world/state', null, ['arc_sid' => $this->sid])->status);
+        self::connection()->run('UPDATE character_positions SET map_key = ?, x = 7.5, y = 6.5 WHERE character_id = ?', ['arcantis.arena', $this->charId]);
+        self::connection()->run('UPDATE characters SET map_key = ? WHERE id = ?', ['arcantis.arena', $this->charId]);
+    }
+
+    private static function key(): string
+    {
+        $b = random_bytes(16);
+        $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+        $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+    }
+
+    /**
+     * Kampfanfrage über den echten Router. $key: null = neuer Schlüssel, '' = kein Kopf.
+     * @param array<string, mixed>|null $body
+     * @param array<string, string> $headers
+     * @param array<string, mixed> $query
+     */
+    private function call(string $method, string $path, ?array $body = null, ?string $key = null, array $headers = [], array $query = [], bool $csrf = true, bool $session = true): Response
+    {
+        $h = ['content-type' => 'application/json', 'user-agent' => 'phpunit', 'origin' => 'http://arcantis.test'] + $headers;
+        $cookies = $session ? ['arc_sid' => $this->sid] : [];
+        if ($csrf) {
+            $cookies['arc_csrf'] = str_repeat('c', 43);
+            $h['x-csrf-token'] = $cookies['arc_csrf'];
+        }
+        if ($method === 'POST' && $key !== '') {
+            $h['idempotency-key'] = $key ?? self::key();
+        }
+        $request = new Request($method, '/api/v1/combat/' . $path, $h, $cookies, $query, $body === null ? '' : (string) json_encode($body), '10.1.2.3');
+        return $this->app->handle($request);
+    }
+
+    /** @return array<string, mixed> data bzw. error */
+    private static function data(Response $res, int $status = 200): array
+    {
+        self::assertSame($status, $res->status, $res->body);
+        $body = self::body($res);
+        self::assertSame($status < 400, $body['ok']);
+        return (array) ($status < 400 ? $body['data'] : $body['error']);
+    }
+
+    /** @return array<string, mixed> */
+    private function start(string $seed = self::SEED): array
+    {
+        return self::data($this->call('POST', 'start', ['spawnKey' => self::SPAWN], null, ['x-arcantis-test-seed' => $seed]), 201);
+    }
+
+    /**
+     * @param array<string, mixed> $view
+     * @return array<string, mixed>
+     */
+    private static function nextAction(array $view): array
+    {
+        foreach ($view['you']['hand'] as $c) {
+            if ($c['spell'] === 'frost.eissplitter' && $view['you']['essence'] >= 1) {
+                return ['action' => 'cast', 'cardInstance' => $c['id'], 'targetSlot' => 1];
+            }
+        }
+        return ['action' => 'pass'];
+    }
+
+    /**
+     * @param array<string, mixed> $view
+     * @param array<string, mixed> $action
+     */
+    private function act(array $view, array $action, ?string $key = null, ?int $expectedVersion = null, ?int $round = null): Response
+    {
+        return $this->call('POST', 'action', ['combatRef' => $view['combatRef'], 'round' => $round ?? $view['round'],
+            'expectedVersion' => $expectedVersion ?? $view['stateVersion']] + $action, $key);
+    }
+
+    private function reports(string $kind): int
+    {
+        return (int) self::connection()->scalar('SELECT COUNT(*) FROM anti_cheat_events WHERE character_id = ? AND kind = ?', [$this->charId, $kind]);
+    }
+
+    private function rows(string $table): int
+    {
+        return (int) self::connection()->scalar("SELECT COUNT(*) FROM {$table}");
+    }
+
+    private function fillBucket(string $key, int $hits): void
+    {
+        $window = intdiv($this->clock->timestamp(), 60) * 60;
+        self::connection()->run(
+            'INSERT INTO rate_limits (bucket_key, window_start, hits) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE hits = VALUES(hits)',
+            [hash('sha256', $key), $window, $hits],
+        );
+    }
+
+    /** Zustand im Sessionsatz direkt ändern (Testaufbau). */
+    private function patchState(callable $fn): void
+    {
+        $row = (array) self::connection()->one('SELECT id, state FROM combat_sessions ORDER BY id DESC LIMIT 1');
+        $state = $fn(json_decode((string) $row['state'], true));
+        self::connection()->run('UPDATE combat_sessions SET state = ? WHERE id = ?', [json_encode($state), $row['id']]);
+    }
+
+    // ------------------------------------------------------------------ Tests
+
+    public function testFullFightToVictoryOverHttp(): void
+    {
+        $this->player();
+        $view = $this->start();
+        self::assertTrue($view['inCombat']);
+        self::assertSame(1, $view['round']);
+        $json = (string) json_encode($view);
+        foreach (['"snapshot"', '"ai"', '"deck"', '"seed', '"rngCursor"', self::SEED] as $secret) {
+            self::assertStringNotContainsString($secret, $json, $secret);
+        }
+        self::assertSame(self::SEED, $this->app->crypto->decrypt((string) self::connection()->scalar('SELECT seed_enc FROM combat_sessions')));
+
+        $state = self::data($this->call('GET', 'state'));
+        self::assertSame($view['combatRef'], $state['combatRef']);
+
+        for ($i = 0; $i < 40 && ($view['inCombat'] ?? false); $i++) {
+            $this->clock->advance(1.0);
+            $view = self::data($this->act($view, self::nextAction($view)));
+        }
+        self::assertSame('victory', $view['result'] ?? null);
+        self::assertSame(['xp' => 2, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => []], $view['rewards']);
+        self::assertSame(1, $this->rows('combat_rewards'));
+        self::assertSame(['inCombat' => false], self::data($this->call('GET', 'state')));
+        self::assertSame(0, $this->rows('anti_cheat_events'));
+
+        // Ein weiterer Aufruf auf den beendeten Kampf: 409 not_in_combat mit Endstand.
+        $err = self::data($this->act($view, ['action' => 'pass']), 409);
+        self::assertSame('not_in_combat', $err['code']);
+        self::assertSame('victory', $err['details']['state']['status']);
+    }
+
+    public function testRequiresSessionAndCsrf(): void
+    {
+        $this->player();
+        foreach (self::POSTS as $path) {
+            self::assertSame('csrf_invalid', self::data($this->call('POST', $path, [], null, [], [], false), 403)['code'], $path);
+            self::assertSame('unauthorized', self::data($this->call('POST', $path, [], null, [], [], true, false), 401)['code'], $path);
+        }
+        self::assertSame('unauthorized', self::data($this->call('GET', 'state', null, null, [], [], true, false), 401)['code']);
+        self::assertSame(0, $this->rows('combat_sessions'));
+    }
+
+    public function testMissingOrInvalidIdempotencyKeyIs400(): void
+    {
+        $this->player();
+        foreach (self::POSTS as $path) {
+            foreach (['', 'nicht-uuid', '6ba7b810-9dad-11d1-80b4-00c04fd430c8'] as $key) {
+                self::assertSame('invalid_idempotency_key', self::data($this->call('POST', $path, [], $key), 400)['code'], $path . ' ' . $key);
+            }
+        }
+        self::assertSame(0, $this->rows('combat_sessions'));
+        self::assertSame(0, $this->rows('combat_idempotency'));
+    }
+
+    public function testReplaySameKeyReturnsIdenticalResponse(): void
+    {
+        $this->player();
+        $key = self::key();
+        $a = $this->call('POST', 'start', ['spawnKey' => self::SPAWN], $key, ['x-arcantis-test-seed' => self::SEED]);
+        $b = $this->call('POST', 'start', ['spawnKey' => self::SPAWN], $key, ['x-arcantis-test-seed' => self::SEED]);
+        self::assertSame([201, 201], [$a->status, $b->status]);
+        self::assertSame($a->body, $b->body);
+        self::assertSame(1, $this->rows('combat_sessions'));
+
+        $view = self::data($a, 201);
+        $this->clock->advance(1.0);
+        $actionKey = self::key();
+        $x = $this->act($view, ['action' => 'pass'], $actionKey);
+        $y = $this->act($view, ['action' => 'pass'], $actionKey);
+        self::assertSame([200, 200], [$x->status, $y->status]);
+        self::assertSame($x->body, $y->body);
+        self::assertSame(1, $this->rows('combat_actions'));
+    }
+
+    public function testSameKeyDifferentBodyIs422(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $key = self::key();
+        $this->clock->advance(1.0);
+        self::data($this->act($view, ['action' => 'pass'], $key));
+        $err = self::data($this->act($view, ['action' => 'flee'], $key), 422);
+        self::assertSame('idempotency_conflict', $err['code']);
+        // Anderer Endpunkt mit demselben Schlüssel.
+        $err = self::data($this->call('POST', 'flee', ['combatRef' => $view['combatRef'], 'expectedVersion' => 2], $key), 422);
+        self::assertSame('idempotency_conflict', $err['code']);
+    }
+
+    public function testForeignCombatRefIs404(): void
+    {
+        $this->player('fremd@arcantis.test', 'Mira Sturmwind');
+        $foreign = $this->start();
+        $this->player();
+        $this->start();
+        foreach ([$foreign['combatRef'], '7f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b'] as $ref) {
+            $cases = [
+                ['resume', ['combatRef' => $ref]],
+                ['exchange', ['combatRef' => $ref, 'round' => 1, 'expectedVersion' => 1, 'cardInstance' => 'c-1']],
+                ['action', ['combatRef' => $ref, 'round' => 1, 'expectedVersion' => 1, 'action' => 'pass']],
+                ['flee', ['combatRef' => $ref, 'expectedVersion' => 1]],
+            ];
+            foreach ($cases as [$path, $body]) {
+                self::assertSame('not_in_combat', self::data($this->call('POST', $path, $body), 404)['code'], $path);
+            }
+        }
+        // Der fremde Kampf ist unberührt.
+        self::assertSame(1, (int) self::connection()->scalar('SELECT state_version FROM combat_sessions WHERE ref = ?', [$foreign['combatRef']]));
+    }
+
+    public function testEveryValidationRuleIs400(): void
+    {
+        $this->player();
+        $ref = '7f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
+        $act = ['combatRef' => $ref, 'round' => 1, 'expectedVersion' => 1, 'action' => 'pass'];
+        $ex = ['combatRef' => $ref, 'round' => 1, 'expectedVersion' => 1, 'cardInstance' => 'c-1'];
+        $cases = [
+            ['start', []], ['start', ['spawnKey' => '']], ['start', ['spawnKey' => str_repeat('a', 65)]], ['start', ['spawnKey' => 12]],
+            ['resume', []], ['resume', ['combatRef' => 'abc']], ['resume', ['combatRef' => 5]],
+            ['exchange', ['combatRef' => 'kein-uuid'] + $ex],
+            ['exchange', ['round' => -1] + $ex], ['exchange', ['round' => '1'] + $ex], ['exchange', ['round' => 1.5] + $ex],
+            ['exchange', ['expectedVersion' => -1] + $ex], ['exchange', ['expectedVersion' => null] + $ex],
+            ['exchange', ['cardInstance' => 'x-1'] + $ex], ['exchange', ['cardInstance' => 'c-12345'] + $ex], ['exchange', array_diff_key($ex, ['cardInstance' => 1])],
+            ['action', ['action' => 'attack'] + $act], ['action', array_diff_key($act, ['action' => 1])],
+            ['action', ['round' => -2] + $act], ['action', ['expectedVersion' => 'eins'] + $act],
+            ['action', ['action' => 'cast', 'cardInstance' => 'c-a', 'targetSlot' => 1] + $act],
+            ['action', ['action' => 'cast', 'targetSlot' => 1] + $act],
+            ['action', ['action' => 'cast', 'cardInstance' => 'c-1', 'targetSlot' => 8] + $act],
+            ['action', ['action' => 'cast', 'cardInstance' => 'c-1', 'targetSlot' => -1] + $act],
+            ['action', ['action' => 'cast', 'cardInstance' => 'c-1', 'targetSlot' => '1'] + $act],
+            ['flee', ['combatRef' => $ref]], ['flee', ['combatRef' => $ref, 'expectedVersion' => -1]],
+        ];
+        foreach ($cases as $i => [$path, $body]) {
+            self::assertSame('validation', self::data($this->call('POST', $path, $body), 400)['code'], $i . ' ' . $path . ' ' . json_encode($body));
+        }
+        foreach (['-1', 'abc', '1.5', ['x']] as $since) {
+            self::assertSame('validation', self::data($this->call('GET', 'state', null, null, [], ['since' => $since]), 400)['code']);
+        }
+        self::assertSame(0, $this->rows('combat_idempotency'));
+    }
+
+    public function testCardNotInHandIs400WithAntiCheatReportOnce(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->clock->advance(1.0);
+        $key = self::key();
+        $res = $this->act($view, ['action' => 'cast', 'cardInstance' => 'c-999', 'targetSlot' => 1], $key);
+        $err = self::data($res, 400);
+        self::assertSame('invalid_card', $err['code']);
+        self::assertSame($view['stateVersion'], $err['details']['state']['stateVersion']);
+        self::assertSame(1, $this->reports('combat_card_not_in_hand'));
+        $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_card_not_in_hand'"), true);
+        self::assertSame(['combatRef' => $view['combatRef'], 'endpoint' => 'combat.action', 'cardInstance' => 'c-999', 'round' => 1], $details);
+
+        // Wiederholung: gleiche Antwort, keine zweite Meldung.
+        $replay = $this->act($view, ['action' => 'cast', 'cardInstance' => 'c-999', 'targetSlot' => 1], $key);
+        self::assertSame([$res->status, $res->body], [$replay->status, $replay->body]);
+        self::assertSame(1, $this->reports('combat_card_not_in_hand'));
+
+        // Tausch einer fremden Karte (Gegnerkarte c-12) ebenso.
+        $err = self::data($this->call('POST', 'exchange', ['combatRef' => $view['combatRef'], 'round' => 1, 'expectedVersion' => 1, 'cardInstance' => 'c-12']), 400);
+        self::assertSame('invalid_card', $err['code']);
+        self::assertSame(2, $this->reports('combat_card_not_in_hand'));
+        // Kampf unverändert, nichts gespielt.
+        self::assertSame(0, $this->rows('combat_actions'));
+        self::assertSame(1, (int) self::connection()->scalar('SELECT state_version FROM combat_sessions'));
+    }
+
+    public function testVersionSkewOfOneIsSilentTwoOrMoreIsReported(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->clock->advance(1.0);
+        // Tab A wirkt.
+        $a = self::data($this->act($view, self::nextAction($view)));
+        self::assertSame(2, $a['stateVersion']);
+        // Tab B mit Version 1 (genau 1 daneben): 409 stale_state mit aktuellem Zustand, keine Meldung.
+        $this->clock->advance(1.0);
+        $err = self::data($this->act($view, ['action' => 'pass']), 409);
+        self::assertSame('stale_state', $err['code']);
+        self::assertSame([2, 2], [$err['details']['state']['stateVersion'], $err['details']['state']['round']]);
+        self::assertSame(0, $this->rows('anti_cheat_events'));
+        self::assertSame(1, $this->rows('combat_actions'));
+
+        // Version 3 daneben (5 statt 2): 409 stale_state und Meldung.
+        $err = self::data($this->act($a, ['action' => 'pass'], null, 5), 409);
+        self::assertSame('stale_state', $err['code']);
+        self::assertSame(1, $this->reports('combat_version_skew'));
+        $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_version_skew'"), true);
+        self::assertSame(['combatRef' => $a['combatRef'], 'endpoint' => 'combat.action', 'field' => 'expectedVersion', 'sent' => 5, 'actual' => 2], $details);
+
+        // Richtige Version, Runde 2 daneben (4 statt 2): round_mismatch und Meldung; um 1 daneben: ohne Meldung.
+        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 3), 409)['code']);
+        self::assertSame(1, $this->reports('combat_version_skew'));
+        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 4), 409)['code']);
+        self::assertSame(2, $this->reports('combat_version_skew'));
+        self::assertSame(1, $this->rows('combat_actions'));
+    }
+
+    public function testActionAfterMissedDeadlineIsRoundMismatchWithoutReport(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->clock->advance(43);
+        $err = self::data($this->act($view, self::nextAction($view)), 409);
+        self::assertSame('round_mismatch', $err['code']);
+        self::assertSame(2, $err['details']['state']['round']);
+        self::assertSame(0, $this->rows('anti_cheat_events'));
+        self::assertSame([['action' => 'pass', 'source' => 'timeout']], self::connection()->all('SELECT action, source FROM combat_actions'));
+    }
+
+    public function testThreeFastActionsInARowAreReported(): void
+    {
+        $this->player();
+        $view = $this->start();
+        // schnell, schnell, langsam: Serie unterbrochen, keine Meldung.
+        foreach ([0.05, 0.1, 0.5] as $delay) {
+            $this->clock->advance($delay);
+            $view = self::data($this->act($view, ['action' => 'pass']));
+        }
+        self::assertSame(0, $this->reports('combat_fast_actions'));
+        // drei schnelle Runden in Folge (< 150 ms nach Rundenöffnung): eine Meldung.
+        foreach ([0.149, 0.0, 0.1] as $delay) {
+            $this->clock->advance($delay);
+            $view = self::data($this->act($view, ['action' => 'pass']));
+        }
+        self::assertSame(1, $this->reports('combat_fast_actions'));
+        $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_fast_actions'"), true);
+        self::assertSame($view['combatRef'], $details['combatRef']);
+        self::assertSame(3, $details['streak']);
+        self::assertSame(6, $details['round']);
+        // Nur Meldung: der Kampf läuft normal weiter.
+        $this->clock->advance(1.0);
+        $view = self::data($this->act($view, ['action' => 'pass']));
+        self::assertSame('active', self::connection()->scalar('SELECT status FROM combat_sessions'));
+
+        // Eine verpasste Frist (nachgeholte Runde) unterbricht die Serie: schnell, schnell, Frist verpasst, schnell → keine Meldung.
+        foreach ([0.05, 0.05] as $delay) {
+            $this->clock->advance($delay);
+            $view = self::data($this->act($view, ['action' => 'pass']));
+        }
+        // Genau auf die Frist: die nachgeholte Runde öffnet die nächste zur Fristzeit (= jetzt), die folgende Aktion
+        // wäre ohne Zurücksetzen die dritte schnelle in Folge.
+        $this->clock->advance(((int) $view['deadlineAt'] - (int) round($this->clock->micro() * 1000)) / 1000);
+        $err = self::data($this->act($view, ['action' => 'pass']), 409);
+        self::assertSame('round_mismatch', $err['code']);
+        $view = $err['details']['state'];
+        $this->clock->advance(0.05);
+        self::data($this->act($view, ['action' => 'pass']));
+        self::assertSame(1, $this->reports('combat_fast_actions'));
+    }
+
+    public function testTestSeedHeaderIgnoredInProductionConfig(): void
+    {
+        // config.example.php: Produktion, combat.allowTestSeed = false → kein Testseed.
+        $example = new Config(require ARCANTIS_ROOT . '/config/config.example.php');
+        self::assertFalse($example->bool('combat.allowTestSeed', true));
+        self::assertFalse(CombatService::testSeedAllowed($example));
+
+        $this->app = $this->testApp('production');
+        $this->player();
+        $first = $this->start('abcd');
+        self::assertNotSame('abcd', $this->app->crypto->decrypt((string) self::connection()->scalar('SELECT seed_enc FROM combat_sessions')));
+        // Auch ein ungültiger Kopf wird in Produktion nur ignoriert (kein 400).
+        $this->clock->advance(1.0);
+        self::data($this->call('POST', 'flee', ['combatRef' => $first['combatRef'], 'expectedVersion' => $first['stateVersion']]));
+        $second = self::data($this->call('POST', 'start', ['spawnKey' => self::SPAWN], null, ['x-arcantis-test-seed' => 'kein hex!']), 201);
+        $this->clock->advance(1.0);
+        self::data($this->call('POST', 'flee', ['combatRef' => $second['combatRef'], 'expectedVersion' => $second['stateVersion']]));
+
+        // Testbetrieb übernimmt den Seed; dort wird ein ungültiger Seed abgelehnt.
+        $this->app = $this->testApp('testing');
+        self::assertSame('validation', self::data($this->call('POST', 'start', ['spawnKey' => self::SPAWN], null, ['x-arcantis-test-seed' => 'kein hex!']), 400)['code']);
+        $this->start('abcd');
+        self::assertSame('abcd', $this->app->crypto->decrypt((string) self::connection()->scalar('SELECT seed_enc FROM combat_sessions ORDER BY id DESC LIMIT 1')));
+    }
+
+    public function testRateLimits(): void
+    {
+        $this->clock->alignToWindow(60);
+        $this->player();
+        $view = $this->start();
+        $this->fillBucket('combat:' . $this->accountId, 180);
+        $res = $this->call('POST', 'resume', ['combatRef' => $view['combatRef']]);
+        self::assertSame('rate_limited', self::data($res, 429)['code']);
+        self::assertArrayHasKey('Retry-After', $res->headers);
+        // Lesen hat ein eigenes Limit.
+        self::data($this->call('GET', 'state'));
+        $this->fillBucket('combat-read:' . $this->accountId, 240);
+        self::assertSame('rate_limited', self::data($this->call('GET', 'state'), 429)['code']);
+        // Neues Fenster: wieder erlaubt.
+        $this->clock->advance(60);
+        self::data($this->call('GET', 'state'));
+        self::data($this->call('POST', 'resume', ['combatRef' => $view['combatRef']]));
+    }
+
+    public function testGetStateChangesNoGameTable(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->clock->advance(3600); // Frist längst abgelaufen: GET holt trotzdem nichts nach.
+        $tables = array_values(array_filter(
+            array_map(static fn (array $r): string => (string) array_values($r)[0], self::connection()->all('SHOW TABLES')),
+            // Infrastruktur: Ratenbegrenzung zählt jeden Aufruf, die Sitzung merkt sich last_seen_at.
+            static fn (string $t): bool => !in_array($t, ['rate_limits', 'account_sessions'], true),
+        ));
+        $sql = 'CHECKSUM TABLE ' . implode(', ', $tables);
+        $before = self::connection()->all($sql);
+        $state = self::data($this->call('GET', 'state', null, null, [], ['since' => '2']));
+        self::data($this->call('GET', 'state'));
+        self::assertSame($before, self::connection()->all($sql));
+        self::assertTrue($state['deadlinePassed']);
+        self::assertSame($view['lastSeq'] - 2, count($state['events']));
+        self::assertStringNotContainsString(self::SEED, (string) json_encode($state));
+    }
+
+    public function testEngineErrorAbortsWithReportAndLogLine(): void
+    {
+        $this->player();
+        $view = $this->start();
+        // Testaufbau: Ereigniszähler am Maximum → die Engine wirft beim nächsten Ereignis einen TypeError (Überlauf),
+        // den CombatEngine::atomic als CorruptStateException verpackt. Kein Produktionshaken nötig.
+        $this->patchState(static function (array $s): array {
+            $s['seq'] = PHP_INT_MAX;
+            return $s;
+        });
+        $log = ARCANTIS_ROOT . '/storage/logs/app-' . gmdate('Y-m-d') . '.log';
+        $sizeBefore = is_file($log) ? (int) filesize($log) : 0;
+        $this->clock->advance(1.0);
+        $err = self::data($this->act($view, ['action' => 'pass']), 409);
+        self::assertSame('not_in_combat', $err['code']);
+        self::assertSame(['inCombat' => false, 'combatRef' => $view['combatRef'], 'status' => 'aborted', 'result' => 'aborted'], $err['details']['state']);
+        self::assertSame('aborted', self::connection()->scalar('SELECT status FROM combat_sessions'));
+        self::assertSame('idle', self::connection()->scalar('SELECT status FROM character_combat_state WHERE character_id = ?', [$this->charId]));
+        $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_invalid'"), true);
+        self::assertSame($view['combatRef'], $details['combatRef']);
+        self::assertStringStartsWith('TypeError: ', $details['engineError']);
+        self::assertSame(0, $this->rows('combat_rewards'));
+        clearstatcache();
+        $written = (string) file_get_contents($log, false, null, $sizeBefore);
+        self::assertStringContainsString('"msg":"combat_engine_error"', $written);
+        self::assertStringContainsString($view['combatRef'], $written);
+    }
+
+    public function testTutorialSkipAndStartOverHttp(): void
+    {
+        $this->player();
+        self::connection()->run("INSERT INTO character_flags (character_id, flag_key, set_at) VALUES (?, 'riddle_solved', UTC_TIMESTAMP(3))", [$this->charId]);
+        $view = self::data($this->call('POST', 'tutorial/start', [], null, ['x-arcantis-test-seed' => self::SEED]), 201);
+        self::assertSame('tutorial', $view['kind']);
+        // Während des Tutorialkampfs kein Überspringen; Flucht verboten (Ablehnung mit Zustand).
+        self::assertSame('in_combat', self::data($this->call('POST', 'tutorial/skip', []), 409)['code']);
+        $this->clock->advance(1.0);
+        $err = self::data($this->call('POST', 'flee', ['combatRef' => $view['combatRef'], 'expectedVersion' => $view['stateVersion']]), 409);
+        self::assertSame('flee_forbidden', $err['code']);
+        self::assertTrue($err['details']['state']['inCombat']);
+    }
+
+    public function testTutorialSkipOutsideCombat(): void
+    {
+        $this->player();
+        $done = self::data($this->call('POST', 'tutorial/skip', []));
+        self::assertTrue($done['skipped']);
+        self::assertSame('already_done', self::data($this->call('POST', 'tutorial/skip', []), 409)['code']);
+    }
+}

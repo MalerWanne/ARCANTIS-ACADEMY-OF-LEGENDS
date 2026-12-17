@@ -50,7 +50,7 @@ final class IdempotencyStore
         if (!$this->db->pdo->inTransaction()) {
             throw new \LogicException('IdempotencyStore::once braucht eine laufende Transaktion.');
         }
-        if (preg_match(self::UUID_V4, $key) !== 1) {
+        if (!self::isValidKey($key)) {
             throw HttpException::badRequest('invalid_idempotency_key', 'Der Idempotenz-Schlüssel muss eine UUID (v4) sein.');
         }
         $hash = self::canonicalHash($payload);
@@ -94,6 +94,12 @@ final class IdempotencyStore
             [$result['status'], json_encode($result['body'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $characterId, $key],
         );
         return ['status' => $result['status'], 'body' => $result['body'], 'replayed' => false];
+    }
+
+    /** Gültiger Idempotenz-Schlüssel: UUID v4 in Kleinbuchstaben (auch der Controller prüft damit vor jeder Wirkung). */
+    public static function isValidKey(string $key): bool
+    {
+        return preg_match(self::UUID_V4, $key) === 1;
     }
 
     /** SHA-256 über das JSON des rekursiv nach Schlüsseln sortierten Inhalts (Listen behalten ihre Reihenfolge). */

@@ -13,12 +13,15 @@ use Arcantis\Domain\Security\RateLimiter;
 use Arcantis\Domain\Security\SessionManager;
 use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Settings;
+use Arcantis\Domain\Combat\CombatService;
 use Arcantis\Domain\Combat\CombatState;
+use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\WorldService;
 use Arcantis\Http\Controller\AuthController;
 use Arcantis\Http\Controller\CharacterController;
 use Arcantis\Http\Controller\ClientErrorController;
+use Arcantis\Http\Controller\CombatController;
 use Arcantis\Http\Controller\SystemController;
 use Arcantis\Http\Controller\WorldController;
 use Arcantis\Infra\Clock;
@@ -47,6 +50,7 @@ final class App
     public readonly WorldService $world;
     private readonly Csrf $csrf;
     private readonly Router $router;
+    private ?CombatService $combatService = null;
 
     public function __construct(public readonly Config $config, ?Database $db = null, ?Clock $clock = null)
     {
@@ -76,6 +80,24 @@ final class App
         $this->routes();
     }
 
+    /**
+     * Kampfdienst, erst bei Bedarf gebaut (lädt und prüft die Kampfinhalte aus content/ und shared/data – nur für
+     * Kampfanfragen nötig). Testseed nur laut CombatService::testSeedAllowed, Fehler der Engine ins Anwendungslog.
+     */
+    public function combat(): CombatService
+    {
+        return $this->combatService ??= new CombatService(
+            $this->db,
+            $this->clock,
+            $this->crypto,
+            new ContentRepository(),
+            $this->world,
+            CombatContent::load(ARCANTIS_ROOT . '/content', ARCANTIS_ROOT . '/shared/data'),
+            CombatService::testSeedAllowed($this->config),
+            $this->logger,
+        );
+    }
+
     /** @return list<string> Methode und Pfadmuster aller registrierten Routen. */
     public function routePaths(): array
     {
@@ -89,6 +111,7 @@ final class App
         $chars = new CharacterController($this);
         $world = new WorldController($this);
         $clientErrors = new ClientErrorController($this);
+        $combat = new CombatController($this);
         $r = $this->router;
         $r->add('GET', '/api/v1/status', $system->status(...));
         $r->add('GET', '/api/v1/news', $system->news(...));
@@ -110,6 +133,14 @@ final class App
         $r->add('POST', '/api/v1/world/prolog-complete', $world->prologComplete(...), true);
         $r->add('POST', '/api/v1/world/arrival-complete', $world->arrivalComplete(...), true);
         $r->add('POST', '/api/v1/client-errors', $clientErrors->report(...), true);
+        $r->add('POST', '/api/v1/combat/start', $combat->start(...), true);
+        $r->add('POST', '/api/v1/combat/tutorial/start', $combat->tutorialStart(...), true);
+        $r->add('POST', '/api/v1/combat/tutorial/skip', $combat->tutorialSkip(...), true);
+        $r->add('POST', '/api/v1/combat/resume', $combat->resume(...), true);
+        $r->add('POST', '/api/v1/combat/exchange', $combat->exchange(...), true);
+        $r->add('POST', '/api/v1/combat/action', $combat->action(...), true);
+        $r->add('POST', '/api/v1/combat/flee', $combat->flee(...), true);
+        $r->add('GET', '/api/v1/combat/state', $combat->state(...), true);
     }
 
     public function handle(Request $request): Response

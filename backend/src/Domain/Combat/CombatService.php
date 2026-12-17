@@ -39,6 +39,12 @@ use Arcantis\Kernel\HttpException;
  * Charakter frei ohne Belohnung; Antwort 409 not_in_combat mit {inCombat: false, status: aborted} – nie ein 500.
  *
  * GET state() schreibt nichts und holt nichts nach (abgelaufene Frist nur als deadlinePassed).
+ *
+ * Anti-Cheat (Task 9, nur Meldungen in anti_cheat_events, nie Sperren; die Antwort bleibt der normale 4xx bzw. 200):
+ * combat_card_not_in_hand (genannte Karte nicht auf der Hand, action/exchange), combat_version_skew (expectedVersion
+ * oder round um ≥ 2 neben dem Stand vor dem Nachholen), combat_fast_actions (3 angenommene Rundenaktionen in Folge
+ * < 150 ms nach Rundenöffnung, Serverzeit). Die Meldungen entstehen innerhalb von IdempotencyStore::once; eine
+ * Wiederholung mit demselben Schlüssel liefert die gespeicherte Antwort ohne zweite Meldung.
  */
 final class CombatService
 {
@@ -55,6 +61,10 @@ final class CombatService
     public const RULES_VERSION = 1;
     public const BOSS_KEY = 'forgotten_guardian';
     public const TUTORIAL_MILESTONE = RewardService::TUTORIAL_MILESTONE;
+    /** Anti-Cheat (nur Meldungen): Versions-/Rundenabweichung ab 2, Reaktionszeit unter 150 ms in 3 Runden in Folge. */
+    public const SKEW_REPORT_MIN = 2;
+    public const FAST_ACTION_MS = 150;
+    public const FAST_ACTION_STREAK = 3;
 
     /** Spielerseitige Ablehnungen der Engine → HTTP-Status; alle anderen Codes gelten als beschädigter Zustand. */
     private const VIOLATIONS = [
@@ -194,12 +204,15 @@ final class CombatService
     {
         $payload = ['combatRef' => $combatRef, 'round' => $round, 'expectedVersion' => $expectedVersion, 'cardInstance' => $cardInstance];
         return $this->mutate($accountId, self::ENDPOINT_EXCHANGE, $idemKey, $payload, $combatRef,
-            function (BattleState $s, int $slot, int $versionBefore, int $nowMs, array &$events) use ($round, $expectedVersion, $cardInstance): ?array {
-                $error = $this->checkTurn($s, $versionBefore, $expectedVersion, $round);
+            function (BattleState $s, int $slot, array $ctx, int $nowMs, array &$events) use ($round, $expectedVersion, $cardInstance): ?array {
+                $error = $this->checkTurn($s, $ctx, $expectedVersion, $round);
                 if ($error !== null) {
                     return $error;
                 }
-                array_push($events, ...CombatEngine::exchange($s, $slot, $cardInstance));
+                $this->reportCardNotInHand($ctx, $cardInstance, $s->round,
+                    static function () use ($s, $slot, $cardInstance, &$events): void {
+                        array_push($events, ...CombatEngine::exchange($s, $slot, $cardInstance));
+                    });
                 return null;
             });
     }
@@ -223,14 +236,21 @@ final class CombatService
     {
         $kind = $engineAction['action'];
         return $this->mutate($accountId, $endpoint, $idemKey, $payload, $combatRef,
-            function (BattleState $s, int $slot, int $versionBefore, int $nowMs, array &$events, array &$actions) use ($round, $expectedVersion, $engineAction, $kind): ?array {
+            function (BattleState $s, int $slot, array $ctx, int $nowMs, array &$events, array &$actions) use ($round, $expectedVersion, $engineAction, $kind): ?array {
                 // Flucht: keine Rundenprüfung (auch pausiert erlaubt).
-                $error = $this->checkTurn($s, $versionBefore, $expectedVersion, $kind === 'flee' ? null : $round);
+                $error = $this->checkTurn($s, $ctx, $expectedVersion, $kind === 'flee' ? null : $round);
                 if ($error !== null) {
                     return $error;
                 }
                 $actedRound = $s->round;
-                array_push($events, ...CombatEngine::act($s, $slot, $engineAction, $nowMs));
+                $reactionMs = $nowMs - $s->roundOpenedAtMs;
+                $this->reportCardNotInHand($ctx, $engineAction['cardInstance'] ?? null, $actedRound,
+                    static function () use ($s, $slot, $engineAction, $nowMs, &$events): void {
+                        array_push($events, ...CombatEngine::act($s, $slot, $engineAction, $nowMs));
+                    });
+                if ($kind !== 'flee') {
+                    $this->trackReaction($s, $ctx, $actedRound, $reactionMs);
+                }
                 $actions[] = [
                     'round' => $actedRound, 'slot' => $slot, 'action' => $kind,
                     'card' => $kind === 'cast' ? ($engineAction['cardInstance'] ?? null) : null,
@@ -247,7 +267,7 @@ final class CombatService
     public function resume(int $accountId, string $combatRef, string $idemKey): array
     {
         return $this->mutate($accountId, self::ENDPOINT_RESUME, $idemKey, ['combatRef' => $combatRef], $combatRef,
-            static function (BattleState $s, int $slot, int $versionBefore, int $nowMs, array &$events): ?array {
+            static function (BattleState $s, int $slot, array $ctx, int $nowMs, array &$events): ?array {
                 array_push($events, ...CombatEngine::resume($s, $nowMs));
                 return null;
             });
@@ -362,8 +382,8 @@ final class CombatService
     /**
      * Gemeinsame Pipeline der schreibenden Kampfaufrufe (siehe Klassenkommentar).
      * @param array<string, mixed> $payload
-     * @param callable(BattleState, int, int, int, array<int, mixed>, array<int, mixed>): ?array{status: int, code: string, message: string} $step
-     *        (Zustand, Spielerslot, Version vor dem Nachholen, Zeit, &Ereignisse, &Aktionen) → null oder Ablehnung
+     * @param callable(BattleState, int, array{characterId: int, combatRef: string, endpoint: string, version: int, round: int}, int, array<int, mixed>, array<int, mixed>): ?array{status: int, code: string, message: string} $step
+     *        (Zustand, Spielerslot, Kontext mit Version/Runde vor dem Nachholen, Zeit, &Ereignisse, &Aktionen) → null oder Ablehnung
      * @return array{status: int, body: array<string, mixed>}
      */
     private function mutate(int $accountId, string $endpoint, string $idemKey, array $payload, string $combatRef, callable $step): array
@@ -371,13 +391,13 @@ final class CombatService
         $char = $this->world->selectedCharacter($accountId);
         return $this->db->transaction(function () use ($char, $endpoint, $idemKey, $payload, $combatRef, $step): array {
             $this->lock->acquire($char['id']);
-            $result = $this->idempotency->once($char['id'], $endpoint, $idemKey, $payload, function () use ($char, $combatRef, $step): array {
+            $result = $this->idempotency->once($char['id'], $endpoint, $idemKey, $payload, function () use ($char, $endpoint, $combatRef, $step): array {
                 $this->world->lockPosition($char);
                 $row = $this->repo->lockSession($char['id'], $combatRef);
                 if (!in_array($row['status'], CombatRepository::ACTIVE, true)) {
                     return self::reject(409, 'not_in_combat', self::VIOLATIONS['not_in_combat'][1], CombatView::ended($combatRef, (string) $row['status']));
                 }
-                return $this->run($char['id'], $row, $step);
+                return $this->run($char['id'], $endpoint, $row, $step);
             });
             return ['status' => $result['status'], 'body' => $result['body']];
         });
@@ -385,10 +405,10 @@ final class CombatService
 
     /**
      * @param array<string, mixed> $row gesperrte Sitzungszeile mit viewer_slot
-     * @param callable(BattleState, int, int, int, array<int, mixed>, array<int, mixed>): ?array{status: int, code: string, message: string} $step
+     * @param callable(BattleState, int, array{characterId: int, combatRef: string, endpoint: string, version: int, round: int}, int, array<int, mixed>, array<int, mixed>): ?array{status: int, code: string, message: string} $step
      * @return array{status: int, body: array<string, mixed>}
      */
-    private function run(int $characterId, array $row, callable $step): array
+    private function run(int $characterId, string $endpoint, array $row, callable $step): array
     {
         $slot = (int) $row['viewer_slot'];
         $events = [];
@@ -397,10 +417,11 @@ final class CombatService
         $nowMs = $this->nowMs();
         try {
             $state = $this->repo->loadState($row);
-            $versionBefore = $state->version;
+            $ctx = ['characterId' => $characterId, 'combatRef' => (string) $row['ref'], 'endpoint' => $endpoint,
+                'version' => $state->version, 'round' => $state->round];
             $this->catchUp($state, $slot, $nowMs, $events, $actions);
             try {
-                $error = $step($state, $slot, $versionBefore, $nowMs, $events, $actions);
+                $error = $step($state, $slot, $ctx, $nowMs, $events, $actions);
             } catch (RuleViolation $e) {
                 if (!isset(self::VIOLATIONS[$e->reason])) {
                     throw $e;
@@ -433,17 +454,23 @@ final class CombatService
             $round = $s->round;
             array_push($events, ...CombatEngine::timeout($s, $nowMs));
             $actions[] = ['round' => $round, 'slot' => $slot, 'action' => 'pass', 'source' => 'timeout'];
+            $s->fastActionStreak = 0; // eine verpasste Runde unterbricht die Serie schneller Aktionen
         }
     }
 
     /**
      * Versions- und Rundenprüfung nach dem Nachholen. $round null = keine Rundenprüfung (Flucht).
      * Veraltete Version (vor dem Nachholen) → stale_state; pausiert → combat_paused (außer Flucht); andere Runde → round_mismatch.
+     * Anti-Cheat (nur Meldung): Version oder Runde um ≥ 2 neben dem Stand VOR dem Nachholen → combat_version_skew.
+     * Um genau 1 daneben ist normal (zwei Tabs, verpasste Antwort) und bleibt ohne Meldung; nachgeholte Runden zählen nicht
+     * als Abweichung, weil gegen Version/Runde vor dem Nachholen verglichen wird.
+     * @param array{characterId: int, combatRef: string, endpoint: string, version: int, round: int} $ctx
      * @return array{status: int, code: string, message: string}|null
      */
-    private function checkTurn(BattleState $s, int $versionBefore, int $expectedVersion, ?int $round): ?array
+    private function checkTurn(BattleState $s, array $ctx, int $expectedVersion, ?int $round): ?array
     {
-        if ($expectedVersion !== $versionBefore) {
+        if ($expectedVersion !== $ctx['version']) {
+            $this->reportSkew($ctx, 'expectedVersion', $expectedVersion, $ctx['version']);
             return ['status' => 409, 'code' => 'stale_state', 'message' => 'Der Kampf hat sich inzwischen geändert. Hier ist der aktuelle Stand.'];
         }
         if ($round === null) {
@@ -453,9 +480,54 @@ final class CombatService
             return ['status' => 409, 'code' => 'combat_paused', 'message' => self::VIOLATIONS['combat_paused'][1]];
         }
         if ($round !== $s->round) {
+            $this->reportSkew($ctx, 'round', $round, $ctx['round']);
             return ['status' => 409, 'code' => 'round_mismatch', 'message' => 'Diese Runde ist bereits vorbei. Hier ist die aktuelle.'];
         }
         return null;
+    }
+
+    /** @param array{characterId: int, combatRef: string, endpoint: string, version: int, round: int} $ctx */
+    private function reportSkew(array $ctx, string $field, int $sent, int $actual): void
+    {
+        if (abs($sent - $actual) >= self::SKEW_REPORT_MIN) {
+            $this->repo->report($ctx['characterId'], 'combat_version_skew',
+                ['combatRef' => $ctx['combatRef'], 'endpoint' => $ctx['endpoint'], 'field' => $field, 'sent' => $sent, 'actual' => $actual]);
+        }
+    }
+
+    /**
+     * Führt den Engine-Aufruf aus; lehnt die Engine eine vom Client genannte Karte als `invalid_card` ab (nicht auf der
+     * Hand), entsteht vor dem Weiterreichen der Ablehnung die Meldung combat_card_not_in_hand (in derselben Transaktion,
+     * die Ablehnung wird zurückgegeben, nicht geworfen). Ohne Kartenangabe keine Meldung.
+     * @param array{characterId: int, combatRef: string, endpoint: string, version: int, round: int} $ctx
+     */
+    private function reportCardNotInHand(array $ctx, ?string $cardInstance, int $round, callable $engineCall): void
+    {
+        try {
+            $engineCall();
+        } catch (RuleViolation $e) {
+            if ($e->reason === 'invalid_card' && $cardInstance !== null) {
+                $this->repo->report($ctx['characterId'], 'combat_card_not_in_hand',
+                    ['combatRef' => $ctx['combatRef'], 'endpoint' => $ctx['endpoint'], 'cardInstance' => $cardInstance, 'round' => $round]);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Reaktionszeit (Serverzeit: Anfrage − Rundenöffnung) einer angenommenen Rundenaktion (cast/pass). Unter
+     * FAST_ACTION_MS zählt die Serie hoch, sonst beginnt sie neu; bei FAST_ACTION_STREAK Runden in Folge entsteht eine
+     * Meldung combat_fast_actions und die Serie beginnt von vorn (nur Meldung, die Aktion gilt).
+     * @param array{characterId: int, combatRef: string, endpoint: string, version: int, round: int} $ctx
+     */
+    private function trackReaction(BattleState $s, array $ctx, int $round, int $reactionMs): void
+    {
+        $s->fastActionStreak = $reactionMs < self::FAST_ACTION_MS ? $s->fastActionStreak + 1 : 0;
+        if ($s->fastActionStreak >= self::FAST_ACTION_STREAK) {
+            $this->repo->report($ctx['characterId'], 'combat_fast_actions',
+                ['combatRef' => $ctx['combatRef'], 'round' => $round, 'streak' => $s->fastActionStreak, 'lastReactionMs' => max(0, $reactionMs)]);
+            $s->fastActionStreak = 0;
+        }
     }
 
     /**

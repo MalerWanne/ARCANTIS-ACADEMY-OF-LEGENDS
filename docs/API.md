@@ -1,6 +1,6 @@
 # HTTP-API
 
-> Status: Grundfassung, aus `backend/src/Kernel/App.php` und den Controllern abgeleitet – Stand M1. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt.
+> Status: aus `backend/src/Kernel/App.php` und den Controllern abgeleitet – Stand M3-B (Kampfendpunkte). **Implementiert (M1)** und **Geplant (Mx)** sind getrennt.
 
 Basis-Pfad: `/api/v1`. Alle Antworten sind JSON (`Content-Type: application/json; charset=utf-8`) mit `Cache-Control: no-store`. Request-Bodys sind JSON-Objekte (max. 64 KiB werden gelesen, Verschachtelungstiefe max. 16).
 
@@ -166,7 +166,81 @@ Setzt `arrival_seen` (Ankunftssequenz gesehen oder übersprungen). Idempotent: e
 #### `POST /api/v1/client-errors` – Auth: ja · CSRF: ja
 Ladefehlerprotokoll des Clients. Body `{ kind, asset, viewport, profile, build, message }`: `kind` ∈ `timeout`, `http`, `decode`, `scene` (Spielgrafik startet nicht, seit der M3-A-Fix-Welle; sonst 400 `validation`), `asset` Pflichtfeld (≤ 128 Zeichen), `viewport` Format `BxH`, `profile` (`low`/`high`/`ultra`/…, nur `[a-z_-]`, ≤ 16), `build` (≤ 32, `[A-Za-z0-9._+-]`), `message` ≤ 255 Zeichen (Steuerzeichen werden entfernt); Felder in falschem Format werden leer gespeichert, nicht abgelehnt. Gespeichert werden nur die Konto-ID der Sitzung und diese Felder (keine IP, kein User-Agent); Aufbewahrung 30 Tage. Limit 30 Meldungen je Konto und Stunde. Antwort `204` ohne Body. Der Client sendet je Seitenaufruf höchstens 10 Meldungen und dieselbe Art mit demselben Asset nur einmal.
 
-**Kampfbeginn:** Es gibt in M3-A bewusst **keinen** HTTP-Endpunkt (keine Engine). `CombatGate::begin` ist nur im Code und in Tests aufrufbar; die Planung für `/api/v1/combat/*` steht unten.
+**Kampfbeginn:** In M3-A gab es bewusst keinen HTTP-Endpunkt; seit M3-B gibt es die Kampfendpunkte unten.
+
+## Implementiert (M3-B) – Kampf
+
+Serverautoritativer Solo-PvE-Kampf (`CombatController` → `CombatService`, Routen in `App.php`). Alle Endpunkte: **Auth: ja**, POST zusätzlich **CSRF: ja** (automatisch, vor der Anmeldeprüfung). Sie arbeiten auf dem **ausgewählten Charakter** (ohne: `409 no_character`). Der Client sendet nur `spawnKey`, `combatRef`, `round`, `expectedVersion`, `action`, `cardInstance`, `targetSlot` – Kosten, Werte, Trefferwürfe und Zufall (geheimer Seed) stammen ausschließlich vom Server.
+
+**Kopfzeilen**
+
+| Kopf | Pflicht | Bedeutung |
+|---|---|---|
+| `Idempotency-Key` | bei jedem POST | UUID v4 in Kleinbuchstaben. Fehlt/ungültig → `400 invalid_idempotency_key` (geprüft vor dem Body). Gleicher Schlüssel + gleicher Endpunkt + gleicher Inhalt (innerhalb 24 h, je Charakter) → **dieselbe** gespeicherte Antwort (Status und Body, auch gespeicherte Ablehnungen), die Wirkung läuft nicht erneut. Gleicher Schlüssel mit anderem Inhalt oder Endpunkt → `422 idempotency_conflict`. Geworfene Fehler (z. B. `404`, `409 in_combat`, `403 locked`) werden nicht gespeichert; derselbe Schlüssel kann dann erneut verwendet werden. |
+| `X-Arcantis-Test-Seed` | nein | Nur wenn `app.env` = `development`/`testing` **oder** `combat.allowTestSeed = true` (Vorlage: `false`): Hex-Seed (1–64 Zeichen, sonst `400 validation`) für reproduzierbare Kämpfe bei `start` und `tutorial/start`. In Produktion wird der Kopf vollständig ignoriert (auch ungültige Werte), der Seed ist zufällig (16 Byte). |
+
+**Ratenbegrenzung** je Account und 60-s-Fenster: alle schreibenden Kampfendpunkte zusammen `combat:<accountId>` **180**, `GET state` `combat-read:<accountId>` **240** → `429 rate_limited` mit `details.retryAfter` und `Retry-After` (wie die übrigen Endpunkte). Die Begrenzung greift vor Idempotenz und Validierung.
+
+**Eingabevalidierung** (sonst `400 validation`, `details` = Feld → Meldung): `spawnKey` Zeichenkette mit 1–64 Zeichen; `combatRef` UUID (Kleinbuchstaben); `round`, `expectedVersion` ganze JSON-Zahl ≥ 0 (keine Zeichenkette, keine Kommazahl); `action` ∈ `cast`, `pass`, `flee`; `cardInstance` `^c-\d{1,4}$` (Pflicht bei `cast` und `exchange`); `targetSlot` ganze Zahl 0–7 (optional); `since` (Query) Ziffern, höchstens 9. Unbekannte Felder werden ignoriert.
+
+**`CombatView`** (Antwort aller erfolgreichen Kampfaufrufe und von `GET state` im Kampf):
+```json
+{ "inCombat": true, "combatRef": "uuid", "kind": "pve"|"boss"|"tutorial", "status": "active"|"paused"|"victory"|"defeat"|"fled"|"aborted",
+  "phase": "SELECT_ACTION", "round": 2, "stateVersion": 2, "deadlineAt": 1797536457464, "deadlinePassed": false, "paused": false,
+  "you": { "slot": 0, "hp", "hpMax", "mana", "manaMax", "essence", "hand": [{ "id": "c-4", "spell": "frost.eissplitter" }], "deckCount", "discardCount", "exchangesLeft" },
+  "participants": [{ "slot", "team": "player"|"enemy", "kind", "name", "school", "level", "hp", "hpMax", "defeated", "statuses": [{ "key", "turns", "stacks" }],
+                     "enemyKey"?, "announce"?: { "spell", "round" } }],
+  "boss"?: { "phase", "shieldSchool", "judgmentIn" },
+  "events": [{ "seq", "round", "type", "payload" }], "lastSeq": 11,
+  "result"?: "victory"|"defeat"|"fled"|"aborted", "rewards"?: { "xp", "gold", "levelUp", "unlocks", "milestones" } }
+```
+`deadlineAt` (Epoch-ms, nur in `SELECT_ACTION`) = Rundenöffnung + Abspielzugabe (≤ 12 s) + 30 s. `events` sind die Ereignisse dieser Anfrage (bei `GET state` die seit `since`). **Nie enthalten:** Seed, KI-Gedächtnis, Zufallszähler, Inhalts-Snapshot, Hände/Stapel der Gegner, Reihenfolge des eigenen Ziehstapels. Beendete Sitzung ohne lesbaren Zustand: `{ "inCombat": false, "combatRef", "status", "result" }`.
+
+**Abgelehnte Kampfaufrufe mit Zustand:** Lehnt der Server eine Aktion **nach** dem Laden der Sitzung ab, kommt der übliche Fehlerumschlag mit dem aktuellen Kampfzustand in `error.details.state` (einschließlich in dieser Anfrage nachgeholter Runden):
+```json
+{ "ok": false, "error": { "code": "stale_state", "message": "Der Kampf hat sich inzwischen geändert. Hier ist der aktuelle Stand.", "details": { "state": CombatView } } }
+```
+
+| Status | Code | Wann | `details.state` |
+|---|---|---|---|
+| 400 | `invalid_action` / `invalid_card` / `invalid_target` | Aktion unbekannt / Karte nicht auf der Hand / Ziel ungültig | ja |
+| 409 | `stale_state` | `expectedVersion` ≠ Version vor dem Nachholen (zweiter Tab, verpasste Antwort) | ja |
+| 409 | `round_mismatch` | `round` ≠ aktuelle Runde (z. B. nach verpasster Frist: Runde n wurde als „Aussetzen“ nachgeholt) | ja |
+| 409 | `combat_paused` | Kampf pausiert (zwei Fristen ohne Aktion) – zuerst `resume`; Flucht bleibt erlaubt | ja |
+| 409 | `insufficient_essence` / `insufficient_mana` | Kosten nicht bezahlbar | ja |
+| 409 | `exchange_limit` | Tausch schon genutzt (1 je Runde, 3 je Kampf) | ja |
+| 409 | `flee_forbidden` | Flucht im Tutorial | ja |
+| 409 | `not_in_combat` | Kampf bereits beendet; oder beschädigter Zustand → Sitzung `aborted` ohne Belohnung (Meldung `combat_invalid`), `state.status = "aborted"` | ja (Endstand) |
+| 404 | `not_in_combat` | `combatRef` unbekannt **oder** gehört einem anderen Charakter (nicht unterscheidbar) | nein |
+| 422 | `idempotency_conflict` | siehe `Idempotency-Key` | nein |
+
+**Anti-Cheat** (nur Meldungen in `anti_cheat_events`, **nie** automatische Sperren; die Antwort bleibt der normale Status): `combat_card_not_in_hand` (`action`/`exchange` nennt eine Karte, die nicht auf der Hand ist; Antwort `400 invalid_card`), `combat_version_skew` (`expectedVersion` oder `round` um **≥ 2** neben dem Stand vor dem Nachholen; um genau 1 daneben ist normal und bleibt ohne Meldung), `combat_fast_actions` (3 angenommene Rundenaktionen `cast`/`pass` in Folge weniger als 150 ms nach Rundenöffnung, gemessen mit Serverzeit; die Aktion gilt), `combat_invalid` (beschädigter Zustand, bei Engine-Fehlern zusätzlich `engineError` und eine Zeile `combat_engine_error` im Anwendungslog). Meldungen entstehen in derselben Transaktion wie die gespeicherte Antwort; eine Wiederholung mit demselben `Idempotency-Key` schreibt keine zweite Meldung.
+
+**Verpasste Fristen:** Jede schreibende Anfrage holt zuerst abgelaufene Runden als „Aussetzen“ nach (höchstens 2 je Anfrage; danach `paused`). `GET state` holt nichts nach (nur `deadlinePassed: true`).
+
+#### `POST /api/v1/combat/start` – Auth: ja · CSRF: ja
+Body `{ "spawnKey": "arcantis.arena:dummy_nw" }`. Antwort **201** `CombatView`. Prüft Karte, Abstand, Zone, Abklingzeit und dass die Figur nicht schon kämpft; Boss zusätzlich Stufe und Meilenstein `tutorial.combat`. Fehler: `404 unknown_spawn`, `409 wrong_map`, `409 too_far`, `403 level_too_low` (`details.minLevel`), `403 locked`, `409 cooldown` (`details.retryAfter`), `409 in_combat`.
+
+#### `POST /api/v1/combat/tutorial/start` – Auth: ja · CSRF: ja
+Body `{}`. Kampftutorial gegen die Trainingspuppe (wiederholbar, festes Lehrdeck, keine Flucht). Antwort **201** `CombatView` (`kind: "tutorial"`). Fehler: `403 locked` (Rätsel der Bibliothek noch nicht gelöst), `409 wrong_map` (nur in der Trainingsarena `arcantis.arena`), `409 in_combat`.
+
+#### `POST /api/v1/combat/tutorial/skip` – Auth: ja · CSRF: ja
+Body `{}`. Überspringt das Kampftutorial: Meilenstein `tutorial.combat`, Kristallschild, Lebensfunke und Grundzauber der Partnerschule, keine EP. Antwort `{ "skipped": true, "milestone": "tutorial.combat", "xp": 0, "unlocks": [string] }`. Fehler: `409 already_done`, `409 in_combat` (auch während des Tutorialkampfs).
+
+#### `POST /api/v1/combat/resume` – Auth: ja · CSRF: ja
+Body `{ "combatRef" }`. Wiederverbinden/Fortsetzen: holt abgelaufene Runden nach und beendet eine Pause mit neuer Frist. Antwort `CombatView`.
+
+#### `POST /api/v1/combat/exchange` – Auth: ja · CSRF: ja
+Body `{ "combatRef", "round", "expectedVersion", "cardInstance" }`. Karte tauschen (vor der Aktion, verbraucht sie nicht, ressourcenneutral). Antwort `CombatView`.
+
+#### `POST /api/v1/combat/action` – Auth: ja · CSRF: ja
+Body `{ "combatRef", "round", "expectedVersion", "action": "cast"|"pass"|"flee", "cardInstance"?, "targetSlot"? }`. Eine verbindliche Aktion je Runde; Solo löst sofort auf (Gegnerzug, Statuseffekte, nächste Runde). Bei Sieg enthält die Antwort `result` und `rewards` (Belohnung genau einmal), bei Niederlage/Flucht `result`. Antwort `CombatView`.
+
+#### `POST /api/v1/combat/flee` – Auth: ja · CSRF: ja
+Body `{ "combatRef", "expectedVersion" }`. Sofortige Flucht ohne Belohnung und Strafe (auch pausiert; nicht im Tutorial → `409 flee_forbidden`). Antwort `CombatView` mit `result: "fled"`.
+
+#### `GET /api/v1/combat/state?since=<seq>` – Auth: ja · CSRF: nein
+Rein lesend (ändert keine Spieltabelle; nur Ratenzähler und `last_seen_at` der Sitzung). Ohne Kampf `{ "inCombat": false }`, sonst `CombatView` mit den Ereignissen seit `since` (Standard 0). Beschädigter Zustand: `{ "inCombat": true, "combatRef", "status", "invalid": true }` (der nächste schreibende Aufruf bricht ab).
 
 ### Nicht ratenbegrenzt
 
@@ -178,10 +252,9 @@ Alle folgenden Endpunkte existieren **noch nicht**; Namen und Formen sind Planst
 
 | Meilenstein | Endpunkt | Zweck |
 |---|---|---|
-| M3 | `POST /api/v1/combat/start`, `GET /api/v1/combat/poll`, `GET /api/v1/combat/state`, `POST /api/v1/combat/action` | Rundenbasierter Kampf; Aktion mit `{combatId, round, stateVersion, cardInstanceId, targetId, idempotencyKey}`; Abweisung bei falscher Runde/Version; lazy Auflösung im Poll |
 | M6 | `POST /api/v1/sync` | Ein Endpunkt für Bewegung, sichtbare Spieler-Deltas, Chat, Benachrichtigungen, Serverzeit (siehe `MULTIPLAYER.md`) |
 | M7 | GM-Befehle (z. B. `/api/v1/staff/*`) | Dienstmodus, Moderation – siehe `GAME_MASTER.md` |
 | M7/M8 | `/api/v1/admin/*` | Control Center: Spieler, Ränge/Rechte (über `OperatorGuard`), Tickets, Content, Events, Einstellungen; jede Aktion mit Berechtigung, Begründung und Audit-Log |
-| M3+ | Header `Idempotency-Key` | Wiederholungssichere Gameplay-Schreibzugriffe. Der Speicher `IdempotencyStore` (Tabelle `combat_idempotency`, M3-A) existiert für die Kampfendpunkte; der Header und die Endpunkte folgen mit M3-B. Fehler: `422 idempotency_conflict` bei gleichem Schlüssel mit anderem Inhalt oder Endpunkt |
+| M4+ | Header `Idempotency-Key` für weitere Endpunkte | Für die Kampfendpunkte umgesetzt (M3-B, siehe oben); weitere Gameplay-Schreibzugriffe folgen bei Bedarf |
 
 Konto-Funktionen wie Passwortänderung, E-Mail-Bestätigung, Passwort-Reset und **2FA-Selbsteinrichtung** (Geheimnis erzeugen, bestätigen, deaktivieren) sind noch nicht als Endpunkte vorhanden. Ein TOTP-Geheimnis setzt derzeit nur der Installer für den Betreiberaccount (bzw. in E2E-Tests das Fixture `e2e/fixtures/enable-totp.php`). Eine 2FA-Pflicht für Accounts mit Staff-Berechtigungen ist geplant (M7), aber nicht erzwungen.

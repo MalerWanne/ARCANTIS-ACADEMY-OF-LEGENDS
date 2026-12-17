@@ -26,6 +26,9 @@ return [
         'smtp_password' => '',
         'from' => 'noreply@example.org',
     ],
+    'combat' => [
+        'allowTestSeed' => false,         // nur Test/Entwicklung: Kopf X-Arcantis-Test-Seed übernehmen; in Produktion false lassen
+    ],
     'discord' => [
         'webhooks' => [],                 // kanal => URL, nur serverseitig
     ],
