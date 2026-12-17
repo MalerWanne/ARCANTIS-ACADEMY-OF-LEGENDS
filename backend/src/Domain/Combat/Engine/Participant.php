@@ -8,7 +8,12 @@ namespace Arcantis\Domain\Combat\Engine;
  * Teilnehmer eines Kampfes (Spieler, Gegner, Kristalle …). Veränderlich, JSON-serialisierbar.
  *
  * @phpstan-type Card array{id: string, spell: string}
- * @phpstan-type StatusInst array{key: string, turns: int, stacks: int, sourceSlot: int, order: int}
+ * @phpstan-type StatusInst array{key: string, turns: int, stacks: int, sourceSlot: int, order: int, value: int,
+ *     school: string|null, ticks: int}
+ *
+ * Statusinstanz: `turns` Restdauer (bei Betäubung: Zahl der noch entfallenden Aktionen), `value` Wert des Bausteins
+ * (LP, %, Initiativepunkte), `school` nur bei Elementarresistenz/-verwundbarkeit (Schule oder "all"), `ticks` Zahl der
+ * bisherigen Auslösungen (Fluch: Schaden = Wert × n in der n-ten Runde), `order` globale Einfügereihenfolge.
  */
 final class Participant
 {
@@ -18,6 +23,7 @@ final class Participant
      * @param list<Card> $discard
      * @param list<StatusInst> $statuses
      * @param array{school: string|null, count: int} $resonance
+     * @param int $stunImmune verbleibende Rundenenden mit Betäubungsimmunität (StatusEngine)
      */
     public function __construct(
         public int $slot,
@@ -42,6 +48,7 @@ final class Participant
         public int $exchangesRound = 0,
         public int $exchangesTotal = 0,
         public bool $defeated = false,
+        public int $stunImmune = 0,
     ) {
     }
 
@@ -57,7 +64,7 @@ final class Participant
             'deck' => $this->deck, 'hand' => $this->hand, 'discard' => $this->discard,
             'statuses' => $this->statuses, 'resonance' => $this->resonance,
             'exchangesRound' => $this->exchangesRound, 'exchangesTotal' => $this->exchangesTotal,
-            'defeated' => $this->defeated,
+            'defeated' => $this->defeated, 'stunImmune' => $this->stunImmune,
         ];
     }
 
@@ -95,6 +102,7 @@ final class Participant
             Fields::int($a, 'exchangesRound'),
             Fields::int($a, 'exchangesTotal'),
             Fields::bool($a, 'defeated'),
+            Fields::int($a, 'stunImmune', 0, 10),
         );
     }
 
@@ -138,6 +146,9 @@ final class Participant
                 'stacks' => Fields::int($s, 'stacks', 1),
                 'sourceSlot' => Fields::int($s, 'sourceSlot'),
                 'order' => Fields::int($s, 'order'),
+                'value' => Fields::int($s, 'value'),
+                'school' => Fields::optStr($s, 'school'),
+                'ticks' => Fields::int($s, 'ticks'),
             ];
         }
         return $out;

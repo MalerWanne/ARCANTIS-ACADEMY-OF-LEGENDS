@@ -21,7 +21,7 @@ final class BattleStateTest extends TestCase
             [['id' => 'c-1', 'spell' => 'frost.eissplitter'], ['id' => 'c-2', 'spell' => 'frost.eissplitter']],
             [['id' => 'c-3', 'spell' => 'nature.lebensfunke']],
             [['id' => 'c-4', 'spell' => 'frost.kristallschild']],
-            [['key' => 'burn', 'turns' => 2, 'stacks' => 1, 'sourceSlot' => 1, 'order' => 0]],
+            [['key' => 'burn', 'turns' => 2, 'stacks' => 1, 'sourceSlot' => 1, 'order' => 0, 'value' => 6, 'school' => null, 'ticks' => 0]],
             ['school' => 'frost', 'count' => 2],
             1, 2,
         );
