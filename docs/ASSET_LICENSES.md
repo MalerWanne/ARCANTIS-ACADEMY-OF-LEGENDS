@@ -232,12 +232,15 @@ Status aller vier: **Probe, nicht eingebunden** (nicht im Repository, nicht im S
 | Kampfmusik | 60 s | `03373a95-363a-49b6-b0e1-f02581af4660` |
 | Soundeffekt Frost „Eissplitter“ | 2 s | `5a73779b-2d11-4a9c-bde1-ae08e3e7c3b0` |
 | Boss-Thema (Entwurf) | 60 s | `996aeeda-145a-4077-ac3d-cd2cea80f86b` |
+| Messauftrag Inferno-Wirkklang, 3 Varianten | je 1,5 s | `c301ffb4-59cb-4ecd-97cc-c481fc8d4803` |
 
 ### Kosten
 
 - Gemessen: **ein Soundeffekt von 2 s kostet 1,979 Credits.**
-- Musik je 60 s: **noch nicht ermittelt** (nicht geschätzt).
-- Eine **Serien-Generierung ist nicht freigegeben.** Sie erfolgt erst, nachdem der Projektinhaber eine vorgelegte Berechnung freigegeben hat (Spec §14.9).
+- Gemessen: **ein Musikstück von 60 s kostet 2.365 Credits** (Kontostand 64.184 → 61.819).
+- Kosten eines Auftrags mit 3 Varianten: Messung läuft (Kontostand nach dem Messauftrag steht noch aus).
+- Kontingent erneuert sich laut Konto am **14.01.2027**.
+- **Kalkulation freigegeben (17.12.2026, Variante B „Baustein-Klänge“):** etwa 64 Soundeffekt-Generierungen + 5–7 Musikstücke, zusammen etwa 138.000–143.000 Credits, verteilt auf zwei Abschnitte: bis 13.01.2027 etwa 55.000 Credits (Messauftrag, 4 Musikstücke, 20 Kern-Soundeffekte), ab 14.01.2027 etwa 87.100 Credits (Signaturzauber, Gegner, Oberfläche, Reserve). Varianten pro Klang entstehen zusätzlich prozedural per WebAudio (Tonhöhe, Filter, Schichtung).
 
 ### Vorgaben für M3
 
