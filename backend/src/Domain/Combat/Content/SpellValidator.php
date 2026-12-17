@@ -9,7 +9,8 @@ namespace Arcantis\Domain\Combat\Content;
  *
  * Das Budget folgt BALANCING.md §4: budget = 20 + 22 × Essenz + 3 × Mana + Seltenheitsbonus.
  * Der Wert einer Karte ist die Summe ihrer Bausteinwerte × Trefferchance / 100 (abgerundet).
- * Bausteinwerte stehen in BALANCING.md §8.5; dort, wo §4 einen Baustein nennt, gilt dessen Satz.
+ * Bausteinwerte stehen in BALANCING.md §8.5: Sätze aus §4 unverändert, alles Weitere als „Erweiterung von §4“
+ * (EXTENSION_PRICE).
  */
 final class SpellValidator
 {
@@ -26,31 +27,39 @@ final class SpellValidator
     private const AREA_FACTOR = 1.8;
     /** Bedingte Bausteine zählen zur Hälfte (Beispiel „Glutpfeil“ in §4). */
     private const CONDITION_FACTOR = 0.5;
-    /** Elementarresistenz/-verwundbarkeit gegen nur eine Schule statt aller. */
-    private const SINGLE_SCHOOL_FACTOR = 0.5;
 
     /**
-     * Preis eines Status je Einheit: [Modell, Faktor].
-     * value_round: Wert × Runden × Faktor; escalating: Wert × (1 + … + Runden) × Faktor;
-     * value_once: Wert × Faktor; round: Runden × Faktor.
+     * Statuspreise, die BALANCING.md §4 unverändert vorgibt: [Modell, Faktor].
+     * value_round: Wert × Runden × Faktor.
      */
-    private const STATUS_PRICE = [
-        'burn' => ['value_round', 0.8],            // §4 dot
-        'poison' => ['value_round', 0.8],          // §4 dot
-        'regeneration' => ['value_round', 0.8],    // §4 hot
-        'curse' => ['escalating', 0.8],            // §4 dot, Fluch steigt je Runde
-        'empower' => ['value_round', 1.0],         // §4 sigil: 1 je %
-        'damage_reduction' => ['value_round', 1.5], // §4 ward: 1,5 je % und Runde
-        'elemental_resist' => ['value_round', 1.5], // §4 ward
-        'weaken' => ['value_round', 2.0],          // §4 curse (Schwächung): 2 je % und Runde
-        'elemental_vulnerability' => ['value_round', 1.0], // wie sigil: Schadensplus für den Angreifer
-        'crit_up' => ['value_round', 1.0],         // wie sigil
-        'lifesteal' => ['value_round', 0.25],      // §4 drain: Heilanteil × 0,6 bei angenommenen 40 Schaden je Runde
-        'umbral_veil' => ['value_round', 1.5],     // −Trefferchance des Ziels, wie ward
-        'slow' => ['value_round', 3.0],            // je Punkt Initiative und Runde
-        'chilled' => ['value_round', 3.0],         // je Punkt Initiative und Runde
-        'stun' => ['round', 40.0],                 // eine entfallene Gegneraktion ≈ 40 Punkte
-        'time_runes' => ['value_once', 0.9],       // verzögerter Schaden
+    public const SECTION4_STATUS_PRICE = [
+        'burn' => ['value_round', 0.8],             // §4 dot
+        'poison' => ['value_round', 0.8],           // §4 dot
+        'regeneration' => ['value_round', 0.8],     // §4 hot
+        'elemental_resist' => ['value_round', 1.5], // §4 ward (Bannkreis = Elementarresistenz, Spec §7.5)
+        'weaken' => ['value_round', 2.0],           // §4 curse (Schwächung, COMBAT_SYSTEM.md §7)
+    ];
+
+    /**
+     * Erweiterung von §4 (BALANCING.md §8.5, Tabelle „Erweiterung von §4“; ein Test hält beide gleich).
+     * Modelle: value_round (Wert × Runden × Faktor), escalating (Wert × (1 + … + Runden) × Faktor),
+     * value_once (Wert × Faktor), round (Runden × Faktor), chance_pct (× Chance / 100 × Faktor),
+     * multiplier (× Faktor).
+     */
+    public const EXTENSION_PRICE = [
+        'curse' => ['escalating', 0.8],
+        'damage_reduction' => ['value_round', 1.5],
+        'umbral_veil' => ['value_round', 1.5],
+        'empower' => ['value_round', 1.0],
+        'elemental_vulnerability' => ['value_round', 1.0],
+        'crit_up' => ['value_round', 1.0],
+        'lifesteal' => ['value_round', 0.25],
+        'slow' => ['value_round', 3.0],
+        'chilled' => ['value_round', 3.0],
+        'stun' => ['round', 40.0],
+        'time_runes' => ['value_once', 0.9],
+        'chance' => ['chance_pct', 1.0],
+        'single_school' => ['multiplier', 0.5],
     ];
 
     /**
@@ -122,6 +131,10 @@ final class SpellValidator
             foreach (self::validateEffect($effect, $statuses) as $error) {
                 $errors[] = 'effects[' . $i . ']: ' . $error;
             }
+            // Ein Baustein mit Ziel `enemy` braucht ein vom Spieler gewähltes Gegnerziel.
+            if (is_array($effect) && ($effect['target'] ?? null) === 'enemy' && $spell['target'] !== 'enemy') {
+                $errors[] = 'effects[' . $i . ']: Ziel enemy nur bei Zauberziel enemy (sonst all_enemies oder random_enemy)';
+            }
         }
         return $errors;
     }
@@ -180,10 +193,11 @@ final class SpellValidator
     private static function statusValue(array $effect): float
     {
         $key = is_string($effect['status'] ?? null) ? $effect['status'] : '';
-        if (!isset(self::STATUS_PRICE[$key])) {
+        $price = self::statusPrice($key);
+        if ($price === null) {
             return 0.0;
         }
-        [$model, $factor] = self::STATUS_PRICE[$key];
+        [$model, $factor] = $price;
         $v = self::int($effect['value'] ?? 0);
         $d = self::int($effect['duration'] ?? 0);
         $price = match ($model) {
@@ -193,9 +207,9 @@ final class SpellValidator
             default => $d * $factor,
         };
         $price *= max(1, self::int($effect['stacks'] ?? 1));
-        $price *= self::int($effect['chance'] ?? 100) / 100;
+        $price *= self::int($effect['chance'] ?? 100) / 100 * self::EXTENSION_PRICE['chance'][1];
         if (isset($effect['school']) && $effect['school'] !== 'all') {
-            $price *= self::SINGLE_SCHOOL_FACTOR;
+            $price *= self::EXTENSION_PRICE['single_school'][1];
         }
         return $price;
     }
@@ -309,7 +323,7 @@ final class SpellValidator
         if (!$needsSchool && $school !== null) {
             $errors[] = 'school nur für Elementarresistenz/-verwundbarkeit';
         }
-        if (!isset(self::STATUS_PRICE[$key])) {
+        if (self::statusPrice($key) === null) {
             $errors[] = 'kein Budgetpreis für ' . $key;
         }
         return $errors;
@@ -330,6 +344,15 @@ final class SpellValidator
             'resonance_at_least' => self::intIn($value, 1, 3) ? [] : ['Bedingung: Resonanz 1–3'],
             default => self::intIn($value, 1, 99) ? [] : ['Bedingung: LP-Prozent 1–99'],
         };
+    }
+
+    /** @return array{0: string, 1: float}|null */
+    private static function statusPrice(string $key): ?array
+    {
+        if (in_array($key, ['chance', 'single_school'], true)) {
+            return null;
+        }
+        return self::SECTION4_STATUS_PRICE[$key] ?? self::EXTENSION_PRICE[$key] ?? null;
     }
 
     private static function intIn(mixed $v, int $min, int $max): bool

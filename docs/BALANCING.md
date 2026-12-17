@@ -200,7 +200,7 @@ Status ohne Wert (Betäubung) haben nur eine Dauer.
 | Blitzschlag (`tempest.blitzschlag`) | 36 (Gegner) | – | 1 | 0 | 85 % | schnell | Kritischer Treffer 6 % (selbst) | Kritischer Treffer 2 Rd. | Gegner | Stufe 1 | Gewöhnlich | Schneller, riskanter Treffer: hoher Schaden, geringere Trefferchance, löst Kristallentladung aus. |
 | Donnerkette (`tempest.donnerkette`) | 46 (Gegner) + 26 (zufälliger Gegner) + 26 (zufälliger Gegner) | – | 3 | 0 | 90 % | normal | – | – | Gegner | Stufe 2 | Selten | Kettenblitz: drei Treffer mit eigenem Kritwurf, springt auf zufällige Gegner. |
 | Auge des Sturms (`tempest.auge_des_sturms`) | 105 (alle Gegner) | – | 6 | 25 | 95 % | schnell | Kritischer Treffer 25 % (selbst) | Kritischer Treffer 2 Rd. | alle Gegner | Stufe 3 | Legendär | Burst auf alle Gegner und danach zwei Runden stark erhöhte Krit-Chance. |
-| Lebensfunke (`nature.lebensfunke`) | 14 (Gegner) | 18 (selbst) | 1 | 0 | 100 % | normal | Regeneration 4 (selbst) | Regeneration 2 Rd. | Gegner | Stufe 1; Lehrkarte für alle nach dem Kampftutorial | Gewöhnlich | Heilung zum Mitnehmen: der Funke streift das Ziel (löst Wildfeuer aus) und heilt dich. |
+| Lebensfunke (`nature.lebensfunke`) | 8 (alle Gegner) | 18 (selbst) | 1 | 0 | 100 % | normal | Regeneration 4 (selbst) | Regeneration 2 Rd. | selbst | Stufe 1; Lehrkarte für alle nach dem Kampftutorial | Gewöhnlich | Heilkarte: heilt dich und regeneriert; der Funkenregen streift alle Gegner mit Naturschaden und löst so Wildfeuer aus. |
 | Heilende Wurzeln (`nature.heilende_wurzeln`) | – | 56 (Verbündeter) | 3 | 10 | 100 % | normal | Regeneration 12 (Verbündeter); Reinigung 1 (Verbündeter) | Regeneration 4 Rd. | Verbündeter | Stufe 2 | Selten | Starke Heilung mit Nachwirkung: Sofortheilung, vier Runden Regeneration, entfernt eine Schwächung. |
 | Wächter des Weltenbaums (`nature.waechter_des_weltenbaums`) | 55 (alle Gegner) | 60 (selbst) | 6 | 25 | 100 % | normal | Regeneration 10 (selbst); Schadensreduktion 15 % (selbst) | Regeneration 3 Rd.; Schadensreduktion 2 Rd. | alle Gegner | Stufe 3 | Legendär | Wende im Dauerkampf: Wurzeln treffen alle Gegner, der Wächter heilt und schützt dich. |
 | Schattenklinge (`umbra.schattenklinge`) | 28 (Gegner) | – | 1 | 0 | 95 % | schnell | Umbra-Schleier 5 % (Gegner) | Umbra-Schleier 2 Rd. | Gegner | Stufe 1 | Gewöhnlich | Schneller Schnitt: hüllt das Ziel in Umbra-Schleier (Trefferchance −) für Arkane Finsternis. |
@@ -287,7 +287,8 @@ nichts aus. Reaktionsschaden hat keine Schule (`damageSchool: null`) und zählt 
 Runenschild. Solo erreichbar (Spec §14.3), mit den Grundzaubern, die jeder Charakter nach dem Tutorial
 besitzt (eigener + Partner-Grundzauber):
 
-- **Wildfeuer:** Glutfunke legt Verbrennung, Lebensfunke trifft das Ziel und löst aus.
+- **Wildfeuer:** Glutfunke legt Verbrennung; Lebensfunke (Zauberziel selbst) trifft mit seinem Funkenregen
+  (Naturschaden auf alle Gegner, Bausteinziel `all_enemies`) auch das brennende Ziel und löst aus.
 - **Kristallentladung:** Eissplitter legt Unterkühlt, Blitzschlag löst aus.
 - **Arkane Finsternis:** Schattenklinge legt Umbra-Schleier, Lichtstrahl löst aus.
 - **Raumzeitbruch:** Zeitimpuls legt Zeitrunen, Sternenfunke löst aus.
@@ -301,34 +302,54 @@ besitzt (eigener + Partner-Grundzauber):
 
 ### 8.5 Bausteinwerte für das Kartenbudget
 
-Erweiterung von §4 für die Bausteine aus `COMBAT_SYSTEM.md` §7 in der M3-Form. Wo §4 einen Satz nennt,
-gilt er unverändert; die übrigen Sätze sind Setzungen dieser Aufgabe und werden mit `sim:combat` geprüft.
-Umsetzung: `SpellValidator::budget()`.
+Umsetzung: `SpellValidator::budget()`. Es gibt zwei Quellen: die Sätze, die §4 nennt (unverändert
+übernommen), und eine ausdrückliche **Erweiterung von §4** für alles, was §4 nicht nennt.
 
-| Baustein | Budgetpunkte | Herkunft |
+**Sätze aus §4 (unverändert):**
+
+| Baustein | Budgetpunkte | Eintrag in §4 |
 |---|---|---|
-| `damage` | 1 je Punkt | §4 |
-| `heal` | 1,1 je Punkt | §4 |
-| `shield` | 0,9 je Punkt (Dauer ohne Aufpreis) | §4 |
-| `drain` | Schaden × 1 + Heilanteil × 0,6 | §4 |
-| `cleanse` | 15 je entfernter Schwächung | §4 |
-| `essence` | 25 je Essenzpunkt (± gleich) | §4 `energy` |
-| `draw` | 18 je Karte | §4 |
-| `modify_duration` | 12 je Runde Verschiebung | §4 |
-| Verbrennung, Gift, Regeneration | 0,8 je Punkt und Runde | §4 `dot`/`hot` |
-| Fluch | 0,8 × Wert × (1 + 2 + … + Dauer), weil er steigt | §4 `dot` |
-| Schadensreduktion, Elementarresistenz, Umbra-Schleier | 1,5 je % und Runde | §4 `ward` |
-| Schwächung | 2 je % und Runde | §4 `curse` |
-| Schadensverstärkung, Elementare Verwundbarkeit, Kritischer Treffer | 1 je % und Runde | §4 `sigil` |
-| Lebensraub (Status) | 0,25 je % und Runde (Heilanteil × 0,6 bei angenommenen 40 Schaden je Runde) | Setzung |
-| Unterkühlt, Verlangsamung | 3 je Initiativepunkt und Runde | Setzung |
-| Betäubung | 40 je Runde (eine entfallene Gegneraktion) | Setzung |
-| Zeitrunen | 0,9 je Punkt verzögerten Schadens | Setzung |
-| Gruppenziel (`all_enemies`, `all_allies`) | × 1,8 auf den Baustein | §4 Fläche/Gruppe |
-| Bedingung (`condition`) | × 0,5 auf den Baustein | §4 Beispiel „Glutpfeil“ |
-| Chance (`chance`) | × Chance / 100 | Setzung |
-| Elementarresistenz/-verwundbarkeit gegen nur eine Schule | × 0,5 (alle Schulen: × 1) | Setzung |
-| Trefferchance der Karte | Summe × Trefferchance / 100 | §4 |
+| `damage` | 1 je Punkt | `damage` |
+| `heal` | 1,1 je Punkt | `heal` |
+| `shield` | 0,9 je Punkt (Dauer ohne Aufpreis) | `shield` |
+| `drain` | Schaden × 1 + Heilanteil × 0,6 | `drain` |
+| `cleanse` | 15 je entfernter Schwächung | `cleanse` |
+| `essence` | 25 je Essenzpunkt (± gleich) | `energy` |
+| `draw` | 18 je Karte | `draw` |
+| `modify_duration` | 12 je Runde Verschiebung | `modify_duration` |
+| Verbrennung, Vergiftung | 0,8 je Punkt und Runde | `dot` |
+| Regeneration | 0,8 je Punkt und Runde | `hot` |
+| Elementarresistenz | 1,5 je % und Runde | `ward` (Bannkreis = Elementarresistenz, Spec §7.5) |
+| Schwächung | 2 je % und Runde | `curse` (Schwächung, `COMBAT_SYSTEM.md` §7) |
+| Gruppenziel (`all_enemies`, `all_allies`) | × 1,8 auf den Baustein | Flächenschaden/Gruppenheilung × 1,8 |
+| Bedingung (`condition`) | × 0,5 auf den Baustein | Beispiel „Glutpfeil“ (Bedingung −50 %) |
+| Trefferchance der Karte | Summe × Trefferchance / 100 | Genauigkeit |
+
+**Erweiterung von §4** (Setzungen dieser Aufgabe; `SpellValidator::EXTENSION_PRICE`, ein Test hält
+Tabelle und Code gleich). Begründung für die Preisung je % **und Runde**: §4 preist zeitlich wirkende
+Modifikatoren schon so (`ward` 1,5 und `curse` 2 je % und Runde); `sigil` dagegen gilt einmalig für den
+nächsten Zauber (1 je %). Zeitlich begrenzte Stärkungen und Schwächungen wirken auf jede Aktion ihrer
+Dauer und werden daher analog zu `ward`/`curse` je Runde bepreist, mit dem `sigil`-Satz als Faktor.
+`sim:combat` (Aufgabe 13) prüft, ob die Sätze tragen; vor allem Kritischer Treffer ist eher großzügig
+bewertet. Modelle: `value_round` = Wert × Runden × Faktor; `escalating` = Wert × (1 + 2 + … + Runden) ×
+Faktor; `value_once` = Wert × Faktor; `round` = Runden × Faktor; `chance_pct` = Baustein × Chance / 100 ×
+Faktor; `multiplier` = Baustein × Faktor.
+
+| Baustein | Modell | Faktor | Begründung |
+|---|---|---|---|
+| `curse` | `escalating` | 0,8 | Fluch: `dot`-Satz aus §4 auf den steigenden Gesamtschaden. |
+| `damage_reduction` | `value_round` | 1,5 | Schadensreduktion gegen jeden Schaden: `ward`-Satz, obwohl breiter als ein Bannkreis gegen eine Schule. |
+| `umbral_veil` | `value_round` | 1,5 | Umbra-Schleier senkt die Trefferchance des Ziels (Schutzwirkung): `ward`-Satz. |
+| `empower` | `value_round` | 1 | Schadensverstärkung je % und Runde: `sigil`-Satz, je Runde statt einmalig. |
+| `elemental_vulnerability` | `value_round` | 1 | Verwundbarkeit = Schadensplus für den Angreifer: wie `empower`. |
+| `crit_up` | `value_round` | 1 | Krit-Chance je % und Runde: wie `empower`; erwarteter Mehrschaden ist kleiner, Prüfung in Aufgabe 13. |
+| `lifesteal` | `value_round` | 0,25 | `drain`-Heilanteil × 0,6 bei angenommenen 40 Schaden je Runde. |
+| `slow` | `value_round` | 3 | Je Initiativepunkt und Runde; Setzung, bis der Initiative-Grundwert (Aufgabe 3) feststeht. |
+| `chilled` | `value_round` | 3 | Wie Verlangsamung; zusätzlich Auslöser für Kristallentladung ohne Aufpreis. |
+| `stun` | `round` | 40 | Eine entfallene Gegneraktion ≈ der Wert einer 1-Essenz-Karte (42). |
+| `time_runes` | `value_once` | 0,9 | Verzögerter Schaden, wie `shield` leicht abgezinst, weil er verbraucht oder geheilt werden kann. |
+| `chance` | `chance_pct` | 1 | Baustein mit Chance zählt anteilig (z. B. Betäubung mit 35 %). |
+| `single_school` | `multiplier` | 0,5 | Elementarresistenz/-verwundbarkeit gegen nur eine Schule statt aller (`school: "all"` = × 1). |
 
 Das Kartentempo (schnell/normal/langsam) hat in M3 keinen Budgetpreis; es verschiebt nur die Initiative.
 

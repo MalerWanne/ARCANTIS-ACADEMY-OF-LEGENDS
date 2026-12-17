@@ -187,6 +187,7 @@ final class SpellContentTest extends TestCase
             'effectType' => ['effects' => [['type' => 'explode', 'target' => 'enemy', 'base' => 10]]],
             'condition' => ['effects' => [['type' => 'damage', 'target' => 'enemy', 'base' => 10, 'condition' => ['target_has_status' => 'nope']]]],
             'empty' => ['effects' => []],
+            'enemyEffectWithoutEnemyTarget' => ['target' => 'self'],
         ];
         foreach ($cases as $name => $patch) {
             self::assertNotSame([], SpellValidator::validate(array_replace($good, $patch), $statuses), $name);
@@ -306,11 +307,76 @@ final class SpellContentTest extends TestCase
             foreach ([[$a, $b], [$b, $a]] as [$layer, $trigger]) {
                 $laid = self::statusesLaidOnEnemy($basic[$layer]);
                 $consumable = array_intersect($laid, $reaction['statusSchools'][$layer] ?? []);
-                if ($consumable !== [] && self::hitsEnemy($basic[$trigger])) {
+                if ($consumable !== [] && self::hitsEnemy($basic[$trigger], $trigger)) {
                     $reachable = true;
                 }
             }
             self::assertTrue($reachable, $reaction['key'] . ' ist mit den Grundzaubern ' . $a . '/' . $b . ' nicht solo auslösbar');
+        }
+    }
+
+    public function testReachabilityNeedsEnemyDirectedEffectOfTriggerSchool(): void
+    {
+        $lebensfunke = self::content()->spell('nature.lebensfunke');
+        self::assertTrue(self::hitsEnemy($lebensfunke, 'nature'));
+        $selfOnly = array_replace($lebensfunke, ['effects' => array_values(array_filter(
+            $lebensfunke['effects'],
+            static fn (array $e): bool => !in_array($e['target'], ['enemy', 'all_enemies', 'random_enemy'], true),
+        ))]);
+        self::assertFalse(self::hitsEnemy($selfOnly, 'nature'), 'ohne gegnergerichteten Naturbaustein kein Wildfeuer');
+        $foreignSchool = $lebensfunke;
+        foreach ($foreignSchool['effects'] as $i => $e) {
+            if ($e['type'] === 'damage') {
+                $foreignSchool['effects'][$i]['school'] = 'frost';
+            }
+        }
+        self::assertFalse(self::hitsEnemy($foreignSchool, 'nature'));
+        $conditional = $lebensfunke;
+        foreach ($conditional['effects'] as $i => $e) {
+            if ($e['type'] === 'damage') {
+                $conditional['effects'][$i]['condition'] = ['resonance_at_least' => 1];
+            }
+        }
+        self::assertFalse(self::hitsEnemy($conditional, 'nature'));
+    }
+
+    public function testLebensfunkeIsSelfTargetedHealCard(): void
+    {
+        $spell = self::content()->spell('nature.lebensfunke');
+        self::assertSame('self', $spell['target']);
+        self::assertContains('academy', $spell['tags']);
+        $heals = array_filter($spell['effects'], static fn (array $e): bool => $e['type'] === 'heal' && $e['target'] === 'self');
+        self::assertNotEmpty($heals, 'Lebensfunke muss den Wirker heilen');
+        $healing = array_sum(array_column($heals, 'base'));
+        $damage = array_sum(array_column(array_filter($spell['effects'], static fn (array $e): bool => $e['type'] === 'damage'), 'base'));
+        self::assertGreaterThan($damage, $healing, 'Heilung muss den Schaden überwiegen');
+        // Kristallschild ist die Schutz-Lehrkarte und zielt ebenfalls auf den Wirker.
+        self::assertSame('self', self::content()->spell('frost.kristallschild')['target']);
+    }
+
+    public function testBudgetExtensionTableMatchesValidator(): void
+    {
+        $extension = null;
+        foreach (self::balancingTables() as $table) {
+            if ($table['header'] === ['Baustein', 'Modell', 'Faktor', 'Begründung']) {
+                $extension = $table;
+            }
+        }
+        self::assertNotNull($extension, 'Tabelle „Erweiterung von §4“ fehlt in BALANCING.md §8.5');
+        $documented = [];
+        foreach ($extension['rows'] as $row) {
+            self::assertSame(1, preg_match('/^`([a-z_]+)`$/', $row[0], $k), $row[0]);
+            self::assertSame(1, preg_match('/^`([a-z_]+)`$/', $row[1], $m), $row[1]);
+            self::assertNotSame('', $row[3], $k[1] . ': Begründung fehlt');
+            $documented[$k[1]] = [$m[1], (float) str_replace(',', '.', $row[2])];
+        }
+        self::assertSame(SpellValidator::EXTENSION_PRICE, $documented);
+        // Jeder Status, den ein Zauber legen kann, hat genau einen Preis: §4 oder Erweiterung.
+        foreach (self::content()->statuses() as $key => $status) {
+            if ($status['instant'] || $key === 'shield') {
+                continue;
+            }
+            self::assertTrue(isset(SpellValidator::SECTION4_STATUS_PRICE[$key]) xor isset(SpellValidator::EXTENSION_PRICE[$key]), $key);
         }
     }
 
@@ -360,13 +426,17 @@ final class SpellContentTest extends TestCase
         return $keys;
     }
 
-    private static function hitsEnemy(array $spell): bool
+    /**
+     * Trifft der Zauber ohne Bedingung einen Gegner mit einem Baustein seiner Schule? Maßgeblich ist das Ziel
+     * des Bausteins (ein Heilzauber mit Zauberziel `self` kann über `all_enemies` Gegner treffen).
+     */
+    private static function hitsEnemy(array $spell, string $school): bool
     {
-        if (!in_array($spell['target'], ['enemy', 'all_enemies'], true)) {
-            return false;
-        }
         foreach ($spell['effects'] as $e) {
-            if (in_array($e['target'], ['enemy', 'all_enemies'], true) && !isset($e['condition'])) {
+            if (in_array($e['type'], ['damage', 'drain', 'status'], true)
+                && in_array($e['target'], ['enemy', 'all_enemies', 'random_enemy'], true)
+                && !isset($e['condition']) && ($e['chance'] ?? 100) === 100
+                && ($e['school'] ?? $spell['school']) === $school) {
                 return true;
             }
         }

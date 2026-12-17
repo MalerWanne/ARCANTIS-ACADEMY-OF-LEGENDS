@@ -11,14 +11,14 @@
       "cost": {"essence": 1, "mana": 0},
       "accuracy": 100,
       "speed": "normal",
-      "target": "enemy",
+      "target": "self",
       "effects": [
-        {"type": "damage", "target": "enemy", "base": 14},
         {"type": "heal", "target": "self", "base": 18},
-        {"type": "status", "target": "self", "status": "regeneration", "duration": 2, "value": 4}
+        {"type": "status", "target": "self", "status": "regeneration", "duration": 2, "value": 4},
+        {"type": "damage", "target": "all_enemies", "base": 8}
       ],
       "tags": ["heal", "academy", "reaction_trigger"],
-      "purpose": "Heilung zum Mitnehmen: der Funke streift das Ziel (löst Wildfeuer aus) und heilt dich.",
+      "purpose": "Heilkarte: heilt dich und regeneriert; der Funkenregen streift alle Gegner mit Naturschaden und löst so Wildfeuer aus.",
       "art": "spell.nature.lebensfunke",
       "vfx": "vfx.nature.lebensfunke",
       "sfx": "sfx.nature.lebensfunke"
