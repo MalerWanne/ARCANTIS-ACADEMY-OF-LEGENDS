@@ -2,14 +2,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { publicDiscoveriesPlugin } from './build/publicContent.ts';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+/** Build-Version für Fehlerseite und Fehlerprotokoll (nur die Versionsnummer, nicht die ganze package.json). */
+const BUILD = (JSON.parse(readFileSync(r('../package.json'), 'utf8')) as { version: string }).version;
 
 export default defineConfig({
   root: r('.'),
   publicDir: r('./public'),
   base: '/',
+  define: { __ARCANTIS_BUILD__: JSON.stringify(BUILD) },
   // Entdeckungen ohne Lesetexte (die liefert nur der Server), siehe build/publicContent.ts.
   plugins: [react(), publicDiscoveriesPlugin(r('../content/discoveries.json'))],
   resolve: {

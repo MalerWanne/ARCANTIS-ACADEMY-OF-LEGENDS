@@ -18,6 +18,7 @@ use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\WorldService;
 use Arcantis\Http\Controller\AuthController;
 use Arcantis\Http\Controller\CharacterController;
+use Arcantis\Http\Controller\ClientErrorController;
 use Arcantis\Http\Controller\SystemController;
 use Arcantis\Http\Controller\WorldController;
 use Arcantis\Infra\Clock;
@@ -87,6 +88,7 @@ final class App
         $auth = new AuthController($this);
         $chars = new CharacterController($this);
         $world = new WorldController($this);
+        $clientErrors = new ClientErrorController($this);
         $r = $this->router;
         $r->add('GET', '/api/v1/status', $system->status(...));
         $r->add('GET', '/api/v1/news', $system->news(...));
@@ -107,6 +109,7 @@ final class App
         $r->add('POST', '/api/v1/world/discover', $world->discover(...), true);
         $r->add('POST', '/api/v1/world/prolog-complete', $world->prologComplete(...), true);
         $r->add('POST', '/api/v1/world/arrival-complete', $world->arrivalComplete(...), true);
+        $r->add('POST', '/api/v1/client-errors', $clientErrors->report(...), true);
     }
 
     public function handle(Request $request): Response

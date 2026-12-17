@@ -18,6 +18,7 @@ use Arcantis\Domain\System\Seeder;
 use Arcantis\Domain\System\Settings;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\WorldService;
+use Arcantis\Http\Controller\ClientErrorController;
 use Arcantis\Infra\Clock;
 use Arcantis\Infra\Config;
 use Arcantis\Infra\Crypto;
@@ -300,8 +301,10 @@ final class Console
         $limits = $db->run('DELETE FROM rate_limits WHERE window_start < ?', [time() - 86400])->rowCount();
         $idem = $db->run('DELETE FROM idempotency_keys WHERE created_at < (UTC_TIMESTAMP(3) - INTERVAL 1 DAY)')->rowCount();
         $combatIdem = IdempotencyStore::purgeExpired($db);
+        // Fehlerprotokoll des Clients: 30 Tage Aufbewahrung.
+        $clientErrors = $db->run('DELETE FROM client_error_logs WHERE created_at < (UTC_TIMESTAMP(3) - INTERVAL ? DAY)', [ClientErrorController::RETENTION_DAYS])->rowCount();
         $logs = (new Logger(ARCANTIS_ROOT . '/storage/logs'))->prune(14);
-        $this->line(sprintf('cron: sessions=%d rate_limits=%d idempotency=%d combat_idempotency=%d logs=%d', $sessions, $limits, $idem, $combatIdem, $logs));
+        $this->line(sprintf('cron: sessions=%d rate_limits=%d idempotency=%d combat_idempotency=%d client_errors=%d logs=%d', $sessions, $limits, $idem, $combatIdem, $clientErrors, $logs));
         return 0;
     }
 

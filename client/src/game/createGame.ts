@@ -2,29 +2,17 @@
 import Phaser from 'phaser';
 import { RIGS_REGISTRY, WorldScene, type SceneHandle, type SceneInit } from './WorldScene';
 import type { RigLayouts, RigSet } from './sprites';
-import { SPRITES_REGISTRY, loadManifest, spriteTextureKey, type SpriteEntry } from './spriteManifest';
-
-function loadImg(url: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-}
+import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry, type WorldSprite } from './spriteManifest';
 
 /**
- * Lädt Manifest und Weltgrafiken und legt sie als Texturen `sprite:<key>` an. Erst nach READY aufrufen
- * (Phaser 4 stürzt ab, wenn vorher Texturen hinzugefügt werden). Fehlende Dateien (404) werden
- * übersprungen; die Szene zeichnet dann prozedural.
+ * Legt die vorgeladenen Weltgrafiken als Texturen `sprite:<key>` an. Erst nach READY aufrufen (Phaser 4 stürzt
+ * ab, wenn vorher Texturen hinzugefügt werden). Nicht geladene Dateien fehlen in der Liste; die Szene zeichnet
+ * dafür prozedural (Ersatzgrafik).
  */
-async function loadWorldSprites(game: Phaser.Game): Promise<SpriteEntry[]> {
-  const entries = await loadManifest();
-  const loaded = await Promise.all(entries.map(async (e) => ({ e, img: await loadImg(`/world/${e.file}`) })));
+function installWorldSprites(game: Phaser.Game, sprites: WorldSprite[]): SpriteEntry[] {
   const ok: SpriteEntry[] = [];
-  for (const { e, img } of loaded) {
-    if (!img || game.textures === null) continue;
+  for (const { entry: e, img } of sprites) {
+    if (game.textures === null) break;
     const key = spriteTextureKey(e.key);
     if (!game.textures.exists(key)) {
       if ((e.frames ?? 1) > 1) game.textures.addSpriteSheet(key, img, { frameWidth: e.w, frameHeight: e.h });
@@ -40,11 +28,16 @@ export interface GameHandle {
   restart(init: SceneInit): void;
   /** Weitere Figuren (z. B. NPCs der nächsten Karte) – vor dem Neustart der Szene aufrufen. */
   addRigs(rigs: RigSet[]): void;
+  /** Schlüssel der als Textur angelegten Weltgrafiken (fehlende zeichnet die Szene prozedural). */
+  spriteKeys(): string[];
   destroy(): void;
 }
 
-/** rigs: Figuren-Teile je Besitzer (einmal geladen); Texturen entstehen erst nach READY, einmal je Figur. */
-export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[]): GameHandle {
+/**
+ * rigs: Figuren-Teile je Besitzer (einmal geladen); sprites: vorgeladene Weltgrafiken (Ladeplan im WorldScreen).
+ * Texturen entstehen erst nach READY, einmal je Figur bzw. Sprite.
+ */
+export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[], sprites: WorldSprite[] = []): GameHandle {
   const dpr = init.pixelRatio;
   const size = () => ({ w: Math.max(1, Math.round(parent.clientWidth * dpr)), h: Math.max(1, Math.round(parent.clientHeight * dpr)) });
   const start = size();
@@ -82,11 +75,9 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[])
     ready = true;
     install();
     fitCanvas();
-    void loadWorldSprites(game).catch(() => []).then((sprites) => {
-      if (destroyed) return;
-      game.registry.set(SPRITES_REGISTRY, sprites);
-      game.scene.add('world', WorldScene, true, init);
-    });
+    if (destroyed) return;
+    game.registry.set(SPRITES_REGISTRY, installWorldSprites(game, sprites));
+    game.scene.add('world', WorldScene, true, init);
   });
   const observer = new ResizeObserver(fitCanvas);
   observer.observe(parent);
@@ -94,6 +85,7 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[])
     scene: () => (game.scene.isActive('world') ? (game.scene.getScene('world') as WorldScene) : null),
     restart: (next) => { game.scene.getScene('world')?.scene.restart(next); },
     addRigs: (more) => { pending.push(...more); if (ready && !destroyed) install(); },
+    spriteKeys: () => ((game.registry?.get(SPRITES_REGISTRY) as SpriteEntry[] | undefined) ?? []).map((e) => e.key),
     destroy: () => { destroyed = true; observer.disconnect(); game.destroy(true); },
   };
 }

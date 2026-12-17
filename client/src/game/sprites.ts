@@ -58,11 +58,19 @@ export async function loadRig(owner: string, appearance: Appearance, school: Sch
   return { owner, layouts, images };
 }
 
+/**
+ * Lädt ein Bild; wirft bei Fehler mit Fehlerart für Ladeplan und Fehlerprotokoll: Daten-URLs (gezeichnete
+ * Figurenteile) → 'decode', Dateien → 'http' (der Browser unterscheidet 404 und kaputte Datei hier nicht).
+ */
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Figur konnte nicht gezeichnet werden'));
+    img.onerror = () => {
+      const drawn = src.startsWith('data:');
+      reject(Object.assign(new Error(drawn ? 'Figur konnte nicht gezeichnet werden' : `Bild nicht geladen: ${src}`), { kind: drawn ? 'decode' : 'http' }));
+    };
     img.src = src;
   });
 }

@@ -1,5 +1,5 @@
 // Manifest der vorbereiteten Weltgrafiken (client/public/world/manifest.json, erzeugt von
-// tools/assets/build-world-sprites.mjs). Fehlt es oder ist es fehlerhaft, zeichnet die Welt prozedural.
+// tools/assets/build-world-sprites.mjs). Fehlt es oder ist es fehlerhaft, zeichnet die Welt prozedural (Ladeplan im WorldScreen).
 
 /**
  * Ein Sprite in doppelter Auflösung (Anzeige mit Maßstab 0,5).
@@ -85,14 +85,24 @@ export function validateManifest(m: unknown): SpriteEntry[] {
   });
 }
 
-/** Lädt und prüft das Manifest; bei 404 oder Fehler eine leere Liste (prozeduraler Rückfall). */
-export async function loadManifest(url = MANIFEST_URL): Promise<SpriteEntry[]> {
+/** Ein geladenes Sprite: Manifesteintrag + Bild (vorgeladen, bevor Phaser startet). */
+export interface WorldSprite {
+  entry: SpriteEntry;
+  img: HTMLImageElement;
+}
+
+/**
+ * Lädt und prüft das Manifest streng: HTTP-Fehler werfen `kind: 'http'`, kaputtes JSON oder ungültige Einträge
+ * `kind: 'decode'` (Fehlerart für Ladeplan und Fehlerprotokoll).
+ */
+export async function fetchManifest(url = MANIFEST_URL): Promise<SpriteEntry[]> {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw Object.assign(new Error(`Sprite-Manifest: HTTP ${res.status}`), { kind: 'http' });
+  let raw: unknown;
   try {
-    const res = await fetch(url, { cache: 'no-cache' });
-    if (!res.ok) return [];
-    return validateManifest(await res.json());
+    raw = await res.json();
+    return validateManifest(raw);
   } catch (e) {
-    console.warn('Weltgrafiken nicht geladen, zeichne prozedural:', e);
-    return [];
+    throw Object.assign(e instanceof Error ? e : new Error(String(e)), { kind: 'decode' });
   }
 }

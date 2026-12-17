@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { Appearance, SchoolKey } from '@shared/data';
+import { defaultAppearance, type Appearance, type SchoolKey } from '@shared/data';
 import { Api, ApiError, type WorldState } from '../../net/api';
 import { useSession } from '../../state/session';
 import { ambienceQuality, particleBudget, useSettings } from '../../state/settings';
@@ -12,7 +12,12 @@ import { audio } from '../../audio/engine';
 import { MAPS, NPCS, TUTORIAL, discoveriesForMap, foundDiscoveries, hiddenPortals, npcsForMap, questMarker, routeTarget, stepTarget } from '../../game/content';
 import { arrivalSteps, runCutscene, type CutStep, type CutsceneHost, type CutsceneResult } from '../../game/cutscene';
 import { toScreen } from '../../game/iso';
-import { characterDataUrl, loadRig, type RigSet } from '../../game/sprites';
+import { characterDataUrl, loadImage, loadRig, type Extras, type RigSet } from '../../game/sprites';
+import { fetchManifest, type SpriteEntry, type WorldSprite } from '../../game/spriteManifest';
+import { reportClientError } from '../../net/clientErrors';
+import { LoadFailure, loadTimeouts, loadWithTimeout, runLoadPlan, type LoadItem } from '../loading/loadTasks';
+import { LoadError } from '../loading/LoadError';
+import { LoadingScreen } from './LoadingScreen';
 import { WorldController } from '../../game/WorldController';
 import type { GameHandle } from '../../game/createGame';
 import type { SceneInit } from '../../game/WorldScene';
@@ -29,6 +34,37 @@ function currentStep(current: string | null) {
   return TUTORIAL.steps.find((s) => s.key === current) ?? null;
 }
 
+/**
+ * Serverantworten, die kein Ladefehler sind (kein Charakter, abgemeldet, Wartung, abgelehnt): keine
+ * Wiederholung, keine Fehlerseite – die bisherige Behandlung (Weiterleitung bzw. Meldung) greift.
+ */
+function isServerVerdict(e: unknown): e is ApiError {
+  return e instanceof ApiError && !e.isNetwork && e.code !== 'bad_response' && (e.status < 500 || e.code === 'maintenance');
+}
+
+/** Meldet gescheiterte entbehrliche Assets gesammelt als eine Meldung (Ersatzgrafik ist aktiv). */
+function reportOptional(failures: LoadFailure[]): void {
+  const first = failures[0];
+  if (!first) return;
+  const labels = failures.map((f) => f.label);
+  void reportClientError({
+    kind: first.kind,
+    asset: failures.length === 1 ? first.label : `${first.label} (+${failures.length - 1})`,
+    message: `${failures.length} entbehrliche(s) Asset(s) ersetzt: ${labels.join(', ')}`,
+  });
+}
+
+/** NPC-Figur mit Zeitlimit; scheitert sie, steht eine schlichte Platzhalterfigur (Novizenrobe der Schule) an ihrer Stelle. */
+async function npcRigOrPlaceholder(n: { key: string; appearance: Appearance; school: SchoolKey; extras: Extras }, timeoutMs: number): Promise<{ rig: RigSet; failure: LoadFailure | null }> {
+  const owner = `npc-${n.key}`;
+  try {
+    return { rig: await loadWithTimeout(() => loadRig(owner, n.appearance, n.school, n.extras), { timeoutMs, retries: 1, label: owner }), failure: null };
+  } catch (e) {
+    const failure = e instanceof LoadFailure ? e : new LoadFailure(owner, 'decode', 2);
+    return { rig: await loadRig(owner, defaultAppearance(), n.school), failure };
+  }
+}
+
 /** Begehbare Akademie: Phaser-Welt mit React-HUD darüber. */
 export function WorldScreen() {
   const { go, logout } = useSession();
@@ -38,6 +74,10 @@ export function WorldScreen() {
   const gameRef = useRef<GameHandle | null>(null);
   const ctrlRef = useRef<WorldController | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Kritischer Ladefehler → Fehlerseite (statt schwarzem Bild). */
+  const [failure, setFailure] = useState<LoadFailure | null>(null);
+  /** Echter Ladefortschritt 0–1 (abgeschlossene Ladeaufgaben); null = Welt steht. */
+  const [loadProgress, setLoadProgress] = useState<number | null>(0);
   const [menu, setMenu] = useState<null | 'main' | 'settings'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -182,27 +222,91 @@ export function WorldScreen() {
 
     (async () => {
       try {
-        const state = await Api.worldState();
+        // Ladeplan mit Zeitlimits (15 s je Asset, 60 s gesamt, eine Wiederholung; ?loadTimeout= kann nur verkürzen).
+        // Kritisch: Kartendaten, eigene Figur, Spielgrafik-Modul (Phaser). Entbehrlich: Weltgrafiken (prozeduraler
+        // Rückfall) und NPC-Figuren (Platzhalterfigur).
+        const timeouts = loadTimeouts(window.location.search);
+        const deadline = performance.now() + timeouts.totalMs;
+        const planOpts = () => ({ totalTimeoutMs: Math.max(0, deadline - performance.now()), assetTimeoutMs: timeouts.assetMs });
+        let shown = 0;
+        const progress = (fraction: number) => {
+          if (cancelled) return;
+          shown = Math.max(shown, fraction);
+          setLoadProgress(shown);
+        };
+        const optionalFailures: LoadFailure[] = [];
+
+        // Stufe 1: Kartendaten (Serverzustand) und Sprite-Manifest.
+        const stage1: { state?: WorldState; verdict?: ApiError; manifest: SpriteEntry[] } = { manifest: [] };
+        const first = await runLoadPlan({
+          critical: [{ label: 'world/state', run: async () => {
+            try { stage1.state = await Api.worldState(); } catch (e) { if (isServerVerdict(e)) { stage1.verdict = e; return; } throw e; }
+          } }],
+          optional: [{ label: 'world/manifest.json', run: async () => { stage1.manifest = await fetchManifest(); } }],
+        // Stufe 2 hat mindestens zwei Aufgaben (Figur, Phaser): so wächst der Balken nie rückwärts.
+        }, (done, total) => progress(done / (total + 2)), planOpts());
+        optionalFailures.push(...first.optionalFailures);
         if (cancelled) return;
-        store.setState(state);
-        setPos({ x: state.position.x, y: state.position.y });
+        if (stage1.verdict) throw stage1.verdict;
+        const loadedState = stage1.state;
+        if (!loadedState) throw new LoadFailure('world/state', 'decode', 1);
+        const manifest = stage1.manifest;
+        setPos({ x: loadedState.position.x, y: loadedState.position.y });
+
+        // Stufe 2: Figuren, Phaser und Weltgrafiken parallel.
         // Figuren-Rigs (fünf Ansichten × Teile) einmal je Figur: Spieler + NPCs der aktuellen Karte,
         // weitere Karten beim Wechsel. Texturen legt createGame nach READY an.
         const loaded = new Set<string>();
-        const npcRigs = (mapKey: string): Promise<RigSet[]> => Promise.all(npcsForMap(mapKey)
-          .filter((n) => !loaded.has(n.key))
-          .map((n) => { loaded.add(n.key); return loadRig(`npc-${n.key}`, n.appearance, n.school, n.extras); }));
-        const rigs = await Promise.all([
-          loadRig('player', state.character.appearance as Appearance, state.character.school as SchoolKey),
-          npcRigs(state.map.key),
-        ]).then(([player, npcs]) => [player, ...npcs]);
-        const { createGame } = await import('../../game/createGame');
-        if (cancelled || !hostRef.current) return;
+        const npcRigs = async (mapKey: string): Promise<RigSet[]> => {
+          const list = await Promise.all(npcsForMap(mapKey)
+            .filter((n) => !loaded.has(n.key))
+            .map((n) => { loaded.add(n.key); return npcRigOrPlaceholder(n, timeouts.assetMs); }));
+          reportOptional(list.flatMap((r) => (r.failure ? [r.failure] : [])));
+          return list.map((r) => r.rig);
+        };
+        const stage2: { player?: RigSet; game?: typeof import('../../game/createGame') } = {};
+        /** Nach Besitzer: ein verspätet doch noch fertiger erster Versuch überschreibt nur denselben Eintrag. */
+        const npcRigsByOwner = new Map<string, RigSet>();
+        const sprites: (WorldSprite | null)[] = manifest.map(() => null);
+        const mapNpcs = npcsForMap(loadedState.map.key);
+        mapNpcs.forEach((n) => loaded.add(n.key));
+        const npcItems: LoadItem[] = mapNpcs.map((n) => ({
+          label: `npc-${n.key}`,
+          run: async () => { npcRigsByOwner.set(`npc-${n.key}`, await loadRig(`npc-${n.key}`, n.appearance, n.school, n.extras)); },
+        }));
+        const spriteItems: LoadItem[] = manifest.map((entry, i) => ({
+          label: `world/${entry.file}`,
+          run: async () => { sprites[i] = { entry, img: await loadImage(`/world/${entry.file}`) }; },
+        }));
+        const second = await runLoadPlan({
+          critical: [
+            // Phaser zuerst: bei überschrittenem Gesamtlimit nennt die Fehlerseite die erste offene kritische Aufgabe.
+            { label: 'phaser', run: async () => { stage2.game = await import('../../game/createGame'); } },
+            { label: 'figur', run: async () => { stage2.player = await loadRig('player', loadedState.character.appearance as Appearance, loadedState.character.school as SchoolKey); } },
+          ],
+          optional: [...npcItems, ...spriteItems],
+        }, (done, total) => progress((2 + done) / (2 + total)), planOpts());
+        if (cancelled) return;
+        // Gescheiterte NPC-Figuren: Platzhalterfigur (Novizenrobe der Schule) statt unsichtbarer Figur.
+        const npcList: RigSet[] = [];
+        for (const n of mapNpcs) {
+          const owner = `npc-${n.key}`;
+          const failed = second.optionalFailures.some((f) => f.label === owner);
+          const rig = failed ? await loadRig(owner, defaultAppearance(), n.school) : npcRigsByOwner.get(owner);
+          if (rig) npcList.push(rig);
+        }
+        optionalFailures.push(...second.optionalFailures);
+        reportOptional(optionalFailures);
+        if (cancelled || !hostRef.current || !stage2.player || !stage2.game) return;
+        const { createGame } = stage2.game;
+        const rigs: RigSet[] = [stage2.player, ...npcList];
+        store.setState(loadedState);
+        setLoadProgress(null);
         const ctrl = new WorldController({
           scene: () => gameRef.current?.scene() ?? null,
           // Die Szene bleibt eingefroren (busy), bis die NPC-Figuren der Zielkarte geladen sind.
           changeMap: async (s) => {
-            const more = await npcRigs(s.map.key).catch((e: unknown) => { console.warn('NPC-Figuren nicht geladen', e); return []; });
+            const more = await npcRigs(s.map.key);
             if (cancelled) return;
             gameRef.current?.addRigs(more);
             gameRef.current?.restart(sceneInit(s));
@@ -211,7 +315,7 @@ export function WorldScreen() {
         });
         ctrlRef.current = ctrl;
         // Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz (der Server hat die Figur an den Ankunftspunkt gestellt).
-        const needsArrival = !state.flags.includes('arrival_seen');
+        const needsArrival = !loadedState.flags.includes('arrival_seen');
         const sceneReady = needsArrival ? new Promise<void>((resolve) => { const off = bus.on('sceneReady', () => { off(); resolve(); }); offs.push(off); }) : null;
         if (needsArrival) {
           arrivalPending = true;
@@ -219,7 +323,7 @@ export function WorldScreen() {
           skipRef.current = () => { earlySkip = true; };
           setArrival('playing');
         }
-        gameRef.current = createGame(hostRef.current, { ...sceneInit(state), arrival: needsArrival }, rigs);
+        gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null));
         ctrl.start();
         if (sceneReady) {
           await sceneReady;
@@ -227,6 +331,11 @@ export function WorldScreen() {
         }
       } catch (e) {
         if (cancelled) return;
+        if (e instanceof LoadFailure) {
+          setFailure(e);
+          void reportClientError({ kind: e.kind, asset: e.label, message: e.message });
+          return;
+        }
         if (e instanceof ApiError && e.code === 'no_character') { go('characters'); return; }
         if (e instanceof ApiError && e.status === 401) { void logout(); return; }
         setError(e instanceof Error ? e.message : 'Die Welt konnte nicht geladen werden.');
@@ -340,6 +449,8 @@ export function WorldScreen() {
       pagePoint: (x: number, y: number) => gameRef.current?.scene()?.pagePoint(x, y) ?? null,
       /** Seitenkoordinaten der Robenmitte der Spielfigur (Pixelprobe). */
       robePoint: () => gameRef.current?.scene()?.robePoint() ?? null,
+      /** Als Textur geladene Weltgrafiken (leer = alles prozedural). */
+      spriteKeys: () => gameRef.current?.spriteKeys() ?? [],
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
@@ -399,7 +510,8 @@ export function WorldScreen() {
         </div>
       )}
 
-      {!world.state && !error && <p className="world-loading" role="status">Die Akademie erwacht …</p>}
+      {loadProgress !== null && !error && !failure && <LoadingScreen progress={loadProgress} label="Die Akademie erwacht" />}
+      {failure && <LoadError failure={failure} onReload={() => window.location.reload()} onMenu={() => go('characters')} />}
 
       {arrival === 'playing' && <div className="arrival-bars" aria-hidden="true" />}
       {arrival === 'playing' && (

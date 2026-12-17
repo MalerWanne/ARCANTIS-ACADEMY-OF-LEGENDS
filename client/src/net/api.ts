@@ -32,6 +32,12 @@ async function ensureCsrf(): Promise<void> {
   await csrfReady;
 }
 
+/** CSRF-Token für eigene Anfragen außerhalb von api() (z. B. Fehlerprotokoll mit leerer 204-Antwort). */
+export async function csrfToken(): Promise<string> {
+  await ensureCsrf();
+  return readCookie('arc_csrf');
+}
+
 export interface ConnectionListener { (online: boolean): void }
 const listeners = new Set<ConnectionListener>();
 export function onConnectionChange(fn: ConnectionListener): () => void {
