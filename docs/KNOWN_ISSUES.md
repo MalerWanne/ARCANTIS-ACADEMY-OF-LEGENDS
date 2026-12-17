@@ -42,7 +42,7 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 15. Kein Kontrast-Audit mit Werkzeug durchgeführt; Farben wurden nur visuell geprüft.
 16. Weltgrafik ist gemischt: freistehende Props, Fassaden und Böden kommen aus der KI-Sprite-Pipeline (`tools/assets` → `client/public/world/`, Herkunft in `ASSET_LICENSES.md`), anschließende Blöcke (Mauern, Geländer, Hecken) bleiben prozedural gezeichnet, weil KI keine nahtlos anschließenden Segmente liefert. Sie wirken weniger malerisch als die Props. Fehlt eine Grafikdatei, zeichnet die Szene prozedural (ohne Ladezeitbegrenzung: ein hängender Abruf hält die Welt leer).
 17. Auf 844×390 kann das Questziel oben rechts Namensschilder von NPCs am oberen Bildrand verdecken.
-18. Bildraten wurden nur im Container mit Software-Rendering gemessen (siehe `PROGRESS.md`). Auf echten Mittelklasse-Smartphones ungeprüft; ein Energiesparmodus (Auflösung 1×, weniger Partikel) existiert, ist aber nicht vermessen.
+18. Bildraten wurden nur im Container mit Software-Rendering gemessen (siehe `PROGRESS.md`). Auf echten Mittelklasse-Smartphones ungeprüft; ein Energiesparmodus (Auflösung 1×, weniger Partikel) existiert, ist aber nicht vermessen. Seit M3-A Task 6 Messwerkzeug `tools/perf/profile-world.mjs` und Befund in `PERFORMANCE.md` (Füllrate; nach den Korrekturen headless 844×390 57–60 fps, 1920×1080 12–22 fps, 844×390 mit DPR 2 17–22 fps). Größte verbleibende Last: Lichtflächen und Auflösung (DPR) – Grafikprofile Task 7. Der gebackene Boden kostet je Karte 3,5–21 MB zusätzlichen Texturspeicher.
 
 ## Welt (M2)
 

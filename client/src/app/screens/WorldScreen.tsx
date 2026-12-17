@@ -431,6 +431,10 @@ export function WorldScreen() {
       position: () => gameRef.current?.scene()?.position() ?? null,
       anim: () => gameRef.current?.scene()?.playerAnim() ?? null,
       fps: () => (gameRef.current?.scene() as unknown as { fps(): number } | null)?.fps() ?? 0,
+      /** Leistungszähler (tools/perf/profile-world.mjs): fps, Zeichenaufrufe, Objekte, Partikel, Lichter, Texturen, Heap. */
+      perfStats: () => (gameRef.current?.scene() as unknown as { perfStats(): unknown } | null)?.perfStats() ?? null,
+      /** Faktor für eine Ursachenmessung ab-/anschalten (lights, overlay, particles, animation, offscreen, ground, actors, labels, all). */
+      perfFactor: (factor: string, off: boolean) => (gameRef.current?.scene() as unknown as { perfFactor(f: string, o: boolean): number } | null)?.perfFactor(factor, off) ?? 0,
       talk: (npc: string) => ctrlRef.current?.talk(npc),
       /** Laufender Schritt der Ankunftssequenz (null = keine Sequenz). */
       cutStep: () => cutStepRef.current,

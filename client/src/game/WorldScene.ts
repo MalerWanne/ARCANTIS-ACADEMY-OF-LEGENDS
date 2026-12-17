@@ -17,6 +17,7 @@ import type { SchoolKey } from '@shared/data';
 import type { CutStep } from './cutscene';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, sparkleCanvas, tapRingCanvas } from './textures';
 import { NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach, enemyInReach } from './reach';
+import { perfStats, setPerfFactor, type PerfFactor, type PerfStats } from './perfProbe';
 
 export { RIGS_REGISTRY };
 /** NPC-Positionen an HUD (Minimap) höchstens so oft melden – kein React-Rendern pro Bild. */
@@ -26,6 +27,9 @@ const SPARKLE_NEW = 0xffe3a0;
 const SPARKLE_FOUND = 0x9fb8e0;
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
+/** Gebackener Boden: Texturpixel je Weltpixel (= Auflösung der Kachelquellen, 132×68 für 64×32) und Rand um die Rauten. */
+const GROUND_BAKE_RES = 2;
+const GROUND_PAD = { x: 34, y: 18 };
 
 export interface SceneInit {
   map: MapData;
@@ -216,7 +220,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.ensureTextures();
 
     const outdoor = this.map.ambient === 'outdoor';
-    this.cameras.main.setBackgroundColor(outdoor ? '#0d1226' : '#0a0a16');
+    // Hintergrund als Löschfarbe des Renderers statt Kamera-Füllung: gleiche Farbe, aber keine zusätzliche
+    // bildschirmfüllende Zeichenfläche je Bild (docs/PERFORMANCE.md).
+    const bg = Phaser.Display.Color.HexStringToColor(outdoor ? '#0d1226' : '#0a0a16');
+    this.game.config.backgroundColor.setTo(bg.red, bg.green, bg.blue, 255);
     this.buildMap();
     this.buildLights(outdoor);
     for (const npc of data.npcs) this.addNpc(npc);
@@ -316,17 +323,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     for (const { prop } of props) {
       for (let y = prop.y; y < prop.y + prop.h; y++) for (let x = prop.x; x < prop.x + prop.w; x++) covered.add(`${x},${y}`);
     }
+    this.buildGround();
     for (let y = 0; y < this.map.height; y++) {
       for (let x = 0; x < this.map.width; x++) {
         const s = toScreen(x + 0.5, y + 0.5);
-        const g = this.map.ground[y]![x]!;
-        const gs = g ? this.groundSprites.get(g) : undefined;
-        if (gs) {
-          // Benachbarte Kacheln lesen benachbarte Texturbereiche → Muster laufen nahtlos weiter.
-          this.add.image(s.x, s.y, spriteTextureKey(gs.key), (x % GROUND_GRID) + GROUND_GRID * (y % GROUND_GRID)).setScale(0.5).setDepth(-10000);
-        } else if (g) {
-          this.add.image(s.x, s.y, `g:${g}:${(x * 7 + y * 13) % 4}`).setScale(0.5).setDepth(-10000);
-        }
         const b = this.map.blocks[y]![x]!;
         if (!b || covered.has(`${x},${y}`)) continue;
         // Schwebende Kristalle zeichnet ambience.ts (Sockel + schwebender Teil); ohne Sprite der Rückfall hier.
@@ -349,6 +349,55 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       for (let y = prop.y; y < prop.y + prop.h; y++) for (let x = prop.x; x < prop.x + prop.w; x++) occludes ||= OCCLUDES.has(this.map.blocks[y]![x]!);
       if (occludes) this.occluders.push({ img, x: prop.x + prop.w / 2, y: prop.y + prop.h / 2, size: (prop.w + prop.h) / 2 });
     }
+  }
+
+  /** Bodenkachel (x, y): Textur und Bild (Sprite-Raster oder prozeduraler Rückfall); null = kein Boden. */
+  private groundTile(x: number, y: number): { key: string; frame: number | undefined } | null {
+    const g = this.map.ground[y]![x]!;
+    if (!g) return null;
+    const gs = this.groundSprites.get(g);
+    // Benachbarte Kacheln lesen benachbarte Texturbereiche → Muster laufen nahtlos weiter.
+    if (gs) return { key: spriteTextureKey(gs.key), frame: (x % GROUND_GRID) + GROUND_GRID * (y % GROUND_GRID) };
+    return { key: `g:${g}:${(x * 7 + y * 13) % 4}`, frame: undefined };
+  }
+
+  /**
+   * Boden einmal in eine statische Textur backen (Auflösung GROUND_BAKE_RES = Quellauflösung der Kacheln, also ohne
+   * Schärfeverlust) und als ein Bild zeichnen. Grund (docs/PERFORMANCE.md): die rechteckigen Bildflächen der
+   * Rautenkacheln überlappen sich – jedes Bodenpixel wurde etwa doppelt gezeichnet. Kachelmitten liegen auf ganzen
+   * Pixeln, die Kopien sind daher texelgenau. Passt die Textur nicht in die Grafikkarte, bleibt es bei Einzelkacheln.
+   */
+  private buildGround(): void {
+    const key = `ground:${this.map.key}`;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const left = toScreen(0, this.map.height).x - GROUND_PAD.x, right = toScreen(this.map.width, 0).x + GROUND_PAD.x;
+    const top = -GROUND_PAD.y, bottom = toScreen(this.map.width, this.map.height).y + GROUND_PAD.y;
+    const w = (right - left) * GROUND_BAKE_RES, h = (bottom - top) * GROUND_BAKE_RES;
+    const gl = (this.game.renderer as { gl?: WebGLRenderingContext }).gl;
+    const maxSize = gl ? (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) : 4096;
+    const tex = w <= maxSize && h <= maxSize ? this.textures.addDynamicTexture(key, w, h) : null;
+    const stampAll = (target: Phaser.Textures.DynamicTexture | null) => {
+      for (let y = 0; y < this.map.height; y++) {
+        for (let x = 0; x < this.map.width; x++) {
+          const t = this.groundTile(x, y);
+          if (!t) continue;
+          const s = toScreen(x + 0.5, y + 0.5);
+          if (target) target.stamp(t.key, t.frame, (s.x - left) * GROUND_BAKE_RES, (s.y - top) * GROUND_BAKE_RES, { scale: 0.5 * GROUND_BAKE_RES });
+          else this.add.image(s.x, s.y, t.key, t.frame).setScale(0.5).setDepth(-10000);
+        }
+      }
+      target?.render();
+    };
+    stampAll(tex);
+    if (!tex) return;
+    this.add.image(left, top, key).setOrigin(0).setScale(1 / GROUND_BAKE_RES).setDepth(-10000);
+    // Nach einem Verlust des WebGL-Kontexts kann der gebackene Inhalt fehlen: neu stempeln. Beim Szenenende freigeben.
+    const rebake = () => { if (this.textures.exists(key)) { tex.clear(); stampAll(tex); } };
+    this.game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, rebake);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, rebake);
+      if (this.textures.exists(key)) this.textures.remove(key);
+    });
   }
 
   /** Zeichnet ein Sprite, verankert an der vorderen (unteren) Ecke des Fußabdrucks; Tiefe = Mitte des Fußabdrucks (depth.ts). */
@@ -801,6 +850,16 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   /** Tatsächliche Bildrate (für Leistungsmessungen). */
   fps(): number {
     return Math.round(this.game.loop.actualFps);
+  }
+
+  /** Zähler für Leistungsmessungen (DEV-Testschnittstelle, perfProbe.ts). */
+  perfStats(): PerfStats {
+    return perfStats(this);
+  }
+
+  /** Schaltet einen Darstellungsfaktor für eine Ursachenmessung ab/an (DEV-Testschnittstelle). */
+  perfFactor(factor: PerfFactor, off: boolean): number {
+    return setPerfFactor(this, factor, off);
   }
 
   private step(dx: number, dy: number): boolean {

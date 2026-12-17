@@ -48,6 +48,10 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     scale: { mode: Phaser.Scale.NONE, width: start.w, height: start.h },
     input: { keyboard: true, touch: true },
     banner: false,
+    // Kein Multisampling des WebGL-Kontexts: Es glättet nur Polygonkanten; die Welt besteht aus Bildern mit
+    // transparenten Rändern (Texturfilterung bleibt linear, antialias: true). Messung: MSAA verteuert jede
+    // gezeichnete Fläche deutlich (Software-Rendering 1920×1080: eine Vollbildfläche 21,6 statt 6,5 ms) – docs/PERFORMANCE.md.
+    render: { antialias: true, antialiasGL: false },
     audio: { noAudio: true },
     scene: [],
   });
