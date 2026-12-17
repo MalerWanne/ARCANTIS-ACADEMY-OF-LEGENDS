@@ -225,7 +225,13 @@ final class CombatGateTest extends DbTestCase
         $this->player();
         $this->placeInArena();
         $ref = (string) $this->begin()['body']['combatRef'];
-        $this->gate()->finish($this->charId, $ref, 'defeat', self::SPAWN, 60);
+        $back = $this->gate()->finish($this->charId, $ref, 'defeat', self::SPAWN, 60);
+        // M3-B: Niederlage führt zum Spawn `safe` der Karte, sonst zum Standard-Spawn (Arena: from_plaza).
+        $spawn = (new ContentRepository())->map('arcantis.arena')?->spawns['from_plaza'];
+        self::assertNotNull($spawn);
+        self::assertSame(['map' => 'arcantis.arena', 'x' => $spawn['x'], 'y' => $spawn['y']], $back);
+        self::assertSame($back, $this->position());
+        $this->placeInArena();
         $ref = (string) $this->begin(self::KEY_B)['body']['combatRef'];
         $this->gate()->finish($this->charId, $ref, 'victory', self::SPAWN, 0);
         self::assertSame(0, (int) self::connection()->scalar('SELECT COUNT(*) FROM character_spawn_cooldowns'));

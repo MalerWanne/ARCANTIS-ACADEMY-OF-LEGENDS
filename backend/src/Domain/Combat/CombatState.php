@@ -64,9 +64,10 @@ final class CombatState
      * Beginnt einen Kampf; CombatLock::acquire muss in derselben Transaktion gelaufen sein (sonst \LogicException).
      * 409 in_combat, wenn schon ein Kampf läuft; 409 stale_state, wenn $expectedVersion nicht mehr aktuell ist.
      * @param array{map: string, x: float, y: float} $returnPos
+     * @param int|null $combatId combat_sessions.id (M3-B), sonst NULL
      * @return int neue Zustandsversion
      */
-    public function enterLocked(int $characterId, string $combatRef, array $returnPos, int $expectedVersion): int
+    public function enterLocked(int $characterId, string $combatRef, array $returnPos, int $expectedVersion, ?int $combatId = null): int
     {
         self::validate($combatRef, $returnPos);
         $row = $this->lockedRow($characterId);
@@ -77,10 +78,10 @@ final class CombatState
             throw HttpException::conflict('stale_state', 'Dein Spielstand hat sich inzwischen geändert. Bitte versuche es erneut.');
         }
         $this->db->run(
-            "UPDATE character_combat_state SET status = 'in_combat', combat_ref = ?, return_map = ?, return_x = ?, return_y = ?,
+            "UPDATE character_combat_state SET status = 'in_combat', combat_ref = ?, combat_id = ?, return_map = ?, return_x = ?, return_y = ?,
                     state_version = state_version + 1, updated_at = UTC_TIMESTAMP(3)
               WHERE character_id = ?",
-            [$combatRef, $returnPos['map'], round((float) $returnPos['x'], 3), round((float) $returnPos['y'], 3), $characterId],
+            [$combatRef, $combatId, $returnPos['map'], round((float) $returnPos['x'], 3), round((float) $returnPos['y'], 3), $characterId],
         );
         return $expectedVersion + 1;
     }
@@ -116,7 +117,7 @@ final class CombatState
             throw HttpException::conflict('combat_mismatch', 'Dieser Kampf ist nicht mehr aktuell.');
         }
         $this->db->run(
-            "UPDATE character_combat_state SET status = 'idle', combat_ref = NULL, return_map = NULL, return_x = NULL, return_y = NULL,
+            "UPDATE character_combat_state SET status = 'idle', combat_ref = NULL, combat_id = NULL, return_map = NULL, return_x = NULL, return_y = NULL,
                     state_version = state_version + 1, updated_at = UTC_TIMESTAMP(3)
               WHERE character_id = ?",
             [$characterId],
