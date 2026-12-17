@@ -1,0 +1,19 @@
+{
+  "essence": { "start": 2, "perRound": 1, "max": 10 },
+  "handSize": 5,
+  "deckSize": 12,
+  "decisionSeconds": 30,
+  "animationGraceMsMax": 12000,
+  "exchange": { "perRound": 1, "perCombat": 3 },
+  "pauseAfterTimeouts": 2,
+  "abortPausedHours": 24,
+  "catchUpRoundsMax": 2,
+  "sweepBatch": 50,
+  "maxEventsPerAction": 32,
+  "maxEffectDepth": 2,
+  "resonancePct": [8, 16, 24],
+  "caps": { "resistance": 60, "crit": 50, "additiveBonus": 150 },
+  "circle": { "ring": ["inferno", "frost", "tempest", "nature", "umbra", "astral", "chronos", "celestial"], "bonus": 15 },
+  "cooldowns": { "default": 60, "training_dummy": 0, "boss": 600 },
+  "antiCheat": { "fastActionMs": 150, "fastActionRounds": 3 }
+}

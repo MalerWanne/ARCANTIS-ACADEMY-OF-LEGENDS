@@ -1,0 +1,69 @@
+{
+  "school": "umbra",
+  "spells": [
+    {
+      "key": "umbra.schattenklinge",
+      "school": "umbra",
+      "name": "Schattenklinge",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 95,
+      "speed": "fast",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 28},
+        {"type": "status", "target": "enemy", "status": "umbral_veil", "duration": 2, "value": 5}
+      ],
+      "tags": ["damage", "weaken", "reaction_setup"],
+      "purpose": "Schneller Schnitt: hüllt das Ziel in Umbra-Schleier (Trefferchance −) für Arkane Finsternis.",
+      "art": "spell.umbra.schattenklinge",
+      "vfx": "vfx.umbra.schattenklinge",
+      "sfx": "sfx.umbra.schattenklinge"
+    },
+    {
+      "key": "umbra.seelenraub",
+      "school": "umbra",
+      "name": "Seelenraub",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 3, "mana": 0},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "drain", "target": "enemy", "base": 58, "healPct": 50},
+        {"type": "status", "target": "enemy", "status": "weaken", "duration": 2, "value": 5}
+      ],
+      "tags": ["damage", "drain", "weaken"],
+      "purpose": "Lebensraub: Schaden, die Hälfte heilt dich, und das Ziel wird geschwächt.",
+      "art": "spell.umbra.seelenraub",
+      "vfx": "vfx.umbra.seelenraub",
+      "sfx": "sfx.umbra.seelenraub"
+    },
+    {
+      "key": "umbra.fluch_der_finsternis",
+      "school": "umbra",
+      "name": "Fluch der Finsternis",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 6, "mana": 25},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 40},
+        {"type": "status", "target": "enemy", "status": "curse", "duration": 4, "value": 12},
+        {"type": "status", "target": "enemy", "status": "weaken", "duration": 3, "value": 20}
+      ],
+      "tags": ["damage", "curse", "weaken", "signature"],
+      "purpose": "Zermürbung: steigender Fluchschaden ohne Schule (umgeht den Runenschild) und starke Schwächung.",
+      "art": "spell.umbra.fluch_der_finsternis",
+      "vfx": "vfx.umbra.fluch_der_finsternis",
+      "sfx": "sfx.umbra.fluch_der_finsternis"
+    }
+  ]
+}

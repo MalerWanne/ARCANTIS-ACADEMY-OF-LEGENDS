@@ -1,0 +1,73 @@
+{
+  "school": "chronos",
+  "spells": [
+    {
+      "key": "chronos.zeitimpuls",
+      "school": "chronos",
+      "name": "Zeitimpuls",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 95,
+      "speed": "fast",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 24},
+        {"type": "status", "target": "enemy", "status": "time_runes", "duration": 2, "value": 20}
+      ],
+      "tags": ["damage", "delayed", "reaction_setup"],
+      "purpose": "Verzögerter Schaden: Zeitrunen explodieren bei Ablauf oder werden per Raumzeitbruch gezündet.",
+      "art": "spell.chronos.zeitimpuls",
+      "vfx": "vfx.chronos.zeitimpuls",
+      "sfx": "sfx.chronos.zeitimpuls"
+    },
+    {
+      "key": "chronos.zeitgefaengnis",
+      "school": "chronos",
+      "name": "Zeitgefängnis",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 4, "mana": 0},
+      "accuracy": 90,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 45},
+        {"type": "status", "target": "enemy", "status": "stun", "duration": 1},
+        {"type": "status", "target": "enemy", "status": "slow", "duration": 2, "value": 4},
+        {"type": "modify_duration", "target": "enemy", "delta": 1, "side": "debuffs"}
+      ],
+      "tags": ["damage", "control", "duration"],
+      "purpose": "Tempokontrolle: betäubt, verlangsamt und verlängert alle Schwächungen des Ziels.",
+      "art": "spell.chronos.zeitgefaengnis",
+      "vfx": "vfx.chronos.zeitgefaengnis",
+      "sfx": "sfx.chronos.zeitgefaengnis"
+    },
+    {
+      "key": "chronos.zerbrochene_ewigkeit",
+      "school": "chronos",
+      "name": "Zerbrochene Ewigkeit",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 6, "mana": 25},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 135},
+        {"type": "modify_duration", "target": "enemy", "delta": 2, "side": "debuffs"},
+        {"type": "modify_duration", "target": "self", "delta": 1, "side": "buffs"},
+        {"type": "essence", "target": "self", "delta": 2},
+        {"type": "draw", "target": "self", "count": 1}
+      ],
+      "tags": ["damage", "duration", "tempo", "signature"],
+      "purpose": "Zeitbruch: großer Schaden, verlängert Schwächungen und eigene Stärkungen, gibt 2 Essenz und eine Karte zurück.",
+      "art": "spell.chronos.zerbrochene_ewigkeit",
+      "vfx": "vfx.chronos.zerbrochene_ewigkeit",
+      "sfx": "sfx.chronos.zerbrochene_ewigkeit"
+    }
+  ]
+}

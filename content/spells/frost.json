@@ -1,0 +1,70 @@
+{
+  "school": "frost",
+  "spells": [
+    {
+      "key": "frost.eissplitter",
+      "school": "frost",
+      "name": "Eissplitter",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 24},
+        {"type": "status", "target": "enemy", "status": "chilled", "duration": 2, "value": 3}
+      ],
+      "tags": ["damage", "control", "reaction_setup"],
+      "purpose": "Kühlt das Ziel ab: senkt seine Initiative und bereitet Kristallentladung vor.",
+      "art": "spell.frost.eissplitter",
+      "vfx": "vfx.frost.eissplitter",
+      "sfx": "sfx.frost.eissplitter"
+    },
+    {
+      "key": "frost.kristallschild",
+      "school": "frost",
+      "name": "Kristallschild",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 2, "mana": 0},
+      "accuracy": 100,
+      "speed": "fast",
+      "target": "self",
+      "effects": [
+        {"type": "shield", "target": "self", "base": 50, "duration": 2},
+        {"type": "status", "target": "self", "status": "elemental_resist", "duration": 2, "value": 10, "school": "all"}
+      ],
+      "tags": ["protection", "academy"],
+      "purpose": "Schutz vor einem angekündigten Schlag: Schild plus Resistenz, wirkt vor dem Gegner.",
+      "art": "spell.frost.kristallschild",
+      "vfx": "vfx.frost.kristallschild",
+      "sfx": "sfx.frost.kristallschild"
+    },
+    {
+      "key": "frost.zorn_des_frosttitans",
+      "school": "frost",
+      "name": "Zorn des Frosttitans",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 7, "mana": 20},
+      "accuracy": 90,
+      "speed": "slow",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 140},
+        {"type": "status", "target": "enemy", "status": "stun", "duration": 1},
+        {"type": "status", "target": "enemy", "status": "chilled", "duration": 3, "value": 3},
+        {"type": "shield", "target": "self", "base": 60, "duration": 2}
+      ],
+      "tags": ["damage", "control", "protection", "signature"],
+      "purpose": "Kontrolle und Sicherheit: betäubt das Ziel und schützt dich, während der Titan zuschlägt.",
+      "art": "spell.frost.zorn_des_frosttitans",
+      "vfx": "vfx.frost.zorn_des_frosttitans",
+      "sfx": "sfx.frost.zorn_des_frosttitans"
+    }
+  ]
+}

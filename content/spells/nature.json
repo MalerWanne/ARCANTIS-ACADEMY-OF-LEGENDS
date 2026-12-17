@@ -1,0 +1,72 @@
+{
+  "school": "nature",
+  "spells": [
+    {
+      "key": "nature.lebensfunke",
+      "school": "nature",
+      "name": "Lebensfunke",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 100,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 14},
+        {"type": "heal", "target": "self", "base": 18},
+        {"type": "status", "target": "self", "status": "regeneration", "duration": 2, "value": 4}
+      ],
+      "tags": ["heal", "academy", "reaction_trigger"],
+      "purpose": "Heilung zum Mitnehmen: der Funke streift das Ziel (löst Wildfeuer aus) und heilt dich.",
+      "art": "spell.nature.lebensfunke",
+      "vfx": "vfx.nature.lebensfunke",
+      "sfx": "sfx.nature.lebensfunke"
+    },
+    {
+      "key": "nature.heilende_wurzeln",
+      "school": "nature",
+      "name": "Heilende Wurzeln",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 3, "mana": 10},
+      "accuracy": 100,
+      "speed": "normal",
+      "target": "ally",
+      "effects": [
+        {"type": "heal", "target": "ally", "base": 56},
+        {"type": "status", "target": "ally", "status": "regeneration", "duration": 4, "value": 12},
+        {"type": "cleanse", "target": "ally", "count": 1}
+      ],
+      "tags": ["heal", "regeneration", "cleanse"],
+      "purpose": "Starke Heilung mit Nachwirkung: Sofortheilung, vier Runden Regeneration, entfernt eine Schwächung.",
+      "art": "spell.nature.heilende_wurzeln",
+      "vfx": "vfx.nature.heilende_wurzeln",
+      "sfx": "sfx.nature.heilende_wurzeln"
+    },
+    {
+      "key": "nature.waechter_des_weltenbaums",
+      "school": "nature",
+      "name": "Wächter des Weltenbaums",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 6, "mana": 25},
+      "accuracy": 100,
+      "speed": "normal",
+      "target": "all_enemies",
+      "effects": [
+        {"type": "damage", "target": "all_enemies", "base": 55},
+        {"type": "heal", "target": "self", "base": 60},
+        {"type": "status", "target": "self", "status": "regeneration", "duration": 3, "value": 10},
+        {"type": "status", "target": "self", "status": "damage_reduction", "duration": 2, "value": 15}
+      ],
+      "tags": ["damage", "aoe", "heal", "protection", "signature"],
+      "purpose": "Wende im Dauerkampf: Wurzeln treffen alle Gegner, der Wächter heilt und schützt dich.",
+      "art": "spell.nature.waechter_des_weltenbaums",
+      "vfx": "vfx.nature.waechter_des_weltenbaums",
+      "sfx": "sfx.nature.waechter_des_weltenbaums"
+    }
+  ]
+}

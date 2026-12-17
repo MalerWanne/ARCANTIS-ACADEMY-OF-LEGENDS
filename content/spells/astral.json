@@ -1,0 +1,70 @@
+{
+  "school": "astral",
+  "spells": [
+    {
+      "key": "astral.sternenfunke",
+      "school": "astral",
+      "name": "Sternenfunke",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 90,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 26},
+        {"type": "damage", "target": "enemy", "base": 16, "condition": {"resonance_at_least": 1}},
+        {"type": "status", "target": "enemy", "status": "elemental_vulnerability", "duration": 2, "value": 6, "school": "all"}
+      ],
+      "tags": ["damage", "combo", "reaction_trigger"],
+      "purpose": "Kombinationsstarter: macht das Ziel verwundbar, stärker in Resonanz; löst Raumzeitbruch aus.",
+      "art": "spell.astral.sternenfunke",
+      "vfx": "vfx.astral.sternenfunke",
+      "sfx": "sfx.astral.sternenfunke"
+    },
+    {
+      "key": "astral.kosmische_verzerrung",
+      "school": "astral",
+      "name": "Kosmische Verzerrung",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 3, "mana": 0},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 44},
+        {"type": "status", "target": "enemy", "status": "elemental_vulnerability", "duration": 2, "value": 15, "school": "all"},
+        {"type": "draw", "target": "self", "count": 1}
+      ],
+      "tags": ["damage", "combo", "draw"],
+      "purpose": "Illusion und Vorbereitung: starke Verwundbarkeit für den nächsten Zauber und eine Karte mehr.",
+      "art": "spell.astral.kosmische_verzerrung",
+      "vfx": "vfx.astral.kosmische_verzerrung",
+      "sfx": "sfx.astral.kosmische_verzerrung"
+    },
+    {
+      "key": "astral.sternenkatastrophe",
+      "school": "astral",
+      "name": "Sternenkatastrophe",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 8, "mana": 25},
+      "accuracy": 95,
+      "speed": "slow",
+      "target": "all_enemies",
+      "effects": [
+        {"type": "damage", "target": "all_enemies", "base": 122},
+        {"type": "damage", "target": "all_enemies", "base": 70, "condition": {"target_has_status": "elemental_vulnerability"}}
+      ],
+      "tags": ["damage", "aoe", "combo", "signature"],
+      "purpose": "Kombinationsfinale: teuerster Zauber, verheerend gegen verwundbare Ziele.",
+      "art": "spell.astral.sternenkatastrophe",
+      "vfx": "vfx.astral.sternenkatastrophe",
+      "sfx": "sfx.astral.sternenkatastrophe"
+    }
+  ]
+}

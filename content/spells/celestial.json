@@ -1,0 +1,73 @@
+{
+  "school": "celestial",
+  "spells": [
+    {
+      "key": "celestial.lichtstrahl",
+      "school": "celestial",
+      "name": "Lichtstrahl",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 30},
+        {"type": "cleanse", "target": "self", "count": 1}
+      ],
+      "tags": ["damage", "cleanse"],
+      "purpose": "Treffer, der dich zugleich von einer Schwächung reinigt; löst Arkane Finsternis aus.",
+      "art": "spell.celestial.lichtstrahl",
+      "vfx": "vfx.celestial.lichtstrahl",
+      "sfx": "sfx.celestial.lichtstrahl"
+    },
+    {
+      "key": "celestial.himmlischer_segen",
+      "school": "celestial",
+      "name": "Himmlischer Segen",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 3, "mana": 0},
+      "accuracy": 100,
+      "speed": "fast",
+      "target": "ally",
+      "effects": [
+        {"type": "status", "target": "ally", "status": "empower", "duration": 2, "value": 15},
+        {"type": "shield", "target": "ally", "base": 30, "duration": 2},
+        {"type": "cleanse", "target": "ally", "count": 1},
+        {"type": "heal", "target": "ally", "base": 20}
+      ],
+      "tags": ["buff", "protection", "cleanse", "heal"],
+      "purpose": "Verstärkung vor dem großen Schlag: Schadensplus, Schild, Reinigung und etwas Heilung.",
+      "art": "spell.celestial.himmlischer_segen",
+      "vfx": "vfx.celestial.himmlischer_segen",
+      "sfx": "sfx.celestial.himmlischer_segen"
+    },
+    {
+      "key": "celestial.ruf_des_sonnenphoenix",
+      "school": "celestial",
+      "name": "Ruf des Sonnenphönix",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 7, "mana": 25},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 110},
+        {"type": "heal", "target": "self", "base": 50},
+        {"type": "heal", "target": "self", "base": 60, "condition": {"hp_below_pct": 35}},
+        {"type": "cleanse", "target": "self", "count": 2},
+        {"type": "shield", "target": "self", "base": 40, "duration": 2}
+      ],
+      "tags": ["damage", "heal", "cleanse", "protection", "signature"],
+      "purpose": "Wiedergeburt: Schaden plus Heilung, Reinigung und Schild; in Not heilt der Phönix doppelt.",
+      "art": "spell.celestial.ruf_des_sonnenphoenix",
+      "vfx": "vfx.celestial.ruf_des_sonnenphoenix",
+      "sfx": "sfx.celestial.ruf_des_sonnenphoenix"
+    }
+  ]
+}

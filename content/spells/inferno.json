@@ -1,0 +1,69 @@
+{
+  "school": "inferno",
+  "spells": [
+    {
+      "key": "inferno.glutfunke",
+      "school": "inferno",
+      "name": "Glutfunke",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 95,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 32},
+        {"type": "status", "target": "enemy", "status": "burn", "duration": 2, "value": 6}
+      ],
+      "tags": ["damage", "burn", "reaction_setup"],
+      "purpose": "Günstiger Brandstarter: legt Verbrennung für Wildfeuer und für Ruf des Feuerwyrms.",
+      "art": "spell.inferno.glutfunke",
+      "vfx": "vfx.inferno.glutfunke",
+      "sfx": "sfx.inferno.glutfunke"
+    },
+    {
+      "key": "inferno.flammensturm",
+      "school": "inferno",
+      "name": "Flammensturm",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 3, "mana": 0},
+      "accuracy": 90,
+      "speed": "slow",
+      "target": "all_enemies",
+      "effects": [
+        {"type": "damage", "target": "all_enemies", "base": 45},
+        {"type": "status", "target": "all_enemies", "status": "burn", "duration": 2, "value": 6}
+      ],
+      "tags": ["damage", "aoe", "burn"],
+      "purpose": "Flächenschaden gegen Gruppen: setzt alle Gegner in Brand.",
+      "art": "spell.inferno.flammensturm",
+      "vfx": "vfx.inferno.flammensturm",
+      "sfx": "sfx.inferno.flammensturm"
+    },
+    {
+      "key": "inferno.ruf_des_feuerwyrms",
+      "school": "inferno",
+      "name": "Ruf des Feuerwyrms",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 7, "mana": 25},
+      "accuracy": 95,
+      "speed": "slow",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 205},
+        {"type": "damage", "target": "enemy", "base": 40, "condition": {"target_has_status": "burn"}},
+        {"type": "status", "target": "enemy", "status": "burn", "duration": 3, "value": 8, "stacks": 2}
+      ],
+      "tags": ["damage", "burst", "burn", "signature"],
+      "purpose": "Explosiver Abschluss nach dem Ansparen: höchster Einzelschaden, stärker gegen brennende Ziele.",
+      "art": "spell.inferno.ruf_des_feuerwyrms",
+      "vfx": "vfx.inferno.ruf_des_feuerwyrms",
+      "sfx": "sfx.inferno.ruf_des_feuerwyrms"
+    }
+  ]
+}

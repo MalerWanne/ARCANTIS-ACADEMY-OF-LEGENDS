@@ -3,6 +3,7 @@ import ranksJson from '../data/ranks.json';
 import schoolsJson from '../data/schools.json';
 import optionsJson from '../data/character-options.json';
 import permissionsJson from '../data/permissions.json';
+import combatJson from '../data/combat.json';
 
 export type RankKey = 'game_master' | 'game_assistant' | 'helper' | 'beta_tester' | 'premium' | 'player';
 export interface Rank {
@@ -40,6 +41,28 @@ export const RANKS = ranksJson.ranks as Rank[];
 export const SCHOOLS = schoolsJson.schools as School[];
 export const CHARACTER_OPTIONS = optionsJson as unknown as { name: { min: number; max: number } } & Record<AppearanceField, OptionEntry[]>;
 export const PERMISSIONS = permissionsJson.permissions;
+
+/** Kampfkonstanten (shared/data/combat.json) – dieselben Werte nutzt die PHP-Engine. */
+export interface CombatConfig {
+  essence: { start: number; perRound: number; max: number };
+  handSize: number;
+  deckSize: number;
+  decisionSeconds: number;
+  animationGraceMsMax: number;
+  exchange: { perRound: number; perCombat: number };
+  pauseAfterTimeouts: number;
+  abortPausedHours: number;
+  catchUpRoundsMax: number;
+  sweepBatch: number;
+  maxEventsPerAction: number;
+  maxEffectDepth: number;
+  resonancePct: [number, number, number];
+  caps: { resistance: number; crit: number; additiveBonus: number };
+  circle: { ring: SchoolKey[]; bonus: number };
+  cooldowns: { default: number; training_dummy: number; boss: number };
+  antiCheat: { fastActionMs: number; fastActionRounds: number };
+}
+export const COMBAT_CONFIG = combatJson as CombatConfig;
 
 export const APPEARANCE_FIELDS: AppearanceField[] = ['body', 'skin', 'face', 'eyes', 'eyeColor', 'hair', 'hairColor', 'outfit', 'robeColor'];
 

@@ -1,0 +1,69 @@
+{
+  "school": "tempest",
+  "spells": [
+    {
+      "key": "tempest.blitzschlag",
+      "school": "tempest",
+      "name": "Blitzschlag",
+      "tier": 1,
+      "unlock": "level1",
+      "rarity": "common",
+      "cost": {"essence": 1, "mana": 0},
+      "accuracy": 85,
+      "speed": "fast",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 36},
+        {"type": "status", "target": "self", "status": "crit_up", "duration": 2, "value": 6}
+      ],
+      "tags": ["damage", "crit"],
+      "purpose": "Schneller, riskanter Treffer: hoher Schaden, geringere Trefferchance, löst Kristallentladung aus.",
+      "art": "spell.tempest.blitzschlag",
+      "vfx": "vfx.tempest.blitzschlag",
+      "sfx": "sfx.tempest.blitzschlag"
+    },
+    {
+      "key": "tempest.donnerkette",
+      "school": "tempest",
+      "name": "Donnerkette",
+      "tier": 2,
+      "unlock": "level2",
+      "rarity": "rare",
+      "cost": {"essence": 3, "mana": 0},
+      "accuracy": 90,
+      "speed": "normal",
+      "target": "enemy",
+      "effects": [
+        {"type": "damage", "target": "enemy", "base": 46},
+        {"type": "damage", "target": "random_enemy", "base": 26},
+        {"type": "damage", "target": "random_enemy", "base": 26}
+      ],
+      "tags": ["damage", "chain", "crit"],
+      "purpose": "Kettenblitz: drei Treffer mit eigenem Kritwurf, springt auf zufällige Gegner.",
+      "art": "spell.tempest.donnerkette",
+      "vfx": "vfx.tempest.donnerkette",
+      "sfx": "sfx.tempest.donnerkette"
+    },
+    {
+      "key": "tempest.auge_des_sturms",
+      "school": "tempest",
+      "name": "Auge des Sturms",
+      "tier": 3,
+      "unlock": "level3",
+      "rarity": "legendary",
+      "cost": {"essence": 6, "mana": 25},
+      "accuracy": 95,
+      "speed": "fast",
+      "target": "all_enemies",
+      "effects": [
+        {"type": "damage", "target": "all_enemies", "base": 105},
+        {"type": "status", "target": "self", "status": "crit_up", "duration": 2, "value": 25}
+      ],
+      "tags": ["damage", "aoe", "crit", "signature"],
+      "purpose": "Burst auf alle Gegner und danach zwei Runden stark erhöhte Krit-Chance.",
+      "art": "spell.tempest.auge_des_sturms",
+      "vfx": "vfx.tempest.auge_des_sturms",
+      "sfx": "sfx.tempest.auge_des_sturms"
+    }
+  ]
+}
