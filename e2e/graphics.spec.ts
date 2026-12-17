@@ -186,3 +186,23 @@ test('ohne ?perf=1 keine Messanzeige', async ({ page }) => {
   await enterWorld(page, 'gfxnoperf');
   await expect(page.getByTestId('perf-overlay')).toHaveCount(0);
 });
+
+// Fix-Welle M3-A (I2): Schilder als DOM-Ebene – in Niedrig (Leinwand 0,75×) genauso scharf und groß wie in Hoch.
+test('Namensschilder in Niedrig und Hoch als DOM-Text gleicher Größe über der Leinwand', async ({ page }) => {
+  test.setTimeout(90_000);
+  await storeSettings(page, { graphicsProfile: 'low' });
+  await enterWorld(page, 'labels');
+  const label = page.locator('.world-labels .world-label', { hasText: 'Erzmagister Vaelorian' });
+  await expect(label).toHaveCount(1);
+  const css = () => label.evaluate((el) => ({ size: getComputedStyle(el).fontSize, transform: getComputedStyle(el).transform }));
+  expect((await hooks(page).stats())?.profile).toBe('low');
+  const low = await css();
+  expect(low.size).toBe('13px');
+  // Kein Skalieren des Texts (nur Verschiebung): matrix(1, 0, 0, 1, x, y).
+  expect(low.transform).toMatch(/^matrix\(1, 0, 0, 1, /);
+  await expect(page.locator('.world-labels')).toHaveAttribute('aria-hidden', 'true');
+  await chooseProfile(page, 'Hoch');
+  await expect.poll(() => hooks(page).stats().then((s) => s?.profile ?? null)).toBe('high');
+  await expect(label).toHaveCount(1);
+  expect((await css()).size).toBe('13px');
+});

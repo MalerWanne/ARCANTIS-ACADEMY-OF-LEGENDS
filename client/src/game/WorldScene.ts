@@ -8,7 +8,7 @@ import { isWalkable, nearestPortal, portalAt, type EnemySpawn, type Light, type 
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_LEVELS, pinchStep, stepZoom } from './zoom';
 import { MoveRecorder, WALK_SPEED } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
-import { SIGN_BIAS, actorDepth, occludes, signDepth, spriteDepth, type PropBox } from './depth';
+import { actorDepth, occludes, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
 import { distributeParticles, type GraphicsProfile, type ProfileParams } from '../state/graphicsProfile';
@@ -19,6 +19,7 @@ import type { CutStep } from './cutscene';
 import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, groundCanvas, lightCanvas, markerCanvas, moteCanvas, portalRingCanvas, shadowCanvas, sparkleCanvas, tapRingCanvas } from './textures';
 import { NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach, enemyInReach } from './reach';
 import { perfStats, setPerfFactor, type PerfFactor, type PerfStats } from './perfProbe';
+import { DomLabelLayer, type DomLabel } from './domLabels';
 
 export { RIGS_REGISTRY };
 /** NPC-Positionen an HUD (Minimap) höchstens so oft melden – kein React-Rendern pro Bild. */
@@ -144,7 +145,7 @@ interface Actor {
   rig: RigActor;
   shadow: Phaser.GameObjects.Image;
   cast: Phaser.GameObjects.Image;
-  label?: Phaser.GameObjects.Text;
+  label?: DomLabel;
 }
 
 export class WorldScene extends Phaser.Scene implements SceneHandle {
@@ -172,7 +173,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private marker: { img: Phaser.GameObjects.Image; npc: string; kind: QuestMarkerKind } | null = null;
   private tapRing!: Phaser.GameObjects.Image;
   private offBus: (() => void)[] = [];
-  private labels: Phaser.GameObjects.Text[] = [];
+  /** Namens- und Sperrschilder (DOM über der Leinwand, domLabels.ts); je Szenenlauf neu. */
+  private labels: DomLabelLayer | null = null;
   private lastFrameAt = 0;
   /** Geladene Weltgrafiken: Schlüssel → Eintrag, Block-/Bodenkachel → Eintrag. */
   private sprites = new Map<string, SpriteEntry>();
@@ -267,7 +269,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.hiddenPortals = this.computeHidden();
     this.occluders = [];
     this.npcActors.clear();
-    this.labels = [];
+    this.labels?.destroy();
+    this.labels = new DomLabelLayer(this.game.canvas.parentElement ?? document.body);
     this.lastFrameAt = 0;
     this.lastNpcReport = 0;
     this.npcsDirty = true;
@@ -310,7 +313,15 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       bus.on('joystick', (v) => { this.joy = v; if (v.x || v.y) this.cancelPath(); }),
       bus.on('walkTo', (t) => { this.walkTo(t.x, t.y, t.npc); }),
     );
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, this.syncLabels, this);
+    const dropLabels = () => {
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, this.syncLabels, this);
+      this.labels?.destroy();
+      this.labels = null;
+    };
+    this.events.once(Phaser.Scenes.Events.DESTROY, dropLabels);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      dropLabels();
       this.offBus.forEach((off) => off());
       this.offBus = [];
       // Offene Wartezeiten einer Zwischensequenz erfüllen (die Sequenz hängt nie an einer abgebauten Szene).
@@ -597,32 +608,25 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }).setDepth(9500);
   }
 
-  private makeLabel(text: string, color: string): Phaser.GameObjects.Text {
-    const label = this.add.text(0, 0, text, {
-      fontFamily: 'Alegreya Sans, sans-serif',
-      fontSize: '28px',
-      color,
-      stroke: '#120d1c',
-      strokeThickness: 6,
-    }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(7000);
-    this.labels.push(label);
-    return label;
+  private makeLabel(text: string, color: string): DomLabel {
+    return this.labels!.add('name', text, color);
   }
 
-  /** Schild an einem versperrten Bereich: Name und „versperrt“ auf dunkler Tafel; Tiefe wie die Barriere (depth.ts). */
-  private makeSign(name: string, x: number, y: number, depth: number): Phaser.GameObjects.Text {
-    const label = this.add.text(x, y, [name, 'versperrt'], {
-      fontFamily: 'Alegreya Sans, sans-serif',
-      fontSize: '26px',
-      color: '#cfe6ff',
-      align: 'center',
-      backgroundColor: '#1a1430',
-      padding: { x: 14, y: 6 },
-      lineSpacing: -4,
-    }).setOrigin(0.5, 1).setScale(this.labelScale()).setDepth(depth);
-    label.setStroke('#120d1c', 4);
-    this.labels.push(label);
-    return label;
+  /** Schild an einem versperrten Bereich: Name und „versperrt“ auf dunkler Tafel. */
+  private makeSign(name: string, x: number, y: number): DomLabel {
+    return this.labels!.add('sign', [name, 'versperrt']).setPosition(x, y);
+  }
+
+  /** Nach jedem Rendern (Kamera-Ausschnitt steht fest): Schilder auf die Leinwand legen, Kamera-Blende übernehmen. */
+  private syncLabels(): void {
+    const cam = this.cameras?.main;
+    if (!this.labels || !cam) return;
+    const canvas = this.game.canvas;
+    const cssPerCanvasPx = canvas.clientWidth > 0 ? canvas.clientWidth / this.scale.width : 1 / this.cfg.pixelRatio;
+    const f = cam.fadeEffect;
+    // Deckkraft der Blende wie Fade.update: läuft → Fortschritt (aus) bzw. 1 − Fortschritt (ein); fertig → 1 (aus) bzw. 0.
+    const fade = f.isRunning ? (f.direction ? f.progress : 1 - f.progress) : f.isComplete && f.direction ? 1 : 0;
+    this.labels.sync({ x: cam.worldView.x, y: cam.worldView.y, zoom: cam.zoom, cssPerCanvasPx }, fade);
   }
 
   private addActor(owner: string, name: string | null, isNpc: boolean, school: SchoolKey): Actor {
@@ -664,15 +668,10 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const glow = this.add.image(c.x, c.y, 'fx:light').setTint(p.barrier ? 0x9fd4ff : 0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
       .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(p.barrier ? 0.35 : 0.5).setDepth(9000);
     if (this.animate) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    let label: Phaser.GameObjects.Text;
-    if (p.barrier) {
-      // Schild gehört zur Barriere (Rückwand): Tiefe knapp über deren Sprite, Figuren davor verdecken es.
-      const wall = this.map.props.find((q) => q.y + q.h === p.y && q.x <= p.x && q.x + q.w >= p.x + p.w);
-      const depth = wall ? signDepth(wall) : p.x + p.y + SIGN_BIAS;
-      label = this.makeSign(p.label, c.x, c.y - 18, depth);
-    }
-    else label = this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
-    this.portalDecor.set(p.name, [glow, label]);
+    // Schild der Barriere bzw. Portalname (DOM-Ebene über der Leinwand, siehe domLabels.ts).
+    if (p.barrier) this.makeSign(p.label, c.x, c.y - 18);
+    else this.makeLabel(`› ${p.label}`, '#f3d891').setPosition(c.x, c.y - 18);
+    this.portalDecor.set(p.name, [glow]);
   }
 
   /** Versteckte Durchgänge (requiresFlag discovered:<key>), deren Entdeckung noch fehlt. */
@@ -769,7 +768,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     a.cast.setPosition(s.x, s.y).setDepth(depth - 0.02).setRotation(Math.atan2(ey, ex))
       .setScale((18 + Math.hypot(ex, ey) * 1.8) / (CAST_SHADOW.w - CAST_SHADOW.footX), 0.62).setAlpha(Math.min(1, sh.alpha * 2.4) * presence);
     a.rig.container.setPosition(s.x, s.y).setDepth(depth);
-    a.label?.setPosition(s.x, s.y - 74).setDepth(7000);
+    a.label?.setPosition(s.x, s.y - 74);
   }
 
   private setupCamera(): void {
@@ -783,18 +782,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
   }
 
-  /** Namensschilder bleiben unabhängig vom Zoom etwa 13 CSS-Pixel hoch. */
-  private labelScale(): number {
-    return (13 * this.cfg.pixelRatio) / (28 * this.cameras.main.zoom);
-  }
-
   private fitCamera(): void {
     const dpr = this.cfg.pixelRatio;
     const cssH = this.scale.height / dpr, cssW = this.scale.width / dpr;
     const zoom = Phaser.Math.Clamp(Math.min(cssH / 430, cssW / 700), 1, 2) * dpr;
     this.baseZoom = zoom;
     this.cameras.main.setZoom(this.viewZoom());
-    for (const l of this.labels) l.setScale(this.labelScale());
   }
 
   /** Kamerazoom ohne Kamerafahrt: Grundzoom (Bildschirmgröße) × gewählte Stufe. */
@@ -1010,6 +1003,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
 
   /** Schaltet einen Darstellungsfaktor für eine Ursachenmessung ab/an (DEV-Testschnittstelle). */
   perfFactor(factor: PerfFactor, off: boolean): number {
+    // Schilder liegen als DOM-Ebene über der Leinwand: Faktor „labels“ bzw. „all“ blendet sie mit aus.
+    if (factor === 'labels' || factor === 'all') this.labels?.setVisible(!off);
     return setPerfFactor(this, factor, off);
   }
 
