@@ -51,6 +51,8 @@ final class App
     private readonly Csrf $csrf;
     private readonly Router $router;
     private ?CombatService $combatService = null;
+    /** Inhaltsverzeichnis (Karten, Zauber, Gegner); `paths.content` nur für Tests mit temporären Inhalten, sonst content/. */
+    private readonly string $contentRoot;
 
     public function __construct(public readonly Config $config, ?Database $db = null, ?Clock $clock = null)
     {
@@ -72,7 +74,8 @@ final class App
         $this->audit = new Audit($this->db);
         $this->accounts = new AccountService($this->db, new PasswordHasher(), $this->sessions, $this->limiter, $this->settings, $this->authorizer, $this->audit, $this->crypto, $this->clock);
         $this->characters = new CharacterService($this->db, $this->settings);
-        $this->world = new WorldService($this->db, $this->clock, new ContentRepository(), new CombatState($this->db));
+        $this->contentRoot = $config->string('paths.content', ARCANTIS_ROOT . '/content');
+        $this->world = new WorldService($this->db, $this->clock, new ContentRepository($this->contentRoot), new CombatState($this->db));
         /** @var list<string> $origins */
         $origins = (array) $config->get('app.allowed_origins', []);
         $this->csrf = new Csrf($origins);
@@ -90,9 +93,9 @@ final class App
             $this->db,
             $this->clock,
             $this->crypto,
-            new ContentRepository(),
+            new ContentRepository($this->contentRoot),
             $this->world,
-            CombatContent::load(ARCANTIS_ROOT . '/content', ARCANTIS_ROOT . '/shared/data'),
+            CombatContent::load($this->contentRoot, ARCANTIS_ROOT . '/shared/data'),
             CombatService::testSeedAllowed($this->config),
             $this->logger,
         );
