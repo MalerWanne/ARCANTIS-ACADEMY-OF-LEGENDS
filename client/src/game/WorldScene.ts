@@ -235,6 +235,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   create(data: SceneInit): void {
+    // DEV-Testhaken (Playwright, nicht im Produktions-Build): ?sceneFail=create wirft im Aufbau (hang: createGame).
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('sceneFail') === 'create') throw new Error('Testfehler: WorldScene.create');
     this.cfg = data;
     this.budgetDirty = false;
     // Jeder neue Emitter (auch später: Funkeln, Teleport, Zwischensequenz) löst eine Neuverteilung des Budgets aus.

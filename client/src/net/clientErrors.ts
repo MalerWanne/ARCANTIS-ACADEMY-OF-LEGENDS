@@ -4,7 +4,7 @@
 import { currentGraphics } from '../state/settings';
 import { csrfToken } from './api';
 
-export type ClientErrorKind = 'timeout' | 'http' | 'decode';
+export type ClientErrorKind = 'timeout' | 'http' | 'decode' | 'scene';
 
 export interface ClientErrorReport {
   kind: ClientErrorKind;

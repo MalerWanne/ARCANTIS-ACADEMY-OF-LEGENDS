@@ -7,11 +7,13 @@ const KIND_TEXT: Record<LoadFailureKind, string> = {
   timeout: 'Zeitüberschreitung',
   http: 'Abruf fehlgeschlagen',
   decode: 'Datei unlesbar',
+  scene: 'Darstellung fehlgeschlagen',
 };
 
 /** Verständlicher Grund je Fehlerart – ohne Fachbegriffe, mit einem Hinweis, was hilft. */
 export function failureReason(kind: LoadFailureKind): string {
   if (kind === 'timeout') return 'Ein Teil der Welt hat zu lange gebraucht. Vielleicht ist die Verbindung gerade langsam – ein neuer Versuch hilft oft.';
+  if (kind === 'scene') return 'Die Spielgrafik konnte auf diesem Gerät nicht gestartet werden. Ein neuer Versuch hilft oft; sonst prüfe, ob die Hardwarebeschleunigung (WebGL) im Browser eingeschaltet ist.';
   if (kind === 'decode') return 'Ein Teil der Welt ist beschädigt angekommen und konnte nicht gelesen werden. Ein neuer Versuch lädt ihn frisch.';
   return 'Ein Teil der Welt konnte nicht vom Server geholt werden. Bitte prüfe deine Internetverbindung und versuche es erneut.';
 }

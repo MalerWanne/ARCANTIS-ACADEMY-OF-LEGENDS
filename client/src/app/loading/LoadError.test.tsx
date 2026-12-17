@@ -31,5 +31,9 @@ describe('Fehlerseite (LoadError)', () => {
     cleanup();
     render(<LoadError failure={{ label: 'figur', kind: 'decode', attempts: 1 }} onReload={() => undefined} onMenu={() => undefined} />);
     expect(screen.getByText(/beschädigt/)).toBeTruthy();
+    cleanup();
+    render(<LoadError failure={{ label: 'scene', kind: 'scene', attempts: 1 }} onReload={() => undefined} onMenu={() => undefined} />);
+    expect(screen.getByText(/Spielgrafik konnte auf diesem Gerät nicht gestartet werden/)).toBeTruthy();
+    expect(screen.getByText('Darstellung fehlgeschlagen (scene)')).toBeTruthy();
   });
 });

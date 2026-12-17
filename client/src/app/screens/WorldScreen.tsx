@@ -58,6 +58,10 @@ function reportOptional(failures: LoadFailure[]): void {
 }
 
 /** NPC-Figur mit Zeitlimit; scheitert sie, steht eine schlichte Platzhalterfigur (Novizenrobe der Schule) an ihrer Stelle. */
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+}
+
 async function npcRigOrPlaceholder(n: { key: string; appearance: Appearance; school: SchoolKey; extras: Extras }, timeoutMs: number): Promise<{ rig: RigSet; failure: LoadFailure | null }> {
   const owner = `npc-${n.key}`;
   try {
@@ -252,6 +256,24 @@ export function WorldScreen() {
       if (mapKey) setBanner(MAPS[mapKey]?.name ?? null);
     };
 
+    /**
+     * Wartet auf das erste sceneReady. Lehnt ab mit LoadFailure('scene', 'timeout') nach timeoutMs bzw. sofort mit
+     * LoadFailure('scene', 'scene') bei einem unbehandelten Fehler im Fenster bis READY.
+     */
+    const watchScene = (timeoutMs: number): { ready: Promise<void>; cancel: () => void } => {
+      let cancel: () => void = () => undefined;
+      const ready = new Promise<void>((resolve, reject) => {
+        const onError = (ev: ErrorEvent) => { cleanup(); reject(new LoadFailure('scene', 'scene', 1, errorMessage(ev.error ?? ev.message))); };
+        const timer = window.setTimeout(() => { cleanup(); reject(new LoadFailure('scene', 'timeout', 1, `Szene nicht bereit nach ${Math.round(timeoutMs)} ms`)); }, timeoutMs);
+        const off = bus.on('sceneReady', () => { cleanup(); resolve(); });
+        function cleanup() { window.clearTimeout(timer); off(); window.removeEventListener('error', onError); }
+        window.addEventListener('error', onError);
+        offs.push(cleanup);
+        cancel = cleanup;
+      });
+      return { ready, cancel };
+    };
+
     (async () => {
       try {
         // Ladeplan mit Zeitlimits (15 s je Asset, 60 s gesamt, eine Wiederholung; ?loadTimeout= kann nur verkürzen).
@@ -333,7 +355,7 @@ export function WorldScreen() {
         const { createGame } = stage2.game;
         const rigs: RigSet[] = [stage2.player, ...npcList];
         store.setState(loadedState);
-        setLoadProgress(null);
+        // Der Ladebildschirm bleibt (bei 100 %), bis die Szene READY meldet – sonst bliebe ein Fehler im Szenenaufbau schwarz.
         const ctrl = new WorldController({
           scene: () => gameRef.current?.scene() ?? null,
           // Die Szene bleibt eingefroren (busy), bis die NPC-Figuren der Zielkarte geladen sind.
@@ -352,6 +374,10 @@ export function WorldScreen() {
         // Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz (der Server hat die Figur an den Ankunftspunkt gestellt).
         const needsArrival = !loadedState.flags.includes('arrival_seen');
         const sceneReady = needsArrival ? new Promise<void>((resolve) => { const off = bus.on('sceneReady', () => { off(); resolve(); }); offs.push(off); }) : null;
+        // Szenen-Wächter (Spec 6.4 „nie endlos schwarz“): Die Szene muss innerhalb des restlichen Gesamtlimits (60 s ab
+        // Ladebeginn) READY melden. Wirft createGame (z. B. kein WebGL) oder fällt während des Aufbaus ein unbehandelter
+        // Fehler (Phaser-READY, WorldScene.create), erscheint sofort die Fehlerseite.
+        const firstReady = watchScene(Math.max(0, deadline - performance.now()));
         if (needsArrival) {
           arrivalPending = true;
           // Knopf ist ab sofort sichtbar; bis die Szene steht, merkt er sich das Überspringen nur vor.
@@ -359,8 +385,16 @@ export function WorldScreen() {
           setArrival('playing');
         }
         appliedGraphics.current = graphicsRef.current.key;
-        gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null), limitRef.current);
+        try {
+          gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null), limitRef.current);
+        } catch (e) {
+          firstReady.cancel();
+          throw new LoadFailure('scene', 'scene', 1, errorMessage(e));
+        }
         ctrl.start();
+        await firstReady.ready;
+        if (cancelled) return;
+        setLoadProgress(null);
         if (sceneReady) {
           await sceneReady;
           if (!cancelled) await playArrival(ctrl);
@@ -368,6 +402,12 @@ export function WorldScreen() {
       } catch (e) {
         if (cancelled) return;
         if (e instanceof LoadFailure) {
+          if (e.label === 'scene') {
+            // Halb gestartete Spielgrafik abbauen: keine weiteren Fehler je Bild, kein Abgleich mit dem Server.
+            ctrlRef.current?.stop();
+            try { gameRef.current?.destroy(); } catch { /* Phaser war schon defekt */ }
+            gameRef.current = null;
+          }
           setFailure(e);
           void reportClientError({ kind: e.kind, asset: e.label, message: e.message });
           return;

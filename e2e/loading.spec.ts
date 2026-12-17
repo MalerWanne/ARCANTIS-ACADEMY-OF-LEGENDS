@@ -99,3 +99,57 @@ test('Phaser-Modul hängt: Fehlerseite nach Gesamtlimit, „Zum Hauptmenü“ f�
   await expect(dialog).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
+
+// Szenen-Wächter (Fix-Welle M3-A, I3): Die Spielgrafik muss READY melden, sonst Fehlerseite statt schwarzem Bild.
+// Erzwungen über den DEV-Testhaken ?sceneFail= (nur im Vite-Entwicklungsserver, nicht im Produktions-Build).
+test('Szenenaufbau wirft: sofort Fehlerseite mit „scene“ und Meldung ans Fehlerprotokoll', async ({ page }) => {
+  test.setTimeout(90_000);
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'scenefail');
+  const reports = recordReports(page);
+
+  await travel(page, '?sceneFail=create');
+  const dialog = page.getByRole('alertdialog', { name: 'Die Welt konnte nicht geladen werden' });
+  // Kein Warten auf ein Zeitlimit: der Fehler im Aufbau zeigt die Seite sofort (Ladezeit headless < 15 s).
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('progressbar', { name: 'Ladefortschritt' })).toHaveCount(0);
+  await expect(dialog).toContainText('Die Spielgrafik konnte auf diesem Gerät nicht gestartet werden');
+  await expect(dialog.getByRole('button', { name: 'Erneut laden' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Zum Hauptmenü' })).toBeVisible();
+  await dialog.getByText('Technische Details').click();
+  const details = dialog.locator('details dd');
+  await expect(details.nth(0)).toHaveText('scene');
+  await expect(details.nth(1)).toContainText('scene');
+
+  await expect.poll(() => reports.length).toBe(1);
+  expect(reports[0]!.body).toMatchObject({ kind: 'scene', asset: 'scene' });
+  expect(reports[0]!.body.message).toContain('Testfehler: WorldScene.create');
+  expect(await reports[0]!.status()).toBe(204);
+
+  await dialog.getByRole('button', { name: 'Zum Hauptmenü' }).click();
+  await expect(page.getByRole('heading', { name: 'Wähle deinen Magier' })).toBeVisible();
+});
+
+test('Szene meldet nie READY: Ladebildschirm bleibt, nach dem Gesamtlimit Fehlerseite (timeout)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  const api = await apiSession(page.request);
+  await newCharacter(api, 'scenehang');
+  const reports = recordReports(page);
+
+  // Gesamtlimit auf 10 s verkürzt; das Laden selbst ist headless nach wenigen Sekunden fertig.
+  await travel(page, '?sceneFail=hang&loadTimeout=10000');
+  const loading = page.getByRole('progressbar', { name: 'Ladefortschritt' });
+  await expect(loading).toBeVisible();
+  const dialog = page.getByRole('alertdialog', { name: 'Die Welt konnte nicht geladen werden' });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await expect(loading).toHaveCount(0);
+  await dialog.getByText('Technische Details').click();
+  const details = dialog.locator('details dd');
+  await expect(details.nth(0)).toHaveText('scene');
+  await expect(details.nth(1)).toContainText('timeout');
+  await expect.poll(() => reports.length).toBe(1);
+  expect(reports[0]!.body).toMatchObject({ kind: 'timeout', asset: 'scene' });
+  expect(pageErrors).toEqual([]);
+});

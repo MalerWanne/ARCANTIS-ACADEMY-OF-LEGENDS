@@ -97,6 +97,13 @@ final class ClientErrorApiTest extends DbTestCase
         self::assertSame(204, $this->send(self::report())->status);
     }
 
+    /** Fix-Welle I3: Szenen-Wächter meldet „scene“ (Szenenaufbau warf / kein WebGL). */
+    public function testAcceptsSceneKind(): void
+    {
+        self::assertSame(204, $this->send(self::report(['kind' => 'scene', 'asset' => 'scene', 'message' => 'Error: Testfehler']))->status);
+        self::assertSame('scene', $this->rows()[0]['kind']);
+    }
+
     public function testTruncatesOverlongFieldsAndSanitizesInvalidOnes(): void
     {
         $res = $this->send([

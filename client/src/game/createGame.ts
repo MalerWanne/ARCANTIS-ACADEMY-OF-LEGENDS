@@ -86,6 +86,8 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     fitCanvas();
     if (destroyed) return;
     game.registry.set(SPRITES_REGISTRY, installWorldSprites(game, sprites));
+    // DEV-Testhaken (Playwright, nicht im Produktions-Build): ?sceneFail=hang startet die Szene nie (kein sceneReady).
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('sceneFail') === 'hang') return;
     game.scene.add('world', WorldScene, true, init);
   });
   const observer = new ResizeObserver(fitCanvas);

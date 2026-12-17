@@ -9,9 +9,10 @@ export const TOTAL_TIMEOUT_MS = 60_000;
 /** Automatische Wiederholungen je Asset. */
 export const LOAD_RETRIES = 1;
 
-export type LoadFailureKind = 'timeout' | 'http' | 'decode';
+/** scene: Spielgrafik ließ sich nicht starten (Szenenaufbau warf, kein WebGL) – Szenen-Wächter im WorldScreen. */
+export type LoadFailureKind = 'timeout' | 'http' | 'decode' | 'scene';
 
-const KINDS: readonly LoadFailureKind[] = ['timeout', 'http', 'decode'];
+const KINDS: readonly LoadFailureKind[] = ['timeout', 'http', 'decode', 'scene'];
 
 /** Endgültig gescheiterte Ladeaufgabe. */
 export class LoadFailure extends Error {

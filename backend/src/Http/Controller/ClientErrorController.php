@@ -16,7 +16,7 @@ use Arcantis\Kernel\Response;
  */
 final class ClientErrorController
 {
-    public const KINDS = ['timeout', 'http', 'decode'];
+    public const KINDS = ['timeout', 'http', 'decode', 'scene'];
     /** Meldungen je Konto und Stunde. */
     public const RATE_LIMIT = 30;
     public const RETENTION_DAYS = 30;
