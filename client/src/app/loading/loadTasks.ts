@@ -100,8 +100,9 @@ export interface LoadPlanResult {
 
 /**
  * Lädt kritische und optionale Aufgaben parallel. Fortschritt = tatsächlich abgeschlossene Aufgaben
- * (gescheiterte optionale zählen als abgeschlossen). Kritischer Fehler oder überschrittenes Gesamtlimit →
- * wirft LoadFailure; optionale Fehler werden gesammelt.
+ * (gescheiterte optionale zählen als abgeschlossen). Kritischer Fehler oder überschrittenes Gesamtlimit bei noch
+ * offener kritischer Aufgabe → wirft LoadFailure; optionale Fehler werden gesammelt. Sind beim Gesamtlimit nur noch
+ * optionale Aufgaben offen, gelten sie als gescheitert (timeout) und der Plan endet regulär (Ersatzgrafik, Spec 6.4).
  */
 export function runLoadPlan(
   plan: { critical: LoadItem[]; optional: LoadItem[] },
@@ -126,10 +127,24 @@ export function runLoadPlan(
       fn();
     };
     const deadline = setTimeout(() => {
-      // Gesamtlimit: die erste noch offene (bevorzugt kritische) Aufgabe benennen.
-      const open = items.find(({ item, critical }) => critical && pending.has(item.label)) ?? items.find(({ item }) => pending.has(item.label));
-      const label = open?.item.label ?? 'gesamt';
-      finish(() => reject(new LoadFailure(label, 'timeout', attempts.get(label) ?? 1, `Gesamtzeit ${Math.round(opts.totalTimeoutMs)} ms überschritten`)));
+      const message = `Gesamtzeit ${Math.round(opts.totalTimeoutMs)} ms überschritten`;
+      // Gesamtlimit mit offener kritischer Aufgabe → Fehlerseite (die erste offene kritische benennen).
+      const openCritical = items.find(({ item, critical }) => critical && pending.has(item.label));
+      if (openCritical) {
+        const label = openCritical.item.label;
+        finish(() => reject(new LoadFailure(label, 'timeout', attempts.get(label) ?? 1, message)));
+        return;
+      }
+      // Nur noch optionale Aufgaben offen → Ersatzgrafik und weiter (Spec 6.4); sie gelten als gescheitert.
+      finish(() => {
+        for (const { item } of items) {
+          if (!pending.has(item.label)) continue;
+          pending.delete(item.label);
+          failures.push(new LoadFailure(item.label, 'timeout', attempts.get(item.label) ?? 1, message));
+        }
+        onProgress(total, total);
+        resolve({ failedOptional: failures.map((f) => f.label), optionalFailures: failures });
+      });
     }, opts.totalTimeoutMs);
     const step = () => {
       if (finished) return;

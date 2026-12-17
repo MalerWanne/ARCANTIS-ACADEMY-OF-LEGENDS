@@ -143,6 +143,36 @@ describe('runLoadPlan', () => {
     expect(s.result()).toEqual({ ok: true, value: expect.objectContaining({ failedOptional: ['prop'] }) });
   });
 
+  it('Gesamtlimit, nur optionale offen: Ersatzgrafik statt Fehlerseite (Spec 6.4)', async () => {
+    // Kritisches nach 1 s fertig; optionales Asset hängt mit großzügigem Einzellimit über das Gesamtlimit hinaus.
+    const seen: [number, number][] = [];
+    const slowOptional: LoadItem = { label: 'world/prop.webp', run: hang, timeoutMs: 50_000, retries: 1 };
+    const s = settle(runLoadPlan({ critical: [ok('figur', 1000)], optional: [slowOptional, ok('npc')] }, (d, t) => seen.push([d, t]), { totalTimeoutMs: TOTAL_TIMEOUT_MS }));
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(s.result()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    const r = s.result();
+    expect(r?.ok).toBe(true);
+    const value = (r as { value: { failedOptional: string[]; optionalFailures: LoadFailure[] } }).value;
+    expect(value.failedOptional).toEqual(['world/prop.webp']);
+    expect(value.optionalFailures[0]).toBeInstanceOf(LoadFailure);
+    expect(value.optionalFailures[0]).toMatchObject({ label: 'world/prop.webp', kind: 'timeout', attempts: 2 }); // 2. Versuch lief seit 50 s
+    // Fortschritt endet bei 100 %.
+    expect(seen.at(-1)).toEqual([3, 3]);
+  });
+
+  it('Gesamtlimit mit kritischer und optionaler Aufgabe offen: Fehlerseite benennt die kritische', async () => {
+    const s = settle(runLoadPlan(
+      { critical: [{ label: 'karte', run: hang, timeoutMs: 50_000 }], optional: [{ label: 'world/prop.webp', run: hang, timeoutMs: 50_000 }] },
+      () => undefined,
+      { totalTimeoutMs: TOTAL_TIMEOUT_MS },
+    ));
+    await vi.advanceTimersByTimeAsync(TOTAL_TIMEOUT_MS);
+    const r = s.result();
+    expect(r?.ok).toBe(false);
+    expect((r as { error: unknown }).error).toMatchObject({ label: 'karte', kind: 'timeout' });
+  });
+
   it('leerer Plan meldet 0/0 und endet sofort', async () => {
     const seen: [number, number][] = [];
     await expect(runLoadPlan({ critical: [], optional: [] }, (d, t) => seen.push([d, t]), { totalTimeoutMs: 1000 })).resolves.toEqual({ failedOptional: [], optionalFailures: [] });
