@@ -123,7 +123,9 @@ final class CombatGate
         return $this->db->transaction(function () use ($characterId, $combatRef, $outcome, $spawnKey, $cooldownSeconds): array {
             $this->lock->acquire($characterId);
             $back = $this->state->leaveLocked($characterId, $combatRef);
-            // Position nach der Kampfzeile (Sperrreihenfolge); Blickrichtung bleibt, volles Bewegungsguthaben wie nach einem Portal.
+            // Position nach der Kampfzeile (Sperrreihenfolge, erzwungen wie in WorldService::lockPosition); Blickrichtung
+            // bleibt, volles Bewegungsguthaben wie nach einem Portal.
+            CombatLock::assertHeld($this->db, $characterId);
             $this->db->run(
                 'INSERT INTO character_positions (character_id, map_key, instance_id, x, y, dir, move_clock, updated_at)
                  VALUES (?, ?, 1, ?, ?, ?, ?, UTC_TIMESTAMP(3))

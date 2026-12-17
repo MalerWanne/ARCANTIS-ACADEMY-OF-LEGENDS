@@ -48,7 +48,7 @@ abstract class DbTestCase extends TestCase
     {
         $db = self::connection();
         $db->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['combat_idempotency', 'character_spawn_cooldowns', 'client_error_logs', 'character_combat_state', 'character_wallets', 'character_positions', 'character_flags', 'character_dialogue_state', 'anti_cheat_events', 'characters', 'account_sessions', 'account_permissions', 'account_operators', 'accounts', 'rate_limits',
+        foreach (['combat_events', 'combat_actions', 'combat_rewards', 'combat_participants', 'combat_sessions', 'character_wallet_ledger', 'character_spells', 'character_milestones', 'combat_idempotency', 'character_spawn_cooldowns', 'client_error_logs', 'character_combat_state', 'character_wallets', 'character_positions', 'character_flags', 'character_dialogue_state', 'anti_cheat_events', 'characters', 'account_sessions', 'account_permissions', 'account_operators', 'accounts', 'rate_limits',
             'security_events', 'admin_audit_logs', 'announcements', 'system_settings', 'idempotency_keys'] as $table) {
             $db->pdo->exec("DELETE FROM {$table}");
         }

@@ -40,6 +40,21 @@ final class CharacterApiTest extends DbTestCase
         self::assertSame($char['id'], $list['lastCharacterId']);
     }
 
+    /** M3-B: Jede neue Figur kennt ab Anlage ihren Stufe-1-Grundzauber (character_spells, Quelle level1). */
+    public function testCreateUnlocksBasicSpell(): void
+    {
+        $sid = $this->login('a@arcantis.test');
+        foreach (['tempest' => 'tempest.blitzschlag', 'nature' => 'nature.lebensfunke'] as $school => $spell) {
+            $res = $this->create($sid, 'Zauber ' . ucfirst($school), ['school' => $school]);
+            self::assertSame(201, $res->status, $res->body);
+            $id = (int) self::body($res)['data']['character']['id'];
+            self::assertSame(
+                [['spell_key' => $spell, 'source' => 'level1']],
+                self::connection()->all('SELECT spell_key, source FROM character_spells WHERE character_id = ?', [$id]),
+            );
+        }
+    }
+
     public function testRejectsInvalidSchoolAndAppearance(): void
     {
         $sid = $this->login('a@arcantis.test');

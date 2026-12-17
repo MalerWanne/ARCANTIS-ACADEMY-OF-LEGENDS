@@ -98,6 +98,42 @@ final class CombatLockTest extends DbTestCase
         self::assertSame($state, self::connection()->transaction(fn (): array => $this->lock()->acquire($this->charId)));
     }
 
+    /** M3-B: isHeld nur innerhalb der Transaktion, die acquire() gerufen hat; außerhalb nie. */
+    public function testIsHeldOnlyWithinAcquiringTransaction(): void
+    {
+        $this->player();
+        $lock = $this->lock();
+        self::assertFalse($lock->isHeld($this->charId), 'außerhalb einer Transaktion');
+        self::connection()->transaction(function () use ($lock): void {
+            self::assertFalse($lock->isHeld($this->charId), 'vor acquire');
+            $lock->acquire($this->charId);
+            self::assertTrue($lock->isHeld($this->charId), 'nach acquire');
+            // Verschachtelte Transaktion läuft in der äußeren: weiterhin gehalten.
+            self::connection()->transaction(fn () => self::assertTrue($lock->isHeld($this->charId), 'verschachtelt'));
+        });
+        self::assertFalse($lock->isHeld($this->charId), 'nach Commit');
+    }
+
+    /** M3-B: assertHeld wirft \LogicException('lock_order') ohne vorheriges acquire, sonst nichts. */
+    public function testAssertHeldThrowsLockOrderWithoutAcquire(): void
+    {
+        $this->player();
+        $db = self::connection();
+        foreach ([false, true] as $inTransaction) {
+            try {
+                $inTransaction ? $db->transaction(fn () => CombatLock::assertHeld($db, $this->charId)) : CombatLock::assertHeld($db, $this->charId);
+                self::fail('lock_order erwartet');
+            } catch (\LogicException $e) {
+                self::assertSame('lock_order', $e->getMessage());
+            }
+        }
+        $db->transaction(function () use ($db): void {
+            $this->lock()->acquire($this->charId);
+            CombatLock::assertHeld($db, $this->charId);
+        });
+        $this->addToAssertionCount(1);
+    }
+
     public function testNewCharacterHasIdleRow(): void
     {
         $this->player();

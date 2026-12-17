@@ -104,7 +104,7 @@ final class CombatStateTest extends DbTestCase
         foreach (self::connection()->all('SHOW COLUMNS FROM character_combat_state') as $c) {
             $cols[(string) $c['Field']] = $c;
         }
-        self::assertSame(['character_id', 'status', 'combat_ref', 'return_map', 'return_x', 'return_y', 'updated_at', 'state_version'], array_keys($cols));
+        self::assertSame(['character_id', 'status', 'combat_ref', 'return_map', 'return_x', 'return_y', 'updated_at', 'state_version', 'combat_id'], array_keys($cols), 'combat_id seit 0007');
         self::assertSame('int(10) unsigned', $cols['state_version']['Type']);
         self::assertSame('0', (string) $cols['state_version']['Default']);
         self::assertSame('NO', $cols['state_version']['Null']);

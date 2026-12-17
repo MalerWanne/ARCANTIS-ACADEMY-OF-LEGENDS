@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Domain\Character;
 
+use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Domain\System\Settings;
 use Arcantis\Domain\World\WorldService;
@@ -102,6 +103,13 @@ final class CharacterService
             $db->run(
                 "INSERT INTO character_combat_state (character_id, status, state_version, updated_at) VALUES (?, 'idle', 0, UTC_TIMESTAMP(3))",
                 [$id],
+            );
+            // Stufe-1-Grundzauber der eigenen Schule (M3-B); weitere Zauber schaltet der Kampf frei.
+            $basic = CombatContent::basicSpellKeys(ARCANTIS_ROOT . '/content')[$school]
+                ?? throw new \UnexpectedValueException('Kein Grundzauber für Schule ' . $school);
+            $db->run(
+                "INSERT INTO character_spells (character_id, spell_key, source, unlocked_at) VALUES (?, ?, 'level1', UTC_TIMESTAMP(3))",
+                [$id, $basic],
             );
             return self::present((array) $db->one('SELECT id, name, school, level, xp, appearance, map_key, created_at, last_played_at FROM characters WHERE id = ?', [$id]));
         });

@@ -98,6 +98,37 @@ final class CombatContent
         return new self(self::ordered($spells), $statuses, $reactions, $config, $hash);
     }
 
+    /**
+     * Stufe-1-Grundzauber je Schule (erster Zauber mit `unlock = level1` in content/spells/<schule>.json), ohne die
+     * vollständige Inhaltsprüfung – für die Charaktererstellung. Ergebnis je Verzeichnis im Prozess zwischengespeichert.
+     * Die Rückfüllung in Migration 0007 trägt dieselbe Zuordnung fest ein (MigrationTest prüft die Gleichheit).
+     * @return array<string, string> Schule → Zauberschlüssel
+     */
+    public static function basicSpellKeys(string $contentRoot): array
+    {
+        static $cache = [];
+        if (isset($cache[$contentRoot])) {
+            return $cache[$contentRoot];
+        }
+        $out = [];
+        $files = glob($contentRoot . '/spells/*.json') ?: [];
+        sort($files);
+        foreach ($files as $file) {
+            $data = self::json($file);
+            $school = basename($file, '.json');
+            foreach (is_array($data['spells'] ?? null) ? $data['spells'] : [] as $spell) {
+                if (is_array($spell) && ($spell['unlock'] ?? null) === 'level1' && is_string($spell['key'] ?? null)) {
+                    $out[$school] = $spell['key'];
+                    break;
+                }
+            }
+            if (!isset($out[$school])) {
+                throw new \UnexpectedValueException('Kein Grundzauber (unlock level1) für Schule ' . $school);
+            }
+        }
+        return $cache[$contentRoot] = $out;
+    }
+
     /** @return Spell */
     public function spell(string $key): array
     {

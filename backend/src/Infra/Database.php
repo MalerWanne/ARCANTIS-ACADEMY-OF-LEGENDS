@@ -14,6 +14,8 @@ use PDOStatement;
 final class Database
 {
     private int $depth = 0;
+    /** Zählt jede über transaction() begonnene Transaktion (auch Wiederholungen nach Deadlock). */
+    private int $generation = 0;
 
     public function __construct(public readonly PDO $pdo)
     {
@@ -85,6 +87,16 @@ final class Database
     }
 
     /**
+     * Kennung der laufenden, über transaction() geöffneten Transaktion; null außerhalb (oder bei einer direkt über
+     * PDO geöffneten Transaktion). Jede neue Transaktion – auch die Wiederholung nach einem Deadlock – bekommt eine
+     * neue Kennung; so kann nichts, was an eine Transaktion gebunden ist (CombatLock), über Commit/Rollback hinaus gelten.
+     */
+    public function transactionGeneration(): ?int
+    {
+        return $this->depth > 0 && $this->pdo->inTransaction() ? $this->generation : null;
+    }
+
+    /**
      * Führt $fn atomar aus. Verschachtelte Aufrufe laufen in der äußeren Transaktion.
      * Bei Deadlock/Lock-Timeout (1213/1205) wird bis zu 3-mal wiederholt.
      *
@@ -101,6 +113,7 @@ final class Database
         while (true) {
             $attempt++;
             $this->pdo->beginTransaction();
+            $this->generation++;
             $this->depth = 1;
             try {
                 $result = $fn($this);

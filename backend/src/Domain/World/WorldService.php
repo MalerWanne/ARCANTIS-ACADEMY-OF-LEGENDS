@@ -105,7 +105,7 @@ final class WorldService
     {
         $char = $this->selectedCharacter($accountId);
         $pos = $this->db->transaction(function () use ($char): array {
-            $pos = $this->lockPosition($char);
+            $pos = $this->lockPositionRow($char);
             // Im Kampf versetzt auch die Ankunft die Figur nicht (GET schreibt dann keine Position).
             if ($this->hasFlag($char['id'], self::ARRIVAL_FLAG) || $this->combat->isInCombat($char['id'])) {
                 return $pos;
@@ -416,11 +416,25 @@ final class WorldService
 
     /**
      * Liest (und sperrt) die Position; legt sie beim ersten Betreten am Startpunkt an.
-     * Öffentlich für CombatGate: nur innerhalb einer Transaktion NACH CombatLock::acquire rufen (Sperrreihenfolge).
+     * Öffentlich für CombatGate: nur innerhalb einer Transaktion NACH CombatLock::acquire (Sperrreihenfolge) –
+     * erzwungen: ohne acquire in der laufenden Transaktion \LogicException('lock_order').
      * @param array{id: int, map_key: string} $char
      * @return array{map: string, x: float, y: float, dir: string, clock: float}
      */
     public function lockPosition(array $char): array
+    {
+        CombatLock::assertHeld($this->db, $char['id']);
+        return $this->lockPositionRow($char);
+    }
+
+    /**
+     * Wie lockPosition(), aber ohne Reihenfolgeprüfung – nur für GET /world/state (state()): Dieser Lesepfad sperrt
+     * bewusst KEINE Kampfzeile (er legt keine an) und nimmt nach der Positionszeile keine weitere Sperre, kann also
+     * keinen Zyklus mit der Reihenfolge Kampfzeile → Position bilden.
+     * @param array{id: int, map_key: string} $char
+     * @return array{map: string, x: float, y: float, dir: string, clock: float}
+     */
+    private function lockPositionRow(array $char): array
     {
         $row = $this->db->one('SELECT map_key, x, y, dir, move_clock FROM character_positions WHERE character_id = ? FOR UPDATE', [$char['id']]);
         $saved = $row !== null ? $this->content->map((string) $row['map_key']) : null;

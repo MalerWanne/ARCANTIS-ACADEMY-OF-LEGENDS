@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Integration;
 
+use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Infra\Migrator;
 
 final class MigrationTest extends DbTestCase
@@ -89,6 +90,239 @@ final class MigrationTest extends DbTestCase
         foreach (['combat_idempotency', 'character_spawn_cooldowns', 'character_combat_state'] as $table) {
             self::assertSame(0, (int) $db->scalar("SELECT COUNT(*) FROM {$table} WHERE character_id = ?", [$ids[0]]), $table);
         }
+    }
+
+    /**
+     * 0007: Up/Down/Up, Schema der Kampftabellen, Fremdschlüssel (CASCADE bzw. SET NULL) und Rückfüllung des
+     * Stufe-1-Grundzaubers je Schule. Die in der Migration fest eingetragenen Schlüssel müssen den Inhaltsdateien entsprechen.
+     */
+    public function testCombatEngineUpDownUp(): void
+    {
+        $m = new Migrator(self::connection(), ARCANTIS_ROOT . '/database/migrations');
+        self::assertContains('0007_combat_engine', $m->available());
+        try {
+            $this->verifyCombatEngine($m);
+        } finally {
+            $m->migrate();
+        }
+    }
+
+    private const ENGINE_TABLES = ['combat_sessions', 'combat_participants', 'combat_actions', 'combat_events', 'combat_rewards',
+        'character_wallet_ledger', 'character_spells', 'character_milestones'];
+
+    private function verifyCombatEngine(Migrator $m): void
+    {
+        $db = self::connection();
+        $later = [];
+        do {
+            $undone = $m->rollback();
+            self::assertNotNull($undone, '0007 muss zurückrollbar sein');
+            $later[] = $undone;
+        } while ($undone !== '0007_combat_engine');
+        $this->assertEngineSchemaAbsent();
+
+        // Bestandsfiguren aller acht Schulen (Stand M3-A), dazu eine gelöschte.
+        $accountId = $this->createAccount('kampf-bestand@arcantis.test');
+        $basic = CombatContent::basicSpellKeys(ARCANTIS_ROOT . '/content');
+        $ids = [];
+        foreach (array_keys($basic) as $i => $school) {
+            $db->run("INSERT INTO characters (account_id, name, school, appearance, map_key, created_at) VALUES (?, ?, ?, '{}', 'arcantis.plaza', UTC_TIMESTAMP(3))", [$accountId, 'Alt ' . $i, $school]);
+            $ids[$school] = $db->lastId();
+        }
+
+        self::assertSame(array_reverse($later), $m->migrate());
+        self::assertSame($m->available(), $m->applied());
+
+        // Rückfüllung: jede Figur hat genau ihren Grundzauber (z. B. frost → frost.eissplitter), Quelle level1.
+        self::assertSame('frost.eissplitter', $basic['frost']);
+        foreach ($ids as $school => $id) {
+            self::assertSame(
+                [['spell_key' => $basic[$school], 'source' => 'level1']],
+                $db->all('SELECT spell_key, source FROM character_spells WHERE character_id = ?', [$id]),
+                $school,
+            );
+        }
+        // Die Zuordnung der Migration entspricht den Inhaltsdateien (Grundzauber = erster Zauber mit unlock level1).
+        $content = CombatContent::load(ARCANTIS_ROOT . '/content', ARCANTIS_ROOT . '/shared/data');
+        $fromContent = [];
+        foreach ($content->spells() as $spell) {
+            if ($spell['unlock'] === 'level1') {
+                $fromContent[$spell['school']] ??= $spell['key'];
+            }
+        }
+        ksort($fromContent);
+        $sorted = $basic;
+        ksort($sorted);
+        self::assertSame($fromContent, $sorted);
+        self::assertCount(8, $sorted);
+
+        $this->assertEngineSchema();
+
+        // Daten anlegen, dann Down mit Daten und wieder Up (Up/Down/Up).
+        $frost = $ids['frost'];
+        $nature = $ids['nature'];
+        $db->run(
+            "INSERT INTO combat_sessions (ref, kind, arena, spawn_key, status, phase, round, state_version, seed_enc, rules_version, content_hash, state, created_at, updated_at)
+             VALUES ('5f0e8a2c-1d3b-4c5a-9e7f-0a1b2c3d4e5f', 'pve', 'arena.training', 'arcantis.arena:dummy_nw', 'active', 'player', 1, 0, 'x', 1, ?, '{}', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            [str_repeat('c', 64)],
+        );
+        $combatId = $db->lastId();
+        $db->run("INSERT INTO combat_participants (combat_id, slot, team, kind, character_id, enemy_key) VALUES (?, 0, 'players', 'character', ?, NULL), (?, 4, 'enemies', 'enemy', NULL, 'training_dummy')", [$combatId, $frost, $combatId]);
+        $db->run("INSERT INTO combat_actions (combat_id, round, slot, action, card_instance, target_slot, source, created_at) VALUES (?, 1, 0, 'cast', 'c1', 4, 'player', UTC_TIMESTAMP(3))", [$combatId]);
+        $db->run("INSERT INTO combat_events (combat_id, seq, round, type, payload, created_at) VALUES (?, 1, 1, 'cast', '{}', UTC_TIMESTAMP(3))", [$combatId]);
+        $db->run("INSERT INTO combat_rewards (combat_id, character_id, xp, gold, unlocks, created_at) VALUES (?, ?, 10, 5, '[]', UTC_TIMESTAMP(3))", [$combatId, $frost]);
+        $db->run("INSERT INTO character_wallet_ledger (character_id, delta, reason, ref, created_at) VALUES (?, 5, 'combat', ?, UTC_TIMESTAMP(3))", [$frost, 'combat:' . $combatId . ':' . $frost]);
+        $db->run("INSERT INTO character_milestones (character_id, milestone_key, source, created_at) VALUES (?, 'tutorial.combat', 'combat', UTC_TIMESTAMP(3))", [$frost]);
+        $db->run('UPDATE character_combat_state SET combat_id = ? WHERE character_id = ?', [$combatId, $frost]);
+
+        // Eindeutigkeiten.
+        foreach ([
+            "INSERT INTO combat_actions (combat_id, round, slot, action, source, created_at) VALUES ({$combatId}, 1, 0, 'pass', 'timeout', UTC_TIMESTAMP(3))",
+            "INSERT INTO combat_rewards (combat_id, character_id, xp, gold, unlocks, created_at) VALUES ({$combatId}, {$frost}, 1, 0, '[]', UTC_TIMESTAMP(3))",
+            "INSERT INTO character_wallet_ledger (character_id, delta, reason, ref, created_at) VALUES ({$nature}, 1, 'combat', 'combat:{$combatId}:{$frost}', UTC_TIMESTAMP(3))",
+            "INSERT INTO character_milestones (character_id, milestone_key, source, created_at) VALUES ({$frost}, 'tutorial.combat', 'x', UTC_TIMESTAMP(3))",
+            "INSERT INTO character_spells (character_id, spell_key, source, unlocked_at) VALUES ({$frost}, 'frost.eissplitter', 'x', UTC_TIMESTAMP(3))",
+            "INSERT INTO combat_participants (combat_id, slot, team, kind, enemy_key) VALUES ({$combatId}, 8, 'enemies', 'enemy', 'x')",
+        ] as $sql) {
+            try {
+                $db->run($sql);
+                self::fail('Muss abgelehnt werden: ' . $sql);
+            } catch (\PDOException $e) {
+                self::assertContains((int) ($e->errorInfo[1] ?? 0), [1062, 4025], $sql);
+            }
+        }
+
+        $undone = $m->rollback();
+        self::assertSame('0007_combat_engine', $undone, 'mit Daten zurückrollbar');
+        $this->assertEngineSchemaAbsent();
+        self::assertSame(['0007_combat_engine'], $m->migrate());
+        $this->assertEngineSchema();
+        self::assertSame(1, (int) $db->scalar('SELECT COUNT(*) FROM character_spells WHERE character_id = ?', [$frost]), 'Rückfüllung erneut');
+
+        // Fremdschlüssel: Sitzung löschen → combat_id NULL; Figur löschen → Teilnehmer SET NULL, Rest CASCADE.
+        $db->run("INSERT INTO combat_sessions (ref, kind, arena, status, phase, round, state_version, seed_enc, rules_version, content_hash, state, created_at, updated_at)
+             VALUES ('6f0e8a2c-1d3b-4c5a-9e7f-0a1b2c3d4e5f', 'boss', 'arena.archive', 'active', 'p1', 1, 0, 'x', 1, ?, '{}', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [str_repeat('d', 64)]);
+        $combatId = $db->lastId();
+        $db->run('UPDATE character_combat_state SET combat_id = ? WHERE character_id = ?', [$combatId, $frost]);
+        $db->run("INSERT INTO combat_participants (combat_id, slot, team, kind, character_id) VALUES (?, 0, 'players', 'character', ?)", [$combatId, $frost]);
+        $db->run("INSERT INTO combat_rewards (combat_id, character_id, xp, gold, unlocks, created_at) VALUES (?, ?, 1, 0, '[]', UTC_TIMESTAMP(3))", [$combatId, $frost]);
+        $db->run("INSERT INTO character_wallet_ledger (character_id, delta, reason, ref, created_at) VALUES (?, 1, 'combat', 'r1', UTC_TIMESTAMP(3))", [$frost]);
+        $db->run("INSERT INTO character_milestones (character_id, milestone_key, source, created_at) VALUES (?, 'boss.forgotten_guardian.first', 'combat', UTC_TIMESTAMP(3))", [$frost]);
+        $db->run('DELETE FROM characters WHERE id = ?', [$frost]);
+        self::assertSame(['combat_id' => $combatId, 'slot' => 0, 'character_id' => null], $db->one('SELECT combat_id, slot, character_id FROM combat_participants WHERE combat_id = ?', [$combatId]));
+        foreach (['combat_rewards', 'character_wallet_ledger', 'character_spells', 'character_milestones', 'character_combat_state'] as $table) {
+            self::assertSame(0, (int) $db->scalar("SELECT COUNT(*) FROM {$table} WHERE character_id = ?", [$frost]), $table);
+        }
+        $db->run('UPDATE character_combat_state SET combat_id = ? WHERE character_id = ?', [$combatId, $nature]);
+        $db->run('DELETE FROM combat_sessions WHERE id = ?', [$combatId]);
+        self::assertNull($db->scalar('SELECT combat_id FROM character_combat_state WHERE character_id = ?', [$nature]));
+        self::assertSame(0, (int) $db->scalar('SELECT COUNT(*) FROM combat_participants WHERE combat_id = ?', [$combatId]));
+    }
+
+    private function assertEngineSchemaAbsent(): void
+    {
+        $db = self::connection();
+        foreach (self::ENGINE_TABLES as $table) {
+            self::assertNull($db->scalar('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$table]), $table);
+        }
+        self::assertNull($db->scalar("SHOW COLUMNS FROM character_combat_state LIKE 'combat_id'"));
+    }
+
+    private function assertEngineSchema(): void
+    {
+        $db = self::connection();
+        self::assertSame(
+            ['id' => 'bigint(20) unsigned', 'ref' => 'char(36)', 'kind' => "enum('pve','tutorial','boss')", 'arena' => 'varchar(48)', 'spawn_key' => 'varchar(64)',
+                'status' => "enum('active','paused','victory','defeat','fled','aborted')", 'phase' => 'varchar(32)', 'round' => 'smallint(5) unsigned',
+                'state_version' => 'int(10) unsigned', 'deadline_at' => 'datetime(3)', 'paused_at' => 'datetime(3)', 'seed_enc' => 'varchar(255)',
+                'rules_version' => 'smallint(5) unsigned', 'content_hash' => 'char(64)', 'state' => 'mediumtext', 'created_at' => 'datetime(3)',
+                'updated_at' => 'datetime(3)', 'ended_at' => 'datetime(3)'],
+            self::columnTypes('combat_sessions'),
+        );
+        self::assertSame(['id'], self::primaryKey('combat_sessions'));
+        self::assertSame(
+            [['ix_combat_sessions_deadline', 'status,deadline_at'], ['ix_combat_sessions_paused', 'status,paused_at'], ['ix_combat_sessions_updated', 'status,updated_at'], ['uq_combat_sessions_ref', 'ref']],
+            self::secondaryIndexes('combat_sessions'),
+        );
+        self::assertSame(
+            ['combat_id' => 'bigint(20) unsigned', 'slot' => 'tinyint(3) unsigned', 'team' => "enum('players','enemies')", 'kind' => "enum('character','enemy','summon')",
+                'character_id' => 'int(10) unsigned', 'enemy_key' => 'varchar(48)'],
+            self::columnTypes('combat_participants'),
+        );
+        self::assertSame(['combat_id', 'slot'], self::primaryKey('combat_participants'));
+        self::assertNotNull($db->scalar("SHOW INDEX FROM combat_participants WHERE Column_name = 'character_id'"));
+        self::assertSame(
+            ['combat_id' => 'bigint(20) unsigned', 'round' => 'smallint(5) unsigned', 'slot' => 'tinyint(3) unsigned', 'action' => "enum('cast','pass','flee')",
+                'card_instance' => 'varchar(16)', 'target_slot' => 'tinyint(3) unsigned', 'source' => "enum('player','timeout','ai')", 'created_at' => 'datetime(3)'],
+            self::columnTypes('combat_actions'),
+        );
+        self::assertSame(['combat_id', 'round', 'slot'], self::primaryKey('combat_actions'));
+        self::assertSame(
+            ['combat_id' => 'bigint(20) unsigned', 'seq' => 'int(10) unsigned', 'round' => 'smallint(5) unsigned', 'type' => 'varchar(24)', 'payload' => 'longtext', 'created_at' => 'datetime(3)'],
+            self::columnTypes('combat_events'),
+        );
+        self::assertSame(['combat_id', 'seq'], self::primaryKey('combat_events'));
+        self::assertSame(
+            ['combat_id' => 'bigint(20) unsigned', 'character_id' => 'int(10) unsigned', 'xp' => 'int(10) unsigned', 'gold' => 'int(10) unsigned', 'unlocks' => 'longtext', 'created_at' => 'datetime(3)'],
+            self::columnTypes('combat_rewards'),
+        );
+        self::assertSame(['combat_id', 'character_id'], self::primaryKey('combat_rewards'));
+        self::assertSame(
+            ['id' => 'bigint(20) unsigned', 'character_id' => 'int(10) unsigned', 'delta' => 'bigint(20)', 'reason' => 'varchar(32)', 'ref' => 'varchar(80)', 'created_at' => 'datetime(3)'],
+            self::columnTypes('character_wallet_ledger'),
+        );
+        self::assertSame(['id'], self::primaryKey('character_wallet_ledger'));
+        self::assertSame(['character_id' => 'int(10) unsigned', 'spell_key' => 'varchar(48)', 'source' => 'varchar(32)', 'unlocked_at' => 'datetime(3)'], self::columnTypes('character_spells'));
+        self::assertSame(['character_id', 'spell_key'], self::primaryKey('character_spells'));
+        self::assertSame(['character_id' => 'int(10) unsigned', 'milestone_key' => 'varchar(64)', 'source' => 'varchar(64)', 'created_at' => 'datetime(3)'], self::columnTypes('character_milestones'));
+        self::assertSame(['character_id', 'milestone_key'], self::primaryKey('character_milestones'));
+        self::assertSame('bigint(20) unsigned', self::columnTypes('character_combat_state')['combat_id'] ?? null);
+        foreach (self::ENGINE_TABLES as $table) {
+            self::assertSame(
+                ['InnoDB', 'utf8mb4_unicode_ci'],
+                array_values((array) $db->one('SELECT engine, table_collation FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$table])),
+                $table,
+            );
+        }
+        // Fremdschlüsselregeln.
+        $rules = [];
+        foreach ($db->all("SELECT k.table_name AS t, k.column_name AS c, k.referenced_table_name AS r, rc.delete_rule AS d
+                             FROM information_schema.key_column_usage k
+                             JOIN information_schema.referential_constraints rc ON rc.constraint_schema = k.constraint_schema AND rc.constraint_name = k.constraint_name
+                            WHERE k.table_schema = DATABASE() AND k.referenced_table_name IS NOT NULL
+                              AND (k.table_name IN ('combat_sessions','combat_participants','combat_actions','combat_events','combat_rewards','character_wallet_ledger','character_spells','character_milestones')
+                                   OR (k.table_name = 'character_combat_state' AND k.column_name = 'combat_id'))") as $r) {
+            $rules[] = $r['t'] . '.' . $r['c'] . '→' . $r['r'] . ':' . $r['d'];
+        }
+        sort($rules);
+        self::assertSame([
+            'character_combat_state.combat_id→combat_sessions:SET NULL',
+            'character_milestones.character_id→characters:CASCADE',
+            'character_spells.character_id→characters:CASCADE',
+            'character_wallet_ledger.character_id→characters:CASCADE',
+            'combat_actions.combat_id→combat_sessions:CASCADE',
+            'combat_events.combat_id→combat_sessions:CASCADE',
+            'combat_participants.character_id→characters:SET NULL',
+            'combat_participants.combat_id→combat_sessions:CASCADE',
+            'combat_rewards.character_id→characters:CASCADE',
+            'combat_rewards.combat_id→combat_sessions:CASCADE',
+        ], $rules);
+    }
+
+    /** @return list<array{0: string, 1: string}> Nicht-primäre Indizes (Name, Spalten in Reihenfolge), ohne reine FK-Indizes */
+    private static function secondaryIndexes(string $table): array
+    {
+        $byName = [];
+        foreach (self::connection()->all("SHOW INDEX FROM {$table} WHERE Key_name <> 'PRIMARY'") as $r) {
+            $byName[(string) $r['Key_name']][(int) $r['Seq_in_index']] = (string) $r['Column_name'];
+        }
+        $out = [];
+        foreach ($byName as $name => $cols) {
+            ksort($cols);
+            $out[] = [$name, implode(',', $cols)];
+        }
+        sort($out);
+        return $out;
     }
 
     /** @return array<string, string> */

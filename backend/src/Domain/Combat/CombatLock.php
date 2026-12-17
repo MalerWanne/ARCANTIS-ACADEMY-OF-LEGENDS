@@ -16,11 +16,58 @@ use Arcantis\Infra\Database;
  * acquire() muss innerhalb einer laufenden Transaktion gerufen werden (sonst würde die Sperre sofort wieder
  * freigegeben). Eine fehlende Zeile (Bestandsfiguren vor 0006) wird als idle angelegt; Lesepfade (GET) rufen
  * acquire() deshalb NICHT auf.
+ *
+ * Erzwungene Reihenfolge (M3-B): acquire() merkt sich den Charakter für die laufende Transaktion. Spätere Sperren
+ * (WorldService::lockPosition, CombatRepository::lockSession) rufen zuerst assertHeld() und werfen sonst
+ * \LogicException('lock_order'). Die Registrierung hängt an der Database-Instanz (WeakMap, also je Verbindung, egal
+ * welches CombatLock-Objekt sperrte) und an der Transaktionskennung Database::transactionGeneration(): nach Commit oder
+ * Rollback – auch durch eine Ausnahme in Database::transaction oder eine Deadlock-Wiederholung – gilt eine neue
+ * Kennung, die alte Registrierung zählt nicht mehr. Außerhalb einer Transaktion ist nichts gehalten.
  */
 final class CombatLock
 {
+    /** @var \WeakMap<Database, array{generation: int, ids: array<int, true>}>|null */
+    private static ?\WeakMap $held = null;
+
     public function __construct(private readonly Database $db)
     {
+    }
+
+    /** Hat acquire() die Kampfzeile dieses Charakters in der laufenden Transaktion dieser Verbindung gesperrt? */
+    public function isHeld(int $characterId): bool
+    {
+        return self::heldIn($this->db, $characterId);
+    }
+
+    /** Wirft \LogicException('lock_order'), wenn die Kampfzeile in der laufenden Transaktion nicht über acquire() gesperrt wurde. */
+    public static function assertHeld(Database $db, int $characterId): void
+    {
+        if (!self::heldIn($db, $characterId)) {
+            throw new \LogicException('lock_order');
+        }
+    }
+
+    private static function heldIn(Database $db, int $characterId): bool
+    {
+        $generation = $db->transactionGeneration();
+        $entry = $generation === null ? null : self::$held[$db] ?? null;
+        return $entry !== null && $entry['generation'] === $generation && isset($entry['ids'][$characterId]);
+    }
+
+    private function register(int $characterId): void
+    {
+        $generation = $this->db->transactionGeneration();
+        if ($generation === null) {
+            // Direkt über PDO geöffnete Transaktion: nicht verwaltet, also nie als gehalten registrieren (schlägt sicher fehl).
+            return;
+        }
+        self::$held ??= new \WeakMap();
+        $entry = self::$held[$this->db] ?? null;
+        if ($entry === null || $entry['generation'] !== $generation) {
+            $entry = ['generation' => $generation, 'ids' => []];
+        }
+        $entry['ids'][$characterId] = true;
+        self::$held[$this->db] = $entry;
     }
 
     /**
@@ -46,6 +93,7 @@ final class CombatLock
             // INSERT IGNORE schlägt nur bei fehlendem Charakter (Fremdschlüssel) still fehl.
             throw new \UnexpectedValueException('Unbekannter Charakter: ' . $characterId);
         }
+        $this->register($characterId);
         return [
             'status' => $row['status'] === 'in_combat' ? 'in_combat' : 'idle',
             'combatRef' => $row['combat_ref'] === null ? null : (string) $row['combat_ref'],
