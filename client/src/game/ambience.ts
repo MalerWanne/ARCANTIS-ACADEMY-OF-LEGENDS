@@ -58,7 +58,8 @@ export function flightDurationMs(f: Flight): number {
  * Deterministischer Flugplan. Pfade in Flugflächen-Koordinaten (0..1 = Fläche): Start und Ende liegen
  * außerhalb, zwei Zwischenpunkte innen. Flüge überschneiden sich nie und enden vor durationMs.
  */
-export function creatureSchedule(seed: number, durationMs: number): Flight[] {
+export function creatureSchedule(seed: number, durationMs: number, kinds: readonly CreatureKind[] = KINDS): Flight[] {
+  if (kinds.length === 0) return [];
   const r = mulberry32(seed);
   const out: Flight[] = [];
   const edgePoint = (edge: number): [number, number] => {
@@ -71,7 +72,7 @@ export function creatureSchedule(seed: number, durationMs: number): Flight[] {
   };
   let t = 1500 + r() * 4500;
   while (t < durationMs) {
-    const kind = KINDS[Math.floor(r() * KINDS.length)]!;
+    const kind = kinds[Math.floor(r() * kinds.length)]!;
     const from = Math.floor(r() * 4);
     const to = (from + 1 + Math.floor(r() * 3)) % 4; // nie dieselbe Kante
     const inner = (): [number, number] => [0.15 + r() * 0.7, 0.15 + r() * 0.7];
@@ -154,11 +155,29 @@ function hashKey(s: string): number {
   return h >>> 0;
 }
 
+/** Arten dekorativer Kreaturen eines Profils (graphicsProfile `creatures`: 0 = keine, Infinity = alle). */
+export function creatureKinds(count: number): CreatureKind[] {
+  return count > 0 ? KINDS.slice(0, Math.min(KINDS.length, Math.floor(count))) : [];
+}
+
+export interface AmbienceOptions {
+  /** 'low' (Profil Niedrig) halbiert jede Partikelart (danach kürzt das Partikelbudget der Szene weiter). */
+  quality: Quality;
+  /** false = reduzierte Bewegung: keine Partikel, keine Kreaturen, nichts bewegt sich. */
+  motion: boolean;
+  /** Hintergrundanimation (Profil): Kristalle schweben, Fahnen wehen, Bäume wiegen, Glitzern auf Wasser/Marmor. */
+  backgroundAnimation: boolean;
+  /** Arten vorbeifliegender Kreaturen (Profil). */
+  creatures: number;
+}
+
 /**
- * Baut die lebendige Umgebung einer Karte. motion = false (reduzierte Bewegung): nur ruhende
- * Kristalle und Fahnen, keine Partikel, keine Kreaturen. quality 'low' (Energiesparmodus) halbiert Partikel.
+ * Baut die lebendige Umgebung einer Karte nach den Profilwerten (AmbienceOptions). Ohne Bewegung bzw. ohne
+ * Hintergrundanimation stehen Kristalle und Fahnen still; Partikel gibt es nur mit Bewegung.
  */
-export function createAmbience(scene: Phaser.Scene, map: MapData, quality: Quality, motion = true): Ambience {
+export function createAmbience(scene: Phaser.Scene, map: MapData, opts: AmbienceOptions): Ambience {
+  const { quality, motion } = opts;
+  const animate = motion && opts.backgroundAnimation;
   const tex = scene.textures;
   const addTex = (key: string, make: () => HTMLCanvasElement) => { if (!tex.exists(key)) tex.addCanvas(key, make()); };
   addTex('fx:orb', orbCanvas);
@@ -199,7 +218,7 @@ export function createAmbience(scene: Phaser.Scene, map: MapData, quality: Quali
     }
     const cx = toScreen(l.x, l.y).x;
     const aura = own(scene.add.image(cx, coreY, 'fx:orb').setTint(color).setBlendMode('ADD').setScale(0.9).setAlpha(0.6).setDepth(depth + 0.002));
-    if (top && motion) hovers.push({ top, aura, baseY: front.y, phase: (tx * 1.7 + ty * 0.9) % (Math.PI * 2) });
+    if (top && animate) hovers.push({ top, aura, baseY: front.y, phase: (tx * 1.7 + ty * 0.9) % (Math.PI * 2) });
     if (motion) {
       const n = particleCount('sparkle', quality);
       own(scene.add.particles(cx, coreY, 'fx:mote', {
@@ -222,7 +241,7 @@ export function createAmbience(scene: Phaser.Scene, map: MapData, quality: Quali
     const start = (f.x * 5 + f.y * 3) % BANNER_FRAMES;
     const img = own(scene.add.sprite(anchor.x, anchor.y - 66, key, start)
       .setOrigin(0.5, 24 / BANNER_FRAME.h).setScale(0.5).setDepth(f.x + f.y + 1 + 0.02));
-    if (motion) {
+    if (animate) {
       const anim = `anim:${key}`;
       if (!scene.anims.exists(anim)) {
         scene.anims.create({ key: anim, frames: Array.from({ length: BANNER_FRAMES }, (_, i) => ({ key, frame: i })), frameRate: 5, repeat: -1 });
@@ -232,7 +251,7 @@ export function createAmbience(scene: Phaser.Scene, map: MapData, quality: Quali
   }
 
   /* --- Bäume wiegen sich (Drehung um den Fußpunkt statt Vertex-Verzerrung) --- */
-  if (motion) {
+  if (animate) {
     for (const obj of scene.children.list) {
       const img = obj as Phaser.GameObjects.Image;
       const key = img.texture?.key ?? '';
@@ -300,7 +319,7 @@ export function createAmbience(scene: Phaser.Scene, map: MapData, quality: Quali
     }
     gl.img.setRotation(Math.random() * 0.6 - 0.3);
   };
-  if (motion && (shiny.length > 0 || fountainAt)) {
+  if (animate && (shiny.length > 0 || fountainAt)) {
     const n = particleCount('glint', quality);
     for (let i = 0; i < n; i++) {
       const gl: Glint = { img: own(scene.add.image(0, 0, 'fx:glint').setBlendMode('ADD').setAlpha(0).setTint(0xdff4ff)), life: 1, age: 0, peak: 0, size: 0 };
@@ -337,10 +356,11 @@ export function createAmbience(scene: Phaser.Scene, map: MapData, quality: Quali
 
   /* --- Außen: vorbeifliegende Kreaturen --- */
   const area = map.creatureArea;
-  const flights = motion && area ? creatureSchedule(hashKey(map.key), SCHEDULE_MS) : [];
+  const kinds = motion ? creatureKinds(opts.creatures) : [];
+  const flights = area && kinds.length > 0 ? creatureSchedule(hashKey(map.key), SCHEDULE_MS, kinds) : [];
   const creatures = new Map<CreatureKind, Phaser.GameObjects.Image>();
   if (flights.length > 0) {
-    for (const kind of KINDS) {
+    for (const kind of kinds) {
       const key = `fx:creature:${kind}`;
       if (!tex.exists(key)) {
         const t = tex.addCanvas(key, creatureCanvas(kind));

@@ -1,7 +1,7 @@
 // Meldet Ladefehler an das Fehlerprotokoll des Servers (POST /api/v1/client-errors, 204). Datensparsam: nur
 // Fehlerart, Asset-Schlüssel, Viewport, Grafikprofil, Build-Version und eine kurze Meldung – das Konto ergibt
 // sich serverseitig aus der Sitzung. Melden darf das Spiel nie blockieren oder abstürzen lassen.
-import { useSettings } from '../state/settings';
+import { currentGraphics } from '../state/settings';
 import { csrfToken } from './api';
 
 export type ClientErrorKind = 'timeout' | 'http' | 'decode';
@@ -38,7 +38,8 @@ export async function reportClientError(report: ClientErrorReport): Promise<void
         kind: report.kind,
         asset: report.asset.slice(0, 128),
         viewport: viewportText(),
-        profile: useSettings.getState().graphics,
+        // Tatsächlich geltendes Profil (low/high/ultra), nicht die Einstellung 'auto'.
+        profile: currentGraphics().profile,
         build: BUILD_VERSION,
         message: report.message.slice(0, 255),
       }),

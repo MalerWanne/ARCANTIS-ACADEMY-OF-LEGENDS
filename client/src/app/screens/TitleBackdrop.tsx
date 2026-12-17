@@ -1,22 +1,26 @@
 import { useEffect, useRef } from 'react';
-import { particleBudget, useSettings } from '../../state/settings';
+import { useActiveGraphics, useSettings } from '../../state/settings';
+import { renderPixelRatio } from '../../state/graphicsProfile';
 
 /**
  * Lebendiger Titelhintergrund: Akademie-Gemälde mit langsamer Kamerafahrt,
  * Wolkenschleiern, flackernden Fenstern, pulsierendem Portal, Kristallglanz,
- * vorbeiziehenden Silhouetten und einem Canvas-Partikelfeld (Budget nach Einstellungen).
+ * vorbeiziehenden Silhouetten und einem Canvas-Partikelfeld (Budget und Pixeldichte nach Grafikprofil).
  */
 export function TitleBackdrop() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const settings = useSettings();
-  const budget = particleBudget(settings);
+  const powerSaver = useSettings((s) => s.powerSaver);
+  const { profile, params } = useActiveGraphics();
+  const budget = params.particles;
+  const ratio = renderPixelRatio(params, window.devicePixelRatio || 1);
+  const glow = profile !== 'low';
 
   useEffect(() => {
     const el = canvas.current;
     if (!el || budget === 0) return;
     const ctx = el.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, settings.graphics === 'high' ? 2 : 1);
+    const dpr = ratio;
     let w = 0, h = 0;
     const resize = () => {
       w = el.clientWidth; h = el.clientHeight;
@@ -32,7 +36,7 @@ export function TitleBackdrop() {
       phase: Math.random() * Math.PI * 2, c: colors[Math.floor(Math.random() * colors.length)]!,
     }));
     let raf = 0, last = performance.now();
-    const frameInterval = settings.powerSaver ? 1000 / 30 : 0;
+    const frameInterval = powerSaver ? 1000 / 30 : 0;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       const dt = now - last;
@@ -46,7 +50,7 @@ export function TitleBackdrop() {
         ctx.beginPath();
         ctx.fillStyle = `rgba(${m.c},${Math.max(0, a)})`;
         ctx.shadowColor = `rgba(${m.c},0.9)`;
-        ctx.shadowBlur = settings.graphics === 'low' ? 0 : 6;
+        ctx.shadowBlur = glow ? 6 : 0;
         ctx.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
         ctx.fill();
       }
@@ -55,7 +59,7 @@ export function TitleBackdrop() {
     const onVis = () => { if (document.hidden) cancelAnimationFrame(raf); else { last = performance.now(); raf = requestAnimationFrame(draw); } };
     document.addEventListener('visibilitychange', onVis);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', onVis); };
-  }, [budget, settings.graphics, settings.powerSaver]);
+  }, [budget, ratio, glow, powerSaver]);
 
   return (
     <div className="title-bg" aria-hidden="true">

@@ -106,3 +106,15 @@
   .hudbar-key, .hudbar-text { font-size: 0.74rem; }
   .hud-xp { height: 6px; }
 }
+
+/* Messanzeige (?perf=1): reine Anzeige, fängt keine Eingaben ab. */
+.perf-overlay {
+  position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 40; pointer-events: none; margin: 0; padding: 4px 10px;
+  display: grid; grid-auto-flow: column; grid-template-rows: auto auto; gap: 0 12px;
+  background: rgba(8, 10, 22, 0.82); border: 1px solid var(--c-line-faint, #3a3550);
+  font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #e8e2d0; font-variant-numeric: tabular-nums;
+}
+.perf-overlay dt { color: #a89f8a; font-weight: 400; }
+.perf-overlay dd { margin: 0; white-space: nowrap; }
+.perf-overlay small { color: #a89f8a; font-weight: 400; }

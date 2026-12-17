@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 
 export interface PerfStats {
   fps: number;
-  /** Phasers Bildzähler (game.loop.frame) und Zeitpunkt (performance.now) – für eigene Bildraten über ein Fenster. */
+  /** Gezeichnete Bilder (Spielschritte der Szene; ohne Bildratenbegrenzung = game.loop.frame) und Zeitpunkt (performance.now) – für eigene Bildraten über ein Fenster. */
   loopFrame: number;
   now: number;
   /** Mittlere WebGL-Zeichenaufrufe je Bild seit dem letzten perfStats()-Aufruf (null = kein WebGL oder erster Aufruf). */
@@ -30,7 +30,14 @@ export interface PerfStats {
   /** Summe Breite × Höhe × 4 aller Texturquellen (Bytes). */
   textureBytes: number;
   canvas: { w: number; h: number };
+  /** Tatsächlich genutztes Verhältnis Leinwandpixel / CSS-Pixel (nach DPR-Deckel und Auflösungsfaktor des Profils). */
   dpr: number;
+  /** devicePixelRatio des Browsers (zum Vergleich). */
+  browserDpr: number;
+  /** Geltendes Grafikprofil, sein Partikelbudget und die Zahl dynamischer Lichtquellen (Rest statisch gebacken). */
+  profile: string;
+  particleBudget: number;
+  dynamicLights: number;
   zoom: number;
   renderer: 'webgl' | 'canvas';
   heapBytes: number | null;
@@ -84,7 +91,9 @@ function drawCounter(game: Phaser.Game): DrawCounter | null {
   return c;
 }
 
-export function perfStats(scene: Phaser.Scene): PerfStats {
+export interface SceneProfileInfo { steps: number; renderDpr: number; profile: string; particleBudget: number; dynamicLights: number }
+
+export function perfStats(scene: Phaser.Scene, info: SceneProfileInfo): PerfStats {
   const game = scene.game;
   const cam = scene.cameras.main;
   const view = cam.worldView;
@@ -128,7 +137,7 @@ export function perfStats(scene: Phaser.Scene): PerfStats {
   const mem = (performance as { memory?: { usedJSHeapSize: number } }).memory;
   return {
     fps: Math.round(game.loop.actualFps),
-    loopFrame: game.loop.frame,
+    loopFrame: info.steps,
     now: performance.now(),
     drawCalls,
     overdraw: Math.round((area / Math.max(1, view.width * view.height)) * 100) / 100,
@@ -138,7 +147,11 @@ export function perfStats(scene: Phaser.Scene): PerfStats {
     tweens: scene.tweens.getTweens().length,
     renderTextures, textures, textureBytes,
     canvas: { w: game.scale.width, h: game.scale.height },
-    dpr: window.devicePixelRatio || 1,
+    dpr: Math.round(info.renderDpr * 1000) / 1000,
+    browserDpr: window.devicePixelRatio || 1,
+    profile: info.profile,
+    particleBudget: info.particleBudget,
+    dynamicLights: info.dynamicLights,
     zoom: Math.round(cam.zoom * 100) / 100,
     renderer: game.renderer.type === Phaser.WEBGL ? 'webgl' : 'canvas',
     heapBytes: mem?.usedJSHeapSize ?? null,

@@ -18,6 +18,9 @@ export default defineConfig({
     trace: 'off',
     screenshot: 'only-on-failure',
     launchOptions,
+    // Feste Grafikstufe „Hoch“ statt „Automatisch“: Die Automatik würde headless (Software-Rendering) die Szene
+    // während eines Tests neu aufbauen und einen Hinweis zeigen. Automatik und Profile prüft e2e/graphics.spec.ts.
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:5173', localStorage: [{ name: 'arcantis.settings.v1', value: JSON.stringify({ graphicsProfile: 'high' }) }] }] },
   },
   projects: [
     // Simulierte Geräte (Browser-Emulation) – keine Tests auf echten iOS/Android-Geräten.

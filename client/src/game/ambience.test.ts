@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PARTICLE_KINDS, creatureSchedule, flightDurationMs, particleCount, samplePath, shadowFor, type ShadowOut } from './ambience';
+import { PARTICLE_KINDS, creatureKinds, creatureSchedule, flightDurationMs, particleCount, samplePath, shadowFor, type ShadowOut } from './ambience';
 import type { Light } from './map';
 
 const outside = (p: readonly [number, number]) => p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1;
@@ -43,6 +43,22 @@ describe('creatureSchedule', () => {
     samplePath(path, 0.5, out);
     expect(out.x).toBeGreaterThan(0.3);
     expect(out.x).toBeLessThan(0.7);
+  });
+});
+
+describe('creatureKinds (Profil)', () => {
+  it('Niedrig keine, Hoch zwei Arten, Ultra alle', () => {
+    expect(creatureKinds(0)).toEqual([]);
+    expect(creatureKinds(2)).toHaveLength(2);
+    expect(creatureKinds(Infinity)).toEqual(['owl', 'wisp', 'moth']);
+  });
+
+  it('der Flugplan nutzt nur die erlaubten Arten', () => {
+    const kinds = creatureKinds(2);
+    const flights = creatureSchedule(42, 600000, kinds);
+    expect(flights.length).toBeGreaterThan(0);
+    for (const f of flights) expect(kinds).toContain(f.kind);
+    expect(creatureSchedule(42, 600000, [])).toEqual([]);
   });
 });
 

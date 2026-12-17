@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AMBIENT, AMBIENT_ALIASES, AMBIENT_KEYS, CROSSFADE_S, LAYER_KINDS, MAX_LAYER_LEVEL, MUSIC,
-  layersFor, recipeKeyFor, startWorldSound,
+  layersFor, recipeKeyFor, reverbRouting, startWorldSound,
 } from './ambient';
 import { AudioEngine } from './engine';
 import { FakeAudioContext, type FakeNode, type FakeParamCall } from './fakeAudio';
@@ -268,18 +268,26 @@ describe('audio.startWorld / stopWorld', () => {
     engine.stopWorld();
   });
 
-  it('Hall der Umgebung nur bei Qualität „high“ und hörbarer Umgebung', async () => {
+  it('Hall je Profil: aus (Niedrig), leicht ohne Umgebung (Hoch), voll (Ultra); Umgebung nur hörbar', async () => {
     const engine = new AudioEngine();
     await engine.unlock();
-    expect(engine.ambientReverb()).toBe(true);
-    engine.setAmbienceQuality('low');
-    expect(engine.ambientReverb()).toBe(false);
-    engine.setAmbienceQuality('high');
+    expect(engine.reverbSends()).toEqual({ music: true, sfx: true, ambient: true });
+    engine.setReverb('off');
+    expect(engine.reverbSends()).toEqual({ music: false, sfx: false, ambient: false });
+    engine.setReverb('light');
+    expect(engine.reverbSends()).toEqual({ music: true, sfx: true, ambient: false });
+    engine.setReverb('full');
     expect(engine.ambientReverb()).toBe(true);
     engine.setVolumes(60, 0);
     expect(engine.ambientReverb()).toBe(false);
     engine.setVolumes(60, 70);
     expect(engine.ambientReverb()).toBe(true);
+  });
+
+  it('reverbRouting: Anteil steigt von aus über leicht zu voll', () => {
+    expect(reverbRouting('off').wet).toBe(0);
+    expect(reverbRouting('light').wet).toBeGreaterThan(0);
+    expect(reverbRouting('full').wet).toBeGreaterThan(reverbRouting('light').wet);
   });
 
   it('Titelmusik endet beim Betreten der Welt', async () => {

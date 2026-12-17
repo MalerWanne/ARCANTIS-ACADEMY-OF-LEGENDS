@@ -102,7 +102,7 @@ export interface RigActorOptions {
   motion?: boolean;
   /** Funken im magischen Leerlauf (Standard: an; NPCs: aus – sie atmen nur). */
   sparks?: boolean;
-  /** 'low' (Energiesparmodus) halbiert die Funken wie die Umgebung. */
+  /** 'low' (Profil Niedrig, auch Energiesparen) halbiert die Funken wie die Umgebung. */
   quality?: 'low' | 'high';
 }
 

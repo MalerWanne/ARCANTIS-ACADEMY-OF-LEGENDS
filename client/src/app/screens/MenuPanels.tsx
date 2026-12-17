@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Api, ApiError, type NewsItem, type ServerStatus } from '../../net/api';
-import { useSettings, type Settings } from '../../state/settings';
+import { useActiveGraphics, useSettings } from '../../state/settings';
+import { PROFILE_HINTS, PROFILE_LABELS, SETTINGS_OPTIONS, type GraphicsSetting } from '../../state/graphicsProfile';
 import { Modal } from '../../ui/Modal';
 import { Button } from '../../ui/components';
 import { CREDITS } from '../content';
@@ -94,7 +95,12 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const s = useSettings();
-  const quality: [Settings['graphics'], string][] = [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
+  const active = useActiveGraphics();
+  const profiles: [GraphicsSetting, string][] = SETTINGS_OPTIONS.map((k) => [k, PROFILE_LABELS[k]]);
+  // Ehrlicher Zustand: was gerade gilt (Energiesparen erzwingt Niedrig, Automatik nennt die ermittelte Stufe).
+  const status = s.powerSaver
+    ? 'Energiesparmodus aktiv: erzwingt „Niedrig“.'
+    : s.graphicsProfile === 'auto' ? `Aktuell: „${PROFILE_LABELS[active.profile]}“.` : null;
   const canFullscreen = typeof document !== 'undefined' && !!document.documentElement.requestFullscreen;
   return (
     <Modal title="Einstellungen" onClose={onClose} wide>
@@ -106,13 +112,14 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </section>
         <section>
           <h3>Grafik</h3>
-          <Segmented label="Grafikqualität" value={s.graphics} options={quality} onChange={(v) => s.update({ graphics: v })} />
-          <Segmented label="Effektqualität" value={s.effects} options={quality} onChange={(v) => s.update({ effects: v })} />
+          <Segmented label="Grafikprofil" value={s.graphicsProfile} options={profiles} onChange={(v) => s.update({ graphicsProfile: v })} />
+          <p className="settings-hint" id="graphics-hint">{PROFILE_HINTS[s.graphicsProfile]}</p>
+          {status && <p className="settings-hint settings-status" role="status">{status}</p>}
         </section>
         <section>
           <h3>Komfort</h3>
           <Toggle label="Reduzierte Bewegung" hint="Schaltet Partikel, Kamerafahrten und intensive Effekte ab." checked={s.reducedMotion} onChange={(v) => s.update({ reducedMotion: v })} />
-          <Toggle label="Energiesparmodus" hint="Halbiert die Bildrate und reduziert Effekte – schont den Akku." checked={s.powerSaver} onChange={(v) => s.update({ powerSaver: v })} />
+          <Toggle label="Energiesparmodus" hint="Erzwingt Niedrig und begrenzt die Welt auf 30 Bilder/s – schont den Akku." checked={s.powerSaver} onChange={(v) => s.update({ powerSaver: v })} />
           <Toggle label="Verkürzte Zauberanimationen" hint="Kämpfe laufen schneller ab (ab Meilenstein M3 wirksam)." checked={s.shortAnimations} onChange={(v) => s.update({ shortAnimations: v })} />
           {canFullscreen && <Button variant="secondary" size="sm" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>Vollbild umschalten</Button>}
         </section>

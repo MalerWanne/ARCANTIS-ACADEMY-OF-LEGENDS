@@ -4,13 +4,14 @@ import { bus } from './bus';
 import { ENEMY_NAMES, type DiscoveryDef, type NpcDef, type QuestMarkerKind } from './content';
 import { initialNpcState, npcStep, type NpcSpec, type NpcState } from './npcBrain';
 import { dirFromDelta, screenDirToWorld, toScreen, toWorld, type Dir } from './iso';
-import { isWalkable, nearestPortal, portalAt, type EnemySpawn, type MapData, type MapProp } from './map';
+import { isWalkable, nearestPortal, portalAt, type EnemySpawn, type Light, type MapData, type MapProp } from './map';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_LEVELS, pinchStep, stepZoom } from './zoom';
 import { MoveRecorder, WALK_SPEED } from './movement';
 import { findPath, nearestWalkable } from './pathfinding';
 import { SIGN_BIAS, actorDepth, occludes, signDepth, spriteDepth, type PropBox } from './depth';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry } from './spriteManifest';
 import { createAmbience, shadowFor, type Ambience, type Quality, type ShadowOut } from './ambience';
+import { distributeParticles, type GraphicsProfile, type ProfileParams } from '../state/graphicsProfile';
 import { FOOT_Y, RIGS_REGISTRY } from './rig/views';
 import { ONE_SHOT_MS, RIG_SCALE, RigActor, type AnimState } from './rig/animator';
 import type { SchoolKey } from '@shared/data';
@@ -27,9 +28,25 @@ const SPARKLE_NEW = 0xffe3a0;
 const SPARKLE_FOUND = 0x9fb8e0;
 /** Bodenvarianten: 4×4-Raster einer nahtlosen Textur (siehe tools/assets/build-world-sprites.mjs). */
 const GROUND_GRID = 4;
-/** Gebackener Boden: Texturpixel je Weltpixel (= Auflösung der Kachelquellen, 132×68 für 64×32) und Rand um die Rauten. */
+/**
+ * Gebackener Boden: Texturpixel je Weltpixel (2 = Auflösung der Kachelquellen, 132×68 für 64×32) und Rand um die Rauten.
+ * Profil Niedrig (Auflösungsfaktor < 1) backt mit 1: ein Viertel des Texturspeichers (docs/PERFORMANCE.md).
+ */
 const GROUND_BAKE_RES = 2;
+const GROUND_BAKE_RES_LOW = 1;
+/** Deckkraft eines Lichtflecks am Boden (dynamisch: Mitte des Flackerns). */
+const LIGHT_POOL_ALPHA = 0.5;
+/**
+ * Statisch gebackener Fleck: kräftiger, weil der Schein über allem (Deckkraft 0,3, nach der Abdunkelung) fehlt –
+ * so bleibt der Boden um die Lampe etwa gleich hell (optischer Vergleich in docs/PERFORMANCE.md).
+ */
+const STATIC_POOL_ALPHA = 0.85;
 const GROUND_PAD = { x: 34, y: 18 };
+
+/** Größe des Lichtbilds (fx:light, 256 px) einer Lichtquelle. */
+function lightScale(l: Light): number {
+  return (l.radius * 64) / 256 * 1.6;
+}
 
 export interface SceneInit {
   map: MapData;
@@ -47,10 +64,15 @@ export interface SceneInit {
   targetNpc: string | null;
   /** Art des Questmarkers über targetNpc (content.ts questMarker): „!“ oder „?“. */
   targetMarker?: QuestMarkerKind;
-  particles: number;
-  /** Qualität der lebendigen Umgebung (Energiesparmodus → 'low', siehe settings.ambienceQuality). */
-  quality: Quality;
+  /** Geltendes Grafikprofil (Energiesparen → 'low') und seine Werte (state/graphicsProfile.ts profileParams). */
+  profile: GraphicsProfile;
+  graphics: ProfileParams;
+  /** Leinwandpixel je CSS-Pixel (renderPixelRatio: gedeckeltes DPR × Auflösungsfaktor). */
   pixelRatio: number;
+  /** Neuaufbau derselben Karte (Profilwechsel): kein Erscheinen der Figur. */
+  resume?: boolean;
+  /** Figur startet angehalten (z. B. Menü offen beim Profilwechsel). */
+  frozen?: boolean;
   /**
    * Ankunftssequenz folgt: Bild beginnt schwarz, die Figur ist noch nicht da (kein automatisches Erscheinen) –
    * ihr Erscheinen ist der Schritt „appear“ der Sequenz (playCut).
@@ -105,6 +127,10 @@ export interface SceneHandle {
   pagePoint(x: number, y: number): { x: number; y: number };
   /** Seitenkoordinaten der Robenmitte der Spielfigur (DEV-Testschnittstelle: Pixelprobe der Robenfarbe). */
   robePoint(): { x: number; y: number } | null;
+  /** Gezeichnete Bilder (gezählte Bildrate für Automatik und Messanzeige). */
+  frameCount(): number;
+  /** Lebende Partikel und Objekte der Szene (Messanzeige ?perf=1). */
+  liveCounts(): { particles: number; objects: number };
 }
 
 /** Dunkelblau der Abblende (wie der Hintergrund der Außenkarten). */
@@ -155,6 +181,17 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   /** Fußabdrücke mehrfeldriger Props mit ihrer Tiefe (für die Sortierung von Figuren davor). */
   private propBoxes: PropBox[] = [];
   private ambience: Ambience | null = null;
+  /** Lichtquellen mit eigenem Fleck/Schein (Profil dynamicLights); die übrigen sind in den Boden gebacken. */
+  private dynamicLightCount = 0;
+  private staticLights: Light[] = [];
+  /** Partikelbudget: Ausgangswerte je Emitter (Obergrenze, Takt); neu verteilt, sobald ein Emitter hinzukommt. */
+  private emitterBase = new WeakMap<Phaser.GameObjects.Particles.ParticleEmitter, { max: number; frequency: number; emitting: boolean; muted: boolean }>();
+  private budgetDirty = false;
+  /**
+   * Ausgeführte Spielschritte (= gezeichnete Bilder). Nicht game.loop.frame: das zählt mit Bildratenbegrenzung
+   * (Energiesparen) jeden requestAnimationFrame-Aufruf, auch übersprungene. Wird nie zurückgesetzt.
+   */
+  private steps = 0;
   /** Wiederverwendeter Puffer für shadowFor (keine Zuweisung pro Bild). */
   private shadowOut: ShadowOut = { dx: 0, dy: 0, alpha: 0 };
   /** Zoom ohne Kamerafahrt (fitCamera); Zwischensequenzen zoomen relativ dazu. */
@@ -182,8 +219,28 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     super('world');
   }
 
+  /** Bewegung erlaubt (reduzierte Bewegung → Profil ohne Partikel). */
+  private get motion(): boolean {
+    return this.cfg.graphics.particles > 0;
+  }
+
+  /** Hintergrundanimation des Profils (und nicht reduzierte Bewegung). */
+  private get animate(): boolean {
+    return this.motion && this.cfg.graphics.backgroundAnimation;
+  }
+
+  /** Partikelmengen der Umgebung/Figuren: Profil Niedrig halbiert (danach kürzt das Partikelbudget). */
+  private get quality(): Quality {
+    return this.cfg.profile === 'low' ? 'low' : 'high';
+  }
+
   create(data: SceneInit): void {
     this.cfg = data;
+    this.budgetDirty = false;
+    // Jeder neue Emitter (auch später: Funkeln, Teleport, Zwischensequenz) löst eine Neuverteilung des Budgets aus.
+    const onAdded = (obj: Phaser.GameObjects.GameObject) => { if (obj instanceof Phaser.GameObjects.Particles.ParticleEmitter) this.budgetDirty = true; };
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, onAdded);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, onAdded));
     this.map = data.map;
     this.px = data.position.x;
     this.py = data.position.y;
@@ -191,7 +248,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.lastOutside = { x: this.px, y: this.py };
     this.path = [];
     this.pathNpc = null;
-    this.frozen = false;
+    this.frozen = data.frozen ?? false;
     this.portalLock = null;
     this.nearNpc = null;
     this.nearPortalName = null;
@@ -220,6 +277,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.ensureTextures();
 
     const outdoor = this.map.ambient === 'outdoor';
+    this.chooseLights();
     // Hintergrund als Löschfarbe des Renderers statt Kamera-Füllung: gleiche Farbe, aber keine zusätzliche
     // bildschirmfüllende Zeichenfläche je Bild (docs/PERFORMANCE.md).
     const bg = Phaser.Display.Color.HexStringToColor(outdoor ? '#0d1226' : '#0a0a16');
@@ -233,13 +291,15 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     // Ankunft (Spielstart, Portal, Neuladen): Lichtsäule und Einblenden; blockiert nichts.
     // Mit Ankunftssequenz erscheint die Figur erst in deren Schritt „appear“ (kein doppeltes Erscheinen).
     if (data.arrival) this.player.rig.vanish();
-    else this.player.rig.play('appear');
+    else if (!data.resume) this.player.rig.play('appear');
     this.buildPortals();
     for (const d of data.discoveries) this.buildSparkle(d);
     this.tapRing = this.add.image(0, 0, 'fx:tap').setScale(0.5).setAlpha(0).setDepth(-5000);
     this.setTarget(data.targetNpc, data.targetMarker ?? '!');
     this.buildMotes(outdoor);
-    this.ambience = createAmbience(this, this.map, data.quality, data.particles > 0);
+    this.ambience = createAmbience(this, this.map, {
+      quality: this.quality, motion: this.motion, backgroundAnimation: data.graphics.backgroundAnimation, creatures: data.graphics.creatures,
+    });
     this.setupCamera();
     if (data.arrival) this.cameras.main.fadeOut(1, ...FADE_RGB);
     this.setupInput();
@@ -258,6 +318,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
     });
     this.placeActor(this.player, this.px, this.py);
+    this.applyParticleBudget();
     bus.emit('sceneReady', this.map.key);
     bus.emit('playerMoved', { x: this.px, y: this.py, dir: this.dir });
   }
@@ -372,7 +433,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     if (this.textures.exists(key)) this.textures.remove(key);
     const left = toScreen(0, this.map.height).x - GROUND_PAD.x, right = toScreen(this.map.width, 0).x + GROUND_PAD.x;
     const top = -GROUND_PAD.y, bottom = toScreen(this.map.width, this.map.height).y + GROUND_PAD.y;
-    const w = (right - left) * GROUND_BAKE_RES, h = (bottom - top) * GROUND_BAKE_RES;
+    const res = this.cfg.graphics.resolutionScale < 1 ? GROUND_BAKE_RES_LOW : GROUND_BAKE_RES;
+    const w = (right - left) * res, h = (bottom - top) * res;
     const gl = (this.game.renderer as { gl?: WebGLRenderingContext }).gl;
     const maxSize = gl ? (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) : 4096;
     const tex = w <= maxSize && h <= maxSize ? this.textures.addDynamicTexture(key, w, h) : null;
@@ -382,15 +444,29 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
           const t = this.groundTile(x, y);
           if (!t) continue;
           const s = toScreen(x + 0.5, y + 0.5);
-          if (target) target.stamp(t.key, t.frame, (s.x - left) * GROUND_BAKE_RES, (s.y - top) * GROUND_BAKE_RES, { scale: 0.5 * GROUND_BAKE_RES });
+          if (target) target.stamp(t.key, t.frame, (s.x - left) * res, (s.y - top) * res, { scale: 0.5 * res });
           else this.add.image(s.x, s.y, t.key, t.frame).setScale(0.5).setDepth(-10000);
+        }
+      }
+      // Statische Lichtflecke (Profil: nicht dynamische Lichter) additiv in den Boden – gleiche Lage, Farbe und
+      // Größe wie der dynamische Fleck, aber ohne Flackern und ohne eigene Zeichenfläche.
+      if (target) {
+        for (const l of this.staticLights) {
+          const p = toScreen(l.x, l.y);
+          target.stamp('fx:light', undefined, (p.x - left) * res, (p.y - top) * res, {
+            scale: lightScale(l) * res, tint: Phaser.Display.Color.HexStringToColor(l.color).color, alpha: STATIC_POOL_ALPHA, blendMode: Phaser.BlendModes.ADD,
+          });
         }
       }
       target?.render();
     };
     stampAll(tex);
-    if (!tex) return;
-    this.add.image(left, top, key).setOrigin(0).setScale(1 / GROUND_BAKE_RES).setDepth(-10000);
+    if (!tex) {
+      // Kein gebackener Boden möglich: statische Lichter als einfache Flecke ohne Schein.
+      for (const l of this.staticLights) this.addLightPool(l);
+      return;
+    }
+    this.add.image(left, top, key).setOrigin(0).setScale(1 / res).setDepth(-10000);
     // Nach einem Verlust des WebGL-Kontexts kann der gebackene Inhalt fehlen: neu stempeln. Beim Szenenende freigeben.
     const rebake = () => { if (this.textures.exists(key)) { tex.clear(); stampAll(tex); } };
     this.game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, rebake);
@@ -406,7 +482,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const depth = spriteDepth(x, y, w, h);
     const key = spriteTextureKey(e.key);
     let img: Phaser.GameObjects.Image;
-    if ((e.frames ?? 1) > 1 && e.fps && this.cfg.particles > 0) {
+    if ((e.frames ?? 1) > 1 && e.fps && this.animate) {
       const anim = `anim:${e.key}`;
       if (!this.anims.exists(anim)) this.anims.create({ key: anim, frames: this.anims.generateFrameNumbers(key, {}), frameRate: e.fps, repeat: -1 });
       img = this.add.sprite(front.x, front.y, key).play({ key: anim, startFrame: (x * 3 + y) % (e.frames ?? 1) });
@@ -428,17 +504,18 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     // Nachtstimmung: Abdunkeln per Multiplikation, Lichtquellen additiv darüber.
     const b = this.mapBounds();
     this.add.rectangle(b.x, b.y, b.w, b.h, outdoor ? 0x7480c0 : 0x8a7fb0).setOrigin(0).setBlendMode(Phaser.BlendModes.MULTIPLY).setDepth(8000);
-    // Jede Lichtquelle zweifach: ein Lichtfleck direkt über dem Boden (unter Figuren und deren Schlagschatten,
+    // Dynamische Lichtquelle zweifach: ein Lichtfleck direkt über dem Boden (unter Figuren und deren Schlagschatten,
     // damit Schatten das Licht sichtbar abdecken) und ein schwächerer Schein über allem für die Stimmung.
+    // Die übrigen (Profil dynamicLights) liegen als statischer Fleck im gebackenen Boden (buildGround).
+    const staticSet = new Set(this.staticLights);
     for (const l of this.map.lights) {
+      if (staticSet.has(l)) continue;
       const s = toScreen(l.x, l.y);
       const color = Phaser.Display.Color.HexStringToColor(l.color).color;
-      const scale = (l.radius * 64) / 256 * 1.6;
-      const pool = this.add.image(s.x, s.y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(scale).setAlpha(0.5).setDepth(-9500);
+      const pool = this.addLightPool(l);
       const img = this.add.image(s.x, s.y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(scale).setAlpha(0.3).setDepth(9000);
-      if (this.cfg.particles > 0) {
+        .setScale(lightScale(l)).setAlpha(0.3).setDepth(9000);
+      if (this.animate) {
         const duration = 900 + Math.random() * 900;
         this.tweens.add({ targets: img, alpha: { from: 0.25, to: 0.36 }, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: pool, alpha: { from: 0.42, to: 0.56 }, duration, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -446,8 +523,62 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     }
   }
 
+  /**
+   * Lichtbudget des Profils: die größten Lichtquellen (Radius, bei Gleichstand Kartenreihenfolge) bleiben dynamisch,
+   * die übrigen werden statisch in den Boden gebacken.
+   */
+  private chooseLights(): void {
+    const budget = this.cfg.graphics.dynamicLights;
+    const ranked = this.map.lights.map((l, i) => ({ l, i })).sort((a, b) => b.l.radius - a.l.radius || a.i - b.i);
+    const dynamic = new Set(ranked.slice(0, Math.max(0, Math.min(ranked.length, budget))).map((e) => e.l));
+    this.dynamicLightCount = dynamic.size;
+    this.staticLights = this.map.lights.filter((l) => !dynamic.has(l));
+  }
+
+  private addLightPool(l: Light): Phaser.GameObjects.Image {
+    const s = toScreen(l.x, l.y);
+    return this.add.image(s.x, s.y, 'fx:light').setTint(Phaser.Display.Color.HexStringToColor(l.color).color).setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(lightScale(l)).setAlpha(LIGHT_POOL_ALPHA).setDepth(-9500);
+  }
+
+  /**
+   * Partikelbudget des Profils über alle Emitter der Szene verteilen (distributeParticles): Obergrenze anteilig
+   * gekürzt, Takt im selben Verhältnis verlängert; ein Emitter mit 0 Anteil stößt nichts aus. Emitter ohne
+   * Obergrenze (kurze Teleport-Stöße) zählen nicht.
+   */
+  private applyParticleBudget(): void {
+    this.budgetDirty = false;
+    const emitters: { e: Phaser.GameObjects.Particles.ParticleEmitter; base: { max: number; frequency: number; emitting: boolean; muted: boolean } }[] = [];
+    for (const o of this.children.list) {
+      if (!(o instanceof Phaser.GameObjects.Particles.ParticleEmitter)) continue;
+      let base = this.emitterBase.get(o);
+      if (!base) { base = { max: o.maxAliveParticles, frequency: o.frequency, emitting: o.emitting, muted: false }; this.emitterBase.set(o, base); }
+      if (base.max > 0) emitters.push({ e: o, base });
+    }
+    const caps = distributeParticles(emitters.map((x) => x.base.max), this.cfg.graphics.particles);
+    emitters.forEach(({ e, base }, i) => {
+      const cap = caps[i]!;
+      if (cap <= 0) {
+        // maxAliveParticles 0 hieße „unbegrenzt“: stattdessen nichts ausstoßen.
+        e.maxAliveParticles = 1;
+        e.stop();
+        e.setVisible(false);
+        base.muted = true;
+        return;
+      }
+      if (base.muted) {
+        // Wieder Anteil (z. B. weniger Emitter nach einem Fundwechsel): Ausgangszustand herstellen.
+        base.muted = false;
+        e.setVisible(true);
+        if (base.emitting) e.start();
+      }
+      e.maxAliveParticles = cap;
+      if (base.frequency > 0) e.frequency = base.frequency * (base.max / cap);
+    });
+  }
+
   private buildMotes(outdoor: boolean): void {
-    if (this.cfg.particles <= 0) return;
+    if (!this.motion) return;
     const b = this.mapBounds();
     this.add.particles(0, 0, 'fx:mote', {
       x: { min: b.x + 160, max: b.x + b.w - 160 },
@@ -459,8 +590,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       alpha: { start: 0.8, end: 0 },
       tint: outdoor ? 0xbfe6ff : 0xffd98a,
       blendMode: Phaser.BlendModes.ADD,
-      frequency: Math.max(60, 6000 / this.cfg.particles),
-      maxAliveParticles: this.cfg.particles,
+      frequency: Math.max(60, 6000 / this.cfg.graphics.particles),
+      maxAliveParticles: this.cfg.graphics.particles,
     }).setDepth(9500);
   }
 
@@ -495,9 +626,11 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private addActor(owner: string, name: string | null, isNpc: boolean, school: SchoolKey): Actor {
     const cast = this.add.image(0, 0, 'fx:cast').setOrigin(CAST_SHADOW.footX / CAST_SHADOW.w, 0.5);
     const shadow = this.add.image(0, 0, 'fx:shadow').setScale(0.7).setAlpha(0.8);
-    // Reduzierte Bewegung (particles = 0): keine Funken, keine Lichtsäule, kein Atmen – Zustände laufen weiter.
-    // NPCs atmen nur; Funken im magischen Leerlauf hat die Spielfigur (Energiesparmodus halbiert sie).
-    const rig = new RigActor(this, owner, { school, motion: this.cfg.particles > 0, sparks: !isNpc, quality: this.cfg.quality });
+    // Reduzierte Bewegung (Profil ohne Partikel): keine Funken, keine Lichtsäule, kein Atmen – Zustände laufen weiter.
+    // NPCs atmen nur; Funken im magischen Leerlauf hat die Spielfigur (Profil Niedrig halbiert sie).
+    const rig = new RigActor(this, owner, { school, motion: this.motion, sparks: !isNpc, quality: this.quality });
+    // Profil Niedrig: nur der Kontaktschatten (Blob), kein Schlagschatten.
+    if (this.cfg.graphics.shadows === 'blob') cast.setVisible(false);
     const actor: Actor = { rig, shadow, cast };
     if (name) actor.label = this.makeLabel(name, isNpc ? '#f2cf7a' : '#f4ecdd');
     return actor;
@@ -517,7 +650,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       const d = base ? spriteDepth(base.prop.x, base.prop.y, base.prop.w, base.prop.h) : ring.x + ring.y;
       const back = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.5).setDepth(d + 0.5).setBlendMode(Phaser.BlendModes.ADD);
       const front = this.add.image(s.x, s.y - 40, 'fx:portal').setScale(0.42, 0.5).setDepth(d + 0.6).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
-      if (this.cfg.particles > 0) {
+      if (this.motion) {
         this.tweens.add({ targets: front, scaleX: { from: 0.18, to: 0.5 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: back, alpha: { from: 0.7, to: 1 }, duration: 1300, yoyo: true, repeat: -1 });
       }
@@ -528,7 +661,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const c = toScreen(p.x + p.w / 2, p.y + p.h / 2);
     const glow = this.add.image(c.x, c.y, 'fx:light').setTint(p.barrier ? 0x9fd4ff : 0xf2cf7a).setBlendMode(Phaser.BlendModes.ADD)
       .setScale(Math.max(p.w, p.h) * 0.42).setAlpha(p.barrier ? 0.35 : 0.5).setDepth(9000);
-    if (this.cfg.particles > 0) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (this.animate) this.tweens.add({ targets: glow, alpha: p.barrier ? { from: 0.25, to: 0.45 } : { from: 0.35, to: 0.6 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     let label: Phaser.GameObjects.Text;
     if (p.barrier) {
       // Schild gehört zur Barriere (Rückwand): Tiefe knapp über deren Sprite, Figuren davor verdecken es.
@@ -559,7 +692,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const s = toScreen(def.x, def.y);
     const x = s.x, y = s.y - (isWalkable(this.map, def.x, def.y) ? 14 : 40);
     const color = found ? SPARKLE_FOUND : SPARKLE_NEW;
-    const motion = this.cfg.particles > 0;
+    const motion = this.motion;
     const glow = this.add.image(x, y, 'fx:light').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
       .setScale(found ? 0.3 : 0.5).setAlpha(found ? 0.22 : 0.55).setDepth(9000);
     const star = this.add.image(x, y, 'fx:sparkle').setTint(color).setBlendMode(Phaser.BlendModes.ADD)
@@ -569,7 +702,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     if (motion) {
       this.tweens.add({ targets: star, scale: found ? { from: 0.28, to: 0.34 } : { from: 0.46, to: 0.66 }, angle: { from: -8, to: 8 }, duration: found ? 2400 : 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.tweens.add({ targets: glow, alpha: found ? { from: 0.16, to: 0.26 } : { from: 0.4, to: 0.65 }, duration: found ? 2400 : 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      const max = Math.max(1, Math.round((found ? 2 : 6) * (this.cfg.quality === 'low' ? 0.5 : 1)));
+      const max = Math.max(1, Math.round((found ? 2 : 6) * (this.quality === 'low' ? 0.5 : 1)));
       const emitter = this.add.particles(x, y, 'fx:mote', {
         x: { min: -12, max: 12 }, y: { min: -6, max: 6 },
         lifespan: 1400, speedY: { min: -26, max: -10 }, speedX: { min: -6, max: 6 },
@@ -618,7 +751,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.placeActor(actor, def.x, def.y);
     const home = { x: def.x, y: def.y, dir: (def.dir as Dir) ?? 's' };
     // Reduzierte Bewegung: Wandern bleibt (Spielzustand), aber ruhiger – längere Pausen.
-    const spec: NpcSpec = { home, wander: def.wander, calm: this.cfg.particles <= 0 };
+    const spec: NpcSpec = { home, wander: def.wander, calm: !this.motion };
     this.npcActors.set(def.key, { ...actor, def, spec, brain: initialNpcState(home, performance.now()) });
   }
 
@@ -792,9 +925,11 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     // Echte vergangene Zeit statt Phasers geglättetem delta (das bei ungleichmäßigen Bildern zu klein ausfällt).
     // Bewegung in kleinen Teilschritten: gleiche Geschwindigkeit auch bei niedriger Bildrate,
     // ohne dass ein großer Schritt eine Wand überspringt.
+    this.steps++;
     const now = performance.now();
     const deltaMs = this.lastFrameAt === 0 ? 16 : now - this.lastFrameAt;
     this.lastFrameAt = now;
+    if (this.budgetDirty) this.applyParticleBudget();
     this.ambience?.update(deltaMs);
     const total = Math.min(deltaMs, 250) / 1000;
     const slices = Math.max(1, Math.ceil(total / 0.034));
@@ -852,9 +987,23 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     return Math.round(this.game.loop.actualFps);
   }
 
+  /** Gezeichnete Bilder (für gezählte Bildraten: Automatik, Messanzeige ?perf=1). */
+  frameCount(): number {
+    return this.steps;
+  }
+
+  /** Lebende Partikel aller Emitter und Objektzahl der Szene (Messanzeige ?perf=1; billig genug für 2×/s). */
+  liveCounts(): { particles: number; objects: number } {
+    let particles = 0;
+    for (const o of this.children.list) if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) particles += o.getAliveParticleCount();
+    return { particles, objects: this.children.list.length };
+  }
+
   /** Zähler für Leistungsmessungen (DEV-Testschnittstelle, perfProbe.ts). */
   perfStats(): PerfStats {
-    return perfStats(this);
+    return perfStats(this, {
+      steps: this.steps, renderDpr: this.cfg.pixelRatio, profile: this.cfg.profile, particleBudget: this.cfg.graphics.particles, dynamicLights: this.dynamicLightCount,
+    });
   }
 
   /** Schaltet einen Darstellungsfaktor für eine Ursachenmessung ab/an (DEV-Testschnittstelle). */
@@ -932,7 +1081,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       if (a) {
         const s = toScreen(a.brain.x, a.brain.y);
         // Sanftes Schweben (reduzierte Bewegung: ruhig).
-        const bob = this.cfg.particles > 0 ? Math.sin(now / 450) * 3 : 0;
+        const bob = this.motion ? Math.sin(now / 450) * 3 : 0;
         this.marker.img.setPosition(s.x, s.y - 95 + bob);
       }
     }
@@ -1103,7 +1252,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
 
   playCut(step: CutStep): Promise<void> {
     const cam = this.cameras.main;
-    const motion = this.cfg.particles > 0;
+    const motion = this.motion;
     const p = toScreen(this.px, this.py);
     const depth = actorDepth(this.px, this.py, this.propBoxes);
     switch (step.kind) {
@@ -1118,7 +1267,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
           moveToX: 0, moveToY: 0,
           lifespan: 800, scale: { start: 1.6, end: 0.5 }, alpha: { start: 0.5, end: 1 },
           tint: [0xd2b8ff, 0xbfe6ff, 0xffffff], blendMode: Phaser.BlendModes.ADD,
-          frequency: 24, quantity: 3, maxAliveParticles: Math.max(12, this.cfg.particles),
+          frequency: 24, quantity: 3, maxAliveParticles: Math.max(12, this.cfg.graphics.particles),
         }).setDepth(depth + 0.6);
         this.cut.objects.push(sparks);
         this.cut.calls.push(this.time.delayedCall(step.ms * 0.8, () => { sparks.stop(); }));

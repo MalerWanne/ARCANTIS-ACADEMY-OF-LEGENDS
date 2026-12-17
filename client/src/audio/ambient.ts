@@ -110,7 +110,20 @@ export function recipeKeyFor(music: string, ambient: string): AmbientKey | null 
   return Object.prototype.hasOwnProperty.call(AMBIENT_ALIASES, ambient) ? AMBIENT_ALIASES[ambient]! : null;
 }
 
-/** Qualität „low“ (Energiesparen, niedrige Effekte): die lautere Hälfte der Schichten (aufgerundet). */
+export type ReverbLevel = 'off' | 'light' | 'full';
+export interface ReverbRouting { wet: number; music: boolean; sfx: boolean; ambient: boolean }
+
+/**
+ * Hall je Grafikprofil (graphicsProfile.ts `reverb`): aus = kein Bus speist den Faltungshall (er rechnet dann nicht);
+ * leicht = Musik und Effekte mit geringerem Anteil, Umgebung trocken; voll = alle Busse mit vollem Anteil.
+ */
+export function reverbRouting(level: ReverbLevel): ReverbRouting {
+  if (level === 'off') return { wet: 0, music: false, sfx: false, ambient: false };
+  if (level === 'light') return { wet: 0.3, music: true, sfx: true, ambient: false };
+  return { wet: 0.55, music: true, sfx: true, ambient: true };
+}
+
+/** Qualität „low“ (Profil Niedrig, also auch Energiesparen): die lautere Hälfte der Schichten (aufgerundet). */
 export function layersFor(recipe: AmbientRecipe, quality: 'low' | 'high'): AmbientLayer[] {
   if (quality === 'high') return recipe.layers;
   const keep = Math.ceil(recipe.layers.length / 2);

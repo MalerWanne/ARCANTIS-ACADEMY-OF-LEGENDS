@@ -1,4 +1,4 @@
-# Leistung der Weltszene (M3-A, Task 6)
+# Leistung der Weltszene (M3-A, Task 6 und 7)
 
 Stand 17.12.2026. **Alle Werte in diesem Dokument sind simuliert**: Headless-Chromium 158 im Container,
 WebGL über SwiftShader (Software-Rasterung auf der CPU, 4 Kerne), `deviceScaleFactor` 1 sofern nicht anders
@@ -30,7 +30,7 @@ Startpunkt der Zielkarte. Dann: Karte laden, 4 s Ruhe, 5 s Messfenster, Ausgabe 
 | Bildzeit Median / P95 | Abstände der `requestAnimationFrame`-Aufrufe |
 | Draw Calls | gezählte `gl.drawElements`/`gl.drawArrays` je Bild im Messfenster (Zähler im Testmodus) |
 | Überdeckung | Summe der auf den Bildschirm geschnittenen Bildflächen aller sichtbaren Objekte / Bildschirmfläche (Rechteckflächen, inkl. transparenter Ränder – genau das, was die GPU füllen muss) |
-| Objekte, Partikel, Lichter, RenderTextures, Texturspeicher (Σ Breite × Höhe × 4), DPR, Zoom, JS-Heap | `__arcantisTest.perfStats()` (`client/src/game/perfProbe.ts`, nur im Testmodus) |
+| Objekte, Partikel, Lichter, RenderTextures, Texturspeicher (Σ Breite × Höhe × 4), DPR (seit Task 7: tatsächlich genutztes Leinwandverhältnis `dpr`, Browserwert `browserDpr`), Profil, Partikelbudget, dynamische Lichter, Zoom, JS-Heap | `__arcantisTest.perfStats()` (`client/src/game/perfProbe.ts`, nur im Testmodus) |
 
 Optionen für Ursachenmessungen: `--off <faktor,…>` (vor der Messung abschalten), `--factors` (je Faktor eine
 Messung in derselben Sitzung), `--hud off` (DOM-HUD und Vignette ausblenden), `--dpr 2`, `--unthrottled`
@@ -168,10 +168,69 @@ Boden 0,95, Abdunkelung 1,0, übrige Bilder 0,85.
 ## Kosten der Änderungen
 
 - **Texturspeicher** steigt um die gebackene Bodentextur: +3,5 MB (Archiv) bis +21 MB (Platz, Halle der Schulen
-  +17 MB). Auf Geräten mit wenig Grafikspeicher relevant; das Profil „Niedrig“ (Task 7) kann mit halber
-  Auflösung backen.
+  +17 MB). Auf Geräten mit wenig Grafikspeicher relevant; das Profil „Niedrig“ backt seit Task 7 mit halber
+  Auflösung (ein Viertel, siehe „Grafikprofile“).
 - Die Kachelanzahl der Szene sinkt (Platz 784 → 204 Objekte); weniger Objekte zu sortieren und zu übertragen.
 - Kartenaufbau: einmaliges Stempeln aller Kacheln in die Textur (im Profil nicht auffällig).
+
+## Grafikprofile (Task 7)
+
+Werte je Profil (`client/src/state/graphicsProfile.ts`, `profileParams`):
+
+| | Niedrig | Hoch | Ultra |
+|---|---|---|---|
+| Leinwand | 0,75 × CSS-Pixel, DPR ≤ 1 | DPR ≤ 1,5 | DPR ≤ 2 |
+| Partikelbudget (alle Emitter zusammen) | 15 | 60 | 120 |
+| Dynamische Lichter (Fleck + Schein + Flackern) | 0 – alle als statischer Fleck in den Bodentexturen gebacken | die 6 größten, Rest gebacken | alle |
+| Schatten | nur Kontaktschatten (Blob) | Kontakt + Schlagschatten | wie Hoch („dynamisch“, eigener Unterschied erst ab M3-B) |
+| Hintergrundanimation (Fahnen, Bäume, Kristalle, Bildfolgen, Lichtflackern, Glitzern) | aus | an | an |
+| Kreaturen (Arten) | 0 | 2 | alle (3) |
+| Hall | aus (kein Bus speist den Faltungshall) | leicht (Musik/Effekte, Anteil 0,3) | voll (alle Busse, 0,55) |
+| Kamerawackeln/Zeitlupe (Kampf, M3-B) | aus | aus | an |
+| Bodentextur | halbe Auflösung (1 Texel je Weltpixel) | volle Auflösung (2) | volle Auflösung (2) |
+
+Energiesparen erzwingt die Niedrig-Werte und begrenzt die Welt zusätzlich auf 30 Bilder/s
+(`game.loop.setFPSLimit`; gemessen: Archiv 844×390 30,1 statt 60 Bilder/s). „Automatisch“ beginnt bei Hoch und
+senkt einmal je Karte eine Stufe, wenn der Median der gezählten Bildrate in den ersten 10 s unter 28 liegt.
+Reduzierte Bewegung schaltet Partikel, Hintergrundanimation, Kreaturen, Shake und Zeitlupe ab.
+
+**Messmethode:** wie oben (`profile-world.mjs`, neue Option `--profile low|high|ultra`, `--power-saver`), Headless-Chromium,
+SwiftShader, Bildrate gedeckelt auf 60 (VSync), Figur am ersten Startpunkt, 4 s Ruhe, 5 s Messfenster, je ein Lauf.
+**Alle Werte simuliert/headless, keine Gerätewerte.** `fpsLoop` zählt seit Task 7 gezeichnete Spielschritte (ohne
+Begrenzung identisch mit dem Bildzähler von Task 6). In Klammern `fps()`.
+
+| Karte, Viewport | Niedrig | Hoch | Ultra |
+|---|---|---|---|
+| Stilles Archiv 844×390 (DPR 1) | 60,1 (59) | 60,1 (58,5) | 60,0 (57) |
+| Stilles Archiv 1920×1080 (DPR 1) | **49,9** (47,5) | 21,0 (26) | 19,3 (24) |
+| Akademieplatz 844×390 (DPR 1) | 59,4 (57) | 55,6 (53) | 54,0 (52) |
+| Akademieplatz 1920×1080 (DPR 1) | **28,4** (33) | 12,8 (19) | 12,4 (19) |
+| Akademieplatz 844×390, `deviceScaleFactor` 2 | 60,0 (58) – Leinwand 633×293 | 29,3 (33) – 1266×585 | 16,0 (24) – 1688×780 |
+
+Weitere Kennzahlen (Akademieplatz 1920×1080): Überdeckung Niedrig 3,06 / Hoch 4,03 / Ultra 4,24; lebende Partikel
+13 / 40 / 65 (Budget 15 / 60 / 120); Lichtbilder 8 / 20 / 28; Objekte 157 / 195 / 204. Stilles Archiv: 5 Lichtquellen,
+daher Hoch = Ultra bei den Lichtern.
+
+Befund: Der Hebel ist die Pixelzahl. Niedrig rendert 0,56 × so viele Pixel und ohne Lichtflächen → auf dem Platz
+bei 1920×1080 mehr als doppelt so viele Bilder. Zwischen Hoch und Ultra liegen bei DPR 1 nur die 4 zusätzlichen
+Lichter des Platzes (12,8 → 12,4, innerhalb der Streuung); bei DPR 2 halbiert Ultra die Bildrate gegenüber Hoch
+(Leinwand 1,78 × so groß). Ob Geräte das Ziel erreichen, bleibt ungemessen.
+
+**Texturspeicher je Profil** (Σ aller Texturen laut `perfStats().textureBytes`; der gebackene Boden ist der Unterschied):
+
+| Karte | Hoch/Ultra | Niedrig | davon Boden Hoch → Niedrig |
+|---|---|---|---|
+| Akademieplatz | 42,6 MB | 26,4 MB | 21,5 → 5,4 MB (3272×1640 → 1636×820) |
+| Stilles Archiv | 20,8 MB | 18,0 MB | 3,7 → 0,9 MB |
+
+Bei Niedrig wird der Boden mit halber Auflösung gebacken (Auflösungsfaktor 0,75: höchstens 1,5 Bildschirmpixel je
+Texel bei 1920×1080). Optisch geprüft (Screenshots unten): etwas weicher, keine Kanten- oder Kachelfehler.
+
+**Optische Prüfung der Profile:** Screenshots `screenshots/t7-world-<karte>-<profil>-<breite>.png` (Archiv auf
+667×375, 844×390, 1180×820, 1920×1080; Platz auf 844×390 und 1920×1080) und `screenshots/t7-settings-*.png`
+(gitignored). Niedrig wirkt beabsichtigt: Lampenlicht liegt als warmer Fleck am Boden (gebacken mit Deckkraft 0,85
+statt 0,5, weil der Schein über allem fehlt), Bild und Namensschilder etwas weicher (Hochskalierung durch den
+Browser), keine Fahnenbewegung, weniger Funkeln. Hoch und Ultra sind bei DPR 1 kaum zu unterscheiden.
 
 ## Wiederholen
 
@@ -181,6 +240,11 @@ npm run dev:api & npm run dev &
 node tools/perf/profile-world.mjs quiet_archive 844 390
 node tools/perf/profile-world.mjs plaza 1920 1080 --unthrottled --off lights
 node tools/perf/profile-world.mjs plaza 844 390 --dpr 2 --shot screenshots/perf-plaza-dpr2.png
+node tools/perf/profile-world.mjs plaza 1920 1080 --profile low      # Grafikprofil (Standard des Werkzeugs: high)
 ```
+
+Messanzeige auf eigenen Geräten: `?perf=1` an die Adresse hängen (auch im Produktions-Build) – zeigt gezählte
+Bilder/s, Profil, Leinwand-DPR (und Geräte-DPR), lebende Partikel und Objekte. Werte von dort bitte mit Gerät,
+Browser und Profil notieren; erst sie sind Gerätewerte.
 
 Jeder Lauf legt ein Testkonto in der Dev-Datenbank an (E-Mail `perf-…@arcantis.test`).

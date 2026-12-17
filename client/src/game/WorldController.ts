@@ -49,6 +49,30 @@ export class WorldController {
     }).then(() => undefined);
   }
 
+  /**
+   * Szene derselben Karte neu aufbauen (Grafikprofil gewechselt): in der Warteschlange, also nie während eines
+   * Portalwechsels oder Gesprächsaufrufs; vorher werden die gesammelten Wegpunkte abgeglichen, damit der Server die
+   * Position kennt, an der die neue Szene beginnt.
+   */
+  rebuild(restart: () => void): Promise<void> {
+    return this.enqueue(async () => {
+      const scene = this.hooks.scene();
+      // Anhalten und den letzten Punkt markieren: kein Schritt geht zwischen Abgleich und Neuaufbau verloren.
+      scene?.setFrozen(true);
+      scene?.mark();
+      const move = scene?.takeMove();
+      if (move) {
+        try {
+          const res = await Api.worldSync(move);
+          if (res.corrected) this.hooks.scene()?.snap(res.position);
+        } catch (e) {
+          this.handle(e);
+        }
+      }
+      restart();
+    }).then(() => undefined);
+  }
+
   portal(name: string): Promise<void> {
     return this.enqueue(async () => {
       const scene = this.hooks.scene();

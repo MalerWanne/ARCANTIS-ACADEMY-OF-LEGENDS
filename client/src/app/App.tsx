@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Api, onConnectionChange, type ServerStatus } from '../net/api';
 import { backoffDelay } from '../net/reconnect';
 import { useSession } from '../state/session';
-import { useSettings } from '../state/settings';
+import { useActiveGraphics, useSettings } from '../state/settings';
 import { audio } from '../audio/engine';
 import { BOOT_IMAGES, preloadImage, runTasks } from './preload';
 import { LoadingScreen } from './screens/LoadingScreen';
@@ -62,6 +62,10 @@ export function App() {
     document.documentElement.dataset.power = settings.powerSaver ? 'save' : 'normal';
     audio.setVolumes(settings.musicVolume, settings.sfxVolume);
   }, [settings.reducedMotion, settings.powerSaver, settings.musicVolume, settings.sfxVolume]);
+
+  // Hall folgt dem geltenden Grafikprofil (Niedrig: aus, Hoch: leicht, Ultra: voll); Umgebungsschichten: WorldScreen.
+  const reverb = useActiveGraphics().params.reverb;
+  useEffect(() => { audio.setReverb(reverb); }, [reverb]);
 
   useEffect(() => {
     let cancelled = false;

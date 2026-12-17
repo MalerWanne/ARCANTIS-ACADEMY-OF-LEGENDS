@@ -31,7 +31,9 @@ npm run check          # alle drei nacheinander
 |---|---|
 | `client/src/app/content.test.ts` (3) | Schulquiz: verweist nur auf existierende Schulen, eindeutige Empfehlungen, jede Schule erreichbar |
 | `client/src/net/reconnect.test.ts` (1) | `backoffDelay` wächst exponentiell und bleibt unter dem Maximum |
-| `client/src/state/settings.test.ts` (1) | `particleBudget` respektiert reduzierte Bewegung und Energiesparmodus |
+| `client/src/state/settings.test.ts` (3) | Standardprofil „Automatisch“; alte Einstellungen 0.3.0 (`graphics`/`effects`) werden übernommen, fehlende Felder ergänzt; kaputte Werte → Standard ohne Absturz |
+| `client/src/state/graphicsProfile.test.ts` (14) | `profileParams` exakt je Profil Niedrig/Hoch/Ultra; Energiesparen → Niedrig-Werte; reduzierte Bewegung → kein Shake/Zeitlupe/Partikel; `renderPixelRatio`; `effectiveProfile`; Migration 0.3.0 inkl. Müll; `distributeParticles` (Summe = Budget) |
+| `client/src/game/autoQuality.test.ts` (8) | Automatik: Median 27 → genau ein Abstieg, 29 → keiner, Ausreißer zählen nicht, nach 10 s keiner, Ultra → Hoch → Niedrig nur über zwei Karten, zu wenige Werte → keine Entscheidung, Hinweistext |
 
 ### Backend: PHPUnit und PHPStan
 
@@ -96,9 +98,10 @@ Projekte:
 | `e2e/security.spec.ts` (4) | Schreibzugriff ohne CSRF → 403 `csrf_invalid`; fremde Origin trotz Token → 403 `csrf_origin`; ohne Anmeldung keine Charaktere (401); IDOR (fremde Charaktere weder wählbar noch löschbar, manipulierte Erscheinung → 400) |
 | `e2e/two-factor.spec.ts` (1) | Login verlangt Code, falscher Code wird abgelehnt, richtiger akzeptiert. Das Geheimnis setzt das CLI-Fixture `e2e/fixtures/enable-totp.php`, das nur Accounts `e2e-…@arcantis.test` akzeptiert und nur per Shell läuft |
 | `e2e/hud.spec.ts` (3, nur Desktop-Projekt; die Layoutprüfungen stellen selbst 740×360 und 667×375 mit Touch-Emulation ein) | HUD-Plakette = Serverwerte, Gold 0, Minimap, Zoom (Knöpfe, Mausrad, Zwei-Finger-Geste per CDP), kontextabhängiger Interaktionsknopf, keine Menüknöpfe ohne Funktion; Layout kleiner Querformate ohne Überlappung |
+| `e2e/graphics.spec.ts` (10, nur Desktop-Projekt) | Alte Einstellungen (5 Fälle inkl. kaputtem JSON) → richtiges Profil ohne Absturz; Profilwechsel im Menü wirkt ohne Neuladen (Partikelbudget 15/60/120 und lebende Partikel ≤ Budget, dynamische Lichter, Leinwandgröße, gleiche Position); Energiesparen erzwingt Niedrig und sagt es; DPR-Deckel mit `deviceScaleFactor` 2 (1,5 / 2 / 0,75, simuliert); Automatik (künstliche Messwerte über die DEV-Schnittstelle: 29 → nichts, 20 → Hinweis und Niedrig; manuelles Profil bleibt); `?perf=1` zeigt die Messanzeige, ohne nicht |
 | `e2e/world.spec.ts` (10, in beiden Projekten) | Ankunft (überspringbar, `arrival_seen` genau einmal, Neuladen mitten in der Sequenz); vollständiges Tutorial bis „Willkommen in Arcantis“ inkl. versperrter Barriere und Weltklang je Karte; wandernde NPCs; Entdeckung; Trainingsarena; Anti-Cheat-Korrektur; **seit Task 15:** Robenfarbe per Pixelprobe am Figurenmittelpunkt (Licht über eine Elfenbein-Robe an derselben Stelle geeicht, Rot/Grün/Violett müssen jeweils die nächste Palettenfarbe sein), Kollision (echter Tipp auf die Nordmauer: Figur läuft ≥ 1,5 Kacheln bis an die Mauer; 1,5 s Pfeiltaste ohne Wegfindung gegen die Mauer: alle 30 ms abgetastet nie hinter y = 1, Sync ohne Korrektur – schlägt mit abgeschalteter Client-Kollision nachweislich fehl), Position nach Abmelden im Weltmenü und erneutem Anmelden, Steuerung per Pfeiltaste (Desktop) bzw. Joystick (844×390, Zeigerziehen) mit Serverübernahme der Position. Jeder Test prüft die Browser-Konsole: erlaubt ist nur der dokumentierte 401 von `/auth/me` (KNOWN_ISSUES #11), im Tutorial zusätzlich der gewollte 403 an der Gartenbarriere |
 
-Summe: 2 × 2 + 4 + 1 + 3 + 10 × 2 = **32 Tests** (Lauf vom 14.12.2026: 32 von 32 grün).
+Summe: 2 × 2 + 4 + 1 + 3 + 10 × 2 = **32 Tests** (Lauf vom 14.12.2026: 32 von 32 grün). Seit M3-A zusätzlich `e2e/loading.spec.ts` (2) und `e2e/graphics.spec.ts` (10): **44 Tests** (Lauf vom 17.12.2026, Task 7: 44 von 44 grün).
 
 Die Welt-Tests steuern die Figur über die DEV-Testschnittstelle `window.__arcantisTest` (nur `import.meta.env.DEV`, nicht im Produktions-Build): `walkTo` nutzt dieselbe Wegfindung wie das Antippen, `pagePoint(x, y)` liefert die Seitenkoordinaten einer Kachel für echtes Antippen/Klicken, `robePoint()` die Robenmitte der Spielfigur für die Pixelprobe.
 

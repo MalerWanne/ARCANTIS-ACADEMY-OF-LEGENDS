@@ -1,20 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { ambienceQuality, particleBudget } from './settings';
+import { DEFAULT_SETTINGS, parseSettings } from './settings';
 
-describe('particleBudget', () => {
-  it('respektiert reduzierte Bewegung und Energiesparmodus', () => {
-    expect(particleBudget({ effects: 'high', powerSaver: false, reducedMotion: true })).toBe(0);
-    expect(particleBudget({ effects: 'high', powerSaver: false, reducedMotion: false })).toBe(90);
-    expect(particleBudget({ effects: 'high', powerSaver: true, reducedMotion: false })).toBe(30);
-    expect(particleBudget({ effects: 'low', powerSaver: false, reducedMotion: false })).toBe(15);
+describe('parseSettings', () => {
+  it('Standard: Profil „Automatisch“', () => {
+    expect(DEFAULT_SETTINGS.graphicsProfile).toBe('auto');
+    expect(parseSettings({}).graphicsProfile).toBe('auto');
   });
-});
 
-describe('ambienceQuality', () => {
-  it("Energiesparmodus und niedrige Effekte nutzen 'low'", () => {
-    expect(ambienceQuality({ effects: 'high', powerSaver: false })).toBe('high');
-    expect(ambienceQuality({ effects: 'medium', powerSaver: false })).toBe('high');
-    expect(ambienceQuality({ effects: 'high', powerSaver: true })).toBe('low');
-    expect(ambienceQuality({ effects: 'low', powerSaver: false })).toBe('low');
+  it('übernimmt alte Einstellungen aus 0.3.0 und ergänzt fehlende Felder', () => {
+    const old = { musicVolume: 20, sfxVolume: 0, graphics: 'medium', effects: 'medium', reducedMotion: true, powerSaver: true, shortAnimations: false };
+    const s = parseSettings(old);
+    expect(s).toEqual({ musicVolume: 20, sfxVolume: 0, graphicsProfile: 'high', reducedMotion: true, powerSaver: true, shortAnimations: false });
+    expect(s).not.toHaveProperty('graphics');
+    expect(s).not.toHaveProperty('effects');
+    expect(parseSettings({ graphics: 'low', effects: 'low' }).graphicsProfile).toBe('low');
+    expect(parseSettings({ graphics: 'high', effects: 'high' }).graphicsProfile).toBe('auto');
+  });
+
+  it('kaputte Werte fallen auf den Standard zurück, ohne Absturz', () => {
+    const s = parseSettings({ musicVolume: 'laut', sfxVolume: 500, graphicsProfile: 'mega', reducedMotion: 'ja', powerSaver: 1 });
+    expect(s.musicVolume).toBe(DEFAULT_SETTINGS.musicVolume);
+    expect(s.sfxVolume).toBe(100);
+    expect(s.graphicsProfile).toBe('auto');
+    expect(s.reducedMotion).toBe(DEFAULT_SETTINGS.reducedMotion);
+    expect(s.powerSaver).toBe(false);
+    expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings([1, 2, 3])).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings('x')).toEqual(DEFAULT_SETTINGS);
   });
 });

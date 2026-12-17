@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { defaultAppearance, type Appearance, type SchoolKey } from '@shared/data';
 import { Api, ApiError, type WorldState } from '../../net/api';
 import { useSession } from '../../state/session';
-import { ambienceQuality, particleBudget, useSettings } from '../../state/settings';
+import { useActiveGraphics, useSettings } from '../../state/settings';
+import { frameLimit, renderPixelRatio, useAutoProfile, type GraphicsProfile, type ProfileParams } from '../../state/graphicsProfile';
+import { AutoQuality, autoDowngradeText } from '../../game/autoQuality';
+import { PerfOverlay, perfOverlayRequested } from '../hud/PerfOverlay';
 import { useWorld } from '../../state/world';
 import { Button, NpcDialog } from '../../ui/components';
 import { Modal } from '../../ui/Modal';
@@ -104,13 +107,36 @@ export function WorldScreen() {
     else gameRef.current?.scene()?.enterPortal(action.portal.name);
   }, []);
   const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
+  const currentScene = useCallback(() => gameRef.current?.scene() ?? null, []);
   // Nach dem Lesen zurück auf den (neu eingehängten) Interaktionsknopf, damit Tastaturnutzer nicht neu durchs HUD tabben.
   const interactRef = useRef<HTMLButtonElement>(null);
   const returnInteractFocus = useCallback(() => interactRef.current, []);
 
-  const pixelRatio = settings.powerSaver ? 1 : Math.min(2, window.devicePixelRatio || 1);
-  const particles = particleBudget(settings);
-  const quality = ambienceQuality(settings);
+  // Grafikprofil: geltendes Profil (Energiesparen → Niedrig, Automatik → ermittelte Stufe) und seine Werte.
+  const graphics = useActiveGraphics();
+  const pixelRatio = renderPixelRatio(graphics.params, window.devicePixelRatio || 1);
+  const quality = graphics.profile === 'low' ? 'low' : 'high';
+  const limit = frameLimit(settings);
+  /** Ändert sich, sobald sich etwas an der Darstellung ändert → Szene derselben Karte neu aufbauen. */
+  const graphicsKey = `${graphics.profile}|${JSON.stringify(graphics.params)}|${pixelRatio}`;
+  /** Immer die aktuellen Werte (sceneInit wird auch aus dem einmal angelegten Controller aufgerufen). */
+  const graphicsRef = useRef<{ profile: GraphicsProfile; params: ProfileParams; pixelRatio: number; key: string }>({ profile: graphics.profile, params: graphics.params, pixelRatio, key: graphicsKey });
+  const appliedGraphics = useRef<string | null>(null);
+  /** Nächstes sceneReady stammt aus einem Profil-Neuaufbau (kein Kartenbanner, kein neues Automatik-Fenster). */
+  const profileRestartRef = useRef(false);
+  const frozenRef = useRef(false);
+  const limitRef = useRef(limit);
+  // Vor allen anderen Effekten: Refs tragen die Werte dieses Renderdurchgangs.
+  useLayoutEffect(() => {
+    graphicsRef.current = { profile: graphics.profile, params: graphics.params, pixelRatio, key: graphicsKey };
+    limitRef.current = limit;
+  });
+  // Automatik (nur Einstellung „Automatisch“): höchstens ein Abstieg je Karte, Hinweis im HUD.
+  const autoRef = useRef<AutoQuality | null>(null);
+  autoRef.current ??= new AutoQuality((to) => {
+    useAutoProfile.getState().setAutoProfile(to);
+    useWorld.getState().showToast(autoDowngradeText(to));
+  }, useAutoProfile.getState().autoProfile);
 
   const sceneInit = useCallback((state: WorldState): SceneInit => {
     const marker = questMarker(state.tutorial.current, state.flags, state.character.school, state.map.key);
@@ -125,11 +151,11 @@ export function WorldScreen() {
       found: foundDiscoveries(state.flags),
       targetNpc: marker?.npc ?? null,
       targetMarker: marker?.kind ?? '!',
-      particles,
-      quality,
-      pixelRatio,
+      profile: graphicsRef.current.profile,
+      graphics: graphicsRef.current.params,
+      pixelRatio: graphicsRef.current.pixelRatio,
     };
-  }, [particles, quality, pixelRatio]);
+  }, []);
 
   // Spielstart: Zustand laden, Figuren zeichnen, Phaser nachladen.
   useEffect(() => {
@@ -151,7 +177,13 @@ export function WorldScreen() {
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {
-        if (!arrivalPending) setBanner(MAPS[mapKey]?.name ?? null);
+        if (profileRestartRef.current) {
+          // Profil-Neuaufbau derselben Karte: kein Banner, das Automatik-Messfenster der Karte läuft weiter.
+          profileRestartRef.current = false;
+        } else {
+          if (!arrivalPending) setBanner(MAPS[mapKey]?.name ?? null);
+          autoRef.current?.reset(useAutoProfile.getState().autoProfile);
+        }
         // Die neue Szene meldet direkt danach ihre Startposition (playerMoved); die Drossel darf
         // diese Meldung nicht verwerfen, sonst rechnet der Zielpfeil mit der alten Karte.
         lastPosAt = 0;
@@ -309,6 +341,9 @@ export function WorldScreen() {
             const more = await npcRigs(s.map.key);
             if (cancelled) return;
             gameRef.current?.addRigs(more);
+            // Neue Karte mit den aktuellen Profilwerten (auch der Leinwandauflösung) – kein zweiter Neuaufbau danach.
+            appliedGraphics.current = graphicsRef.current.key;
+            gameRef.current?.setPixelRatio(graphicsRef.current.pixelRatio);
             gameRef.current?.restart(sceneInit(s));
           },
           lost: (reason) => { if (reason === 'session') { void logout(); } else { go('characters'); } },
@@ -323,7 +358,8 @@ export function WorldScreen() {
           skipRef.current = () => { earlySkip = true; };
           setArrival('playing');
         }
-        gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null));
+        appliedGraphics.current = graphicsRef.current.key;
+        gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null), limitRef.current);
         ctrl.start();
         if (sceneReady) {
           await sceneReady;
@@ -361,7 +397,7 @@ export function WorldScreen() {
   const mapKey = world.state?.map.key ?? '';
 
   // Gebietsmusik und Umgebungsklang: beim Laden und bei jedem Kartenwechsel (Portal-Antwort setzt den
-  // Kartenschlüssel) mit Überblendung; Energiesparen/niedrige Effekte halbieren die Schichten.
+  // Kartenschlüssel) mit Überblendung; Profil Niedrig (auch Energiesparen) halbiert die Schichten.
   useEffect(() => {
     const m = mapKey ? MAPS[mapKey] : undefined;
     audio.setAmbienceQuality(quality);
@@ -420,8 +456,50 @@ export function WorldScreen() {
 
   // Menü, Gespräche und das Lesefenster halten die Figur an.
   useEffect(() => {
-    gameRef.current?.scene()?.setFrozen(!!menu || !!world.dialogue || !!world.reading || arrival !== 'off');
+    frozenRef.current = !!menu || !!world.dialogue || !!world.reading || arrival !== 'off';
+    gameRef.current?.scene()?.setFrozen(frozenRef.current);
   }, [menu, world.dialogue, world.reading, arrival]);
+
+  // Profilwechsel wirkt sofort: Szene derselben Karte mit den neuen Werten neu aufbauen (Leinwandauflösung,
+  // Lichter, Partikel, Schatten, Umgebung werden beim Aufbau festgelegt). Nicht während der Ankunftssequenz oder
+  // eines Kartenwechsels – dann danach. Position, Blickrichtung und Zoomstufe bleiben, die Figur erscheint nicht neu.
+  const busy = world.busy;
+  useEffect(() => {
+    const game = gameRef.current, ctrl = ctrlRef.current;
+    if (!game || !ctrl || appliedGraphics.current === graphicsKey || arrival !== 'off' || busy) return;
+    appliedGraphics.current = graphicsKey;
+    void ctrl.rebuild(() => {
+      const scene = game.scene();
+      const state = useWorld.getState().state;
+      if (!scene) return;
+      const pos = scene.position();
+      // Karte wechselt gerade (Zustand und Szene uneins): der Kartenwechsel baut ohnehin mit den neuen Werten auf.
+      if (!state || pos.map !== state.map.key) { scene.setFrozen(frozenRef.current); return; }
+      profileRestartRef.current = true;
+      game.setPixelRatio(graphicsRef.current.pixelRatio);
+      game.restart({ ...sceneInit(state), position: { ...state.position, x: pos.x, y: pos.y, dir: pos.dir }, resume: true, frozen: frozenRef.current });
+    });
+  }, [graphicsKey, arrival, busy, sceneInit]);
+
+  // Energiesparmodus: Welt auf 30 Bilder/s begrenzen (wirkt ohne Neuaufbau).
+  useEffect(() => { gameRef.current?.setFrameLimit(limit); }, [limit]);
+
+  // Automatik: gezählte Bildrate alle 500 ms (gezeichnete Spielschritte), nur bei „Automatisch“ und ohne Energiesparen.
+  const autoActive = settings.graphicsProfile === 'auto' && !settings.powerSaver;
+  useEffect(() => {
+    if (!autoActive) return;
+    let lastFrame = -1, lastT = 0;
+    const id = window.setInterval(() => {
+      const scene = gameRef.current?.scene();
+      // Im Hintergrund ruht die Bildschleife: solche Werte wären keine Bildrate.
+      if (!scene || document.visibilityState !== 'visible') { lastFrame = -1; return; }
+      const frame = scene.frameCount(), t = performance.now();
+      if (lastFrame >= 0 && t > lastT) autoRef.current?.sample(((frame - lastFrame) * 1000) / (t - lastT), t);
+      lastFrame = frame;
+      lastT = t;
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [autoActive]);
 
   // DEV-Testschnittstelle für Playwright (nicht im Produktions-Build).
   useEffect(() => {
@@ -455,6 +533,16 @@ export function WorldScreen() {
       robePoint: () => gameRef.current?.scene()?.robePoint() ?? null,
       /** Als Textur geladene Weltgrafiken (leer = alles prozedural). */
       spriteKeys: () => gameRef.current?.spriteKeys() ?? [],
+      /** Grafikprofil: Einstellung, geltendes Profil, Leinwandpixel je CSS-Pixel. */
+      graphics: () => ({ setting: useSettings.getState().graphicsProfile, profile: graphicsRef.current.profile, pixelRatio: graphicsRef.current.pixelRatio }),
+      /** Automatik prüfen: neues Messfenster mit 21 künstlichen Werten (fps) über 10 s – entscheidet sofort. */
+      autoSamples: (fps: number) => {
+        const q = autoRef.current;
+        if (!q || useSettings.getState().graphicsProfile !== 'auto') return false;
+        q.reset(useAutoProfile.getState().autoProfile);
+        for (let t = 0; t <= 10000; t += 500) q.sample(fps, t);
+        return true;
+      },
     };
     return () => { delete (window as unknown as { __arcantisTest?: unknown }).__arcantisTest; };
   }, []);
@@ -499,6 +587,7 @@ export function WorldScreen() {
   const playing = arrival === 'off' && !dialogue && !menu && !reading;
   const hiddenKey = map ? hiddenPortals(map, world.flags).join(',') : '';
   const minimapHidden = useMemo(() => (hiddenKey ? hiddenKey.split(',') : []), [hiddenKey]);
+  const showPerf = useMemo(() => perfOverlayRequested(window.location.search), []);
   const npcDef = dialogue ? NPCS.find((n) => n.key === dialogue.npc) : undefined;
   const portrait = npcDef?.portrait ?? (npcDef ? characterDataUrl(npcDef.appearance, npcDef.school, npcDef.extras) : '');
 
@@ -579,6 +668,7 @@ export function WorldScreen() {
       )}
 
       {world.state && playing && <ZoomControls scene={() => gameRef.current?.scene() ?? null} />}
+      {showPerf && world.state && <PerfOverlay scene={currentScene} setting={settings.graphicsProfile} profile={graphics.profile} pixelRatio={pixelRatio} />}
 
       {coarsePointer && world.state && playing && <Joystick />}
 

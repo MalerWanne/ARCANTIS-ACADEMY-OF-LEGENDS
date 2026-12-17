@@ -5,7 +5,7 @@
  * Startet erst nach einer Nutzerinteraktion (Autoplay-Regeln der Browser).
  */
 
-import { CROSSFADE_S, recipeKeyFor, startWorldSound, type AmbientKey, type WorldSound } from './ambient';
+import { CROSSFADE_S, recipeKeyFor, reverbRouting, startWorldSound, type AmbientKey, type ReverbLevel, type WorldSound } from './ambient';
 
 type Ctx = AudioContext;
 
@@ -23,8 +23,10 @@ export class AudioEngine {
   private worldQuality: 'low' | 'high' = 'high';
   private playingQuality: 'low' | 'high' = 'high';
   private gestureArmed = false;
-  /** Umgebungsbus speist den Faltungshall (nur bei Qualität „high“ und hörbarer Umgebung). */
-  private ambientWet = false;
+  /** Hall je Grafikprofil (reverbRouting); welche Busse den Faltungshall gerade speisen. */
+  private reverbLevel: ReverbLevel = 'full';
+  private sends = { music: false, sfx: false, ambient: false };
+  private wet: GainNode | null = null;
   private readonly onGesture = () => { this.disarmGesture(); void this.unlock(); };
   private reverb: ConvolverNode | null = null;
   private timer: number | null = null;
@@ -42,20 +44,19 @@ export class AudioEngine {
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.impulse(ctx, 3.8);
     const wet = ctx.createGain();
-    wet.gain.value = 0.55;
+    wet.gain.value = reverbRouting(this.reverbLevel).wet;
+    this.wet = wet;
     this.reverb.connect(wet).connect(ctx.destination);
     this.music = ctx.createGain();
     this.music.gain.value = this.musicVol * 0.35;
     this.music.connect(ctx.destination);
-    this.music.connect(this.reverb);
     this.sfx = ctx.createGain();
     this.sfx.gain.value = this.sfxVol * 0.5;
     this.sfx.connect(ctx.destination);
-    this.sfx.connect(this.reverb);
     this.ambient = ctx.createGain();
     this.ambient.gain.value = this.sfxVol * 0.5;
     this.ambient.connect(ctx.destination);
-    this.syncAmbientSend();
+    this.syncReverb();
     return ctx;
   }
 
@@ -77,27 +78,43 @@ export class AudioEngine {
       this.sfx.gain.setTargetAtTime(this.sfxVol * 0.5, this.ctx.currentTime, 0.1);
       this.ambient?.gain.setTargetAtTime(this.sfxVol * 0.5, this.ctx.currentTime, 0.3);
     }
-    this.syncAmbientSend();
+    this.syncReverb();
+  }
+
+  /** Hall des Grafikprofils: aus (Niedrig), leicht (Hoch), voll (Ultra). Wirkt sofort. */
+  setReverb(level: ReverbLevel): void {
+    this.reverbLevel = level;
+    this.syncReverb();
   }
 
   /**
-   * Der 3,8-s-Faltungshall kostet Rechenzeit: Der Umgebungsbus speist ihn nur, wenn die Umgebung
-   * hörbar ist (Effektlautstärke > 0) und die Qualität nicht „low“ (Energiesparen/niedrige Effekte) ist.
+   * Der 3,8-s-Faltungshall kostet Rechenzeit: Ein Bus speist ihn nur, wenn das Profil es vorsieht
+   * (reverbRouting); die Umgebung zusätzlich nur, wenn sie hörbar ist (Effektlautstärke > 0).
    */
-  private syncAmbientSend() {
-    if (!this.ambient || !this.reverb) return;
-    const want = this.sfxVol > 0 && this.worldQuality === 'high';
-    if (want === this.ambientWet) return;
-    try {
-      if (want) this.ambient.connect(this.reverb);
-      else this.ambient.disconnect(this.reverb);
-      this.ambientWet = want;
-    } catch { /* nie werfen */ }
+  private syncReverb() {
+    if (!this.reverb || !this.music || !this.sfx || !this.ambient) return;
+    const r = reverbRouting(this.reverbLevel);
+    const want = { music: r.music, sfx: r.sfx, ambient: r.ambient && this.sfxVol > 0 };
+    const buses = { music: this.music, sfx: this.sfx, ambient: this.ambient };
+    for (const k of ['music', 'sfx', 'ambient'] as const) {
+      if (want[k] === this.sends[k]) continue;
+      try {
+        if (want[k]) buses[k].connect(this.reverb);
+        else buses[k].disconnect(this.reverb);
+        this.sends[k] = want[k];
+      } catch { /* nie werfen */ }
+    }
+    if (this.wet && this.ctx) this.wet.gain.setTargetAtTime(r.wet, this.ctx.currentTime, 0.2);
   }
 
   /** Speist der Umgebungsbus gerade den Hall? – für Tests. */
   ambientReverb(): boolean {
-    return this.ambientWet;
+    return this.sends.ambient;
+  }
+
+  /** Welche Busse speisen gerade den Hall? – für Tests. */
+  reverbSends(): { music: boolean; sfx: boolean; ambient: boolean } {
+    return { ...this.sends };
   }
 
   /** Aktuelle Pegel der Welt-Busse (Musik, Umgebung) – für Tests. */
@@ -217,10 +234,9 @@ export class AudioEngine {
     try { this.fadeOutWorld(); } catch { /* nie werfen */ }
   }
 
-  /** Qualität der Umgebung (Energiesparen/niedrige Effekte halbieren die Schichten); wirkt beim nächsten startWorld (auch für dieselbe Karte). */
+  /** Qualität der Umgebung (Profil Niedrig halbiert die Schichten); wirkt beim nächsten startWorld (auch für dieselbe Karte). */
   setAmbienceQuality(q: 'low' | 'high'): void {
     this.worldQuality = q;
-    this.syncAmbientSend();
   }
 
   worldState(): { music: string | null; ambient: string | null; recipe: AmbientKey | null; playing: boolean } {

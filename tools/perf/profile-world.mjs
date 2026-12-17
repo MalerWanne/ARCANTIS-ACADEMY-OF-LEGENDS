@@ -3,14 +3,15 @@
 //
 //   node tools/perf/profile-world.mjs <karte> <breite> <höhe> [--off f1,f2] [--factors f1,f2,…] [--dpr 1]
 //                                     [--shot datei.png] [--idle 4000] [--sample 5000] [--hud off] [--unthrottled] [--cpuprofile datei.cpuprofile]
+//                                     [--profile low|high|ultra|auto] [--power-saver]
 //
 // <karte>: Kartenschlüssel mit oder ohne „arcantis.“ (z. B. quiet_archive). Ausgabe: JSON auf stdout.
 // Ablauf: neues Testkonto + Figur über die API (Dev-Server 5173/8080 müssen laufen), dann – NUR für dieses
 // Messwerkzeug und nur in der lokalen Dev-Datenbank – Flags arrival_seen und alle discovered:<key> setzen
 // (versteckte Karten werden begehbar, keine Ankunftssequenz, Funkeln einheitlich „gefunden“) und die Figur
 // per characters.map_key an den ersten Startpunkt der Zielkarte stellen (Server legt die Position an).
-// Messung: Karte laden, <idle> ms Ruhe, dann <sample> ms Messfenster. Hauptwert `fpsLoop` = Phasers Bildzähler
-// (game.loop.frame) / Fensterdauer; gegengeprüft mit `fpsFrames` (eigene requestAnimationFrame-Zählung) und
+// Messung: Karte laden, <idle> ms Ruhe, dann <sample> ms Messfenster. Hauptwert `fpsLoop` = gezeichnete Bilder
+// (Spielschritte der Szene, perfStats().loopFrame; ohne Bildratenbegrenzung gleich game.loop.frame) / Fensterdauer; gegengeprüft mit `fpsFrames` (eigene requestAnimationFrame-Zählung) und
 // Bildzeiten (Median, P95). `fpsMedian` = Median von `__arcantisTest.fps()` alle 250 ms (Phasers geglättetes
 // actualFps) – nur zum Vergleich mit älteren Messungen: es liegt bei niedrigen Bildraten deutlich zu hoch
 // (docs/PERFORMANCE.md). Dazu `__arcantisTest.perfStats()` am Fensterende (Zeichenaufrufe = Mittel im Fenster).
@@ -28,7 +29,7 @@ const PASSWORD = 'Mondlicht über der Akademie';
 const APPEARANCE = { body: 'average', skin: 's2', face: 'round', eyes: 'bright', eyeColor: 'amber', hair: 'tousled', hairColor: 'chestnut', outfit: 'novice', robeColor: 'midnight' };
 
 const args = process.argv.slice(2);
-const FLAGS = new Set(['--unthrottled']);
+const FLAGS = new Set(['--unthrottled', '--power-saver']);
 const positional = args.filter((a, i) => !a.startsWith('--') && !((args[i - 1] ?? '').startsWith('--') && !FLAGS.has(args[i - 1])));
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
 const [mapArg, w = '844', h = '390'] = positional;
@@ -43,6 +44,10 @@ const sampleMs = Number(opt('sample', '5000'));
 const shot = opt('shot', '');
 /** --hud off: alle DOM-Ebenen über der Leinwand ausblenden (HUD, Vignette) – nur zur Ursachenmessung. */
 const hud = opt('hud', 'on');
+/** --profile: Grafikprofil vor dem Laden in die gespeicherten Einstellungen schreiben (Standard 'high'). */
+const profile = opt('profile', 'high');
+if (!['low', 'high', 'ultra', 'auto'].includes(profile)) { console.error(`Unbekanntes Profil: ${profile}`); process.exit(2); }
+const powerSaver = args.includes('--power-saver');
 
 /** Dev-Datenbank: Zugangsdaten aus config/config.php (gitignored), Aufruf über das mysql-Kommandozeilenwerkzeug. */
 function sql(query) {
@@ -116,6 +121,9 @@ const unthrottled = args.includes('--unthrottled');
 const launchArgs = unthrottled ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [];
 const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), args: launchArgs });
 const context = await browser.newContext({ storageState, viewport: { width: Number(w), height: Number(h) }, deviceScaleFactor: dpr });
+await context.addInitScript(([p, ps]) => {
+  window.localStorage.setItem('arcantis.settings.v1', JSON.stringify({ graphicsProfile: p, powerSaver: ps, reducedMotion: false }));
+}, [profile, powerSaver]);
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
@@ -131,7 +139,7 @@ for (const f of off) await page.evaluate(([fac]) => window.__arcantisTest.perfFa
 if (hud === 'off') await page.addStyleTag({ content: '.world > :not(.world-canvas) { display: none !important; }' });
 if (off.length || hud === 'off') await page.waitForTimeout(1000);
 
-const out = { method: 'headless-chromium (SIMULIERT, Software-Rendering)', map: mapKey, viewport: { w: Number(w), h: Number(h) }, deviceScaleFactor: dpr, idleMs, sampleMs, off, hud, unthrottled, userAgent: await page.evaluate(() => navigator.userAgent) };
+const out = { method: 'headless-chromium (SIMULIERT, Software-Rendering)', map: mapKey, profile, powerSaver, viewport: { w: Number(w), h: Number(h) }, deviceScaleFactor: dpr, idleMs, sampleMs, off, hud, unthrottled, userAgent: await page.evaluate(() => navigator.userAgent) };
 const gl = await page.evaluate(() => {
   const c = document.createElement('canvas').getContext('webgl');
   const ext = c?.getExtension('WEBGL_debug_renderer_info');

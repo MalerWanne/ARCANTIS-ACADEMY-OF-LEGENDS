@@ -30,6 +30,10 @@ export interface GameHandle {
   addRigs(rigs: RigSet[]): void;
   /** Schlüssel der als Textur angelegten Weltgrafiken (fehlende zeichnet die Szene prozedural). */
   spriteKeys(): string[];
+  /** Leinwandpixel je CSS-Pixel ändern (Grafikprofil); danach die Szene neu starten (fitCamera liest cfg.pixelRatio). */
+  setPixelRatio(ratio: number): void;
+  /** Bildratenbegrenzung (0 = keine; Energiesparmodus 30). */
+  setFrameLimit(fps: number): void;
   destroy(): void;
 }
 
@@ -37,8 +41,8 @@ export interface GameHandle {
  * rigs: Figuren-Teile je Besitzer (einmal geladen); sprites: vorgeladene Weltgrafiken (Ladeplan im WorldScreen).
  * Texturen entstehen erst nach READY, einmal je Figur bzw. Sprite.
  */
-export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[], sprites: WorldSprite[] = []): GameHandle {
-  const dpr = init.pixelRatio;
+export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[], sprites: WorldSprite[] = [], frameLimit = 0): GameHandle {
+  let dpr = init.pixelRatio;
   const size = () => ({ w: Math.max(1, Math.round(parent.clientWidth * dpr)), h: Math.max(1, Math.round(parent.clientHeight * dpr)) });
   const start = size();
   const game = new Phaser.Game({
@@ -53,6 +57,7 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     // gezeichnete Fläche deutlich (Software-Rendering 1920×1080: eine Vollbildfläche 21,6 statt 6,5 ms) – docs/PERFORMANCE.md.
     render: { antialias: true, antialiasGL: false },
     audio: { noAudio: true },
+    fps: { limit: frameLimit },
     scene: [],
   });
   const fitCanvas = () => {
@@ -90,6 +95,8 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     restart: (next) => { game.scene.getScene('world')?.scene.restart(next); },
     addRigs: (more) => { pending.push(...more); if (ready && !destroyed) install(); },
     spriteKeys: () => ((game.registry?.get(SPRITES_REGISTRY) as SpriteEntry[] | undefined) ?? []).map((e) => e.key),
+    setPixelRatio: (ratio) => { if (ratio > 0 && ratio !== dpr) { dpr = ratio; fitCanvas(); } },
+    setFrameLimit: (fps) => { if (!destroyed && game.loop.fpsLimit !== fps) game.loop.setFPSLimit(fps); },
     destroy: () => { destroyed = true; observer.disconnect(); game.destroy(true); },
   };
 }
