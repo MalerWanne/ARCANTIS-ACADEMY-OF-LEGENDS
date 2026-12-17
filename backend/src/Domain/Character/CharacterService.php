@@ -98,6 +98,11 @@ final class CharacterService
                 throw $e;
             }
             $id = $db->lastId();
+            // Jede Figur hat ab Anlage eine Kampfzeile (idle, Version 0): CombatLock sperrt sie als erste Sperre.
+            $db->run(
+                "INSERT INTO character_combat_state (character_id, status, state_version, updated_at) VALUES (?, 'idle', 0, UTC_TIMESTAMP(3))",
+                [$id],
+            );
             return self::present((array) $db->one('SELECT id, name, school, level, xp, appearance, map_key, created_at, last_played_at FROM characters WHERE id = ?', [$id]));
         });
     }

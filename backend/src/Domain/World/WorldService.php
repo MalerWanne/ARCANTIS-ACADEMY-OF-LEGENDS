@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arcantis\Domain\World;
 
 use Arcantis\Domain\Character\CharacterStats;
+use Arcantis\Domain\Combat\CombatLock;
 use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Infra\Clock;
@@ -41,23 +42,36 @@ final class WorldService
     /** Flag einer gefundenen Entdeckung: discovered:<key> (öffnet auch versteckte Durchgänge mit requiresFlag). */
     public const DISCOVERY_PREFIX = 'discovered:';
 
+    private readonly CombatLock $combatLock;
+
+    /**
+     * @param \Closure(int): void|null $afterLock Nur für Tests: Haltepunkt direkt nach der Kampfsperre jeder
+     *        schreibenden Transaktion (z. B. um aus einer zweiten Verbindung die Sperrreihenfolge zu prüfen).
+     */
     public function __construct(
         private readonly Database $db,
         private readonly Clock $clock,
         private readonly ContentRepository $content,
         private readonly CombatState $combat,
+        private readonly ?\Closure $afterLock = null,
     ) {
+        $this->combatLock = new CombatLock($db);
     }
 
     /**
-     * Im Kampf (character_combat_state, Vorbereitung M3) ruht die Welt: Bewegung und Weltaktionen antworten 409 in_combat.
-     * Geprüft wird VOR jeder Bewegungsprüfung – eine im Kampf abgelehnte Sync-Anfrage ist kein Verstoß und erzeugt
-     * kein anti_cheat_events. GET /world/state bleibt erreichbar (Wiederverbinden).
+     * ERSTE Anweisung jeder schreibenden Welttransaktion (Sperrreihenfolge: Kampfzeile → Position → …).
+     * Im Kampf ruht die Welt: 409 in_combat, noch bevor die Position gesperrt oder eine Bewegung geprüft wird – eine im
+     * Kampf abgelehnte Sync-Anfrage ist kein Verstoß und erzeugt kein anti_cheat_events. Weil die Kampfzeile bis zum
+     * Ende der Transaktion gesperrt bleibt, kann kein gleichzeitiger Kampfbeginn die Figur „unter der Hand“ bewegen.
+     * GET /world/state ruft dies NICHT auf (liest nur, schreibt keine Kampfzeile).
      */
-    private function assertNotInCombat(int $characterId): void
+    private function lockWorld(int $characterId): void
     {
-        if ($this->combat->isInCombat($characterId)) {
+        if ($this->combatLock->acquire($characterId)['status'] === 'in_combat') {
             throw HttpException::conflict('in_combat', 'Du befindest dich gerade in einem Kampf.');
+        }
+        if ($this->afterLock !== null) {
+            ($this->afterLock)($characterId);
         }
     }
 
@@ -131,8 +145,8 @@ final class WorldService
     public function sync(int $accountId, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
         return $this->db->transaction(function () use ($char, $mapKey, $path, $dir): array {
+            $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $result = $this->applyMove($char, $pos, $mapKey, $path, $dir);
             return ['position' => self::presentPos($result['pos']), 'corrected' => $result['corrected']];
@@ -147,9 +161,9 @@ final class WorldService
     public function usePortal(int $accountId, string $portalName, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
         $this->moveFirst($char, $mapKey, $path, $dir);
         $pos = $this->db->transaction(function () use ($char, $portalName): array {
+            $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $map = $this->mapOrFail($pos['map']);
             if (!isset($map->portals[$portalName])) {
@@ -183,9 +197,9 @@ final class WorldService
     public function talk(int $accountId, string $npcKey, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
         $this->moveFirst($char, $mapKey, $path, $dir);
         return $this->db->transaction(function () use ($char, $npcKey): array {
+            $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::TALK_RANGE);
             $dialogue = $this->content->dialogue($npcKey) ?? throw HttpException::notFound('Diese Person hat gerade nichts zu sagen.');
@@ -209,8 +223,8 @@ final class WorldService
     public function choose(int $accountId, string $npcKey, string $nodeKey, int $choice): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
         return $this->db->transaction(function () use ($char, $npcKey, $nodeKey, $choice): array {
+            $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::DIALOGUE_RANGE);
             $stored = $this->db->scalar(
@@ -252,8 +266,10 @@ final class WorldService
     public function completeProlog(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
-        $this->setFlag($char['id'], 'prolog_seen');
+        $this->db->transaction(function () use ($char): void {
+            $this->lockWorld($char['id']);
+            $this->setFlag($char['id'], 'prolog_seen');
+        });
         return ['flags' => $this->flags($char['id'])];
     }
 
@@ -264,8 +280,10 @@ final class WorldService
     public function completeArrival(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
-        $this->setFlag($char['id'], self::ARRIVAL_FLAG);
+        $this->db->transaction(function () use ($char): void {
+            $this->lockWorld($char['id']);
+            $this->setFlag($char['id'], self::ARRIVAL_FLAG);
+        });
         return ['flags' => $this->flags($char['id'])];
     }
 
@@ -279,10 +297,10 @@ final class WorldService
     public function discover(int $accountId, string $key, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->assertNotInCombat($char['id']);
         $found = $this->content->discovery($key) ?? throw HttpException::notFound('Hier gibt es nichts zu entdecken.');
         $this->moveFirst($char, $mapKey, $path, $dir);
         return $this->db->transaction(function () use ($char, $found): array {
+            $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             if ($found['map'] !== $pos['map']) {
                 throw new HttpException(409, 'wrong_map', 'Das befindet sich nicht auf dieser Karte.', ['position' => self::presentPos($pos)]);
@@ -333,6 +351,7 @@ final class WorldService
             return;
         }
         $this->db->transaction(function () use ($char, $mapKey, $path, $dir): void {
+            $this->lockWorld($char['id']);
             $this->applyMove($char, $this->lockPosition($char), $mapKey, $path, $dir);
         });
     }

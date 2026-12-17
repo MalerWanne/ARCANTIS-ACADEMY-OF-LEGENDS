@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Integration;
 
+use Arcantis\Domain\Combat\CombatLock;
 use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Infra\Migrator;
 use Arcantis\Kernel\HttpException;
@@ -103,7 +104,10 @@ final class CombatStateTest extends DbTestCase
         foreach (self::connection()->all('SHOW COLUMNS FROM character_combat_state') as $c) {
             $cols[(string) $c['Field']] = $c;
         }
-        self::assertSame(['character_id', 'status', 'combat_ref', 'return_map', 'return_x', 'return_y', 'updated_at'], array_keys($cols));
+        self::assertSame(['character_id', 'status', 'combat_ref', 'return_map', 'return_x', 'return_y', 'updated_at', 'state_version'], array_keys($cols));
+        self::assertSame('int(10) unsigned', $cols['state_version']['Type']);
+        self::assertSame('0', (string) $cols['state_version']['Default']);
+        self::assertSame('NO', $cols['state_version']['Null']);
         self::assertSame("enum('idle','in_combat')", $cols['status']['Type']);
         self::assertSame('idle', $cols['status']['Default']);
         self::assertSame('NO', $cols['status']['Null']);
@@ -125,6 +129,8 @@ final class CombatStateTest extends DbTestCase
     public function testMissingRowIsIdleAndStateDoesNotWriteIt(): void
     {
         $this->player();
+        // Seit 0006 legt die Charakteranlage die idle-Zeile an; ältere Figuren ohne Zeile gelten weiter als idle.
+        self::connection()->run('DELETE FROM character_combat_state WHERE character_id = ?', [$this->charId]);
         self::assertFalse(self::combat()->isInCombat($this->charId));
         $state = $this->data($this->call('GET', 'state'));
         self::assertSame(['status' => 'idle'], $state['combat']);
@@ -270,6 +276,73 @@ final class CombatStateTest extends DbTestCase
                 self::assertFalse($combat->isInCombat($this->charId), "#$i");
             }
         }
+    }
+
+    public function testEnterLockedRejectsStaleVersion(): void
+    {
+        $this->player();
+        $db = self::connection();
+        try {
+            $db->transaction(function () use ($db): void {
+                $state = (new CombatLock($db))->acquire($this->charId);
+                self::assertSame(0, $state['stateVersion']);
+                self::combat()->enterLocked($this->charId, 'arena.training:1', self::RETURN_POS, $state['stateVersion'] + 1);
+            });
+            self::fail('Veraltete Zustandsversion muss scheitern');
+        } catch (HttpException $e) {
+            self::assertSame(409, $e->status);
+            self::assertSame('stale_state', $e->errorCode);
+        }
+        self::assertFalse(self::combat()->isInCombat($this->charId));
+        self::assertSame(0, (int) $db->scalar('SELECT state_version FROM character_combat_state WHERE character_id = ?', [$this->charId]));
+    }
+
+    public function testEnterAndLeaveBumpVersion(): void
+    {
+        $this->player();
+        $db = self::connection();
+        $version = fn (): int => (int) $db->scalar('SELECT state_version FROM character_combat_state WHERE character_id = ?', [$this->charId]);
+        self::assertSame(0, $version());
+
+        $new = $db->transaction(function () use ($db): int {
+            $state = (new CombatLock($db))->acquire($this->charId);
+            return self::combat()->enterLocked($this->charId, 'arena.training:3', self::RETURN_POS, $state['stateVersion']);
+        });
+        self::assertSame(1, $new);
+        self::assertSame(1, $version());
+
+        // Falsche Kampfreferenz beendet nichts.
+        try {
+            $db->transaction(function () use ($db): void {
+                (new CombatLock($db))->acquire($this->charId);
+                self::combat()->leaveLocked($this->charId, 'arena.training:9');
+            });
+            self::fail('Fremde Kampfreferenz darf den Kampf nicht beenden');
+        } catch (HttpException $e) {
+            self::assertSame(409, $e->status);
+            self::assertSame('combat_mismatch', $e->errorCode);
+        }
+        self::assertTrue(self::combat()->isInCombat($this->charId));
+
+        $pos = $db->transaction(function () use ($db): array {
+            $state = (new CombatLock($db))->acquire($this->charId);
+            self::assertSame(['status' => 'in_combat', 'combatRef' => 'arena.training:3', 'stateVersion' => 1], $state);
+            return self::combat()->leaveLocked($this->charId, 'arena.training:3');
+        });
+        self::assertSame(self::RETURN_POS, $pos);
+        self::assertSame(2, $version());
+
+        // Hüllen enter/leave erhöhen ebenfalls.
+        self::combat()->enter($this->charId, 'arena.training:4', self::RETURN_POS);
+        self::combat()->leave($this->charId);
+        self::assertSame(4, $version());
+    }
+
+    public function testEnterLockedRequiresAcquire(): void
+    {
+        $this->player();
+        $this->expectException(\LogicException::class);
+        self::combat()->enterLocked($this->charId, 'arena.training:1', self::RETURN_POS, 0);
     }
 
     public function testRowIsDeletedWithCharacter(): void
