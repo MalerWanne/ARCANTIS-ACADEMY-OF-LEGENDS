@@ -16,9 +16,13 @@ use PHPUnit\Framework\TestCase;
  * - „Ø Runden“ ist der Mittelwert über alle Schulen je Gegner (BALANCING.md „Simulation M3“: Tempest beendet
  *   Kämpfe schnell, Nature langsam – je Paarung gilt nur die Plausibilitätsgrenze PAIR_ROUNDS bzw. BOSS_PAIR_ROUNDS).
  * - Spanne beste–schlechteste Schule je Gegner ≤ 15 Prozentpunkte.
+ * - Boss-Mechanik (Spec §14.6): Phase 3 und „Urteil der Ewigkeit“ kommen in einem nennenswerten Anteil der Kämpfe vor.
  * - Kampftutorial: jede Schule gewinnt jeden Lauf, Ø ≤ TUTORIAL_MAX_ROUNDS Runden.
  * - Schule gegen Schule (58-%-Grenze, BALANCING §5) wird nur informativ ausgegeben (Spec 9.7: PvP ab M9).
- * Laufzeit ≈ 40 s (Messung in BALANCING.md §9 „Simulation M3“); damit unter der 120-s-Grenze im Standardlauf.
+ * Der Test prüft mit RUNS = 500 Läufen und Seed 1; maßgeblich für die Doku ist der Referenzlauf mit 2000 Läufen
+ * (BALANCING §9.2). Die Werte weichen um wenige Punkte ab: größte Spanne hier 13,4 (Besen), im
+ * Referenzlauf 14,4 (Schattengeist). Ein Bestehen hier ersetzt den Abgleich der Referenztabelle nicht.
+ * Laufzeit ≈ 40–60 s (Messung in BALANCING.md §9 „Simulation M3“); damit unter der 120-s-Grenze im Standardlauf.
  */
 final class BalanceTargetsTest extends TestCase
 {
@@ -29,6 +33,10 @@ final class BalanceTargetsTest extends TestCase
     /** Plausibilitätsgrenzen je einzelner Paarung (Runden) */
     private const PAIR_ROUNDS = [1.5, 12.0];
     private const BOSS_PAIR_ROUNDS = [6.0, 16.0];
+    /** Boss-Mechanik je Schule bzw. im Mittel (Prozent der Kämpfe), Herleitung an testBossPhaseThreeAndJudgementOccur */
+    private const BOSS_MIN_PHASE3_PCT = 75.0;
+    private const BOSS_MIN_JUDGEMENT_PCT = 20.0;
+    private const BOSS_MIN_JUDGEMENT_MEAN_PCT = 35.0;
 
     /** @var array<string, array<string, array<string, mixed>>> Ergebnisse je Gegner und Schule */
     private static array $results = [];
@@ -86,6 +94,33 @@ final class BalanceTargetsTest extends TestCase
         self::assertSame([], $fails, self::table());
     }
 
+    /**
+     * Boss-Mechanik muss erlebt werden (Ruling 46, Spec §14.6): je Schule erreichen mindestens BOSS_MIN_PHASE3_PCT
+     * der Kämpfe Phase 3, mindestens BOSS_MIN_JUDGEMENT_PCT sehen ein Urteil, im Mittel über die Schulen mindestens
+     * BOSS_MIN_JUDGEMENT_MEAN_PCT. Herleitung aus dem Referenzlauf (2000 Läufe, BALANCING §9.2): Phase 3 84–95 %,
+     * Kämpfe mit Urteil 26–70 % (Umbra 26,4, Tempest 33,5; Mittel 45,9). Das Urteil kommt erst in Phase 3, alle zwei
+     * Runden nach einer Runde Ankündigung – schnelle Schulen beenden Phase 3 oft vorher, deshalb liegt die
+     * Untergrenze je Schule niedriger als das Mittel. Die Grenzen haben ≈ 6–10 Punkte Abstand zu den Messwerten und
+     * schlagen an, wenn Phase 3 übersprungen wird oder das Urteil zur Ausnahme verkommt.
+     */
+    public function testBossPhaseThreeAndJudgementOccur(): void
+    {
+        $fails = [];
+        $boss = self::results()['forgotten_guardian'];
+        $judgement = [];
+        foreach ($boss as $school => $r) {
+            $judgement[] = (float) $r['judgementFightPct'];
+            if ($r['phase3Pct'] < self::BOSS_MIN_PHASE3_PCT || $r['judgementFightPct'] < self::BOSS_MIN_JUDGEMENT_PCT) {
+                $fails[] = sprintf('%s: Phase 3 in %.1f %%, Urteil in %.1f %% der Kämpfe', $school, $r['phase3Pct'], $r['judgementFightPct']);
+            }
+        }
+        $mean = array_sum($judgement) / count($judgement);
+        if ($mean < self::BOSS_MIN_JUDGEMENT_MEAN_PCT) {
+            $fails[] = sprintf('Urteil im Mittel in %.1f %% der Kämpfe', $mean);
+        }
+        self::assertSame([], $fails);
+    }
+
     /** @param array<string, array<string, mixed>> $bySchool */
     private static function meanRounds(array $bySchool): float
     {
@@ -123,19 +158,23 @@ final class BalanceTargetsTest extends TestCase
         }
     }
 
-    /** Spiegel Schule gegen Schule: nur informativ (keine Zusicherung), Ausgabe mit ARCANTIS_SIM_REPORT=1. */
+    /**
+     * Spiegel Schule gegen Schule: nur informativ (keine Zusicherung, Spec 9.7: PvP ab M9). Läuft nur mit
+     * ARCANTIS_SIM_REPORT=1 und gibt dann die Spiegelquoten und die Zieltabelle aus; sonst übersprungen
+     * (dieselbe Ausgabe liefert `sim:combat --mirror`).
+     */
     public function testSchoolVersusSchoolIsInformational(): void
     {
+        if (getenv('ARCANTIS_SIM_REPORT') !== '1') {
+            self::markTestSkipped('nur informativ: mit ARCANTIS_SIM_REPORT=1 ausführen');
+        }
         $sim = new Simulator(EngineFixture::content());
         $line = [];
         foreach ($sim->schools() as $school) {
-            $rate = $sim->duel($school, $school, 40, self::SEED);
-            self::assertGreaterThanOrEqual(0.0, $rate);
-            $line[] = sprintf('%s %.0f %%', $school, $rate);
+            $line[] = sprintf('%s %.0f %%', $school, $sim->duel($school, $school, 40, self::SEED));
         }
-        if (getenv('ARCANTIS_SIM_REPORT') === '1') {
-            fwrite(STDERR, "\nSpiegel (Slot 0 gewinnt, informativ): " . implode(', ', $line) . "\n" . self::table() . "\n");
-        }
+        fwrite(STDERR, "\nSpiegel (Slot 0 gewinnt, informativ): " . implode(', ', $line) . "\n" . self::table() . "\n");
+        self::assertCount(count($sim->schools()), $line);
     }
 
     private static function table(): string

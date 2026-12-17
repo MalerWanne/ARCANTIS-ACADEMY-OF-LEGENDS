@@ -127,6 +127,15 @@ Beispielkarte (Schema-Entwurf):
 Der Kartensatz eines laufenden Kampfes wird **versioniert gepinnt** (`spell_version_id`), damit
 Content-Updates keine laufenden Kämpfe verändern.
 
+**Dauerhafte Startstatus (Marker, Stand M3-B):** Feuergeist (Verbrennung), Frostling (Unterkühlt), Schattengeist
+(Umbra-Schleier) und Runengolem (Zeitrunen) tragen ihren Status dauerhaft als Reaktionsmarker (Wert 0, läuft nicht
+ab). Fehlt er (Reinigung, Ablauf einer fremden Instanz desselben Status), kehrt er zum nächsten Rundenbeginn zurück.
+**Abklingzeit nach einer Reaktion:** Verbraucht eine Elementarreaktion den Status (den Marker oder eine Spielerinstanz
+desselben Status), kehrt der Marker erst nach **2 vollen Runden** zurück – Verbrauch in Runde R, wieder da zu Beginn
+von Runde R + 3 (`StatusEngine::MARKER_REARM_ROUNDS`, Zustand `markerRearm` am Teilnehmer). Sonst löste eine
+1-Essenz-Karte die Partnerreaktion jede Runde aus. Eine eigene Anwendung des Status (z. B. Glutfunke) ist jederzeit
+möglich und kann sofort wieder reagieren.
+
 ## 8 · Formeln (ganzzahlig, mit Caps)
 
 Alle Rechnungen in Ganzzahlen; Division ganzzahlig, abgerundet, Zwischenergebnis nach jedem Faktor.

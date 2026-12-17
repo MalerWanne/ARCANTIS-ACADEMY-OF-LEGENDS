@@ -174,14 +174,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 57,
+          "accuracy": 60,
           "speed": "fast",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 23
+              "base": 22
             }
           ],
           "tags": [
@@ -203,14 +203,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 51,
+          "accuracy": 60,
           "speed": "fast",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 39
+              "base": 33
             }
           ],
           "tags": [
@@ -259,7 +259,7 @@
       "abilities": [
         {
           "key": "enemy.runaway_fire_spirit.glutzunge",
-          "school": "inferno",
+          "school": "neutral",
           "name": "Glutzunge",
           "tier": 1,
           "unlock": "enemy",
@@ -268,14 +268,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 37,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 29
+              "base": 20
             },
             {
               "type": "status",
@@ -296,7 +296,7 @@
         },
         {
           "key": "enemy.runaway_fire_spirit.flammenstoss",
-          "school": "inferno",
+          "school": "neutral",
           "name": "Flammenstoß",
           "tier": 2,
           "unlock": "enemy",
@@ -305,14 +305,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 35,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 66
+              "base": 43
             }
           ],
           "tags": [
@@ -353,7 +353,7 @@
       "name": "Magischer Bücherwurm",
       "school": "astral",
       "level": 2,
-      "hp": 142,
+      "hp": 131,
       "mana": 0,
       "initiative": 28,
       "profile": [
@@ -369,7 +369,7 @@
       "abilities": [
         {
           "key": "enemy.book_wyrm.seitenbiss",
-          "school": "astral",
+          "school": "neutral",
           "name": "Seitenbiss",
           "tier": 1,
           "unlock": "enemy",
@@ -378,14 +378,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 28,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 53
+              "base": 33
             }
           ],
           "tags": [
@@ -398,7 +398,7 @@
         },
         {
           "key": "enemy.book_wyrm.kleisterfaden",
-          "school": "astral",
+          "school": "neutral",
           "name": "Kleisterfaden",
           "tier": 1,
           "unlock": "enemy",
@@ -407,14 +407,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 28,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 29
+              "base": 19
             },
             {
               "type": "status",
@@ -435,7 +435,7 @@
         },
         {
           "key": "enemy.book_wyrm.tintensog",
-          "school": "astral",
+          "school": "neutral",
           "name": "Tintensog",
           "tier": 2,
           "unlock": "enemy",
@@ -444,14 +444,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 26,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 41
+              "base": 24
             },
             {
               "type": "essence",
@@ -490,7 +490,7 @@
       "name": "Schattengeist",
       "school": "umbra",
       "level": 2,
-      "hp": 90,
+      "hp": 83,
       "mana": 0,
       "initiative": 14,
       "profile": [
@@ -506,7 +506,7 @@
       "abilities": [
         {
           "key": "enemy.shadow_spirit.schattenberuehrung",
-          "school": "umbra",
+          "school": "neutral",
           "name": "Schattenberührung",
           "tier": 1,
           "unlock": "enemy",
@@ -515,14 +515,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 26,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "drain",
               "target": "enemy",
-              "base": 62,
+              "base": 42,
               "healPct": 50
             }
           ],
@@ -537,7 +537,7 @@
         },
         {
           "key": "enemy.shadow_spirit.bannfluch",
-          "school": "umbra",
+          "school": "neutral",
           "name": "Bannfluch",
           "tier": 2,
           "unlock": "enemy",
@@ -546,14 +546,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 26,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 31
+              "base": 20
             },
             {
               "type": "status",
@@ -574,7 +574,7 @@
         },
         {
           "key": "enemy.shadow_spirit.seelenkaelte",
-          "school": "umbra",
+          "school": "neutral",
           "name": "Seelenkälte",
           "tier": 1,
           "unlock": "enemy",
@@ -583,14 +583,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 26,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 47
+              "base": 31
             },
             {
               "type": "status",
@@ -639,7 +639,7 @@
       "name": "Frostling",
       "school": "frost",
       "level": 2,
-      "hp": 130,
+      "hp": 140,
       "mana": 0,
       "initiative": 6,
       "profile": [
@@ -655,7 +655,7 @@
       "abilities": [
         {
           "key": "enemy.frostling.frosthauch",
-          "school": "frost",
+          "school": "neutral",
           "name": "Frosthauch",
           "tier": 1,
           "unlock": "enemy",
@@ -664,14 +664,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 36,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 43
+              "base": 32
             }
           ],
           "tags": [
@@ -714,7 +714,7 @@
         },
         {
           "key": "enemy.frostling.hagelschauer",
-          "school": "frost",
+          "school": "neutral",
           "name": "Hagelschauer",
           "tier": 2,
           "unlock": "enemy",
@@ -723,14 +723,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 35,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 73
+              "base": 53
             }
           ],
           "tags": [
@@ -787,7 +787,7 @@
       "abilities": [
         {
           "key": "enemy.crystal_warden.kristallsplitter",
-          "school": "celestial",
+          "school": "neutral",
           "name": "Kristallsplitter",
           "tier": 1,
           "unlock": "enemy",
@@ -796,14 +796,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 44,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 42
+              "base": 45
             }
           ],
           "tags": [
@@ -895,7 +895,7 @@
       "name": "Runengolem",
       "school": "neutral",
       "level": 3,
-      "hp": 140,
+      "hp": 125,
       "mana": 0,
       "initiative": 2,
       "profile": [
@@ -921,14 +921,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 54,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 44
+              "base": 32
             }
           ],
           "tags": [
@@ -950,14 +950,14 @@
             "essence": 3,
             "mana": 0
           },
-          "accuracy": 54,
+          "accuracy": 60,
           "speed": "slow",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 84
+              "base": 95
             }
           ],
           "tags": [
@@ -1031,7 +1031,7 @@
       "name": "The Forgotten Guardian",
       "school": "neutral",
       "level": 3,
-      "hp": 110,
+      "hp": 130,
       "mana": 0,
       "initiative": 10,
       "profile": [
@@ -1063,7 +1063,7 @@
             {
               "type": "damage",
               "target": "enemy",
-              "base": 26
+              "base": 25
             }
           ],
           "tags": [
@@ -1129,7 +1129,7 @@
             {
               "type": "damage",
               "target": "enemy",
-              "base": 35
+              "base": 34
             }
           ],
           "tags": [
@@ -1158,7 +1158,7 @@
             {
               "type": "damage",
               "target": "enemy",
-              "base": 40
+              "base": 39
             },
             {
               "type": "status",
@@ -1188,14 +1188,14 @@
             "essence": 0,
             "mana": 0
           },
-          "accuracy": 45,
+          "accuracy": 75,
           "speed": "slow",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 88
+              "base": 72
             }
           ],
           "tags": [
@@ -1286,7 +1286,7 @@
           "count": 2,
           "whileAlive": {
             "damageDealtPct": 25,
-            "regeneration": 6
+            "regeneration": 2
           }
         },
         "judgement": {
@@ -1302,7 +1302,7 @@
       "name": "Arkaner Kristall",
       "school": "neutral",
       "level": 3,
-      "hp": 35,
+      "hp": 20,
       "mana": 0,
       "initiative": 0,
       "profile": [

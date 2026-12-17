@@ -25,13 +25,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class ReactionFightTest extends DbTestCase
 {
+    // Spielerstufen 2/2/3 für Tempest/Celestial/Astral: Frostling, Schattengeist (Stufe 2) und Runengolem (Stufe 3) sind
+    // Gebietsgegner dieser Stufen; auf Stufe 1 ist der Kampf mit der festen Zwei-Karten-Strategie nicht verlässlich
+    // gewinnbar, der Test braucht aber das Ergebnis `victory` (Ruling 2).
     /**
      * name => [reaction, consumed status, school, level, applier spell, reactor spell, enemy key, spawn (null = test_<enemy>), seed]
      * @var array<string, array{0: string, 1: string, 2: string, 3: int, 4: string, 5: string, 6: string, 7: ?string, 8: string}>
      */
-    // Spielerstufen 2/2/3 für Tempest/Celestial/Astral: Frostling, Schattengeist (Stufe 2) und Runengolem (Stufe 3) sind
-    // Gebietsgegner dieser Stufen; auf Stufe 1 ist der Kampf mit der festen Zwei-Karten-Strategie nicht verlässlich
-    // gewinnbar, der Test braucht aber das Ergebnis `victory` (Ruling 2).
     private const FIGHTS = [
         'wildfire_inferno_dummy' => ['wildfire', 'burn', 'inferno', 1, 'inferno.glutfunke', 'nature.lebensfunke', 'training_dummy', 'dummy_nw', '1'],
         'wildfire_nature_fire_spirit' => ['wildfire', 'burn', 'nature', 1, 'inferno.glutfunke', 'nature.lebensfunke', 'runaway_fire_spirit', null, '2'],

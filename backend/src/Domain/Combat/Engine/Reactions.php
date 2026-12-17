@@ -9,7 +9,8 @@ namespace Arcantis\Domain\Combat\Engine;
  *
  * Ein Zauber der Schule X trifft ein Ziel mit einem Status der Partnerschule Y (`statusSchools[Y]`) → genau eine
  * Reaktion; X muss das Paarmitglied ohne Statusliste sein (Wildfeuer: Nature auf Verbrennung, nicht Inferno).
- * Der auslösende Status wird ohne eigene Wirkung verbraucht (Zeitrunen ohne Ablaufschaden). Wirkung datengetrieben
+ * Der auslösende Status wird ohne eigene Wirkung verbraucht (Zeitrunen ohne Ablaufschaden); war er ein dauerhafter
+ * Startstatus des Gegners, kehrt der Marker erst nach einer Abklingzeit zurück (StatusEngine::markerConsumed). Wirkung datengetrieben
  * aus `values`, in der Reihenfolge der Beschreibungen: Stärkungen entfernen (purgeBuffs) → Schaden ohne Schule
  * (nur Schadensreduktion und Schild greifen) → Lebensraub (healPct) → Ausbreitung (spread, Tiefe 1) →
  * Betäubung mit Seed-Chance (stun, Tiefe 1) → Dauerverschiebung (debuffDelta/buffDelta).
@@ -72,6 +73,7 @@ final class Reactions
     private static function resolve(BattleState $s, array $r, string $statusKey, int $attackerSlot, int $targetSlot, Rng $rng, EventLog $log): void
     {
         $consumed = StatusEngine::consume($s, $targetSlot, $statusKey);
+        StatusEngine::markerConsumed($s, $targetSlot, $statusKey);
         $stacks = $consumed['stacks'] ?? 1;
         $values = is_array($r['values'] ?? null) ? $r['values'] : [];
         $int = static fn (array $a, string $k): int => is_int($a[$k] ?? null) ? $a[$k] : 0;

@@ -82,7 +82,7 @@ final class Console
           ratelimit:clear         Alle aktiven Ratenbegrenzungen aufheben (z. B. nach Fehlalarm bei geteilter IP)
           news:add TITEL TEXT [news|event|maintenance|patch]   Neuigkeit veröffentlichen
           combat:release CHARAKTER-ID   Hängenden Kampf technisch abbrechen (Rückkehrposition, keine Belohnung, Audit)
-          sim:combat [--school=<key>|all] [--enemy=<key>|all] [--runs=N] [--seed=S] [--csv=<pfad>]
+          sim:combat [--school=<key>|all] [--enemy=<key>|all] [--runs=N] [--seed=S] [--csv=<pfad>] [--mirror]
                                   Kampfsimulation ohne Datenbank (Schule × Gegner, Boss, Tutorial; Balancing)
         TXT);
         return 0;
@@ -399,13 +399,20 @@ final class Console
     /**
      * `sim:combat` (Spec 9.7, BALANCING.md „Simulation M3“): reine Engine ohne Datenbank, feste Seeds
      * (Simulator::seedHex). Gegner „all“ = alle Standardgegner, der Boss und das Kampftutorial („tutorial“).
+     * Beim Boss zusätzlich: Anteil der Kämpfe, die Phase 3 erreichen, und mit mindestens einem „Urteil der Ewigkeit“.
+     * `--mirror` gibt danach den Spiegel Schule gegen Schule aus (informativ, keine Zielwerte).
      *
      * @param list<string> $args
      */
     private function simCombat(array $args): int
     {
         $opt = ['school' => 'all', 'enemy' => 'all', 'runs' => '200', 'seed' => '1', 'csv' => ''];
+        $mirror = false;
         foreach ($args as $arg) {
+            if ($arg === '--mirror') {
+                $mirror = true;
+                continue;
+            }
             if (preg_match('/^--(school|enemy|runs|seed|csv)=(.*)$/', $arg, $m) !== 1) {
                 $this->line('Unbekannte Option: ' . $arg);
                 return 1;
@@ -434,15 +441,26 @@ final class Console
         }
         $runs = (int) $opt['runs'];
         $seed = (int) $opt['seed'];
-        $this->line(sprintf('%-20s %-10s %5s %9s %8s %10s %12s %14s', 'Gegner', 'Schule', 'Stufe', 'Siegquote', 'Ø Runden', 'Ø Rest-LP', 'Reaktionen', 'Karteneinsatz'));
-        $rows = [['enemy', 'school', 'level', 'runs', 'wins', 'defeats', 'stalled', 'win_rate', 'avg_rounds', 'avg_hp_left_pct', 'reactions_per_fight', 'reaction_fight_pct', 'cast_rate']];
+        $this->line(sprintf('%-20s %-10s %5s %9s %8s %10s %12s %14s %8s %13s', 'Gegner', 'Schule', 'Stufe', 'Siegquote', 'Ø Runden', 'Ø Rest-LP', 'Reaktionen', 'Karteneinsatz', 'Phase 3', 'Urteil (Ø)'));
+        $rows = [['enemy', 'school', 'level', 'runs', 'wins', 'defeats', 'stalled', 'win_rate', 'avg_rounds', 'avg_hp_left_pct', 'reactions_per_fight', 'reaction_fight_pct', 'cast_rate',
+            'phase3_pct', 'judgement_fight_pct', 'judgements_per_fight']];
         foreach ($enemies as $enemy) {
+            $boss = $sim->isBoss($enemy);
             foreach ($schools as $school) {
                 $r = $sim->pairing($school, $enemy, $runs, $seed);
-                $this->line(sprintf('%-20s %-10s %5d %8.1f%% %8.2f %9.1f%% %5.2f (%3.0f%%) %13.1f%%', $enemy, $school, $r['level'], $r['winRate'], $r['avgRounds'], $r['avgHpLeftPct'], $r['reactionsPerFight'], $r['reactionFightPct'], $r['castRate']));
+                $this->line(sprintf('%-20s %-10s %5d %8.1f%% %8.2f %9.1f%% %5.2f (%3.0f%%) %13.1f%% %8s %13s', $enemy, $school, $r['level'], $r['winRate'], $r['avgRounds'], $r['avgHpLeftPct'], $r['reactionsPerFight'], $r['reactionFightPct'], $r['castRate'],
+                    $boss ? sprintf('%.1f%%', $r['phase3Pct']) : '–', $boss ? sprintf('%.1f%% (%.2f)', $r['judgementFightPct'], $r['judgementsPerFight']) : '–'));
                 $rows[] = [$enemy, $school, (string) $r['level'], (string) $runs, (string) $r['wins'], (string) $r['defeats'], (string) $r['stalled'],
                     sprintf('%.1f', $r['winRate']), sprintf('%.2f', $r['avgRounds']), sprintf('%.1f', $r['avgHpLeftPct']),
-                    sprintf('%.2f', $r['reactionsPerFight']), sprintf('%.1f', $r['reactionFightPct']), sprintf('%.1f', $r['castRate'])];
+                    sprintf('%.2f', $r['reactionsPerFight']), sprintf('%.1f', $r['reactionFightPct']), sprintf('%.1f', $r['castRate']),
+                    sprintf('%.1f', $r['phase3Pct']), sprintf('%.1f', $r['judgementFightPct']), sprintf('%.2f', $r['judgementsPerFight'])];
+            }
+        }
+        if ($mirror) {
+            // Spiegel Schule gegen Schule (Stufe 3, gleiche Initiative): nur informativ, Spec 9.7 – PvP-Grenzen erst ab M9
+            $this->line('Spiegel Schule gegen Schule (Siegquote Slot 0, informativ):');
+            foreach ($schools as $school) {
+                $this->line(sprintf('  %-10s %5.1f%%', $school, $sim->duel($school, $school, $runs, $seed)));
             }
         }
         if ($opt['csv'] !== '') {

@@ -104,12 +104,17 @@ final class SimulatorTest extends TestCase
     {
         $s = self::sim()->create('inferno', 'enchanted_broom', '0c')['state'];
         $me = $s->participants[0];
-        $me->hand = [['id' => 'h1', 'spell' => 'inferno.glutfunke'], ['id' => 'h2', 'spell' => 'nature.lebensfunke']];
-        // ohne Verbrennung: größter erwarteter Schaden (Glutfunke)
+        $me->hand = [['id' => 'h1', 'spell' => 'frost.eissplitter'], ['id' => 'h2', 'spell' => 'nature.lebensfunke']];
+        // ohne Verbrennung: größter erwarteter Schaden (Eissplitter)
         self::assertSame('h1', SimplePlayerPolicy::choose($s, 0, Rng::fromSeed('01'))['cardInstance'] ?? null);
-        // brennendes Ziel: Lebensfunke (Natur) löst Wildfeuer aus, obwohl er weniger Schaden macht
-        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, EngineFixture::log(), 0, 6);
+        // fast abgelaufene Verbrennung: Lebensfunke (Natur) löst Wildfeuer aus – Zauber plus Reaktion (Schaden,
+        // neue Verbrennung) schlagen Eissplitter, obwohl Lebensfunke allein weniger Schaden macht
+        StatusEngine::apply($s, 1, 'burn', 1, 1, 0, EngineFixture::log(), 0, 1);
         self::assertSame(['action' => 'cast', 'cardInstance' => 'h2', 'targetSlot' => null], SimplePlayerPolicy::choose($s, 0, Rng::fromSeed('01')));
+        // starke, lange Verbrennung: das Verbrauchen kostet mehr Restschaden, als die Reaktion bringt → Eissplitter
+        $s->participants[1]->statuses = [];
+        StatusEngine::apply($s, 1, 'burn', 3, 1, 0, EngineFixture::log(), 0, 40);
+        self::assertSame('h1', SimplePlayerPolicy::choose($s, 0, Rng::fromSeed('01'))['cardInstance'] ?? null);
     }
 
     public function testPolicyCastsSignatureWhenAffordableAndSavesOtherwise(): void

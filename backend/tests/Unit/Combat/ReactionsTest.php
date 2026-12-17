@@ -82,10 +82,10 @@ final class ReactionsTest extends TestCase
         foreach ([1, 2] as $slot) {
             $burn = F::status($s->participants[$slot], 'burn');
             self::assertNotNull($burn);
-            self::assertSame([2, 2, 2], [$burn['turns'], $burn['stacks'], $burn['value']]);
+            self::assertSame([2, 2, 3], [$burn['turns'], $burn['stacks'], $burn['value']]);
         }
-        // Gegner 1: 12 Funken + 2 Reaktion; Gegner 2: nur 12
-        self::assertSame(300 - 14, $s->participants[1]->hp);
+        // Gegner 1: 12 Funken + 10 Reaktion; Gegner 2: nur 12
+        self::assertSame(300 - 22, $s->participants[1]->hp);
         self::assertSame(300 - 12, $s->participants[2]->hp);
         $reactionDamage = F::ofType($log->all(), 'damage')[1];
         self::assertNull($reactionDamage['school'], 'Reaktionsschaden ohne Schule');
@@ -100,7 +100,7 @@ final class ReactionsTest extends TestCase
             $s = F::state([F::player(0, 'tempest'), F::enemy(1, 'neutral', 500, 500)]);
             StatusEngine::apply($s, 1, 'chilled', 2, 1, 1, F::log(), 0, 3);
             $this->cast($s, 'tempest.blitzschlag', 1, $seed);
-            self::assertSame(500 - 36 - 32, $s->participants[1]->hp);
+            self::assertSame(500 - 36 - 29, $s->participants[1]->hp);
             $hit = F::status($s->participants[1], 'stun') !== null;
             $stunned += $hit ? 1 : 0;
             // gleicher Seed → gleiches Ergebnis
@@ -142,7 +142,7 @@ final class ReactionsTest extends TestCase
         self::assertNull(F::status($e, 'regeneration'), 'Stärkung −1 → abgelaufen');
         // Elementare Verwundbarkeit kommt nach der Reaktion und gehört nicht zur Verschiebung
         self::assertSame(2, F::status($e, 'elemental_vulnerability')['turns'] ?? null);
-        self::assertSame(500 - 25 - 30, $e->hp, '26 − 1 Schild; Reaktion 30; keine 20 Ablaufschaden');
+        self::assertSame(500 - 25 - 27, $e->hp, '26 − 1 Schild; Reaktion 27; keine 20 Ablaufschaden');
         self::assertSame([], array_filter(F::ofType($log->all(), 'status_tick'), static fn (array $t): bool => ($t['key'] ?? '') === 'time_runes'));
     }
 
@@ -173,6 +173,6 @@ final class ReactionsTest extends TestCase
         $r = F::ofType($log->all(), 'reaction');
         self::assertCount(1, $r);
         self::assertSame([1], $r[0]['contributors']);
-        self::assertSame(168, $s->participants[0]->hp);
+        self::assertSame(200 - 29, $s->participants[0]->hp, 'Kristallentladung 29 ohne Schule');
     }
 }

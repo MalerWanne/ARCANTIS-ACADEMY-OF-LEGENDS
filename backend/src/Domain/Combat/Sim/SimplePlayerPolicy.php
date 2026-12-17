@@ -26,7 +26,9 @@ use Arcantis\Domain\Combat\Engine\StatusEngine;
  *    die Rest-LP aller Gegner sind höchstens fehlende Essenz × dieser Schaden (dann ist der Gegner vor der Signatur
  *    ohnehin besiegt); dann geht es mit Regel 4/5 weiter.
  * 4. Partnerreaktion: Ein Gegner trägt den Status der Partnerschule und eine bezahlbare Karte der auslösenden Schule
- *    trifft ihn → diese Karte auf ihn.
+ *    trifft ihn → diese Karte auf ihn, aber nur, wenn ihr erwarteter Wert (eigener Schaden am Ziel + Reaktionsschaden +
+ *    Folgeschaden einer Ausbreitung über alle Gegner + Lebensraub − Restschaden des verbrauchten Status, × Trefferchance)
+ *    mindestens dem der besten Schadenskarte aus Regel 5 entspricht (Fix-Runde 1: keine Reaktion, die Schaden kostet).
  * 5. Schaden: bezahlbare Karte mit dem größten erwarteten Schaden (Basisschaden × Trefferchance, Fläche × Zahl der
  *    lebenden Gegner, Bedingungen gegen den aktuellen Zustand, Runenschild des Bosses mit 25 % Durchlass, Folgeschaden
  *    von Verbrennung/Fluch/Zeitrunen, Reaktionsschaden, wenn die Karte den Status für eine Partnerkarte der Hand legt); Gleichstand →
@@ -99,10 +101,12 @@ final class SimplePlayerPolicy
                 return ['action' => 'pass'];
             }
         }
-        // 4. Partnerreaktion auslösen
+        // 4. Partnerreaktion auslösen, wenn sie mindestens so viel bringt wie die beste Schadenskarte
+        $bestValue = $bestDamage !== null ? self::expectedDamage($s, $me, $bestDamage['spell'], $opponents) : 0.0;
         foreach ($opponents as $t) {
             foreach ($affordable as $c) {
-                if (self::triggersReaction($s, $c['spell'], $s->participants[$t]) && self::hitsTarget($c['spell'])) {
+                if (self::hitsTarget($c['spell']) && self::triggersReaction($s, $c['spell'], $s->participants[$t])
+                    && self::reactionValue($s, $me, $c['spell'], $opponents, $t) >= $bestValue) {
                     return self::cast($s, $me, $c, $opponents, $t);
                 }
             }
@@ -223,12 +227,11 @@ final class SimplePlayerPolicy
      * @param array<string, mixed> $spell
      * @param list<int> $opponents
      */
-    private static function expectedDamage(BattleState $s, Participant $me, array $spell, array $opponents): float
+    private static function expectedDamage(BattleState $s, Participant $me, array $spell, array $opponents, ?int $single = null): float
     {
-        $accuracy = is_int($spell['accuracy'] ?? null) ? $spell['accuracy'] : 100;
-        $hit = max(5, min(100, $accuracy + StatusEngine::modifier($s, $me, 'accuracy_pct'))) / 100;
+        $hit = self::hitChance($s, $me, $spell);
         $school = is_string($spell['school'] ?? null) ? $spell['school'] : '';
-        $single = self::weakest($s, $opponents);
+        $single ??= self::weakest($s, $opponents);
         $sum = 0.0;
         foreach (self::effects($spell) as $e) {
             $type = $e['type'] ?? null;
@@ -252,6 +255,63 @@ final class SimplePlayerPolicy
             }
         }
         return $sum * $hit;
+    }
+
+    /** @param array<string, mixed> $spell */
+    private static function hitChance(BattleState $s, Participant $me, array $spell): float
+    {
+        $accuracy = is_int($spell['accuracy'] ?? null) ? $spell['accuracy'] : 100;
+        return max(5, min(100, $accuracy + StatusEngine::modifier($s, $me, 'accuracy_pct'))) / 100;
+    }
+
+    /**
+     * Erwarteter Wert einer Karte, die am Gegner $t eine Reaktion auslöst: eigener Schaden am Ziel plus (× Trefferchance)
+     * Reaktionsschaden, Folgeschaden der Ausbreitung (Wert × Stapel × Dauer × lebende Gegner), Lebensraub, abzüglich
+     * des Restschadens des verbrauchten Status (Wert × Stapel × Restdauer).
+     * @param array<string, mixed> $spell
+     * @param list<int> $opponents
+     */
+    private static function reactionValue(BattleState $s, Participant $me, array $spell, array $opponents, int $t): float
+    {
+        $own = self::expectedDamage($s, $me, $spell, $opponents, $t);
+        $school = is_string($spell['school'] ?? null) ? $spell['school'] : '';
+        $target = $s->participants[$t];
+        $reactions = $s->snapshot['reactions'] ?? [];
+        foreach (is_array($reactions) ? $reactions : [] as $r) {
+            if (!is_array($r) || !is_array($r['pair'] ?? null) || !is_array($r['statusSchools'] ?? null)
+                || !in_array($school, $r['pair'], true) || array_key_exists($school, $r['statusSchools'])) {
+                continue;
+            }
+            foreach ($r['statusSchools'] as $keys) {
+                foreach (is_array($keys) ? $keys : [] as $key) {
+                    if (!is_string($key) || !StatusEngine::has($target, $key)) {
+                        continue;
+                    }
+                    $values = is_array($r['values'] ?? null) ? $r['values'] : [];
+                    $int = static fn (array $a, string $k): int => is_int($a[$k] ?? null) ? $a[$k] : 0;
+                    $lost = 0;
+                    $stacks = 1;
+                    foreach ($target->statuses as $inst) {
+                        if ($inst['key'] === $key) {
+                            $stacks = $inst['stacks'];
+                            $rule = StatusEngine::def($s, $key)['rule'] ?? null;
+                            $lost = is_array($rule) && ($rule['kind'] ?? null) === 'dot' && !isset($inst['permanent'])
+                                ? $inst['value'] * $inst['stacks'] * $inst['turns'] : 0;
+                            break;
+                        }
+                    }
+                    $damage = min($target->hp, $int($values, 'damage'));
+                    $bonus = $damage + intdiv($damage * $int($values, 'healPct'), 100) - $lost;
+                    $spread = $values['spread'] ?? null;
+                    if (is_array($spread)) {
+                        $n = ($spread['keepStacks'] ?? false) === true ? $stacks : 1;
+                        $bonus += $int($spread, 'value') * $n * max(1, $int($spread, 'duration')) * count($opponents);
+                    }
+                    return $own + $bonus * self::hitChance($s, $me, $spell);
+                }
+            }
+        }
+        return $own;
     }
 
     /** @param array<string, mixed> $e Statusbaustein auf einen Gegner */

@@ -15,7 +15,8 @@ namespace Arcantis\Domain\Combat\Engine;
  * (LP, %, Initiativepunkte), `school` nur bei Elementarresistenz/-verwundbarkeit (Schule oder "all"), `ticks` Zahl der
  * bisherigen Auslösungen (Fluch: Schaden = Wert × n in der n-ten Runde), `order` globale Einfügereihenfolge,
  * `permanent` (nur wenn true) dauerhafter Startstatus eines Gegners (Ruling 14): läuft nicht ab, Dauerverschiebungen
- * ändern ihn nicht; verbraucht oder entfernt setzt StatusEngine::reapplyPermanent ihn zum nächsten Rundenbeginn neu.
+ * ändern ihn nicht; verbraucht oder entfernt setzt StatusEngine::reapplyPermanent ihn zum nächsten Rundenbeginn neu –
+ * außer eine Reaktion hat ihn verbraucht: dann erst ab der Runde in `markerRearm[status]` (Abklingzeit, Fix-Runde 1).
  */
 final class Participant
 {
@@ -26,6 +27,8 @@ final class Participant
      * @param list<StatusInst> $statuses
      * @param array{school: string|null, count: int} $resonance
      * @param int $stunImmune verbleibende Rundenenden mit Betäubungsimmunität (StatusEngine)
+     * @param array<string, int> $markerRearm dauerhafter Startstatus → erste Runde, zu deren Beginn er nach dem Verbrauch
+     *                                        durch eine Reaktion zurückkehren darf (StatusEngine::MARKER_REARM_ROUNDS)
      */
     public function __construct(
         public int $slot,
@@ -51,6 +54,7 @@ final class Participant
         public int $exchangesTotal = 0,
         public bool $defeated = false,
         public int $stunImmune = 0,
+        public array $markerRearm = [],
     ) {
     }
 
@@ -67,7 +71,7 @@ final class Participant
             'statuses' => $this->statuses, 'resonance' => $this->resonance,
             'exchangesRound' => $this->exchangesRound, 'exchangesTotal' => $this->exchangesTotal,
             'defeated' => $this->defeated, 'stunImmune' => $this->stunImmune,
-        ];
+        ] + ($this->markerRearm === [] ? [] : ['markerRearm' => $this->markerRearm]);
     }
 
     /**
@@ -105,7 +109,25 @@ final class Participant
             Fields::int($a, 'exchangesTotal'),
             Fields::bool($a, 'defeated'),
             Fields::int($a, 'stunImmune', 0, 10),
+            self::markerRearm($a),
         );
+    }
+
+    /**
+     * @param array<mixed> $a
+     * @return array<string, int>
+     * @throws CorruptStateException
+     */
+    private static function markerRearm(array $a): array
+    {
+        $out = [];
+        foreach (array_key_exists('markerRearm', $a) ? Fields::arr($a, 'markerRearm') : [] as $key => $round) {
+            if (!is_string($key) || !is_int($round) || $round < 0) {
+                throw new CorruptStateException('Feld ungültig: markerRearm');
+            }
+            $out[$key] = $round;
+        }
+        return $out;
     }
 
     /** @return list<Card> alle Karten (Stapel, Hand, Ablage) */

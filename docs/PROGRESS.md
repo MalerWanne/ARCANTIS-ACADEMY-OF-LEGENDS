@@ -253,6 +253,8 @@ Bewusst offen und als erste Schritte des M3-B-Plans vorgesehen (Details `KNOWN_I
 
 `php backend/bin/arcantis sim:combat [--school=…] [--enemy=…] [--runs=…] [--seed=…] [--csv=…]` simuliert Kämpfe mit der echten Engine (`Domain/Combat/Sim`, einfache Spielerpolitik). Werte aller Schulen, Gegner, des Bosses und mehrerer Zauber/Reaktionen angepasst; Referenzlauf mit 2000 Läufen und alle Änderungen in `BALANCING.md` Abschnitt 9. **Getestet:** `SimulatorTest`, `BalanceTargetsTest` (Zielwerte, 500 Läufe, ≈ 40 s). Offene Punkte: `KNOWN_ISSUES.md` Nr. 45–47.
 
+**Nachbesserung (Fix-Runde 1):** Dauerhafte Startmarker kehren nach Verbrauch durch eine Reaktion erst nach zwei vollen Runden zurück (`StatusEngine::MARKER_REARM_ROUNDS`, gespeichert im Kampfzustand); Reaktionen dafür stärker (Wildfeuer 10/3, Kristallentladung 29, Raumzeitbruch 27). Schadende Angriffe der Standardgegner treffen mit ≥ 60 %, das Urteil mit 75 % (Boss-Normalangriffe bewusst 40–43 %, offen in Nr. 46); Gegner, Schul-LP und Boss neu abgestimmt. `sim:combat` zeigt beim Boss Phase 3 und Urteile und mit `--mirror` den Spiegel. **Getestet:** `EnemyBalanceTest` (Gegnertabelle = JSON, Trefferuntergrenzen), `EnemyAiTest` (Abklingzeit, auch über echte Runden), `BalanceTargetsTest` (zusätzlich Phase 3/Urteil), Referenzlauf mit 2000 Läufen: alle Paarungen in den Zielwerten.
+
 ## M3–M11
 
 Geplant, siehe `ROADMAP.md`. M3-A (Fundament) ist abgeschlossen, **M3-B bis M3-D (Kampf-Engine, Arena, Gegner/Boss) nicht begonnen**: kein Kampf (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.

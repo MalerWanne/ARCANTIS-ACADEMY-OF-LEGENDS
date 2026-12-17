@@ -21,12 +21,18 @@ namespace Arcantis\Domain\Combat\Engine;
  *   nie über die Dauer ab und wird von Dauerverschiebungen nicht verändert. Wendet eine andere Quelle denselben Status
  *   an, wird daraus eine gewöhnliche Instanz. Fehlt der Status (Reaktion, Reinigung, Ablauf der Fremdinstanz), setzt
  *   reapplyPermanent() ihn zum nächsten Rundenbeginn neu. Ein Schadensmarker mit Wert 0 tickt ohne Ereignis nicht.
+ *   Abklingzeit (Fix-Runde 1 zu Task 13): Verbraucht eine Reaktion den Status (Marker oder Fremdinstanz desselben
+ *   Schlüssels), kehrt der Marker erst nach MARKER_REARM_ROUNDS vollen Runden zurück (Verbrauch in Runde R → wieder ab
+ *   Beginn von Runde R + 1 + MARKER_REARM_ROUNDS), sonst löste eine 1-Essenz-Karte die Reaktion jede Runde aus.
  *
  * @phpstan-import-type StatusInst from Participant
  */
 final class StatusEngine
 {
     private const TICK_TRIGGERS = ['round_start', 'round_end'];
+
+    /** Volle Runden ohne dauerhaften Startstatus, nachdem eine Reaktion ihn verbraucht hat. */
+    public const MARKER_REARM_ROUNDS = 2;
 
     /**
      * @throws RuleViolation event_budget
@@ -184,6 +190,8 @@ final class StatusEngine
      * Ruling 14: setzt fehlende dauerhafte Startstatus aller lebenden Gegner neu (aufzurufen zu Rundenbeginn nach
      * trigger('round_start'), damit ein im selben Schritt abgelaufener Status sofort zurückkehrt). Vorhandene Instanzen
      * desselben Schlüssels (auch fremde) bleiben unberührt. Teilnehmer ohne Snapshot-Eintrag werden übersprungen.
+     * Steht der Status in `markerRearm` mit einer späteren Runde (Verbrauch durch Reaktion), wartet er; danach wird der
+     * Eintrag gelöscht.
      */
     public static function reapplyPermanent(BattleState $s, EventLog $log): void
     {
@@ -193,9 +201,14 @@ final class StatusEngine
             }
             $def = self::enemyDef($s, $p->enemyKey);
             foreach ($def === null ? [] : self::startStatuses($def) as $st) {
-                if ($st['permanent'] && !self::has($p, $st['status'])) {
-                    self::applyStart($s, $slot, $st, $log);
+                if (!$st['permanent'] || self::has($p, $st['status'])) {
+                    continue;
                 }
+                if (($p->markerRearm[$st['status']] ?? 0) > $s->round) {
+                    continue;
+                }
+                unset($p->markerRearm[$st['status']]);
+                self::applyStart($s, $slot, $st, $log);
             }
         }
     }
@@ -312,6 +325,22 @@ final class StatusEngine
         $inst = $p->statuses[$idx];
         array_splice($p->statuses, $idx, 1);
         return $inst;
+    }
+
+    /**
+     * Eine Reaktion hat $key am Teilnehmer in $slot verbraucht: ist $key ein dauerhafter Startstatus dieses Gegners,
+     * beginnt die Abklingzeit (MARKER_REARM_ROUNDS volle Runden).
+     */
+    public static function markerConsumed(BattleState $s, int $slot, string $key): void
+    {
+        $p = self::participant($s, $slot);
+        $def = $p->enemyKey === null ? null : self::enemyDef($s, $p->enemyKey);
+        foreach ($def === null ? [] : self::startStatuses($def) as $st) {
+            if ($st['permanent'] && $st['status'] === $key) {
+                $p->markerRearm[$key] = $s->round + 1 + self::MARKER_REARM_ROUNDS;
+                return;
+            }
+        }
     }
 
     public static function has(Participant $p, string $key): bool

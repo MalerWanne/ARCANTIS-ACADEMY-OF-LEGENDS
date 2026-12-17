@@ -27,8 +27,12 @@ use Arcantis\Domain\Combat\Engine\RoundResolver;
  * - Kampf-Seed je Lauf: sha256("sim:<seed>:<schule>:<gegner>:<lauf>"). Nach MAX_ROUNDS Runden ohne Ergebnis zählt
  *   der Kampf als `stalled` (kein Sieg).
  *
- * @phpstan-type FightResult array{result: string, rounds: int, hp: int, hpMax: int, reactions: int, casts: int, spells: array<string, int>, phase: int}
- * @phpstan-type Summary array{school: string, enemy: string, level: int, runs: int, wins: int, defeats: int, stalled: int, winRate: float, avgRounds: float, avgHpLeftPct: float, reactionsPerFight: float, reactionFightPct: float, castRate: float, spells: array<string, int>}
+ * Boss (Spec 14.6): `phase` = erreichte Bossphase am Kampfende (0 ohne Boss), `judgements` = gewirkte „Urteil“-Schläge
+ * des Bosses; die Zusammenfassung zählt Kämpfe, die Phase 3 erreichen (`phase3Pct`), Kämpfe mit mindestens einem Urteil
+ * (`judgementFightPct`) und Urteile je Kampf.
+ *
+ * @phpstan-type FightResult array{result: string, rounds: int, hp: int, hpMax: int, reactions: int, casts: int, spells: array<string, int>, phase: int, judgements: int}
+ * @phpstan-type Summary array{school: string, enemy: string, level: int, runs: int, wins: int, defeats: int, stalled: int, winRate: float, avgRounds: float, avgHpLeftPct: float, reactionsPerFight: float, reactionFightPct: float, castRate: float, phase3Pct: float, judgementFightPct: float, judgementsPerFight: float, spells: array<string, int>}
  */
 final class Simulator
 {
@@ -39,7 +43,7 @@ final class Simulator
     {
     }
 
-    /** @return list<string> Schulen in Reihenfolge von stats.json */
+    /** @return list<string> Schulen in der Reihenfolge, in der sie zuerst unter den Zaubern (content/spells) vorkommen */
     public function schools(): array
     {
         $schools = [];
@@ -125,11 +129,12 @@ final class Simulator
         $created = $this->create($school, $enemy, $seedHex);
         $s = $created['state'];
         $policyRng = Rng::fromSeed(hash('sha256', $seedHex . ':policy'));
-        $stats = ['reactions' => 0, 'casts' => 0, 'spells' => []];
-        $this->count($created['events'], $stats);
+        $stats = ['reactions' => 0, 'casts' => 0, 'spells' => [], 'judgements' => 0];
+        $judgement = $this->judgementAbility($enemy);
+        $this->count($created['events'], $stats, $judgement);
         while (CombatEngine::result($s) === null && $s->round <= self::MAX_ROUNDS) {
             $action = SimplePlayerPolicy::choose($s, 0, $policyRng);
-            $this->count(CombatEngine::act($s, 0, $action, 0), $stats);
+            $this->count(CombatEngine::act($s, 0, $action, 0), $stats, $judgement);
         }
         $me = $s->participants[0];
         return [
@@ -141,6 +146,7 @@ final class Simulator
             'casts' => $stats['casts'],
             'spells' => $stats['spells'],
             'phase' => is_array($s->boss) && is_int($s->boss['phase'] ?? null) ? $s->boss['phase'] : 0,
+            'judgements' => $stats['judgements'],
         ];
     }
 
@@ -150,7 +156,7 @@ final class Simulator
      */
     public function pairing(string $school, string $enemy, int $runs, int $seed): array
     {
-        $wins = $defeats = $stalled = $rounds = $reactions = $reactionFights = $casts = 0;
+        $wins = $defeats = $stalled = $rounds = $reactions = $reactionFights = $casts = $phase3 = $judgementFights = $judgements = 0;
         $hpLeftPct = 0.0;
         $spells = [];
         for ($i = 0; $i < $runs; $i++) {
@@ -159,6 +165,9 @@ final class Simulator
             $reactions += $r['reactions'];
             $reactionFights += $r['reactions'] > 0 ? 1 : 0;
             $casts += $r['casts'];
+            $phase3 += $r['phase'] >= 3 ? 1 : 0;
+            $judgementFights += $r['judgements'] > 0 ? 1 : 0;
+            $judgements += $r['judgements'];
             foreach ($r['spells'] as $k => $n) {
                 $spells[$k] = ($spells[$k] ?? 0) + $n;
             }
@@ -182,6 +191,9 @@ final class Simulator
             'reactionsPerFight' => round($reactions / $n, 2),
             'reactionFightPct' => round(100 * $reactionFights / $n, 1),
             'castRate' => $rounds > 0 ? round(100 * $casts / $rounds, 1) : 0.0,
+            'phase3Pct' => round(100 * $phase3 / $n, 1),
+            'judgementFightPct' => round(100 * $judgementFights / $n, 1),
+            'judgementsPerFight' => round($judgements / $n, 2),
             'spells' => $spells,
         ];
     }
@@ -237,15 +249,28 @@ final class Simulator
         return DeckBuilder::build($school, 3, $this->unlocked($school, 3), false, $this->content);
     }
 
+    /** Zauberschlüssel des Boss-Urteils (`boss.judgement.ability`) oder null. */
+    private function judgementAbility(string $enemy): ?string
+    {
+        if (!$this->isBoss($enemy)) {
+            return null;
+        }
+        $boss = $this->content->enemy($enemy)['boss'] ?? null;
+        $j = is_array($boss) ? ($boss['judgement'] ?? null) : null;
+        return is_array($j) && is_string($j['ability'] ?? null) ? $j['ability'] : null;
+    }
+
     /**
      * @param list<array{seq: int, round: int, type: string, payload: array<string, mixed>}> $events
-     * @param array{reactions: int, casts: int, spells: array<string, int>} $stats
+     * @param array{reactions: int, casts: int, spells: array<string, int>, judgements: int} $stats
      */
-    private function count(array $events, array &$stats): void
+    private function count(array $events, array &$stats, ?string $judgement = null): void
     {
         foreach ($events as $e) {
             if ($e['type'] === 'reaction' && ($e['payload']['contributors'] ?? null) === [0]) {
                 $stats['reactions']++;
+            } elseif ($judgement !== null && $e['type'] === 'cast' && ($e['payload']['spell'] ?? null) === $judgement) {
+                $stats['judgements']++;
             } elseif ($e['type'] === 'cast' && ($e['payload']['actor'] ?? null) === 0 && is_string($e['payload']['spell'] ?? null)) {
                 $stats['casts']++;
                 $key = $e['payload']['spell'];

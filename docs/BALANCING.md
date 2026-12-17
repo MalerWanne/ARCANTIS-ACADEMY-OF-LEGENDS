@@ -38,18 +38,19 @@ dieses Rahmens). Kosmetik und Premium addieren **0**.
 **Umgesetzt in M3 (nur Lebenspunkte, `shared/data/stats.json`):** Die Kampf-Engine liest bisher nur LP, Mana
 und Initiative; die übrigen Profilwerte (Krit, Resistenz, Heilbonus) sind noch nicht angebunden (§9.6). Weil
 die Stufe-1-Decks innerhalb eines Partnerpaars identisch sind, entschieden die LP-Unterschiede allein über
-die Spanne zwischen den Schulen; sie wurden deshalb per Simulation zusammengeschoben (§9.4):
+die Spanne zwischen den Schulen; sie wurden deshalb per Simulation abgestimmt (§9.4, Stand Fix-Runde 1; Grundwert
+für Stufe 1–2, Zuwachs je Stufe für Stufe 3 gegen Runengolem und Boss):
 
-| Schule | LP Basis (vorher) | LP je Stufe (vorher) | LP Stufe 1 / 3 |
+| Schule | LP Basis (Task 12) | LP je Stufe (Task 12) | LP Stufe 1 / 2 / 3 |
 |---|---|---|---|
-| Inferno | 106 (100) | 9 (9) | 106 / 124 |
-| Frost | 112 (120) | 11 (12) | 112 / 134 |
-| Tempest | 108 (95) | 9 (8) | 108 / 126 |
-| Nature | 94 (110) | 10 (10) | 94 / 114 |
-| Umbra | 100 (105) | 10 (10) | 100 / 120 |
-| Celestial | 104 (100) | 9 (9) | 104 / 122 |
-| Astral | 107 (90) | 9 (8) | 107 / 125 |
-| Chronos | 106 (100) | 9 (9) | 106 / 124 |
+| Inferno | 101 (100) | 11 (9) | 101 / 112 / 123 |
+| Frost | 112 (120) | 7 (12) | 112 / 119 / 126 |
+| Tempest | 92 (95) | 14 (8) | 92 / 106 / 120 |
+| Nature | 103 (110) | 6 (10) | 103 / 109 / 115 |
+| Umbra | 96 (105) | 10 (10) | 96 / 106 / 116 |
+| Celestial | 106 (100) | 7 (9) | 106 / 113 / 120 |
+| Astral | 112 (90) | 10 (8) | 112 / 122 / 132 |
+| Chronos | 111 (100) | 8 (9) | 111 / 119 / 127 |
 
 ## 2 · XP-Kurve
 
@@ -313,10 +314,10 @@ besitzt (eigener + Partner-Grundzauber):
 
 | Reaktion | Paar | Verbrauchter Status | Wirkung |
 |---|---|---|---|
-| Wildfeuer | Inferno + Nature | Verbrennung | Ein Naturzauber trifft ein brennendes Ziel: die Verbrennung wird verbraucht, das Ziel erleidet 2 Schaden, und eine Verbrennung (2 je Stapel, 2 Runden, mit der verbrauchten Stapelzahl) springt auf alle Gegner des Wirkers über – das Ziel eingeschlossen. |
-| Kristallentladung | Frost + Tempest | Unterkühlt | Ein Tempestzauber trifft ein unterkühltes Ziel: Unterkühlt wird verbraucht, 32 Zusatzschaden, mit 50 % Chance (Seed) Betäubung für 1 Runde. |
+| Wildfeuer | Inferno + Nature | Verbrennung | Ein Naturzauber trifft ein brennendes Ziel: die Verbrennung wird verbraucht, das Ziel erleidet 10 Schaden, und eine Verbrennung (3 je Stapel, 2 Runden, mit der verbrauchten Stapelzahl) springt auf alle Gegner des Wirkers über – das Ziel eingeschlossen. |
+| Kristallentladung | Frost + Tempest | Unterkühlt | Ein Tempestzauber trifft ein unterkühltes Ziel: Unterkühlt wird verbraucht, 29 Zusatzschaden, mit 50 % Chance (Seed) Betäubung für 1 Runde. |
 | Arkane Finsternis | Umbra + Celestial | Umbra-Schleier | Ein Celestialzauber trifft ein Ziel im Umbra-Schleier: der Schleier wird verbraucht, bis zu 2 Stärkungen des Ziels werden entfernt, 24 Schaden, der Wirker heilt um ein Viertel des verursachten Schadens (Lebensraub). |
-| Raumzeitbruch | Astral + Chronos | Zeitrunen | Ein Astralzauber trifft ein Ziel mit Zeitrunen: die Runen werden ohne Ablaufschaden verbraucht, 30 Schaden, alle Schwächungen des Ziels +1 Runde, alle Stärkungen −1 Runde. |
+| Raumzeitbruch | Astral + Chronos | Zeitrunen | Ein Astralzauber trifft ein Ziel mit Zeitrunen: die Runen werden ohne Ablaufschaden verbraucht, 27 Schaden, alle Schwächungen des Ziels +1 Runde, alle Stärkungen −1 Runde. |
 
 ### 8.5 Bausteinwerte für das Kartenbudget
 
@@ -410,8 +411,10 @@ Anti-Cheat-Meldung bei < 150 ms in 3 Runden in Folge.
 
 `php backend/bin/arcantis sim:combat [--school=<key>|all] [--enemy=<key>|all] [--runs=N] [--seed=S] [--csv=<pfad>]`
 spielt Kämpfe mit der echten Engine (`CombatEngine`, ohne Datenbank) und gibt je Paarung Siegquote, Ø Runden,
-Ø Rest-LP (nur Siege), Reaktionshäufigkeit (Ø je Kampf und Anteil der Kämpfe mit Reaktion) und Karteneinsatzquote
-(gewirkte Karten je Runde) aus; `--csv` schreibt dieselben Zahlen als CSV. Gegner `all` = die acht Standardgegner,
+Ø Rest-LP (nur Siege), Reaktionshäufigkeit (Ø je Kampf und Anteil der Kämpfe mit Reaktion), Karteneinsatzquote
+(gewirkte Karten je Runde) und beim Boss den Anteil der Kämpfe, die Phase 3 erreichen, sowie Kämpfe mit
+mindestens einem „Urteil der Ewigkeit“ (Ø Urteile je Kampf) aus; `--csv` schreibt dieselben Zahlen als CSV,
+`--mirror` zusätzlich den informativen Spiegel Schule gegen Schule. Gegner `all` = die acht Standardgegner,
 der Boss und das Kampftutorial (`tutorial`).
 
 - **Aufbau:** Spielerstufe = Gebietsstufe des Gegners (Boss: Stufe 3 laut `requires`, Tutorial: Stufe 1 mit
@@ -423,36 +426,59 @@ der Boss und das Kampftutorial (`tutorial`).
   (Gegner-Ankündigung, Urteil, Wuchtschlag der Puppe); (2) unter 40 % LP größte Heilung, sonst Schild, falls keiner
   besteht; (3) Signatur, sobald bezahlbar – fehlt nur Essenz, wird angespart, außer bei weniger als 50 % LP, wenn die
   beste Karte den schwächsten Gegner erreicht oder die Gegner die Wartezeit ohnehin nicht überleben; (4) Partner-
-  reaktion auslösen; (5) bezahlbare Karte mit dem größten erwarteten Schaden; (6) sonst die günstigste andere Karte
+  reaktion auslösen, aber nur, wenn ihr erwarteter Wert (eigener Schaden + Trefferchance × [Reaktionsschaden bis
+  zu den Rest-LP + Lebensraub + Wert der übergesprungenen Verbrennung − entgangener Restschaden einer verbrauchten
+  Verbrennung]) mindestens so groß ist wie der erwartete Schaden der besten Schadenskarte; (5) bezahlbare Karte mit dem größten erwarteten Schaden; (6) sonst die günstigste andere Karte
   (verhindert eine dauerhaft verstopfte Schutzkarten-Hand), sonst Aussetzen.
-- **Zielwerte** (`BalanceTargetsTest`, 500 Läufe je Paarung, Seed 1, Laufzeit ≈ 40 s im Standardlauf):
+- **Zielwerte** (`BalanceTargetsTest`, 500 Läufe je Paarung, Seed 1, Laufzeit ≈ 40–60 s im Standardlauf):
   Standardgegner 75–95 % je Schule, Trainingspuppe ≥ 95 %, Boss 35–65 % je Schule, Spanne beste–schlechteste
   Schule je Gegner ≤ 15 Prozentpunkte, Tutorial 100 % in Ø ≤ 12 Runden, kein Abbruch. „Ø Runden“ (Standard 3–7,
   Boss 8–14) gilt als Mittel über alle Schulen je Gegner; je Paarung nur eine Plausibilitätsgrenze (1,5–12 bzw.
   6–16), weil Tempest Kämpfe in 2–4 Runden beendet und Nature mit Heilung und Schutz 6–10 Runden braucht – das ist
   gewolltes Schulprofil (§8.7), keine Fehlfunktion.
-- **Schule gegen Schule** (Spiegel, 40 Läufe, nur informativ, PvP ab M9): Slot 0 gewinnt 32–60 %.
+- **Boss-Mechanik** (`BalanceTargetsTest`, Spec §14.6): je Schule erreichen ≥ 75 % der Kämpfe Phase 3 und ≥ 20 %
+  sehen mindestens ein Urteil, im Mittel über die Schulen ≥ 35 %. Begründung: Im Referenzlauf erreichen 84–95 %
+  Phase 3 und 26–70 % ein Urteil (Mittel 46 %); das Urteil kommt erst in Phase 3 und alle zwei Runden mit einer
+  Runde Ankündigung, schnelle Schulen (Tempest, Umbra) beenden Phase 3 oft vorher. Die Schwellen liegen mit
+  ≈ 6–10 Punkten Abstand unter den gemessenen Werten und schlagen an, wenn Phase 3 übersprungen oder das Urteil
+  zur Ausnahme wird.
+- **Schule gegen Schule** (Spiegel, nur informativ, PvP ab M9): `sim:combat --mirror`; der Test
+  `testSchoolVersusSchoolIsInformational` läuft nur mit `ARCANTIS_SIM_REPORT=1` und gibt die Tabelle aus.
 
 ### 9.2 Ergebnis (2000 Läufe je Paarung, Seed 1)
 
-`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (≈ 3 min, 160 000 Kämpfe):
+`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe):
 
 | Gegner (Stufe) | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Spanne | Ø Runden | Ø Reaktionen | Karteneinsatz |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| training_dummy (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 6.0 (5.3–7.5) | 1.66 | 99 % |
-| enchanted_broom (1) | 93.1 % | 89.2 % | 88.0 % | 87.2 % | 81.7 % | 85.9 % | 84.3 % | 82.2 % | 11.4 | 4.5 (4.0–5.5) | 1.21 | 96 % |
-| runaway_fire_spirit (1) | 83.8 % | 81.9 % | 83.6 % | 79.9 % | 82.8 % | 93.7 % | 84.8 % | 84.4 % | 13.8 | 4.7 (4.6–5.0) | 2.39 | 95 % |
-| book_wyrm (2) | 86.7 % | 90.6 % | 90.3 % | 83.8 % | 92.8 % | 88.7 % | 86.3 % | 78.3 % | 14.5 | 5.3 (4.2–6.8) | 0.98 | 93 % |
-| shadow_spirit (2) | 84.5 % | 91.8 % | 95.0 % | 88.8 % | 94.9 % | 94.5 % | 82.9 % | 84.0 % | 12.1 | 3.4 (2.0–5.2) | 1.04 | 96 % |
-| frostling (2) | 93.7 % | 91.6 % | 93.1 % | 84.5 % | 90.2 % | 85.7 % | 88.4 % | 86.5 % | 9.2 | 5.4 (3.3–6.8) | 1.24 | 99 % |
-| crystal_warden (2) | 78.6 % | 90.5 % | 95.0 % | 84.3 % | 89.3 % | 90.9 % | 92.8 % | 96.0 % | 17.4 | 6.8 (4.4–10.4) | 1.34 | 99 % |
-| rune_golem (3) | 85.9 % | 93.3 % | 89.9 % | 79.7 % | 86.6 % | 86.6 % | 94.5 % | 90.7 % | 14.8 | 6.6 (4.1–10.0) | 0.87 | 86 % |
-| forgotten_guardian (3) | 51.6 % | 52.6 % | 49.9 % | 57.3 % | 50.3 % | 59.3 % | 46.6 % | 50.2 % | 12.7 | 11.8 (9.7–14.9) | 0.94 | 81 % |
-| tutorial (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 7.1 (4.0–11.0) | 0.14 | 66 % |
+| training_dummy (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 5.6 (5.5–5.8) | 1.26 | 99 % |
+| enchanted_broom (1) | 87.7 % | 92.5 % | 78.7 % | 90.2 % | 82.7 % | 88.3 % | 90.8 % | 89.5 % | 13.8 | 4.3 (3.9–4.5) | 0.77 | 95 % |
+| runaway_fire_spirit (1) | 79.9 % | 88.7 % | 84.5 % | 80.5 % | 82.7 % | 85.4 % | 86.6 % | 84.0 % | 8.8 | 3.8 (3.5–4.1) | 1.34 | 95 % |
+| book_wyrm (2) | 80.9 % | 93.5 % | 82.6 % | 94.1 % | 82.5 % | 92.1 % | 85.1 % | 90.8 % | 13.2 | 5.1 (4.4–5.6) | 0.72 | 87 % |
+| shadow_spirit (2) | 85.3 % | 83.6 % | 92.8 % | 80.6 % | 93.0 % | 94.0 % | 87.1 % | 79.6 % | 14.4 | 3.3 (1.8–4.3) | 0.67 | 95 % |
+| frostling (2) | 94.1 % | 89.1 % | 91.0 % | 87.2 % | 85.5 % | 84.7 % | 86.7 % | 84.4 % | 9.7 | 5.5 (3.9–6.9) | 1.02 | 99 % |
+| crystal_warden (2) | 91.2 % | 79.7 % | 89.1 % | 84.1 % | 79.6 % | 78.7 % | 89.6 % | 83.6 % | 12.5 | 6.4 (4.2–8.7) | 1.15 | 98 % |
+| rune_golem (3) | 83.3 % | 89.8 % | 88.0 % | 84.8 % | 83.4 % | 84.2 % | 91.0 % | 91.0 % | 7.7 | 5.8 (4.1–8.2) | 0.67 | 90 % |
+| forgotten_guardian (3) | 59.5 % | 47.3 % | 50.0 % | 56.6 % | 56.9 % | 48.8 % | 49.9 % | 52.7 % | 12.2 | 10.6 (8.4–13.8) | 0.77 | 80 % |
+| tutorial (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 7.0 (4.0–11.0) | 0.00 | 64 % |
 
-Alle Paarungen liegen in den Zielwerten, **außer Kristallwächter**: Spanne 17,4 Punkte (Inferno 78,6 %, Chronos
-96,0 %). Der Test mit 500 Läufen liegt innerhalb (Spanne 12,8); die Abweichung im Referenzlauf ist der Kreisnachteil
-von Inferno gegen den Celestial-Heiler in einem langen Kampf (Ø 6,8 Runden) und steht in `KNOWN_ISSUES.md`.
+Boss je Schule (Phase 3 erreicht / Kämpfe mit mindestens einem Urteil / Ø Urteile je Kampf):
+
+| Boss | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Mittel |
+|---|---|---|---|---|---|---|---|---|---|
+| Phase 3 | 94.9 % | 93.0 % | 84.1 % | 86.3 % | 87.0 % | 92.4 % | 87.6 % | 87.4 % | 89.1 % |
+| Kämpfe mit Urteil | 40.2 % | 70.1 % | 33.5 % | 43.1 % | 26.4 % | 62.9 % | 41.8 % | 49.4 % | 45.9 % |
+| Ø Urteile | 0.64 | 1.02 | 0.35 | 0.63 | 0.28 | 0.82 | 0.53 | 0.65 | 0.61 |
+
+**Abgleich mit den Zielwerten (vollständig geprüft):** Alle Paarungen liegen im Referenzlauf in den Zielwerten.
+Standardgegner 78,7 % (Besen/Tempest) bis 94,1 % (Bücherwurm/Nature, Frostling/Inferno); größte Spanne 14,4
+(Schattengeist), knapp unter 15 auch Besen 13,8 und Bücherwurm 13,2; Ø Runden je Gegner 3,3–6,4 (Plausibilitäts-
+grenze je Paarung: Tempest gegen den Schattengeist 1,8, Nature gegen den Kristallwächter 8,7); Boss 47,3–59,5 %,
+Spanne 12,2, Ø 10,6 Runden; Tutorial 100 % in höchstens 11,0 Runden (Nature); kein Abbruch. Knapp sind
+Tempest gegen den Besen (3,7 Punkte über der Untergrenze) und Celestial gegen den Kristallwächter (78,7 %).
+Der frühere Ausreißer Kristallwächter (Chronos 96,0 %, Spanne 17,4 in Task 13) ist behoben (Chronos 83,6 %,
+Spanne 12,5). Mit 500 Läufen (Testlauf) gelten dieselben Grenzen; dort ist die Spanne beim Besen mit 13,4
+die größte.
 
 ### 9.3 Ausgangslage vor dem Balancing
 
@@ -468,32 +494,64 @@ Siegkurven (fast deterministische Kämpfe); Boss mit 400 LP bei ≈ 15–20 Spie
 **Zauber und Reaktionen** (Tabellen 8.1, 8.2, 8.4): Glutfunke 32 → 28; Lebensfunke Heilung 18 → 13,
 Regeneration 4 → 3, Funkenregen 8 → 12; Heilende Wurzeln 56 + 4 × 12 → 30 + 3 × 6, ohne Manakosten; Wächter des
 Weltenbaums Heilung 60 → 20, Regeneration 10 → 4; Schattenklinge 28 → 26; Seelenraub Entzug 50 % → 15 %; Ruf des
-Sonnenphönix Heilung 50 + 60 → 25 + 30; Wildfeuer 10 Schaden / Verbrennung 6 → 2 / 2; Kristallentladung 30 → 32,
-Betäubung 35 % → 50 %; Arkane Finsternis Lebensraub 100 % → 25 %; Raumzeitbruch 35 → 30. Abweichungen vom
+Sonnenphönix Heilung 50 + 60 → 25 + 30; Wildfeuer 10 Schaden / Verbrennung 6 → 2 / 2 (Task 13) → 10 / 3 (Fix-Runde 1);
+Kristallentladung 30 → 32 → 29, Betäubung 35 % → 50 %; Arkane Finsternis Lebensraub 100 % → 25 %; Raumzeitbruch
+35 → 30 → 27. Die Reaktionswerte der Fix-Runde 1 gelten zusammen mit der Marker-Abklingzeit (§9.5): Reaktionen
+kommen seltener, jede einzelne trägt mehr. Abweichungen vom
 Budgetkorridor stehen mit Begründung in 8.2 (`budgetNote`).
 
 **Lebenspunkte der Schulen:** siehe §1 (Spanne der Stufe-1-LP 90–120 → 94–112).
 
-**Gegner** (`content/enemies.json`; Werte nach dem Balancing, in Klammern vorher):
+**Gegner** (`content/enemies.json`, Stand Fix-Runde 1; `EnemyBalanceTest` prüft, dass diese Tabelle genau der
+JSON-Datei entspricht). „E“ = Essenzkosten, „R“ = Runden; eine Schule hinter den Kosten steht dort, wo die Fähigkeit
+eine andere Schule als der Gegner hat:
 
-| Gegner | LP | Initiative | Fähigkeiten (Wert @ Trefferchance) |
-|---|---|---|---|
-| Arkane Trainingspuppe (`training_dummy`) | 115 (150) | 2 | Polsterstoß Schaden 5 @ 90 %; Schutzpolster Schild 15 @ 100 %; Wuchtschlag Schaden 30 @ 100 %. |
-| Verzauberter Besen (`enchanted_broom`) | 110 (105) | 30 | Borstenhieb Schaden 23 @ 57 % (vorher Schaden 16 @ 95 %); Wirbelfeger Schaden 39 @ 51 % (vorher Schaden 28 @ 85 %). |
-| Entlaufener Feuergeist (`runaway_fire_spirit`) | 105 (115) | 12 | Glutzunge Schaden 29 @ 37 % (vorher Schaden 12 @ 95 %); Flammenstoß Schaden 66 @ 35 % (vorher Schaden 28 @ 90 %). |
-| Magischer Bücherwurm (`book_wyrm`) | 142 (130) | 28 (8) | Seitenbiss Schaden 53 @ 28 % (vorher Schaden 18 @ 95 %); Kleisterfaden Schaden 29 @ 28 % (vorher Schaden 10 @ 95 %); Tintensog Schaden 41 @ 26 % (vorher Schaden 14 @ 90 %). |
-| Schattengeist (`shadow_spirit`) | 90 (125) | 14 | Schattenberührung Entzug 62 @ 26 % (vorher Entzug 16 @ 95 %); Bannfluch Schaden 31 @ 26 % (vorher Schaden 8 @ 95 %); Seelenkälte Schaden 47 @ 26 % (vorher Schaden 12 @ 95 %). |
-| Frostling (`frostling`) | 130 (140) | 6 | Frosthauch Schaden 43 @ 36 % (vorher Schaden 18 @ 95 %); Eispanzer Schild 24 @ 38 % (vorher Schild 24 @ 100 %); Hagelschauer Schaden 73 @ 35 % (vorher Schaden 30 @ 90 %). |
-| Kristallwächter (`crystal_warden`) | 140 (130) | 5 | Kristallsplitter Schaden 42 @ 44 % (vorher Schaden 17 @ 95 %); Heilkristall Heilung 20 @ 47 % (vorher Heilung 20 @ 100 %); Kristallwall Schild 22 @ 47 % (vorher Schild 22 @ 100 %). |
-| Runengolem (`rune_golem`) | 140 (185) | 2 | Steinfaust Schaden 44 @ 54 % (vorher Schaden 18 @ 95 %); Runenhammer Schaden 84 @ 54 % (vorher Schaden 62 @ 95 %, Kosten 4→3). Schule neutral (vorher chronos). |
-| The Forgotten Guardian (`forgotten_guardian`) | 110 (400) | 10 | Archivschlag Schaden 26 @ 43 % (vorher Schaden 16 @ 95 %); Siegelbann Schaden 18 @ 43 % (vorher Schaden 12 @ 95 %); Arkane Flut Schaden 35 @ 40 % (vorher Schaden 24 @ 90 %); Zornseiten Schaden 40 @ 40 % (vorher Schaden 28 @ 90 %); Urteil der Ewigkeit Schaden 88 @ 45 % (vorher Schaden 55 @ 100 %). Kristallregeneration 6 (vorher 8). |
-| Arkaner Kristall (`arcane_crystal`) | 35 (45) | 0 | Kristallpuls Schaden 3 @ 95 % (vorher Schaden 6 @ 95 %); Splitterschutz Schild 12 @ 100 %. |
+| Gegner | LP | Initiative | Schule | Fähigkeiten (Kosten: Wirkung @ Trefferchance) |
+|---|---|---|---|---|
+| Arkane Trainingspuppe (`training_dummy`) | 115 | 2 | neutral | Polsterstoß (1 E): Schaden 5 @ 90 %; Schutzpolster (1 E): Schild 15 @ 100 %; Wuchtschlag (3 E): Schaden 30 @ 100 % |
+| Verzauberter Besen (`enchanted_broom`) | 110 | 30 | neutral | Borstenhieb (1 E): Schaden 22 @ 60 %; Wirbelfeger (2 E): Schaden 33 @ 60 % |
+| Entlaufener Feuergeist (`runaway_fire_spirit`) | 105 | 12 | inferno | Glutzunge (1 E, neutral): Schaden 20 + `burn` 4 × 2 R @ 60 %; Flammenstoß (2 E, neutral): Schaden 43 @ 60 % |
+| Magischer Bücherwurm (`book_wyrm`) | 131 | 28 | astral | Seitenbiss (1 E, neutral): Schaden 33 @ 60 %; Kleisterfaden (1 E, neutral): Schaden 19 + `slow` 4 × 2 R @ 60 %; Tintensog (2 E, neutral): Schaden 24 + Essenz -1 @ 60 % |
+| Schattengeist (`shadow_spirit`) | 83 | 14 | umbra | Schattenberührung (1 E, neutral): Entzug 42 @ 60 %; Bannfluch (2 E, neutral): Schaden 20 + `curse` 5 × 3 R @ 60 %; Seelenkälte (1 E, neutral): Schaden 31 + `weaken` 15 × 2 R @ 60 % |
+| Frostling (`frostling`) | 140 | 6 | frost | Frosthauch (1 E, neutral): Schaden 32 @ 60 %; Eispanzer (2 E): Schild 24 @ 100 %; Hagelschauer (2 E, neutral): Schaden 53 @ 60 % |
+| Kristallwächter (`crystal_warden`) | 140 | 5 | celestial | Kristallsplitter (1 E, neutral): Schaden 45 @ 60 %; Heilkristall (2 E): Heilung 20 @ 100 %; Kristallwall (2 E): Schild 22 @ 100 % |
+| Runengolem (`rune_golem`) | 125 | 2 | neutral | Steinfaust (1 E): Schaden 32 @ 60 %; Runenhammer (3 E): Schaden 95 @ 60 %; Runenpanzer (1 E): `damage_reduction` 20 × 2 R @ 100 % |
+| The Forgotten Guardian (`forgotten_guardian`) | 130 | 10 | neutral | Archivschlag (1 E): Schaden 25 @ 43 %; Siegelbann (2 E): Schaden 18 + `weaken` 10 × 2 R @ 43 %; Arkane Flut (2 E): Schaden 34 @ 40 %; Zornseiten (3 E): Schaden 39 + `curse` 4 × 2 R @ 40 %; Urteil der Ewigkeit (0 E): Schaden 72 @ 75 % |
+| Arkaner Kristall (`arcane_crystal`) | 20 | 0 | neutral | Kristallpuls (1 E): Schaden 3 @ 95 %; Splitterschutz (2 E): Schild 12 @ 100 % |
 
-Grundidee der Gegnerwerte: **seltener, aber härter treffen.** Bei 90–95 % Trefferchance waren die Kämpfe fast
-deterministisch, schon kleine Unterschiede (LP, Kreis ±15) schoben eine Schule von 80 % auf 100 %. Mit 26–57 %
-Trefferchance und entsprechend höherem Schaden bleibt der erwartete Schaden gleich, die Siegkurve wird flacher und
-die Spanne zwischen den Schulen sinkt unter 15 Punkte. Selbst- und Verbündeten-Fähigkeiten (Schild, Heilung)
-würfeln nicht und behalten ihre Trefferchance. Spielgefühl (viele Fehlschläge der Gegner) ist in Playtests zu prüfen.
+Lebenspunkte im Verlauf (Task 12 → Task 13 → Fix-Runde 1): Trainingspuppe 150 → 115 → 115, Besen 105 → 110 → 110,
+Feuergeist 115 → 105 → 105, Bücherwurm 130 → 142 → 131, Schattengeist 125 → 90 → 83, Frostling 140 → 130 → 140,
+Kristallwächter 130 → 140 → 140, Runengolem 185 → 140 → 125, Boss 400 → 110 → 130, Arkaner Kristall 45 → 35 → 20.
+
+**Trefferchancen (Fix-Runde 1, Ruling 43):** Task 13 hatte die Gegner „seltener, aber härter“ treffen lassen
+(26–57 %), um die Siegkurven flacher zu machen. Damit entschieden zwei Treffer einen Kampf – Münzwurf statt
+Entscheidung (Spec 14.7). Jetzt gilt: jeder schadende Angriff eines Standardgegners trifft mit **mindestens 60 %**,
+das angekündigte **„Urteil der Ewigkeit“ mit 75 %** (beides prüft `EnemyBalanceTest`). Der Schaden wurde
+entsprechend gesenkt (zunächst bei gleichem erwartetem Schaden: Wert × alte Chance / neue Chance) und danach je
+Gegner neu abgestimmt. Selbst- und Verbündeten-Fähigkeiten (Schild, Heilung, Runenpanzer) würfeln nicht (100 %).
+**Ausnahme Boss:** Archivschlag, Siegelbann, Arkane Flut und Zornseiten behalten 40–43 %. Mit 60 % lag die Spanne
+der Schulen beim Boss in einer Zufallssuche über LP, Schaden, Kristall-LP, Regeneration und Urteilsschaden
+(40 Varianten, je 300 Läufe) nie unter ≈ 20 Punkten; die Ruling-Untergrenzen betreffen Standardgegner und das Urteil.
+Das steht als offene Entscheidung in `KNOWN_ISSUES.md`.
+
+**Angriffe der Elementargegner schulneutral (Fix-Runde 1):** Feuergeist, Bücherwurm, Schattengeist, Frostling und
+Kristallwächter behalten ihre Schule (Kreis ±15 auf den Schaden, den sie erleiden, und ihre Statusschule), ihre
+Angriffe sind aber `neutral`. Bei 60 % Trefferchance zählte der Kreis sonst doppelt (mehr Schaden für die eine, weniger
+erlittener Schaden für dieselbe Schule): Inferno gewann gegen den Frostling bei jeder Schwierigkeit ≈ 98 %, die
+anderen Schulen fielen bei gleichem Mittel auf 75 %. Folge: Kristallschild-Elementarresistenz wirkt gegen diese
+Angriffe nicht mehr; Schutz gibt dort nur der Schild.
+
+**Runengolem:** der angekündigte Runenhammer trägt mehr, die Steinfaust weniger Schaden (Schild auf Ankündigung
+lohnt sich); ohne diese Verschiebung lag Astral (Raumzeitbruch am Zeitrunen-Marker) bei jeder LP/Schaden-Kombination
+über 95 %.
+
+**Boss und Kristalle (Fix-Runde 1):** 130 LP, Urteil 72 @ 75 %, Kristalle 20 LP, Regeneration des Wächters 2 je
+Runde, solange ein Kristall steht (+25 % Schaden und 2 Kristalle wie in der Spezifikation). Kleinere Kristalle
+verringern den Vorteil der Flächenschulen in Phase 2.
+
+**Schul-LP (Fix-Runde 1):** siehe §1. Grundwert und Zuwachs je Stufe wurden getrennt abgestimmt (Stufe 1–2 gegen
+die Standardgegner, Stufe 3 gegen Runengolem und Boss), weil z. B. Tempest gegen die frühen Gegner stark, gegen den
+Boss aber schwach war.
 
 ### 9.5 Regeln und Beobachtungen
 
@@ -504,16 +562,36 @@ würfeln nicht und behalten ihre Trefferchance. Spielgefühl (viele Fehlschläge
 - **Runengolem neutral:** Mit Schule Chronos lag Astral (Kreisvorteil plus dauerhafter Zeitrunen-Marker, Ruling 14)
   bei 98–100 % und Celestial (Kreisnachteil) bei 52–84 %. Als neutrales Arkankonstrukt ohne Kreis-Modifikator
   bleibt der Zeitrunen-Marker (Raumzeitbruch für Astral/Chronos) erhalten, die Spanne sinkt auf ≈ 15.
+- **Abklingzeit für dauerhafte Marker (Fix-Runde 1, Ruling 42):** Verbraucht eine Reaktion einen dauerhaften
+  Startstatus (Feuergeist: Verbrennung, Frostling: Unterkühlt, Schattengeist: Umbra-Schleier, Runengolem:
+  Zeitrunen), kehrt er erst nach zwei vollen Runden zurück: in Runde R verbraucht → Runden R+1 und R+2 ohne Marker
+  → ab Beginn von R+3 wieder da (`StatusEngine::MARKER_REARM_ROUNDS = 2`, `Participant::markerRearm`, gespeichert im
+  Kampfzustand). Wird der Marker ohne Reaktion entfernt (z. B. Ablauf), gilt die alte Regel (nächster Rundenbeginn).
+  Vorher löste jede Runde eine Reaktion aus; deshalb waren Wildfeuer 2/2 und die anderen Reaktionen niedrig. Jetzt
+  ist eine Reaktion ein Höhepunkt, der sich lohnen muss: Wildfeuer 10 Schaden + Verbrennung 3 × Stapel für 2 Runden
+  auf alle Gegner (gegen einen Gegner mit einem Stapel ≈ 16, gegen Boss und Kristalle das Dreifache der
+  Verbrennung) statt 2 + 2 × 2; Kristallentladung 29 + 50 % Betäubung; Raumzeitbruch 27 + Dauern ±1; Arkane
+  Finsternis unverändert 24 + bis zu 2 Stärkungen entfernt + 25 % Lebensraub. Jede kommt zum Treffer des
+  auslösenden Grundzaubers hinzu und verdoppelt ihn ungefähr (Blitzschlag 36 + 29, Lichtstrahl 30 + 24,
+  Sternenfunke 26 + 27, Funkenregen 12 + 10 + Verbrennung) – deutlich mehr als einfach weiterzuspielen, und
+  `SimplePlayerPolicy` löst nur aus, wenn der erwartete Wert die beste Schadenskarte erreicht (Regel 4).
 - **Marker-Status und `target_has_status`:** Ein dauerhafter Marker (Wert 0) erfüllt die Bedingung, z. B.
-  Feuerwyrm +40 gegen den Feuergeist. Bewertet: unkritisch, weil die Signatur in der Simulation selten gewirkt wird
-  (vor allem gegen Boss und Tutorial nicht) und der Feuergeist mit 105 LP schon am ersten Baustein fällt.
-- **Feuerwyrm/Sternenkatastrophe besiegen Standardgegner mit einem Treffer:** bewusst belassen – Signaturen gibt es
-  erst ab Stufe 3 (gegen die Stufe-1/2-Gegner sind sie nicht im Deck), sie kosten 7–8 Essenz und werden gegen den
-  Runengolem in 11 von 100 Kämpfen gewirkt (Boss: 27 von 100, 200 Läufe je Schule); sie sind der Lohn fürs
-  Ansparen, gegen den Boss fangen die Phasenschwellen den Überschuss ab.
-- **Resonanz für „neutral“:** Gegner, deren Fähigkeiten alle neutral sind (Boss, Besen, Puppe, Runengolem), haben
-  nach drei Zügen dauerhaft +24 % Resonanz, weil die Engine Resonanz für jede Schule zählt. Nicht geändert (wäre
-  eine Regeländerung); die Werte oben sind mit dieser Regel abgestimmt.
+  Feuerwyrm +40 gegen den Feuergeist; Signaturen sind gegen die Stufe-1-Gegner aber nicht im Deck (Stufe 3).
+- **Signaturen können den Runengolem mit einem Treffer besiegen:** Ruf des Feuerwyrms (205), Zorn des Frosttitans
+  (140), Zerbrochene Ewigkeit (135) und Sternenkatastrophe mit Verwundbarkeit (192) liegen über den 125 LP des
+  einzigen Stufe-3-Standardgegners (mit Runenpanzer −20 % nur noch Feuerwyrm und Sternenkatastrophe). Bewusst
+  belassen: Signaturen gibt es erst ab Stufe 3 (gegen Stufe-1/2-Gegner sind sie nicht im Deck), sie kosten 6–8
+  Essenz und werden gegen den Golem selten gewirkt – 4,8 von 100 Kämpfen (500 Läufe je Schule, Seed 1; Inferno und
+  Astral 0, Nature 14), gegen den Boss 30 von 100 (Celestial 57, Nature und Chronos 50, Inferno 1). Gegen den Boss
+  fangen die Phasenschwellen den Überschuss ab (Spec §14.6).
+- **Umbra-Schleier (Trefferchance −5 Punkte) relativ:** Bei Gegner-Trefferchancen von 26–57 % (Task 13) nahm der
+  Schleier bis zu 19 % der Treffer weg, bei 60 % sind es ≈ 8 %. Er bleibt vor allem als Marker für Arkane
+  Finsternis wichtig; die Umbra-Werte (82,5–93,0 % gegen Standardgegner) brauchen keinen Ausgleich.
+- **Resonanz für „neutral“:** Gegner, deren Angriffe alle neutral sind (seit Fix-Runde 1 alle Standardgegner und
+  der Boss), haben nach drei Zügen dauerhaft +24 % Resonanz, weil die Engine Resonanz für jede Schule zählt.
+  Geprüft (Ruling 46): Die Spezifikation spricht von „aufeinanderfolgenden Zaubern derselben Schule“ und schließt
+  `neutral` nicht ausdrücklich aus; einschulige Elementargegner würden ebenso resonieren. Kein eindeutiger Fehler,
+  daher nicht geändert; die Werte oben sind mit dieser Regel abgestimmt (offener Punkt in `KNOWN_ISSUES.md`).
 - **Kreis ±15 unverändert** (Global Constraint). Ein Versuch mit ±10 hätte die Spannen gegen Elementargegner
   entschärft, ist aber nicht übernommen.
 

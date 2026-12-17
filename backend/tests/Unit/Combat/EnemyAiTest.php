@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Arcantis\Tests\Unit\Combat;
 
 use Arcantis\Domain\Combat\Engine\BattleState;
+use Arcantis\Domain\Combat\Engine\CombatEngine;
 use Arcantis\Domain\Combat\Engine\EffectEngine;
 use Arcantis\Domain\Combat\Engine\EnemyAi;
 use Arcantis\Domain\Combat\Engine\Participant;
 use Arcantis\Domain\Combat\Engine\Rng;
+use Arcantis\Domain\Combat\Engine\RoundResolver;
 use Arcantis\Domain\Combat\Engine\StatusEngine;
 use Arcantis\Domain\Combat\Engine\TutorialScript;
 use Arcantis\Tests\Support\EngineFixture as F;
@@ -338,15 +340,28 @@ final class EnemyAiTest extends TestCase
         self::assertNotNull($spread);
         self::assertFalse($spread['permanent'] ?? false);
         StatusEngine::reapplyPermanent($s, $log);
-        self::assertSame(2, F::status($spirit, 'burn')['value'] ?? null, 'vorhandener Status bleibt unberührt');
+        self::assertSame(3, F::status($spirit, 'burn')['value'] ?? null, 'vorhandener Status (Wildfeuer-Verbrennung 3) bleibt unberührt');
 
-        // nach Ablauf der verteilten Verbrennung kehrt der Marker zur nächsten Rundenbeginn-Phase zurück
+        // Abklingzeit: verbraucht in Runde R, zurück erst zu Beginn von Runde R + 1 + MARKER_REARM_ROUNDS
+        $consumedIn = $s->round;
+        self::assertSame($consumedIn + 1 + StatusEngine::MARKER_REARM_ROUNDS, $spirit->markerRearm['burn'] ?? null);
+        $copy = BattleState::fromArray(json_decode(json_encode($s->toArray(), JSON_THROW_ON_ERROR), true));
+        self::assertSame($spirit->markerRearm, $copy->participants[1]->markerRearm, 'Abklingzeit übersteht die Serialisierung');
+
+        // nach Ablauf der verteilten Verbrennung wartet der Marker die Abklingzeit ab
         for ($i = 0; $i < 2; $i++) {
             StatusEngine::trigger($s, 'round_start', $log, F::rng());
         }
         self::assertNull(F::status($spirit, 'burn'));
+        for ($round = $consumedIn; $round <= $consumedIn + StatusEngine::MARKER_REARM_ROUNDS; $round++) {
+            $s->round = $round;
+            StatusEngine::reapplyPermanent($s, F::log());
+            self::assertNull(F::status($spirit, 'burn'), 'Runde ' . $round . ': noch in der Abklingzeit');
+        }
+        $s->round = $consumedIn + 1 + StatusEngine::MARKER_REARM_ROUNDS;
         $log = F::log();
         StatusEngine::reapplyPermanent($s, $log);
+        self::assertSame([], $spirit->markerRearm, 'Eintrag nach der Rückkehr gelöscht');
         $again = F::status($spirit, 'burn');
         self::assertTrue($again['permanent'] ?? false);
         self::assertSame(0, $again['value'] ?? null);
@@ -379,6 +394,44 @@ final class EnemyAiTest extends TestCase
         $chilled = F::status($s->participants[1], 'chilled');
         self::assertFalse($chilled['permanent'] ?? false);
         self::assertSame(2, $chilled['turns'] ?? null);
+    }
+
+    public function testMarkerConsumedByReactionWaitsTwoFullRoundsInRealRounds(): void
+    {
+        // echter Rundenablauf über CombatEngine::act: Lebensfunke löst in Runde 1 Wildfeuer am Marker aus,
+        // danach zwei volle Runden ohne Marker (die verteilte Verbrennung wird entfernt, nur der Marker zählt)
+        $checked = false;
+        foreach (range(1, 40) as $n) {
+            $s = F::combat('pve', 'runaway_fire_spirit', 'nature', array_fill(0, 12, 'nature.lebensfunke'), dechex(4096 + $n));
+            [$me, $spirit] = [$s->participants[0], $s->participants[1]];
+            $me->hp = $me->hpMax = $spirit->hp = $spirit->hpMax = 5000;
+            $events = CombatEngine::act($s, 0, ['action' => 'cast', 'cardInstance' => $me->hand[0]['id'], 'targetSlot' => null], 1000);
+            $reaction = F::ofType($events, 'reaction')[0] ?? null;
+            if (($reaction['key'] ?? null) !== 'wildfire' || $s->round !== 2) {
+                continue;
+            }
+            self::assertSame(1 + 1 + StatusEngine::MARKER_REARM_ROUNDS, $spirit->markerRearm['burn'] ?? null);
+            $seen = [];
+            for ($round = 2; $round <= 5; $round++) {
+                if ($round === 2) {
+                    $spirit->statuses = array_values(array_filter($spirit->statuses, static fn (array $i): bool => $i['key'] !== 'burn'));
+                }
+                $seen[$s->round] = F::status($spirit, 'burn') !== null;
+                CombatEngine::act($s, 0, ['action' => 'pass'], 1000);
+            }
+            self::assertSame([2 => false, 3 => false, 4 => true, 5 => true], $seen, 'Marker zurück erst zu Beginn von Runde 4');
+            $checked = true;
+            break;
+        }
+        self::assertTrue($checked, 'kein Seed mit Wildfeuer in Runde 1');
+
+        // Verbrauch ohne Reaktion (Reinigung, Ablauf) setzt keine Abklingzeit: zurück zum nächsten Rundenbeginn
+        $s = F::combat('pve', 'frostling');
+        $s->participants[0]->hp = $s->participants[0]->hpMax = 5000;
+        StatusEngine::consume($s, 1, 'chilled');
+        CombatEngine::act($s, 0, ['action' => 'pass'], 1000);
+        self::assertTrue(F::status($s->participants[1], 'chilled')['permanent'] ?? false);
+        self::assertSame([], $s->participants[1]->markerRearm);
     }
 
     public function testPlayerBurnReplacesPermanentMarkerInsteadOfStacking(): void
