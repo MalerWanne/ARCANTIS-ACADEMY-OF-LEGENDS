@@ -1303,6 +1303,11 @@
        "name": "zoneKey",
        "type": "string",
        "value": "arena.training"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 0
       }
      ],
      "point": true
@@ -1327,6 +1332,11 @@
        "name": "zoneKey",
        "type": "string",
        "value": "arena.training"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 0
       }
      ],
      "point": true
@@ -1351,6 +1361,11 @@
        "name": "zoneKey",
        "type": "string",
        "value": "arena.training"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 0
       }
      ],
      "point": true
@@ -1375,6 +1390,11 @@
        "name": "zoneKey",
        "type": "string",
        "value": "arena.training"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 0
       }
      ],
      "point": true

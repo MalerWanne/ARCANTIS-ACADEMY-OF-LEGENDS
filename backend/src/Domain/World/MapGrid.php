@@ -12,6 +12,11 @@ namespace Arcantis\Domain\World;
 final class MapGrid
 {
     public const DIRS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+    /** Abklingzeit eines Gegner-Startpunkts nach einem Sieg, wenn die Karte keine cooldownSeconds angibt (Spec 6.3). */
+    public const DEFAULT_SPAWN_COOLDOWN = 60;
+    /** Globaler Spawn-Schlüssel „<Kartenschlüssel>:<Objektname>“, passt in character_spawn_cooldowns.spawn_key (64). */
+    private const SPAWN_KEY_PATTERN = '/^([a-z0-9_.]{1,48}):([a-z0-9_]{1,48})$/';
+    private const SPAWN_KEY_MAX = 64;
 
     /**
      * @param array<int, array<int, bool>> $walkable [y][x]
@@ -19,8 +24,9 @@ final class MapGrid
      * @param array<string, array{x: float, y: float, dir: string}> $spawns
      * @param array<string, array{x: float, y: float, w: float, h: float, minLevel: int, enemyGroup: string}> $combatZones
      *   Kampfzonen (Tiled-Rechteck combat_zone) nach zoneKey
-     * @param array<string, array{x: float, y: float, enemyKey: string, zoneKey: string}> $enemySpawns
-     *   Gegner-Startpunkte (Tiled-Punkt enemy_spawn) nach Objektname
+     * @param array<string, array{x: float, y: float, enemyKey: string, zoneKey: string, requiresFlag: ?string, cooldownSeconds: int}> $enemySpawns
+     *   Gegner-Startpunkte (Tiled-Punkt enemy_spawn) nach Objektname; requiresFlag und cooldownSeconds sind optional
+     *   (fehlend: kein Flag bzw. DEFAULT_SPAWN_COOLDOWN)
      */
     public function __construct(
         public readonly string $key,
@@ -117,6 +123,8 @@ final class MapGrid
                             'x' => $ox, 'y' => $oy,
                             'enemyKey' => (string) ($op['enemyKey'] ?? ''),
                             'zoneKey' => (string) ($op['zoneKey'] ?? ''),
+                            'requiresFlag' => isset($op['requiresFlag']) && $op['requiresFlag'] !== '' ? (string) $op['requiresFlag'] : null,
+                            'cooldownSeconds' => isset($op['cooldownSeconds']) ? max(0, (int) $op['cooldownSeconds']) : self::DEFAULT_SPAWN_COOLDOWN,
                         ];
                     }
                 }
@@ -139,6 +147,37 @@ final class MapGrid
             }
         }
         return $out;
+    }
+
+    /**
+     * Zerlegt einen globalen Spawn-Schlüssel „<Karte>:<Name>“; null bei leerem, überlangem oder ungültigem Schlüssel.
+     * @return array{map: string, name: string}|null
+     */
+    public static function parseSpawnKey(string $spawnKey): ?array
+    {
+        if (strlen($spawnKey) > self::SPAWN_KEY_MAX || preg_match(self::SPAWN_KEY_PATTERN, $spawnKey, $m) !== 1) {
+            return null;
+        }
+        return ['map' => $m[1], 'name' => $m[2]];
+    }
+
+    public function spawnKey(string $name): string
+    {
+        return $this->key . ':' . $name;
+    }
+
+    /**
+     * Gegner-Startpunkt dieser Karte zu einem globalen Spawn-Schlüssel; null, wenn der Schlüssel ungültig ist, zu einer
+     * anderen Karte gehört oder kein solcher Startpunkt existiert. Ob die Zone existiert, prüft der Aufrufer.
+     * @return array{key: string, name: string, x: float, y: float, enemyKey: string, zoneKey: string, requiresFlag: ?string, cooldownSeconds: int}|null
+     */
+    public function enemySpawn(string $spawnKey): ?array
+    {
+        $parsed = self::parseSpawnKey($spawnKey);
+        if ($parsed === null || $parsed['map'] !== $this->key || !isset($this->enemySpawns[$parsed['name']])) {
+            return null;
+        }
+        return ['key' => $spawnKey, 'name' => $parsed['name']] + $this->enemySpawns[$parsed['name']];
     }
 
     public function isWalkable(float $x, float $y): bool

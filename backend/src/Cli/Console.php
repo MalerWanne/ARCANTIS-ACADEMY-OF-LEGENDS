@@ -6,6 +6,9 @@ namespace Arcantis\Cli;
 
 use Arcantis\Domain\Account\AccountService;
 use Arcantis\Domain\Account\OperatorGuard;
+use Arcantis\Domain\Combat\CombatGate;
+use Arcantis\Domain\Combat\CombatLock;
+use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\Combat\IdempotencyStore;
 use Arcantis\Domain\Security\Authorizer;
 use Arcantis\Domain\Security\PasswordHasher;
@@ -13,6 +16,9 @@ use Arcantis\Domain\Security\Totp;
 use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Seeder;
 use Arcantis\Domain\System\Settings;
+use Arcantis\Domain\World\ContentRepository;
+use Arcantis\Domain\World\WorldService;
+use Arcantis\Infra\Clock;
 use Arcantis\Infra\Config;
 use Arcantis\Infra\Crypto;
 use Arcantis\Infra\Database;
@@ -22,6 +28,14 @@ use Arcantis\Infra\Migrator;
 final class Console
 {
     private const REQUIRED_EXTENSIONS = ['pdo', 'pdo_mysql', 'mbstring', 'json', 'sodium', 'intl'];
+
+    /**
+     * @param Database|null $database Nur für Tests: feste Verbindung statt config/config.php
+     * @param resource|null $out Nur für Tests: Ausgabestrom statt STDOUT
+     */
+    public function __construct(private readonly ?Database $database = null, private readonly mixed $out = null)
+    {
+    }
 
     /** @param list<string> $args */
     public function run(array $args): int
@@ -38,6 +52,7 @@ final class Console
                 'maintenance' => $this->maintenance($args[1] ?? ''),
                 'ratelimit:clear' => $this->rateLimitClear(),
                 'news:add' => $this->newsAdd($args[1] ?? '', $args[2] ?? '', $args[3] ?? 'news'),
+                'combat:release' => $this->combatRelease($args[1] ?? ''),
                 default => $this->help(),
             };
         } catch (\Throwable $e) {
@@ -59,13 +74,14 @@ final class Console
           maintenance on|off      Wartungsmodus schalten
           ratelimit:clear         Alle aktiven Ratenbegrenzungen aufheben (z. B. nach Fehlalarm bei geteilter IP)
           news:add TITEL TEXT [news|event|maintenance|patch]   Neuigkeit veröffentlichen
+          combat:release CHARAKTER-ID   Hängenden Kampf technisch abbrechen (Rückkehrposition, keine Belohnung, Audit)
         TXT);
         return 0;
     }
 
     private function line(string $s): void
     {
-        fwrite(STDOUT, $s . PHP_EOL);
+        fwrite(is_resource($this->out) ? $this->out : STDOUT, $s . PHP_EOL);
     }
 
     private function ask(string $label, string $env, ?string $default = null, bool $secret = false): string
@@ -89,6 +105,9 @@ final class Console
 
     private function db(): Database
     {
+        if ($this->database !== null) {
+            return $this->database;
+        }
         $c = Config::load();
         return Database::connect([
             'host' => $c->string('db.host', 'localhost'),
@@ -318,6 +337,42 @@ final class Console
         $db->run('INSERT INTO announcements (kind, title, body, published_at, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))', [$kind, $title, $body]);
         (new Audit($db))->record(null, 'announcement.publish', 'announcement', (string) $db->lastId(), 'CLI');
         $this->line('Neuigkeit veröffentlicht.');
+        return 0;
+    }
+
+    /**
+     * Technischer Abbruch eines hängenden Kampfes durch den Betreiber: Kampfzeile auf idle, Figur an die
+     * Rückkehrposition, keine Belohnung, keine Abklingzeit; Audit-Eintrag combat.release.
+     */
+    private function combatRelease(string $arg): int
+    {
+        if (preg_match('/^[1-9][0-9]{0,9}$/', $arg) !== 1) {
+            $this->line('Verwendung: combat:release CHARAKTER-ID');
+            return 1;
+        }
+        $characterId = (int) $arg;
+        $db = $this->db();
+        if ($db->scalar('SELECT 1 FROM characters WHERE id = ?', [$characterId]) === null) {
+            $this->line('Unbekannter Charakter: ' . $characterId);
+            return 1;
+        }
+        $clock = new Clock();
+        $content = new ContentRepository();
+        $gate = new CombatGate($db, $clock, $content, new WorldService($db, $clock, $content, new CombatState($db)));
+        $released = $db->transaction(function () use ($db, $gate, $characterId): ?array {
+            $state = (new CombatLock($db))->acquire($characterId);
+            if ($state['status'] !== 'in_combat' || $state['combatRef'] === null) {
+                return null;
+            }
+            $back = $gate->finish($characterId, $state['combatRef'], 'aborted', null, 0);
+            (new Audit($db))->record(null, 'combat.release', 'character', (string) $characterId, 'CLI', ['combatRef' => $state['combatRef'], 'return' => $back]);
+            return $back;
+        });
+        if ($released === null) {
+            $this->line('Charakter ' . $characterId . ' ist nicht im Kampf.');
+            return 1;
+        }
+        $this->line(sprintf('Kampf abgebrochen: Charakter %d zurück auf %s (%.3f/%.3f), keine Belohnung.', $characterId, $released['map'], $released['x'], $released['y']));
         return 0;
     }
 }

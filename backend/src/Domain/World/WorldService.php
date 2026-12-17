@@ -416,10 +416,11 @@ final class WorldService
 
     /**
      * Liest (und sperrt) die Position; legt sie beim ersten Betreten am Startpunkt an.
+     * Öffentlich für CombatGate: nur innerhalb einer Transaktion NACH CombatLock::acquire rufen (Sperrreihenfolge).
      * @param array{id: int, map_key: string} $char
      * @return array{map: string, x: float, y: float, dir: string, clock: float}
      */
-    private function lockPosition(array $char): array
+    public function lockPosition(array $char): array
     {
         $row = $this->db->one('SELECT map_key, x, y, dir, move_clock FROM character_positions WHERE character_id = ? FOR UPDATE', [$char['id']]);
         $saved = $row !== null ? $this->content->map((string) $row['map_key']) : null;

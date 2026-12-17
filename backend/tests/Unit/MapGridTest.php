@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Unit;
 
+use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\MapGrid;
 use PHPUnit\Framework\TestCase;
 
@@ -75,7 +76,30 @@ final class MapGridTest extends TestCase
         ];
         $map = MapGrid::fromTiled($json);
         self::assertSame(['test.zone' => ['x' => 1.0, 'y' => 2.0, 'w' => 2.0, 'h' => 1.0, 'minLevel' => 3, 'enemyGroup' => 'wisps']], $map->combatZones);
-        self::assertSame(['wisp_1' => ['x' => 1.5, 'y' => 2.5, 'enemyKey' => 'wisp', 'zoneKey' => 'test.zone']], $map->enemySpawns);
+        self::assertSame(['wisp_1' => ['x' => 1.5, 'y' => 2.5, 'enemyKey' => 'wisp', 'zoneKey' => 'test.zone', 'requiresFlag' => null, 'cooldownSeconds' => 60]], $map->enemySpawns);
+
+        // Spawn-Lookup über den globalen Schlüssel <Karte>:<Name>.
+        self::assertSame('test.map:wisp_1', $map->spawnKey('wisp_1'));
+        self::assertSame(['key' => 'test.map:wisp_1', 'name' => 'wisp_1', 'x' => 1.5, 'y' => 2.5, 'enemyKey' => 'wisp', 'zoneKey' => 'test.zone',
+            'requiresFlag' => null, 'cooldownSeconds' => 60], $map->enemySpawn('test.map:wisp_1'));
+        self::assertNull($map->enemySpawn('other.map:wisp_1'));
+        self::assertNull($map->enemySpawn('test.map:nobody'));
+        self::assertNull($map->enemySpawn('wisp_1'));
+        self::assertSame(['map' => 'test.map', 'name' => 'wisp_1'], MapGrid::parseSpawnKey('test.map:wisp_1'));
+        self::assertNull(MapGrid::parseSpawnKey(''));
+        self::assertNull(MapGrid::parseSpawnKey('test.map:' . str_repeat('a', 60)));
+        self::assertNull(MapGrid::parseSpawnKey('a:b:c'));
+    }
+
+    /** Optionale Spawn-Eigenschaften requiresFlag und cooldownSeconds (Trainingspuppen: 0). */
+    public function testArenaDummiesHaveNoCooldown(): void
+    {
+        $arena = (new ContentRepository())->map('arcantis.arena');
+        self::assertNotNull($arena);
+        foreach ($arena->enemySpawns as $name => $s) {
+            self::assertSame(0, $s['cooldownSeconds'], $name);
+            self::assertNull($s['requiresFlag'], $name);
+        }
     }
 
     /** Trainingsarena: Zone arena.training mit Übungspuppen; jeder Spawn gehört zu einer Zone seiner Karte und liegt darin. */

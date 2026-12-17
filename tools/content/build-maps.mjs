@@ -72,8 +72,10 @@ const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
  * @param {{x: number, y: number, w: number, h: number}} [def.creatureArea] Flugfläche für Kreaturen (nur außen)
  * @param {{zoneKey: string, x: number, y: number, w: number, h: number, minLevel: number, enemyGroup: string}[]} [def.combatZones]
  *   Kampfzonen (Vorbereitung M3; in M2 beginnt dort kein Kampf)
- * @param {{name: string, x: number, y: number, enemyKey: string, zoneKey: string}[]} [def.enemySpawns]
- *   Gegner-Startpunkte (Punkt, Kachelmitte); Übungspuppen stehen auf einer Puppenkachel 'D'
+ * @param {{name: string, x: number, y: number, enemyKey: string, zoneKey: string, requiresFlag?: string, cooldownSeconds?: number}[]} [def.enemySpawns]
+ *   Gegner-Startpunkte (Punkt, Kachelmitte); Übungspuppen stehen auf einer Puppenkachel 'D'. Optional: requiresFlag
+ *   (Voraussetzung zum Herausfordern) und cooldownSeconds (Abklingzeit nach Sieg; fehlt sie, gilt serverseitig 60 s).
+ *   Der Server adressiert einen Spawn global als „<Kartenschlüssel>:<name>“ (höchstens 64 Zeichen).
  */
 function buildMap(def) {
   const height = def.rows.length;
@@ -107,7 +109,11 @@ function buildMap(def) {
     ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius, ...(l.kind ? { kind: l.kind } : {}) })),
     ...(def.flags ?? []).map((f) => obj('flag', f.name, f.x, f.y, { color: f.color, face: f.face })),
     ...(def.combatZones ?? []).map((z) => obj('combat_zone', z.zoneKey, z.x, z.y, { zoneKey: z.zoneKey, minLevel: z.minLevel, enemyGroup: z.enemyGroup }, z.w, z.h)),
-    ...(def.enemySpawns ?? []).map((e) => ({ ...obj('enemy_spawn', e.name, e.x, e.y, { enemyKey: e.enemyKey, zoneKey: e.zoneKey }, 0, 0), point: true })),
+    ...(def.enemySpawns ?? []).map((e) => ({ ...obj('enemy_spawn', e.name, e.x, e.y, {
+      enemyKey: e.enemyKey, zoneKey: e.zoneKey,
+      ...(e.requiresFlag ? { requiresFlag: e.requiresFlag } : {}),
+      ...(e.cooldownSeconds !== undefined ? { cooldownSeconds: e.cooldownSeconds } : {}),
+    }, 0, 0), point: true })),
     ...(def.creatureArea ? [obj('creature_path', 'sky', def.creatureArea.x, def.creatureArea.y, {}, def.creatureArea.w, def.creatureArea.h)] : []),
     // Mehrfeldrige Props: ein Sprite (Schlüssel aus client/public/world/manifest.json) über dem Fußabdruck.
     // Die Blockkacheln darunter bleiben für die Kollision bestehen; der Client zeichnet sie nicht einzeln.
@@ -142,6 +148,11 @@ function buildMap(def) {
   for (const e of def.enemySpawns ?? []) {
     const z = zones.get(e.zoneKey);
     if (!z) throw new Error(`${def.key}: Spawn ${e.name} ohne Zone ${e.zoneKey}`);
+    if (!/^[a-z0-9_]{1,48}$/.test(e.name) || `${def.key}:${e.name}`.length > 64) throw new Error(`${def.key}: ungültiger Spawn-Name ${e.name}`);
+    if (e.cooldownSeconds !== undefined && (!Number.isInteger(e.cooldownSeconds) || e.cooldownSeconds < 0)) {
+      throw new Error(`${def.key}: Spawn ${e.name} mit ungültiger Abklingzeit`);
+    }
+    if (e.requiresFlag !== undefined && !/^[a-z0-9_.:]{1,64}$/.test(e.requiresFlag)) throw new Error(`${def.key}: Spawn ${e.name} mit ungültigem requiresFlag`);
     if (e.x < z.x || e.y < z.y || e.x > z.x + z.w || e.y > z.y + z.h) throw new Error(`${def.key}: Spawn ${e.name} liegt nicht in ${e.zoneKey}`);
     if (e.enemyKey === 'training_dummy' && (e.x % 1 !== 0.5 || e.y % 1 !== 0.5 || charAt(Math.floor(e.x), Math.floor(e.y)) !== 'D')) {
       throw new Error(`${def.key}: Übungspuppe ${e.name} steht nicht mittig auf einer Puppenkachel`);
@@ -602,12 +613,13 @@ const arena = buildMap({
   creatureArea: { x: 0, y: 0, w: 24, h: 17 },
   // Übungsfläche im Geländerring: vier Puppen an den Ecken, die Sternbild-Runen in der Mitte bleiben frei.
   // Kämpfe beginnen hier erst mit M3; die Puppen sagen das ehrlich („Übungskämpfe folgen mit M3.“).
+  // Übungspuppen haben keine Abklingzeit (cooldownSeconds 0, Spec 6.3).
   combatZones: [{ zoneKey: 'arena.training', x: 4, y: 4, w: 16, h: 10, minLevel: 1, enemyGroup: 'training_dummies' }],
   enemySpawns: [
-    { name: 'dummy_nw', x: 6.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
-    { name: 'dummy_ne', x: 17.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
-    { name: 'dummy_sw', x: 6.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
-    { name: 'dummy_se', x: 17.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training' },
+    { name: 'dummy_nw', x: 6.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
+    { name: 'dummy_ne', x: 17.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
+    { name: 'dummy_sw', x: 6.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
+    { name: 'dummy_se', x: 17.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
   ],
 });
 
