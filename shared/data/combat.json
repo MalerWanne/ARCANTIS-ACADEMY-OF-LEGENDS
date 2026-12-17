@@ -3,6 +3,7 @@
   "handSize": 5,
   "deckSize": 12,
   "decisionSeconds": 30,
+  "initiative": { "player": 10, "speed": { "fast": 5, "normal": 0, "slow": -5 } },
   "animationGraceMsMax": 12000,
   "exchange": { "perRound": 1, "perCombat": 3 },
   "pauseAfterTimeouts": 2,

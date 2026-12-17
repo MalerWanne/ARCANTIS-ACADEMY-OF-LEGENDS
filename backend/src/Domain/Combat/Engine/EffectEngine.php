@@ -112,7 +112,7 @@ final class EffectEngine
 
     /**
      * Fügt fertig berechneten Schaden zu: Schadensreduktion (nach Resistenz), Schild absorbiert vor LP,
-     * LP nie negativ, bei 0 LP `defeat`. Ereignisse: absorb, shield_break, $eventType (sofern nicht ganz absorbiert), defeat.
+     * Runenschild des Bosses (BossRules), Bossschwelle (Überschuss verfällt, Feld `overflow`), LP nie negativ, bei 0 LP `defeat`. Ereignisse: absorb, shield_break, $eventType (sofern nicht ganz absorbiert), defeat.
      * @param array<string, mixed> $extra zusätzliche Felder des Schadensereignisses
      * @return int verursachter Schaden (absorbiert + LP-Verlust, ohne Überschuss)
      */
@@ -132,6 +132,7 @@ final class EffectEngine
         }
         $reduction = min(100, max(0, StatusEngine::modifier($s, $t, 'damage_taken_pct')));
         $amount = intdiv(max(0, $amount) * (100 - $reduction), 100);
+        $amount = BossRules::runeShield($s, $targetSlot, $amount, $school, $log);
         $absorbed = 0;
         foreach ($t->statuses as $idx => $inst) {
             $rule = StatusEngine::def($s, $inst['key'])['rule'] ?? null;
@@ -151,7 +152,11 @@ final class EffectEngine
             }
             break;
         }
-        $loss = min($t->hp, $amount);
+        // Bossschwelle (Spec 14.6): Schaden endet an der Schwelle, der Überschuss verfällt
+        $loss = max(0, min($t->hp - BossRules::hpFloor($s, $targetSlot), $amount));
+        if ($loss < $amount && $loss < $t->hp) {
+            $extra['overflow'] = $amount - $loss;
+        }
         $t->hp -= $loss;
         if ($loss > 0 || $absorbed === 0) {
             $log->push($eventType, $extra + [
@@ -302,6 +307,7 @@ final class EffectEngine
         $t = $s->participants[$slot];
         $bonus = $resonancePct
             + StatusEngine::modifier($s, $actor, 'damage_dealt_pct')
+            + BossRules::damageDealtPct($s, $actor->slot)
             + Formulas::circle($school, $t->school, self::circleConfig($s))
             + StatusEngine::modifier($s, $t, 'school_damage_taken_pct', $school);
         $amount = Formulas::damage($base, $bonus, StatusEngine::modifier($s, $t, 'resistance', $school), 0);

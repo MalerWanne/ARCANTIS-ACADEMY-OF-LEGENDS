@@ -48,6 +48,7 @@ export interface CombatConfig {
   handSize: number;
   deckSize: number;
   decisionSeconds: number;
+  initiative: { player: number; speed: { fast: number; normal: number; slow: number } };
   animationGraceMsMax: number;
   exchange: { perRound: number; perCombat: number };
   pauseAfterTimeouts: number;

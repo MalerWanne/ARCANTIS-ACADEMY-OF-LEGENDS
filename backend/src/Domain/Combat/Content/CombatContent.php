@@ -102,7 +102,7 @@ final class CombatContent
             $errors[] = 'Kampfinhalt fehlt: ' . $enemyFile;
         }
         $config = self::json($sharedRoot . '/combat.json');
-        foreach (['essence', 'handSize', 'deckSize', 'decisionSeconds', 'resonancePct', 'caps', 'circle', 'cooldowns'] as $field) {
+        foreach (['essence', 'handSize', 'deckSize', 'decisionSeconds', 'initiative', 'resonancePct', 'caps', 'circle', 'cooldowns'] as $field) {
             if (!array_key_exists($field, $config)) {
                 $errors[] = 'combat.json: Feld fehlt: ' . $field;
             }

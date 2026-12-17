@@ -6,6 +6,7 @@ namespace Arcantis\Tests\Support;
 
 use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\Engine\BattleState;
+use Arcantis\Domain\Combat\Engine\CombatEngine;
 use Arcantis\Domain\Combat\Engine\EventLog;
 use Arcantis\Domain\Combat\Engine\Participant;
 use Arcantis\Domain\Combat\Engine\Phase;
@@ -115,6 +116,31 @@ final class EngineFixture
             $ps[] = self::enemy($i);
         }
         return self::state($ps);
+    }
+
+    /**
+     * Kampf über CombatEngine::create (Spieler Slot 0, Gegner ab Slot 1), Stand: Runde 1, SELECT_ACTION.
+     * Standarddeck: 6× Eissplitter, 3× Kristallschild, 3× Lebensfunke.
+     * @param list<string>|null $deck
+     * @param array<string, int> $player zusätzliche Spielerfelder (hpMax, manaMax, initiative)
+     */
+    public static function combat(string $kind = 'pve', string $enemy = 'training_dummy', string $school = 'frost', ?array $deck = null, string $seed = '5eed', array $player = []): BattleState
+    {
+        $deck ??= [...array_fill(0, 6, 'frost.eissplitter'), ...array_fill(0, 3, 'frost.kristallschild'), ...array_fill(0, 3, 'nature.lebensfunke')];
+        $pl = ['characterId' => 7, 'name' => 'Testschüler', 'school' => $school, 'level' => 3, 'deck' => $deck] + $player;
+        return CombatEngine::create($kind, [$pl], [['enemyKey' => $enemy]], self::content(), $seed, 1000)['state'];
+    }
+
+    /** Erste Handkarte mit diesem Zauber (Karten-ID); legt sie notfalls auf die Hand, indem die erste Handkarte umgewidmet wird. */
+    public static function cardFor(Participant $p, string $spell): string
+    {
+        foreach ($p->hand as $c) {
+            if ($c['spell'] === $spell) {
+                return $c['id'];
+            }
+        }
+        $p->hand[0]['spell'] = $spell;
+        return $p->hand[0]['id'];
     }
 
     public static function log(): EventLog

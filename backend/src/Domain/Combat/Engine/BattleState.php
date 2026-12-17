@@ -11,12 +11,22 @@ namespace Arcantis\Domain\Combat\Engine;
  */
 final class BattleState
 {
+    /** Kampfarten (combat_sessions.kind). */
+    public const KINDS = ['pve', 'tutorial', 'boss'];
+
+    /**
+     * Geheimer Kampf-Seed (Hex). Absichtlich nicht Teil von toArray/fromArray: er liegt verschlüsselt in
+     * `combat_sessions.seed_enc` und wird nach dem Laden gesetzt (CombatEngine braucht ihn für act/exchange/timeout).
+     */
+    public ?string $seedHex = null;
+
     /**
      * @param array<int, Participant> $participants nach Slot
      * @param array<string, mixed> $snapshot
      * @param array<string, mixed>|null $boss
      * @param array<string, mixed>|null $tutorial
      * @param array<int, mixed> $ai verdecktes Gedächtnis der Gegner-KI je Slot (z. B. angekündigter Schlag), nie an den Client
+     * @param int $animationGraceMs Abspielzugabe der zuletzt geöffneten Runde (aus deren Ereignissen geschätzt, gedeckelt)
      */
     public function __construct(
         public string $kind,
@@ -33,6 +43,7 @@ final class BattleState
         public int $fastActionStreak = 0,
         public ?array $tutorial = null,
         public array $ai = [],
+        public int $animationGraceMs = 0,
     ) {
     }
 
@@ -49,6 +60,7 @@ final class BattleState
             'participants' => $parts, 'snapshot' => $this->snapshot, 'boss' => $this->boss,
             'timeouts' => $this->timeouts, 'roundOpenedAtMs' => $this->roundOpenedAtMs,
             'fastActionStreak' => $this->fastActionStreak, 'tutorial' => $this->tutorial, 'ai' => $this->ai,
+            'animationGraceMs' => $this->animationGraceMs,
         ];
     }
 
@@ -103,6 +115,61 @@ final class BattleState
             Fields::int($a, 'fastActionStreak'),
             Fields::optArr($a, 'tutorial'),
             array_key_exists('ai', $a) ? Fields::arr($a, 'ai') : [],
+            array_key_exists('animationGraceMs', $a) ? Fields::int($a, 'animationGraceMs', 0, 3_600_000) : 0,
         );
+    }
+
+    /**
+     * Prüft den Zustand gegen den eingefrorenen Snapshot (Ruling 13): Snapshot vollständig, Kampfart bekannt, jede Karte
+     * verweist auf einen Zauber im Snapshot, jeder Status auf eine Statusdefinition, jeder Gegner auf eine Gegnerdefinition,
+     * Essenz ≤ Maximum, Resonanzstufe ≤ Tabellenlänge, Bossdaten gültig.
+     * @throws CorruptStateException
+     */
+    public function validateAgainstSnapshot(): void
+    {
+        foreach (['spells', 'statuses', 'reactions', 'combat', 'enemies'] as $key) {
+            if (!is_array($this->snapshot[$key] ?? null)) {
+                throw new CorruptStateException('Snapshot unvollständig: ' . $key);
+            }
+        }
+        /** @var array{spells: array<mixed>, statuses: array<mixed>, combat: array<mixed>, enemies: array<mixed>} $snap */
+        $snap = $this->snapshot;
+        if (!in_array($this->kind, self::KINDS, true)) {
+            throw new CorruptStateException('Kampfart unbekannt: ' . $this->kind);
+        }
+        $essence = $snap['combat']['essence'] ?? null;
+        $essenceMax = is_array($essence) && is_int($essence['max'] ?? null) ? $essence['max'] : null;
+        $resonance = $snap['combat']['resonancePct'] ?? null;
+        if ($essenceMax === null || !is_array($resonance)) {
+            throw new CorruptStateException('Kampfkonstanten unvollständig');
+        }
+        foreach ($this->participants as $p) {
+            foreach ($p->allCards() as $card) {
+                if (!is_array($snap['spells'][$card['spell']] ?? null)) {
+                    throw new CorruptStateException('Karte ohne Zauber im Snapshot: ' . $card['spell']);
+                }
+            }
+            foreach ($p->statuses as $st) {
+                if (!is_array($snap['statuses'][$st['key']] ?? null)) {
+                    throw new CorruptStateException('Status nicht im Snapshot: ' . $st['key']);
+                }
+            }
+            if ($p->enemyKey !== null && !is_array($snap['enemies'][$p->enemyKey] ?? null)) {
+                throw new CorruptStateException('Gegner nicht im Snapshot: ' . $p->enemyKey);
+            }
+            if ($p->essence > $essenceMax) {
+                throw new CorruptStateException('Essenz über dem Maximum');
+            }
+            if ($p->resonance['count'] > count($resonance) || ($p->resonance['count'] > 0 && $p->resonance['school'] === null)) {
+                throw new CorruptStateException('Resonanz ungültig');
+            }
+        }
+        if ($this->boss !== null) {
+            $slot = $this->boss['slot'] ?? null;
+            $phase = $this->boss['phase'] ?? null;
+            if (!is_int($slot) || !isset($this->participants[$slot]) || !is_int($phase) || $phase < 1 || $phase > 3) {
+                throw new CorruptStateException('Bossdaten ungültig');
+            }
+        }
     }
 }

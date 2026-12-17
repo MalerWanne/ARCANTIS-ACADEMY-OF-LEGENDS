@@ -387,6 +387,7 @@ final class SpellContentTest extends TestCase
         self::assertSame(5, $c['handSize']);
         self::assertSame(12, $c['deckSize']);
         self::assertSame(30, $c['decisionSeconds']);
+        self::assertSame(['player' => 10, 'speed' => ['fast' => 5, 'normal' => 0, 'slow' => -5]], $c['initiative']);
         self::assertSame(12000, $c['animationGraceMsMax']);
         self::assertSame(['perRound' => 1, 'perCombat' => 3], $c['exchange']);
         self::assertSame(2, $c['pauseAfterTimeouts']);
