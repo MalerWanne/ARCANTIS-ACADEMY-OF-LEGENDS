@@ -16,6 +16,7 @@ final class BattleState
      * @param array<string, mixed> $snapshot
      * @param array<string, mixed>|null $boss
      * @param array<string, mixed>|null $tutorial
+     * @param array<int, mixed> $ai verdecktes Gedächtnis der Gegner-KI je Slot (z. B. angekündigter Schlag), nie an den Client
      */
     public function __construct(
         public string $kind,
@@ -31,6 +32,7 @@ final class BattleState
         public int $roundOpenedAtMs = 0,
         public int $fastActionStreak = 0,
         public ?array $tutorial = null,
+        public array $ai = [],
     ) {
     }
 
@@ -46,7 +48,7 @@ final class BattleState
             'version' => $this->version, 'rngCursor' => $this->rngCursor, 'seq' => $this->seq,
             'participants' => $parts, 'snapshot' => $this->snapshot, 'boss' => $this->boss,
             'timeouts' => $this->timeouts, 'roundOpenedAtMs' => $this->roundOpenedAtMs,
-            'fastActionStreak' => $this->fastActionStreak, 'tutorial' => $this->tutorial,
+            'fastActionStreak' => $this->fastActionStreak, 'tutorial' => $this->tutorial, 'ai' => $this->ai,
         ];
     }
 
@@ -100,6 +102,7 @@ final class BattleState
             Fields::int($a, 'roundOpenedAtMs'),
             Fields::int($a, 'fastActionStreak'),
             Fields::optArr($a, 'tutorial'),
+            array_key_exists('ai', $a) ? Fields::arr($a, 'ai') : [],
         );
     }
 }

@@ -10,6 +10,7 @@ use Arcantis\Domain\Combat\Engine\EventLog;
 use Arcantis\Domain\Combat\Engine\Participant;
 use Arcantis\Domain\Combat\Engine\Phase;
 use Arcantis\Domain\Combat\Engine\Rng;
+use Arcantis\Domain\Combat\Engine\StatusEngine;
 
 /**
  * Testhelfer für die reine Engine: Snapshot aus den echten Inhalten (Ruling 13:
@@ -32,13 +33,50 @@ final class EngineFixture
         foreach ($c->reactions() as $r) {
             $reactions[$r['key']] = $r;
         }
+        // Gegnerfähigkeiten liegen wie Zauber unter `spells` (dort sucht die Rundenauflösung jede Karte),
+        // `enemies` hält die übrigen Gegnerdaten (Profil, Deck, Startstatus, Bossdaten) ohne die Fähigkeitsliste.
+        $enemies = [];
+        foreach ($c->enemies() as $key => $e) {
+            unset($e['abilities']);
+            $enemies[$key] = $e;
+        }
         return [
-            'spells' => $c->spells(),
+            'spells' => $c->spells() + $c->abilities(),
             'statuses' => $c->statuses(),
             'reactions' => $reactions,
             'combat' => $c->config(),
-            'enemies' => [],
+            'enemies' => $enemies,
         ];
+    }
+
+    /**
+     * Gegner aus content/enemies.json: Deck aus `deck` (mit $rng gemischt) oder in fester Reihenfolge
+     * (`tutorialDeck`, $tutorial), 5 Handkarten, Startessenz aus combat.json. Karten-IDs c-<slot·100+i>.
+     */
+    public static function enemyFrom(string $key, int $slot, ?Rng $rng = null, bool $tutorial = false): Participant
+    {
+        $e = self::content()->enemy($key);
+        $keys = $tutorial ? ($e['tutorialDeck'] ?? $e['deck']) : $e['deck'];
+        $cards = [];
+        foreach ($keys as $i => $spell) {
+            $cards[] = ['id' => 'c-' . ($slot * 100 + $i), 'spell' => $spell];
+        }
+        if (!$tutorial && $rng !== null) {
+            $cards = $rng->shuffle($cards);
+        }
+        $hand = array_splice($cards, 0, 5);
+        $p = new Participant($slot, 'enemy', 'enemy', null, $key, $e['name'], $e['school'], $e['level'], $e['hp'], $e['hp'], $e['mana'], $e['mana'], 2, $e['initiative']);
+        $p->deck = $cards;
+        $p->hand = $hand;
+        return $p;
+    }
+
+    /** Spieler (Slot 0) gegen einen Inhaltsgegner (Slot 1) mit angewandten Startstatus. */
+    public static function versus(string $enemyKey, string $playerSchool = 'frost', ?Rng $rng = null): BattleState
+    {
+        $s = self::state([self::player(0, $playerSchool), self::enemyFrom($enemyKey, 1, $rng)]);
+        StatusEngine::applyStartStatuses($s, 1, self::log());
+        return $s;
     }
 
     /** @return array<string, mixed> Zauberdefinition aus dem Snapshot, optional mit überschriebenen Feldern */

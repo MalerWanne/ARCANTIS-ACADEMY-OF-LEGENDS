@@ -1,0 +1,1390 @@
+{
+  "enemies": [
+    {
+      "key": "training_dummy",
+      "name": "Arkane Trainingspuppe",
+      "school": "neutral",
+      "level": 1,
+      "hp": 150,
+      "mana": 0,
+      "initiative": 2,
+      "profile": [
+        "defensive"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 0,
+      "reward": {
+        "xp": 2,
+        "gold": 0
+      },
+      "description": "Eine mit Runen bestickte Übungspuppe der Akademie. Sie schlägt kaum zurück und zeigt Anfängern, wie ein Kampf abläuft.",
+      "abilities": [
+        {
+          "key": "enemy.training_dummy.polsterstoss",
+          "school": "neutral",
+          "name": "Polsterstoß",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 90,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 5
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Harmloser Stoß mit dem Polsterarm.",
+          "art": "enemy.training_dummy.polsterstoss",
+          "vfx": "vfx.enemy.training_dummy.polsterstoss",
+          "sfx": "sfx.enemy.training_dummy.polsterstoss"
+        },
+        {
+          "key": "enemy.training_dummy.schutzpolster",
+          "school": "neutral",
+          "name": "Schutzpolster",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "fast",
+          "target": "self",
+          "effects": [
+            {
+              "type": "shield",
+              "target": "self",
+              "base": 15,
+              "duration": 2
+            }
+          ],
+          "tags": [
+            "protection"
+          ],
+          "purpose": "Die Puppe plustert ihre Polster auf und fängt etwas Schaden ab.",
+          "art": "enemy.training_dummy.schutzpolster",
+          "vfx": "vfx.enemy.training_dummy.schutzpolster",
+          "sfx": "sfx.enemy.training_dummy.schutzpolster"
+        },
+        {
+          "key": "enemy.training_dummy.wuchtschlag",
+          "school": "neutral",
+          "name": "Wuchtschlag",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 3,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "slow",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 30
+            }
+          ],
+          "tags": [
+            "damage",
+            "announce",
+            "tutorial"
+          ],
+          "purpose": "Lehrschlag des Tutorials: wird eine Runde vorher angekündigt, damit der Schüler rechtzeitig einen Schild wirkt.",
+          "art": "enemy.training_dummy.wuchtschlag",
+          "vfx": "vfx.enemy.training_dummy.wuchtschlag",
+          "sfx": "sfx.enemy.training_dummy.wuchtschlag"
+        }
+      ],
+      "deck": [
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.schutzpolster"
+      ],
+      "tutorialDeck": [
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.wuchtschlag",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.polsterstoss",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.schutzpolster",
+        "enemy.training_dummy.schutzpolster"
+      ],
+      "startStatuses": []
+    },
+    {
+      "key": "enchanted_broom",
+      "name": "Verzauberter Besen",
+      "school": "neutral",
+      "level": 1,
+      "hp": 105,
+      "mana": 0,
+      "initiative": 30,
+      "profile": [
+        "aggressive"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 30,
+        "gold": 6
+      },
+      "description": "Ein Besen, dem ein Reinigungszauber zu Kopf gestiegen ist. Er fegt schneller zu, als man blinzeln kann.",
+      "abilities": [
+        {
+          "key": "enemy.enchanted_broom.borstenhieb",
+          "school": "neutral",
+          "name": "Borstenhieb",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "fast",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 16
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Schneller Hieb mit den Borsten.",
+          "art": "enemy.enchanted_broom.borstenhieb",
+          "vfx": "vfx.enemy.enchanted_broom.borstenhieb",
+          "sfx": "sfx.enemy.enchanted_broom.borstenhieb"
+        },
+        {
+          "key": "enemy.enchanted_broom.wirbelfeger",
+          "school": "neutral",
+          "name": "Wirbelfeger",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 85,
+          "speed": "fast",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 28
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Der Besen dreht sich wild und fegt mit voller Wucht.",
+          "art": "enemy.enchanted_broom.wirbelfeger",
+          "vfx": "vfx.enemy.enchanted_broom.wirbelfeger",
+          "sfx": "sfx.enemy.enchanted_broom.wirbelfeger"
+        }
+      ],
+      "deck": [
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.borstenhieb",
+        "enemy.enchanted_broom.wirbelfeger",
+        "enemy.enchanted_broom.wirbelfeger",
+        "enemy.enchanted_broom.wirbelfeger",
+        "enemy.enchanted_broom.wirbelfeger",
+        "enemy.enchanted_broom.wirbelfeger"
+      ],
+      "startStatuses": []
+    },
+    {
+      "key": "runaway_fire_spirit",
+      "name": "Entlaufener Feuergeist",
+      "school": "inferno",
+      "level": 1,
+      "hp": 115,
+      "mana": 0,
+      "initiative": 12,
+      "profile": [
+        "aggressive"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 32,
+        "gold": 7
+      },
+      "description": "Ein Übungsfeuer, das aus seiner Schale geflohen ist. Es brennt ununterbrochen – Naturmagie entfacht daraus ein Wildfeuer.",
+      "abilities": [
+        {
+          "key": "enemy.runaway_fire_spirit.glutzunge",
+          "school": "inferno",
+          "name": "Glutzunge",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 12
+            },
+            {
+              "type": "status",
+              "target": "enemy",
+              "status": "burn",
+              "duration": 2,
+              "value": 4
+            }
+          ],
+          "tags": [
+            "damage",
+            "dot"
+          ],
+          "purpose": "Leckende Flamme, die kurz nachbrennt.",
+          "art": "enemy.runaway_fire_spirit.glutzunge",
+          "vfx": "vfx.enemy.runaway_fire_spirit.glutzunge",
+          "sfx": "sfx.enemy.runaway_fire_spirit.glutzunge"
+        },
+        {
+          "key": "enemy.runaway_fire_spirit.flammenstoss",
+          "school": "inferno",
+          "name": "Flammenstoß",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 90,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 28
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Ein Stoß aus heißer Luft und Funken.",
+          "art": "enemy.runaway_fire_spirit.flammenstoss",
+          "vfx": "vfx.enemy.runaway_fire_spirit.flammenstoss",
+          "sfx": "sfx.enemy.runaway_fire_spirit.flammenstoss"
+        }
+      ],
+      "deck": [
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.glutzunge",
+        "enemy.runaway_fire_spirit.flammenstoss",
+        "enemy.runaway_fire_spirit.flammenstoss",
+        "enemy.runaway_fire_spirit.flammenstoss",
+        "enemy.runaway_fire_spirit.flammenstoss",
+        "enemy.runaway_fire_spirit.flammenstoss"
+      ],
+      "startStatuses": [
+        {
+          "status": "burn",
+          "duration": 1,
+          "value": 0,
+          "stacks": 1,
+          "permanent": true
+        }
+      ]
+    },
+    {
+      "key": "book_wyrm",
+      "name": "Magischer Bücherwurm",
+      "school": "astral",
+      "level": 2,
+      "hp": 130,
+      "mana": 0,
+      "initiative": 8,
+      "profile": [
+        "controller"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 40,
+        "gold": 9
+      },
+      "description": "Ein Wurm, der sich durch Zauberbücher gefressen hat. Er verklebt Gegner mit Kleister und saugt ihnen die Essenz ab.",
+      "abilities": [
+        {
+          "key": "enemy.book_wyrm.seitenbiss",
+          "school": "astral",
+          "name": "Seitenbiss",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 18
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Biss mit papierscharfen Kiefern.",
+          "art": "enemy.book_wyrm.seitenbiss",
+          "vfx": "vfx.enemy.book_wyrm.seitenbiss",
+          "sfx": "sfx.enemy.book_wyrm.seitenbiss"
+        },
+        {
+          "key": "enemy.book_wyrm.kleisterfaden",
+          "school": "astral",
+          "name": "Kleisterfaden",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 10
+            },
+            {
+              "type": "status",
+              "target": "enemy",
+              "status": "slow",
+              "duration": 2,
+              "value": 4
+            }
+          ],
+          "tags": [
+            "damage",
+            "control"
+          ],
+          "purpose": "Klebriger Faden, der das Ziel verlangsamt.",
+          "art": "enemy.book_wyrm.kleisterfaden",
+          "vfx": "vfx.enemy.book_wyrm.kleisterfaden",
+          "sfx": "sfx.enemy.book_wyrm.kleisterfaden"
+        },
+        {
+          "key": "enemy.book_wyrm.tintensog",
+          "school": "astral",
+          "name": "Tintensog",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 90,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 14
+            },
+            {
+              "type": "essence",
+              "target": "enemy",
+              "delta": -1
+            }
+          ],
+          "tags": [
+            "damage",
+            "control"
+          ],
+          "purpose": "Saugt dem Ziel eine Essenz aus der Tinte seiner Zauber.",
+          "art": "enemy.book_wyrm.tintensog",
+          "vfx": "vfx.enemy.book_wyrm.tintensog",
+          "sfx": "sfx.enemy.book_wyrm.tintensog"
+        }
+      ],
+      "deck": [
+        "enemy.book_wyrm.seitenbiss",
+        "enemy.book_wyrm.seitenbiss",
+        "enemy.book_wyrm.seitenbiss",
+        "enemy.book_wyrm.seitenbiss",
+        "enemy.book_wyrm.seitenbiss",
+        "enemy.book_wyrm.kleisterfaden",
+        "enemy.book_wyrm.kleisterfaden",
+        "enemy.book_wyrm.kleisterfaden",
+        "enemy.book_wyrm.tintensog",
+        "enemy.book_wyrm.tintensog",
+        "enemy.book_wyrm.tintensog",
+        "enemy.book_wyrm.tintensog"
+      ],
+      "startStatuses": []
+    },
+    {
+      "key": "shadow_spirit",
+      "name": "Schattengeist",
+      "school": "umbra",
+      "level": 2,
+      "hp": 125,
+      "mana": 0,
+      "initiative": 14,
+      "profile": [
+        "controller"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 42,
+        "gold": 9
+      },
+      "description": "Ein Schatten zwischen den Regalen, stets in seinen Umbra-Schleier gehüllt. Himmelsmagie zerreißt den Schleier.",
+      "abilities": [
+        {
+          "key": "enemy.shadow_spirit.schattenberuehrung",
+          "school": "umbra",
+          "name": "Schattenberührung",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "drain",
+              "target": "enemy",
+              "base": 16,
+              "healPct": 50
+            }
+          ],
+          "tags": [
+            "damage",
+            "lifesteal"
+          ],
+          "purpose": "Kalte Berührung, die Lebenskraft stiehlt.",
+          "art": "enemy.shadow_spirit.schattenberuehrung",
+          "vfx": "vfx.enemy.shadow_spirit.schattenberuehrung",
+          "sfx": "sfx.enemy.shadow_spirit.schattenberuehrung"
+        },
+        {
+          "key": "enemy.shadow_spirit.bannfluch",
+          "school": "umbra",
+          "name": "Bannfluch",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 8
+            },
+            {
+              "type": "status",
+              "target": "enemy",
+              "status": "curse",
+              "duration": 3,
+              "value": 5
+            }
+          ],
+          "tags": [
+            "damage",
+            "curse"
+          ],
+          "purpose": "Ein Fluch, der von Runde zu Runde stärker frisst.",
+          "art": "enemy.shadow_spirit.bannfluch",
+          "vfx": "vfx.enemy.shadow_spirit.bannfluch",
+          "sfx": "sfx.enemy.shadow_spirit.bannfluch"
+        },
+        {
+          "key": "enemy.shadow_spirit.seelenkaelte",
+          "school": "umbra",
+          "name": "Seelenkälte",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 12
+            },
+            {
+              "type": "status",
+              "target": "enemy",
+              "status": "weaken",
+              "duration": 2,
+              "value": 15
+            }
+          ],
+          "tags": [
+            "damage",
+            "control"
+          ],
+          "purpose": "Lähmende Kälte, die die Zauber des Ziels schwächt.",
+          "art": "enemy.shadow_spirit.seelenkaelte",
+          "vfx": "vfx.enemy.shadow_spirit.seelenkaelte",
+          "sfx": "sfx.enemy.shadow_spirit.seelenkaelte"
+        }
+      ],
+      "deck": [
+        "enemy.shadow_spirit.schattenberuehrung",
+        "enemy.shadow_spirit.schattenberuehrung",
+        "enemy.shadow_spirit.schattenberuehrung",
+        "enemy.shadow_spirit.schattenberuehrung",
+        "enemy.shadow_spirit.schattenberuehrung",
+        "enemy.shadow_spirit.schattenberuehrung",
+        "enemy.shadow_spirit.bannfluch",
+        "enemy.shadow_spirit.bannfluch",
+        "enemy.shadow_spirit.bannfluch",
+        "enemy.shadow_spirit.seelenkaelte",
+        "enemy.shadow_spirit.seelenkaelte",
+        "enemy.shadow_spirit.seelenkaelte"
+      ],
+      "startStatuses": [
+        {
+          "status": "umbral_veil",
+          "duration": 1,
+          "value": 0,
+          "stacks": 1,
+          "permanent": true
+        }
+      ]
+    },
+    {
+      "key": "frostling",
+      "name": "Frostling",
+      "school": "frost",
+      "level": 2,
+      "hp": 140,
+      "mana": 0,
+      "initiative": 6,
+      "profile": [
+        "defensive"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 40,
+        "gold": 8
+      },
+      "description": "Ein kleiner Eiskobold aus dem Brunnen des Innenhofs. Er ist dauerhaft unterkühlt – ein Blitz bringt ihn zum Zerspringen.",
+      "abilities": [
+        {
+          "key": "enemy.frostling.frosthauch",
+          "school": "frost",
+          "name": "Frosthauch",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 18
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Eisiger Atem.",
+          "art": "enemy.frostling.frosthauch",
+          "vfx": "vfx.enemy.frostling.frosthauch",
+          "sfx": "sfx.enemy.frostling.frosthauch"
+        },
+        {
+          "key": "enemy.frostling.eispanzer",
+          "school": "frost",
+          "name": "Eispanzer",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "fast",
+          "target": "self",
+          "effects": [
+            {
+              "type": "shield",
+              "target": "self",
+              "base": 24,
+              "duration": 2
+            }
+          ],
+          "tags": [
+            "protection"
+          ],
+          "purpose": "Der Frostling friert sich in einen Panzer aus Eis.",
+          "art": "enemy.frostling.eispanzer",
+          "vfx": "vfx.enemy.frostling.eispanzer",
+          "sfx": "sfx.enemy.frostling.eispanzer"
+        },
+        {
+          "key": "enemy.frostling.hagelschauer",
+          "school": "frost",
+          "name": "Hagelschauer",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 90,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 30
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Ein Schauer spitzer Hagelkörner.",
+          "art": "enemy.frostling.hagelschauer",
+          "vfx": "vfx.enemy.frostling.hagelschauer",
+          "sfx": "sfx.enemy.frostling.hagelschauer"
+        }
+      ],
+      "deck": [
+        "enemy.frostling.frosthauch",
+        "enemy.frostling.frosthauch",
+        "enemy.frostling.frosthauch",
+        "enemy.frostling.frosthauch",
+        "enemy.frostling.frosthauch",
+        "enemy.frostling.eispanzer",
+        "enemy.frostling.eispanzer",
+        "enemy.frostling.eispanzer",
+        "enemy.frostling.eispanzer",
+        "enemy.frostling.hagelschauer",
+        "enemy.frostling.hagelschauer",
+        "enemy.frostling.hagelschauer"
+      ],
+      "startStatuses": [
+        {
+          "status": "chilled",
+          "duration": 1,
+          "value": 0,
+          "stacks": 1,
+          "permanent": true
+        }
+      ]
+    },
+    {
+      "key": "crystal_warden",
+      "name": "Kristallwächter",
+      "school": "celestial",
+      "level": 2,
+      "hp": 130,
+      "mana": 0,
+      "initiative": 5,
+      "profile": [
+        "healer"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 44,
+        "gold": 10
+      },
+      "description": "Ein Wächter aus leuchtendem Kristall, der Verbündete heilt und mit Kristallwällen schützt.",
+      "abilities": [
+        {
+          "key": "enemy.crystal_warden.kristallsplitter",
+          "school": "celestial",
+          "name": "Kristallsplitter",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 17
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Abgesprengter Splitter.",
+          "art": "enemy.crystal_warden.kristallsplitter",
+          "vfx": "vfx.enemy.crystal_warden.kristallsplitter",
+          "sfx": "sfx.enemy.crystal_warden.kristallsplitter"
+        },
+        {
+          "key": "enemy.crystal_warden.heilkristall",
+          "school": "celestial",
+          "name": "Heilkristall",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "normal",
+          "target": "ally",
+          "effects": [
+            {
+              "type": "heal",
+              "target": "ally",
+              "base": 20
+            }
+          ],
+          "tags": [
+            "heal"
+          ],
+          "purpose": "Ein Kristall, der einen Verbündeten heilt.",
+          "art": "enemy.crystal_warden.heilkristall",
+          "vfx": "vfx.enemy.crystal_warden.heilkristall",
+          "sfx": "sfx.enemy.crystal_warden.heilkristall"
+        },
+        {
+          "key": "enemy.crystal_warden.kristallwall",
+          "school": "celestial",
+          "name": "Kristallwall",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "fast",
+          "target": "ally",
+          "effects": [
+            {
+              "type": "shield",
+              "target": "ally",
+              "base": 22,
+              "duration": 2
+            }
+          ],
+          "tags": [
+            "protection"
+          ],
+          "purpose": "Ein Wall aus Kristall schützt einen Verbündeten.",
+          "art": "enemy.crystal_warden.kristallwall",
+          "vfx": "vfx.enemy.crystal_warden.kristallwall",
+          "sfx": "sfx.enemy.crystal_warden.kristallwall"
+        }
+      ],
+      "deck": [
+        "enemy.crystal_warden.kristallsplitter",
+        "enemy.crystal_warden.kristallsplitter",
+        "enemy.crystal_warden.kristallsplitter",
+        "enemy.crystal_warden.kristallsplitter",
+        "enemy.crystal_warden.kristallsplitter",
+        "enemy.crystal_warden.heilkristall",
+        "enemy.crystal_warden.heilkristall",
+        "enemy.crystal_warden.heilkristall",
+        "enemy.crystal_warden.heilkristall",
+        "enemy.crystal_warden.kristallwall",
+        "enemy.crystal_warden.kristallwall",
+        "enemy.crystal_warden.kristallwall"
+      ],
+      "startStatuses": []
+    },
+    {
+      "key": "rune_golem",
+      "name": "Runengolem",
+      "school": "chronos",
+      "level": 3,
+      "hp": 185,
+      "mana": 0,
+      "initiative": 2,
+      "profile": [
+        "charger",
+        "announcer"
+      ],
+      "kind": "pve",
+      "cooldownSeconds": 60,
+      "reward": {
+        "xp": 60,
+        "gold": 14
+      },
+      "description": "Ein Steinkoloss im Stillen Archiv, übersät mit Zeitrunen. Er sammelt Kraft und kündigt seinen Runenhammer an; Sternenmagie zündet seine Runen.",
+      "abilities": [
+        {
+          "key": "enemy.rune_golem.steinfaust",
+          "school": "chronos",
+          "name": "Steinfaust",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 18
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Schwerer Faustschlag.",
+          "art": "enemy.rune_golem.steinfaust",
+          "vfx": "vfx.enemy.rune_golem.steinfaust",
+          "sfx": "sfx.enemy.rune_golem.steinfaust"
+        },
+        {
+          "key": "enemy.rune_golem.runenhammer",
+          "school": "chronos",
+          "name": "Runenhammer",
+          "tier": 3,
+          "unlock": "enemy",
+          "rarity": "legendary",
+          "cost": {
+            "essence": 4,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "slow",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 62
+            }
+          ],
+          "tags": [
+            "damage",
+            "heavy",
+            "announce"
+          ],
+          "purpose": "Schwerer Schlag nach angesparter Essenz; eine Runde vorher angekündigt – Zeit für einen Schild.",
+          "art": "enemy.rune_golem.runenhammer",
+          "vfx": "vfx.enemy.rune_golem.runenhammer",
+          "sfx": "sfx.enemy.rune_golem.runenhammer"
+        },
+        {
+          "key": "enemy.rune_golem.runenpanzer",
+          "school": "chronos",
+          "name": "Runenpanzer",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "fast",
+          "target": "self",
+          "effects": [
+            {
+              "type": "status",
+              "target": "self",
+              "status": "damage_reduction",
+              "duration": 2,
+              "value": 20
+            }
+          ],
+          "tags": [
+            "protection"
+          ],
+          "purpose": "Die Runen glühen auf und dämpfen Treffer.",
+          "art": "enemy.rune_golem.runenpanzer",
+          "vfx": "vfx.enemy.rune_golem.runenpanzer",
+          "sfx": "sfx.enemy.rune_golem.runenpanzer"
+        }
+      ],
+      "deck": [
+        "enemy.rune_golem.steinfaust",
+        "enemy.rune_golem.steinfaust",
+        "enemy.rune_golem.steinfaust",
+        "enemy.rune_golem.steinfaust",
+        "enemy.rune_golem.steinfaust",
+        "enemy.rune_golem.steinfaust",
+        "enemy.rune_golem.runenhammer",
+        "enemy.rune_golem.runenhammer",
+        "enemy.rune_golem.runenhammer",
+        "enemy.rune_golem.runenhammer",
+        "enemy.rune_golem.runenpanzer",
+        "enemy.rune_golem.runenpanzer"
+      ],
+      "startStatuses": [
+        {
+          "status": "time_runes",
+          "duration": 1,
+          "value": 0,
+          "stacks": 1,
+          "permanent": true
+        }
+      ]
+    },
+    {
+      "key": "forgotten_guardian",
+      "name": "The Forgotten Guardian",
+      "school": "neutral",
+      "level": 3,
+      "hp": 400,
+      "mana": 0,
+      "initiative": 10,
+      "profile": [
+        "phased"
+      ],
+      "kind": "boss",
+      "cooldownSeconds": 600,
+      "reward": {
+        "xp": 200,
+        "gold": 60
+      },
+      "description": "Der vergessene Hüter des Stillen Archivs. Er erwacht aus seinem Regal und verteidigt das Archiv in drei Phasen.",
+      "abilities": [
+        {
+          "key": "enemy.forgotten_guardian.archivschlag",
+          "school": "neutral",
+          "name": "Archivschlag",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 16
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Schlag mit einem schweren Folianten.",
+          "art": "enemy.forgotten_guardian.archivschlag",
+          "vfx": "vfx.enemy.forgotten_guardian.archivschlag",
+          "sfx": "sfx.enemy.forgotten_guardian.archivschlag"
+        },
+        {
+          "key": "enemy.forgotten_guardian.siegelbann",
+          "school": "neutral",
+          "name": "Siegelbann",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 12
+            },
+            {
+              "type": "status",
+              "target": "enemy",
+              "status": "weaken",
+              "duration": 2,
+              "value": 10
+            }
+          ],
+          "tags": [
+            "damage",
+            "control"
+          ],
+          "purpose": "Ein Siegel, das die Zauber des Ziels dämpft (Phase 1).",
+          "art": "enemy.forgotten_guardian.siegelbann",
+          "vfx": "vfx.enemy.forgotten_guardian.siegelbann",
+          "sfx": "sfx.enemy.forgotten_guardian.siegelbann"
+        },
+        {
+          "key": "enemy.forgotten_guardian.arkane_flut",
+          "school": "neutral",
+          "name": "Arkane Flut",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 90,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 24
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Eine Welle arkaner Energie (Phase 2).",
+          "art": "enemy.forgotten_guardian.arkane_flut",
+          "vfx": "vfx.enemy.forgotten_guardian.arkane_flut",
+          "sfx": "sfx.enemy.forgotten_guardian.arkane_flut"
+        },
+        {
+          "key": "enemy.forgotten_guardian.zornseiten",
+          "school": "neutral",
+          "name": "Zornseiten",
+          "tier": 2,
+          "unlock": "enemy",
+          "rarity": "rare",
+          "cost": {
+            "essence": 3,
+            "mana": 0
+          },
+          "accuracy": 90,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 28
+            },
+            {
+              "type": "status",
+              "target": "enemy",
+              "status": "curse",
+              "duration": 2,
+              "value": 4
+            }
+          ],
+          "tags": [
+            "damage",
+            "curse"
+          ],
+          "purpose": "Ein Sturm scharfer Buchseiten (Phase 3).",
+          "art": "enemy.forgotten_guardian.zornseiten",
+          "vfx": "vfx.enemy.forgotten_guardian.zornseiten",
+          "sfx": "sfx.enemy.forgotten_guardian.zornseiten"
+        },
+        {
+          "key": "enemy.forgotten_guardian.urteil_der_ewigkeit",
+          "school": "neutral",
+          "name": "Urteil der Ewigkeit",
+          "tier": 3,
+          "unlock": "enemy",
+          "rarity": "legendary",
+          "cost": {
+            "essence": 0,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "slow",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 55
+            }
+          ],
+          "tags": [
+            "damage",
+            "mechanic",
+            "announce"
+          ],
+          "purpose": "Bossmechanik der Phase 3: alle 2 Runden, eine Runde vorher angekündigt; wirkt ohne Handkarte und ohne Kosten.",
+          "art": "enemy.forgotten_guardian.urteil_der_ewigkeit",
+          "vfx": "vfx.enemy.forgotten_guardian.urteil_der_ewigkeit",
+          "sfx": "sfx.enemy.forgotten_guardian.urteil_der_ewigkeit"
+        }
+      ],
+      "deck": [
+        "enemy.forgotten_guardian.archivschlag",
+        "enemy.forgotten_guardian.archivschlag",
+        "enemy.forgotten_guardian.archivschlag",
+        "enemy.forgotten_guardian.archivschlag",
+        "enemy.forgotten_guardian.archivschlag",
+        "enemy.forgotten_guardian.siegelbann",
+        "enemy.forgotten_guardian.siegelbann",
+        "enemy.forgotten_guardian.siegelbann",
+        "enemy.forgotten_guardian.arkane_flut",
+        "enemy.forgotten_guardian.arkane_flut",
+        "enemy.forgotten_guardian.zornseiten",
+        "enemy.forgotten_guardian.zornseiten"
+      ],
+      "startStatuses": [],
+      "boss": {
+        "requires": {
+          "level": 3,
+          "milestone": "tutorial.combat"
+        },
+        "transitionEssence": 3,
+        "phases": [
+          {
+            "phase": 1,
+            "key": "sealed",
+            "name": "Versiegelt",
+            "fromPct": 100,
+            "toPct": 70,
+            "abilities": [
+              "enemy.forgotten_guardian.archivschlag",
+              "enemy.forgotten_guardian.siegelbann"
+            ]
+          },
+          {
+            "phase": 2,
+            "key": "awakened",
+            "name": "Erwacht",
+            "fromPct": 70,
+            "toPct": 35,
+            "abilities": [
+              "enemy.forgotten_guardian.archivschlag",
+              "enemy.forgotten_guardian.arkane_flut"
+            ]
+          },
+          {
+            "phase": 3,
+            "key": "wrath",
+            "name": "Zorn des Archivs",
+            "fromPct": 35,
+            "toPct": 0,
+            "abilities": [
+              "enemy.forgotten_guardian.archivschlag",
+              "enemy.forgotten_guardian.zornseiten"
+            ]
+          }
+        ],
+        "runeShield": {
+          "phase": 1,
+          "absorbPct": 75,
+          "rotation": [
+            "inferno",
+            "frost",
+            "tempest",
+            "nature",
+            "umbra",
+            "celestial",
+            "astral",
+            "chronos"
+          ],
+          "statusDamageCountsFull": true
+        },
+        "summon": {
+          "phase": 2,
+          "enemy": "arcane_crystal",
+          "count": 2,
+          "whileAlive": {
+            "damageDealtPct": 25,
+            "regeneration": 8
+          }
+        },
+        "judgement": {
+          "phase": 3,
+          "ability": "enemy.forgotten_guardian.urteil_der_ewigkeit",
+          "everyRounds": 2,
+          "announceRoundsBefore": 1
+        }
+      }
+    },
+    {
+      "key": "arcane_crystal",
+      "name": "Arkaner Kristall",
+      "school": "neutral",
+      "level": 3,
+      "hp": 45,
+      "mana": 0,
+      "initiative": 0,
+      "profile": [
+        "defensive"
+      ],
+      "kind": "summon",
+      "cooldownSeconds": 0,
+      "reward": {
+        "xp": 0,
+        "gold": 0
+      },
+      "description": "Vom Wächter beschworener Kristall. Solange einer steht, verstärkt und regeneriert er den Wächter.",
+      "abilities": [
+        {
+          "key": "enemy.arcane_crystal.kristallpuls",
+          "school": "neutral",
+          "name": "Kristallpuls",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 1,
+            "mana": 0
+          },
+          "accuracy": 95,
+          "speed": "normal",
+          "target": "enemy",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "enemy",
+              "base": 6
+            }
+          ],
+          "tags": [
+            "damage"
+          ],
+          "purpose": "Ein kurzer arkaner Puls.",
+          "art": "enemy.arcane_crystal.kristallpuls",
+          "vfx": "vfx.enemy.arcane_crystal.kristallpuls",
+          "sfx": "sfx.enemy.arcane_crystal.kristallpuls"
+        },
+        {
+          "key": "enemy.arcane_crystal.splitterschutz",
+          "school": "neutral",
+          "name": "Splitterschutz",
+          "tier": 1,
+          "unlock": "enemy",
+          "rarity": "common",
+          "cost": {
+            "essence": 2,
+            "mana": 0
+          },
+          "accuracy": 100,
+          "speed": "fast",
+          "target": "ally",
+          "effects": [
+            {
+              "type": "shield",
+              "target": "ally",
+              "base": 12,
+              "duration": 2
+            }
+          ],
+          "tags": [
+            "protection"
+          ],
+          "purpose": "Schirmt einen Verbündeten mit Kristallsplittern ab.",
+          "art": "enemy.arcane_crystal.splitterschutz",
+          "vfx": "vfx.enemy.arcane_crystal.splitterschutz",
+          "sfx": "sfx.enemy.arcane_crystal.splitterschutz"
+        }
+      ],
+      "deck": [
+        "enemy.arcane_crystal.kristallpuls",
+        "enemy.arcane_crystal.kristallpuls",
+        "enemy.arcane_crystal.kristallpuls",
+        "enemy.arcane_crystal.kristallpuls",
+        "enemy.arcane_crystal.kristallpuls",
+        "enemy.arcane_crystal.kristallpuls",
+        "enemy.arcane_crystal.splitterschutz",
+        "enemy.arcane_crystal.splitterschutz",
+        "enemy.arcane_crystal.splitterschutz",
+        "enemy.arcane_crystal.splitterschutz"
+      ],
+      "startStatuses": []
+    }
+  ]
+}

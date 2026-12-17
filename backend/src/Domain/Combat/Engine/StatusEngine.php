@@ -17,6 +17,10 @@ namespace Arcantis\Domain\Combat\Engine;
  *   Dauerverschiebungen nicht verändert. Danach ist das Ziel für den Rest der Runde und die folgende Runde immun.
  * - on_hit/on_cast-Status sind passive Modifikatoren; EffectEngine liest sie über modifier().
  * - Schleifenschutz: Anwendungen mit Tiefe > maxEffectDepth (2) werden verworfen, ohne Ereignis.
+ * - Dauerhafte Startstatus von Gegnern (Ruling 14, `startStatuses[].permanent`): Instanz mit `permanent: true` läuft
+ *   nie über die Dauer ab und wird von Dauerverschiebungen nicht verändert. Wendet eine andere Quelle denselben Status
+ *   an, wird daraus eine gewöhnliche Instanz. Fehlt der Status (Reaktion, Reinigung, Ablauf der Fremdinstanz), setzt
+ *   reapplyPermanent() ihn zum nächsten Rundenbeginn neu. Ein Schadensmarker mit Wert 0 tickt ohne Ereignis nicht.
  *
  * @phpstan-import-type StatusInst from Participant
  */
@@ -85,6 +89,7 @@ final class StatusEngine
             $cur['turns'] = $duration;
             $cur['value'] = $value;
         }
+        unset($cur['permanent']); // fremde Anwendung: gewöhnliche Instanz mit eigener Dauer
         $cur['sourceSlot'] = $sourceSlot;
         $cur['order'] = self::nextOrder($s);
         $t->statuses[$idx] = $cur;
@@ -108,7 +113,7 @@ final class StatusEngine
             foreach (self::ordered($s, static fn (array $def): bool => self::kind($def) !== 'skip_action') as [$slot, $order]) {
                 $p = $s->participants[$slot];
                 $idx = self::indexByOrder($p, $order);
-                if ($idx === null || $p->defeated) {
+                if ($idx === null || $p->defeated || isset($p->statuses[$idx]['permanent'])) {
                     continue;
                 }
                 $p->statuses[$idx]['turns']--;
@@ -148,6 +153,43 @@ final class StatusEngine
             return true;
         }
         return false;
+    }
+
+    /**
+     * Wendet alle Startstatus des Gegners in $slot an (`snapshot.enemies[enemyKey].startStatuses`, beim Kampfstart);
+     * dauerhafte erhalten `permanent: true`. Quelle ist der Gegner selbst.
+     * @throws CorruptStateException wenn der Gegner nicht im Snapshot steht
+     */
+    public static function applyStartStatuses(BattleState $s, int $slot, EventLog $log): void
+    {
+        $p = self::participant($s, $slot);
+        $def = $p->enemyKey === null ? null : self::enemyDef($s, $p->enemyKey);
+        if ($def === null) {
+            throw new CorruptStateException('Gegner nicht im Snapshot: ' . ($p->enemyKey ?? '-'));
+        }
+        foreach (self::startStatuses($def) as $st) {
+            self::applyStart($s, $slot, $st, $log);
+        }
+    }
+
+    /**
+     * Ruling 14: setzt fehlende dauerhafte Startstatus aller lebenden Gegner neu (aufzurufen zu Rundenbeginn nach
+     * trigger('round_start'), damit ein im selben Schritt abgelaufener Status sofort zurückkehrt). Vorhandene Instanzen
+     * desselben Schlüssels (auch fremde) bleiben unberührt. Teilnehmer ohne Snapshot-Eintrag werden übersprungen.
+     */
+    public static function reapplyPermanent(BattleState $s, EventLog $log): void
+    {
+        foreach ($s->participants as $slot => $p) {
+            if ($p->defeated || $p->enemyKey === null) {
+                continue;
+            }
+            $def = self::enemyDef($s, $p->enemyKey);
+            foreach ($def === null ? [] : self::startStatuses($def) as $st) {
+                if ($st['permanent'] && !self::has($p, $st['status'])) {
+                    self::applyStart($s, $slot, $st, $log);
+                }
+            }
+        }
     }
 
     /** Initiative = Grundwert + Σ Initiative-Status (Verlangsamung, Unterkühlt: negativ). */
@@ -227,7 +269,7 @@ final class StatusEngine
         $expired = [];
         foreach ($p->statuses as $idx => $inst) {
             $def = self::def($s, $inst['key']);
-            if (($def['side'] ?? null) !== $side || self::kind($def) === 'skip_action') {
+            if (($def['side'] ?? null) !== $side || self::kind($def) === 'skip_action' || isset($inst['permanent'])) {
                 continue;
             }
             $p->statuses[$idx]['turns'] = max(0, $inst['turns'] + $delta);
@@ -280,6 +322,14 @@ final class StatusEngine
         return $def;
     }
 
+    /** @return array<string, mixed>|null Gegnerdaten aus `snapshot.enemies` */
+    public static function enemyDef(BattleState $s, string $enemyKey): ?array
+    {
+        $enemies = $s->snapshot['enemies'] ?? null;
+        $def = is_array($enemies) ? ($enemies[$enemyKey] ?? null) : null;
+        return is_array($def) ? $def : null;
+    }
+
     public static function participant(BattleState $s, int $slot): Participant
     {
         return $s->participants[$slot] ?? throw new RuleViolation('invalid_target');
@@ -301,6 +351,9 @@ final class StatusEngine
         $base = ['key' => $inst['key']];
         switch ($kind) {
             case 'dot':
+                if ($inst['value'] * $inst['stacks'] === 0) {
+                    break; // Marker ohne Schaden (dauerhafter Startstatus, Ruling 14)
+                }
                 $p->statuses[$idx]['ticks']++;
                 EffectEngine::applyDamage($s, $inst['sourceSlot'], $slot, $inst['value'] * $inst['stacks'], $tickSchool, $log, 'status_tick', $base);
                 break;
@@ -350,6 +403,39 @@ final class StatusEngine
         }
         usort($rows, static fn (array $a, array $b): int => $a <=> $b);
         return array_map(static fn (array $r): array => [$r[1], $r[2]], $rows);
+    }
+
+    /**
+     * @param array<string, mixed> $enemy
+     * @return list<array{status: string, duration: int, value: int, stacks: int, permanent: bool}>
+     */
+    private static function startStatuses(array $enemy): array
+    {
+        $out = [];
+        foreach (is_array($enemy['startStatuses'] ?? null) ? $enemy['startStatuses'] : [] as $st) {
+            if (!is_array($st) || !is_string($st['status'] ?? null)) {
+                throw new CorruptStateException('Startstatus ungültig');
+            }
+            $out[] = [
+                'status' => $st['status'],
+                'duration' => is_int($st['duration'] ?? null) ? $st['duration'] : 1,
+                'value' => is_int($st['value'] ?? null) ? $st['value'] : 0,
+                'stacks' => is_int($st['stacks'] ?? null) ? $st['stacks'] : 1,
+                'permanent' => ($st['permanent'] ?? false) === true,
+            ];
+        }
+        return $out;
+    }
+
+    /** @param array{status: string, duration: int, value: int, stacks: int, permanent: bool} $st */
+    private static function applyStart(BattleState $s, int $slot, array $st, EventLog $log): void
+    {
+        self::apply($s, $slot, $st['status'], $st['duration'], $st['stacks'], $slot, $log, 0, $st['value']);
+        $p = $s->participants[$slot];
+        $idx = self::find($p, $st['status'], null);
+        if ($st['permanent'] && $idx !== null) {
+            $p->statuses[$idx]['permanent'] = true;
+        }
     }
 
     /** @param array<string, mixed> $def */

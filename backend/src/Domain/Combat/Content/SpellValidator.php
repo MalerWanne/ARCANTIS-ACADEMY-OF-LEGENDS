@@ -62,14 +62,22 @@ final class SpellValidator
         'single_school' => ['multiplier', 0.5],
     ];
 
+    /** Schule von Gegnern und Gegnerfähigkeiten ohne Schulbindung (kein Kreis-Modifikator, keine Reaktion). */
+    public const NEUTRAL = 'neutral';
+    /** Freischaltung einer Gegnerfähigkeit (keine Spielerkarte). */
+    public const ENEMY_UNLOCK = 'enemy';
+
     /**
      * Prüft einen Zauber gegen das Schema; leere Liste = gültig.
+     *
+     * Mit $enemyKey wird eine Gegnerfähigkeit aus content/enemies.json geprüft (gleiches Schema wie Zauber):
+     * Schlüssel `enemy.<gegner>.<slug(name)>`, Schule auch `neutral`, Freischaltung genau `enemy`.
      *
      * @param array<mixed> $spell
      * @param array<string, array<string, mixed>> $statuses
      * @return list<string>
      */
-    public static function validate(array $spell, array $statuses): array
+    public static function validate(array $spell, array $statuses, ?string $enemyKey = null): array
     {
         $errors = [];
         foreach (['key', 'school', 'name', 'tier', 'unlock', 'rarity', 'cost', 'accuracy', 'speed', 'target', 'effects', 'tags', 'purpose', 'art', 'vfx', 'sfx'] as $field) {
@@ -81,18 +89,20 @@ final class SpellValidator
             return $errors;
         }
         $school = $spell['school'];
-        if (!is_string($school) || !in_array($school, self::SCHOOLS, true)) {
+        $schools = $enemyKey === null ? self::SCHOOLS : [...self::SCHOOLS, self::NEUTRAL];
+        if (!is_string($school) || !in_array($school, $schools, true)) {
             $errors[] = 'unbekannte Schule';
         }
+        $prefix = $enemyKey === null ? (is_string($school) ? $school : '') : 'enemy.' . $enemyKey;
         if (!is_string($spell['name']) || $spell['name'] === '') {
             $errors[] = 'Name fehlt';
-        } elseif ($spell['key'] !== $school . '.' . self::slug($spell['name'])) {
-            $errors[] = 'Schlüssel passt nicht zu Schule und Name';
+        } elseif ($spell['key'] !== $prefix . '.' . self::slug($spell['name'])) {
+            $errors[] = $enemyKey === null ? 'Schlüssel passt nicht zu Schule und Name' : 'Schlüssel muss enemy.<gegner>.<name> sein';
         }
         if (!in_array($spell['tier'], [1, 2, 3], true)) {
             $errors[] = 'tier muss 1, 2 oder 3 sein';
         }
-        if (!in_array($spell['unlock'], self::UNLOCKS, true)) {
+        if ($enemyKey === null ? !in_array($spell['unlock'], self::UNLOCKS, true) : $spell['unlock'] !== self::ENEMY_UNLOCK) {
             $errors[] = 'unbekannte Freischaltung';
         }
         if (!is_string($spell['rarity']) || !array_key_exists($spell['rarity'], self::RARITY_BONUS)) {
@@ -165,9 +175,10 @@ final class SpellValidator
     }
 
     /**
+     * Bausteinwert nach BALANCING.md §8.5 (ohne Trefferchance); auch Grundlage der Gegner-KI-Bewertung.
      * @param array<mixed> $effect
      */
-    private static function effectValue(array $effect): float
+    public static function effectValue(array $effect): float
     {
         $area = in_array($effect['target'] ?? '', ['all_enemies', 'all_allies'], true) ? self::AREA_FACTOR : 1.0;
         $cond = isset($effect['condition']) ? self::CONDITION_FACTOR : 1.0;

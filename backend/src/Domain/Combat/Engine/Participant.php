@@ -9,11 +9,13 @@ namespace Arcantis\Domain\Combat\Engine;
  *
  * @phpstan-type Card array{id: string, spell: string}
  * @phpstan-type StatusInst array{key: string, turns: int, stacks: int, sourceSlot: int, order: int, value: int,
- *     school: string|null, ticks: int}
+ *     school: string|null, ticks: int, permanent?: true}
  *
  * Statusinstanz: `turns` Restdauer (bei Betäubung: Zahl der noch entfallenden Aktionen), `value` Wert des Bausteins
  * (LP, %, Initiativepunkte), `school` nur bei Elementarresistenz/-verwundbarkeit (Schule oder "all"), `ticks` Zahl der
- * bisherigen Auslösungen (Fluch: Schaden = Wert × n in der n-ten Runde), `order` globale Einfügereihenfolge.
+ * bisherigen Auslösungen (Fluch: Schaden = Wert × n in der n-ten Runde), `order` globale Einfügereihenfolge,
+ * `permanent` (nur wenn true) dauerhafter Startstatus eines Gegners (Ruling 14): läuft nicht ab, Dauerverschiebungen
+ * ändern ihn nicht; verbraucht oder entfernt setzt StatusEngine::reapplyPermanent ihn zum nächsten Rundenbeginn neu.
  */
 final class Participant
 {
@@ -140,7 +142,7 @@ final class Participant
             if (!is_array($s)) {
                 throw new CorruptStateException('Status ungültig');
             }
-            $out[] = [
+            $inst = [
                 'key' => Fields::str($s, 'key'),
                 'turns' => Fields::int($s, 'turns'),
                 'stacks' => Fields::int($s, 'stacks', 1),
@@ -150,6 +152,13 @@ final class Participant
                 'school' => Fields::optStr($s, 'school'),
                 'ticks' => Fields::int($s, 'ticks'),
             ];
+            if (array_key_exists('permanent', $s)) {
+                if ($s['permanent'] !== true) {
+                    throw new CorruptStateException('Feld ungültig: permanent');
+                }
+                $inst['permanent'] = true;
+            }
+            $out[] = $inst;
         }
         return $out;
     }
