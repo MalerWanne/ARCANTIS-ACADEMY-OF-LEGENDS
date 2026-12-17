@@ -17,7 +17,7 @@ use Arcantis\Kernel\HttpException;
  *  2. Figur steht auf einer anderen Karte                                              → 409 wrong_map
  *  3. Abstand Figur ↔ Spawnpunkt > 2,2 Kacheln (inklusive; Client 1,9)                  → 409 too_far
  *  4. Stufe < minLevel der Zone                                                        → 403 level_too_low
- *  5. requiresFlag des Spawns fehlt                                                    → 403 locked
+ *  5. requiresFlag der Zone ODER des Spawns fehlt (beide optional)                    → 403 locked
  *  6. Abklingzeit läuft noch                                                           → 409 cooldown {retryAfter}
  */
 final class ChallengeRules
@@ -33,7 +33,7 @@ final class ChallengeRules
      * @param list<string> $flags
      * @return array{
      *   spawn: array{key: string, name: string, x: float, y: float, enemyKey: string, zoneKey: string, requiresFlag: ?string, cooldownSeconds: int},
-     *   zone: array{key: string, x: float, y: float, w: float, h: float, minLevel: int, enemyGroup: string}
+     *   zone: array{key: string, x: float, y: float, w: float, h: float, minLevel: int, enemyGroup: string, requiresFlag: ?string}
      * }
      */
     public static function check(array $char, array $pos, array $flags, MapGrid $map, string $spawnKey, ?\DateTimeImmutable $cooldownUntil, \DateTimeImmutable $now): array
@@ -52,8 +52,10 @@ final class ChallengeRules
         if ($char['level'] < $zone['minLevel']) {
             throw new HttpException(403, 'level_too_low', sprintf('Dafür brauchst du mindestens Stufe %d.', $zone['minLevel']), ['minLevel' => $zone['minLevel']]);
         }
-        if ($spawn['requiresFlag'] !== null && !in_array($spawn['requiresFlag'], $flags, true)) {
-            throw new HttpException(403, 'locked', 'Diese Herausforderung ist noch nicht freigeschaltet.');
+        foreach ([$zone['requiresFlag'], $spawn['requiresFlag']] as $required) {
+            if ($required !== null && !in_array($required, $flags, true)) {
+                throw new HttpException(403, 'locked', 'Diese Herausforderung ist noch nicht freigeschaltet.');
+            }
         }
         if ($cooldownUntil !== null && $cooldownUntil > $now) {
             $wait = (float) $cooldownUntil->format('U.u') - (float) $now->format('U.u');

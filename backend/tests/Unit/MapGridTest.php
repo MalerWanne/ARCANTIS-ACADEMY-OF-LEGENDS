@@ -75,7 +75,7 @@ final class MapGridTest extends TestCase
             ],
         ];
         $map = MapGrid::fromTiled($json);
-        self::assertSame(['test.zone' => ['x' => 1.0, 'y' => 2.0, 'w' => 2.0, 'h' => 1.0, 'minLevel' => 3, 'enemyGroup' => 'wisps']], $map->combatZones);
+        self::assertSame(['test.zone' => ['x' => 1.0, 'y' => 2.0, 'w' => 2.0, 'h' => 1.0, 'minLevel' => 3, 'enemyGroup' => 'wisps', 'requiresFlag' => null]], $map->combatZones);
         self::assertSame(['wisp_1' => ['x' => 1.5, 'y' => 2.5, 'enemyKey' => 'wisp', 'zoneKey' => 'test.zone', 'requiresFlag' => null, 'cooldownSeconds' => 60]], $map->enemySpawns);
 
         // Spawn-Lookup über den globalen Schlüssel <Karte>:<Name>.
@@ -89,6 +89,31 @@ final class MapGridTest extends TestCase
         self::assertNull(MapGrid::parseSpawnKey(''));
         self::assertNull(MapGrid::parseSpawnKey('test.map:' . str_repeat('a', 60)));
         self::assertNull(MapGrid::parseSpawnKey('a:b:c'));
+    }
+
+    /** Optionales requiresFlag an Kampfzone und Gegner-Startpunkt wird gelesen. */
+    public function testZoneAndSpawnRequiresFlagAreParsed(): void
+    {
+        $prop = static fn (string $name, string $type, mixed $value): array => ['name' => $name, 'type' => $type, 'value' => $value];
+        $map = MapGrid::fromTiled([
+            'orientation' => 'isometric', 'width' => 4, 'height' => 4, 'tileheight' => 32,
+            'properties' => [$prop('key', 'string', 'test.map'), $prop('name', 'string', 'Test')],
+            'tilesets' => [['firstgid' => 1, 'tiles' => [['id' => 0, 'properties' => [$prop('walkable', 'bool', true)]]]]],
+            'layers' => [
+                ['name' => 'ground', 'type' => 'tilelayer', 'data' => array_fill(0, 16, 1)],
+                ['name' => 'objects', 'type' => 'objectgroup', 'objects' => [
+                    ['name' => 'zone', 'type' => 'combat_zone', 'x' => 0, 'y' => 0, 'width' => 128, 'height' => 128,
+                        'properties' => [$prop('zoneKey', 'string', 'gated.zone'), $prop('requiresFlag', 'string', 'quest.gate')]],
+                    ['name' => 'boss', 'type' => 'enemy_spawn', 'x' => 48, 'y' => 48, 'width' => 0, 'height' => 0,
+                        'properties' => [$prop('enemyKey', 'string', 'warden'), $prop('zoneKey', 'string', 'gated.zone'),
+                            $prop('requiresFlag', 'string', 'quest.inner'), $prop('cooldownSeconds', 'int', 600)]],
+                ]],
+            ],
+        ]);
+        self::assertSame('quest.gate', $map->combatZones['gated.zone']['requiresFlag']);
+        self::assertSame(1, $map->combatZones['gated.zone']['minLevel']);
+        self::assertSame('quest.inner', $map->enemySpawns['boss']['requiresFlag']);
+        self::assertSame(600, $map->enemySpawns['boss']['cooldownSeconds']);
     }
 
     /** Optionale Spawn-Eigenschaften requiresFlag und cooldownSeconds (Trainingspuppen: 0). */

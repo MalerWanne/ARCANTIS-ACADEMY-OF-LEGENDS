@@ -22,8 +22,8 @@ final class MapGrid
      * @param array<int, array<int, bool>> $walkable [y][x]
      * @param array<string, array{x: float, y: float, w: float, h: float, target: string, targetSpawn: string, label: string, requiresFlag: ?string, lockedText: ?string}> $portals
      * @param array<string, array{x: float, y: float, dir: string}> $spawns
-     * @param array<string, array{x: float, y: float, w: float, h: float, minLevel: int, enemyGroup: string}> $combatZones
-     *   Kampfzonen (Tiled-Rechteck combat_zone) nach zoneKey
+     * @param array<string, array{x: float, y: float, w: float, h: float, minLevel: int, enemyGroup: string, requiresFlag: ?string}> $combatZones
+     *   Kampfzonen (Tiled-Rechteck combat_zone) nach zoneKey; requiresFlag optional (Questvoraussetzung, Spec 6.3)
      * @param array<string, array{x: float, y: float, enemyKey: string, zoneKey: string, requiresFlag: ?string, cooldownSeconds: int}> $enemySpawns
      *   Gegner-Startpunkte (Tiled-Punkt enemy_spawn) nach Objektname; requiresFlag und cooldownSeconds sind optional
      *   (fehlend: kein Flag bzw. DEFAULT_SPAWN_COOLDOWN)
@@ -117,6 +117,7 @@ final class MapGrid
                             'w' => (float) $obj['width'] / $unit, 'h' => (float) $obj['height'] / $unit,
                             'minLevel' => max(1, (int) ($op['minLevel'] ?? 1)),
                             'enemyGroup' => (string) ($op['enemyGroup'] ?? ''),
+                            'requiresFlag' => isset($op['requiresFlag']) && $op['requiresFlag'] !== '' ? (string) $op['requiresFlag'] : null,
                         ];
                     } elseif (($obj['type'] ?? '') === 'enemy_spawn') {
                         $enemies[$name] = [

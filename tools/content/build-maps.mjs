@@ -70,8 +70,8 @@ const BY_CHAR = new Map(TILES.map((t) => [t[4], t]));
  * @param {{name: string, x: number, y: number, face: 'sw' | 'se', color: string}[]} [def.flags]
  *   Fahnen an Mauerkacheln; face = sichtbare Mauerseite ('sw' zeigt zu y+1, 'se' zu x+1)
  * @param {{x: number, y: number, w: number, h: number}} [def.creatureArea] Flugfläche für Kreaturen (nur außen)
- * @param {{zoneKey: string, x: number, y: number, w: number, h: number, minLevel: number, enemyGroup: string}[]} [def.combatZones]
- *   Kampfzonen (Vorbereitung M3; in M2 beginnt dort kein Kampf)
+ * @param {{zoneKey: string, x: number, y: number, w: number, h: number, minLevel: number, enemyGroup: string, requiresFlag?: string}[]} [def.combatZones]
+ *   Kampfzonen (Vorbereitung M3; in M2 beginnt dort kein Kampf); optional requiresFlag (Questvoraussetzung der ganzen Zone)
  * @param {{name: string, x: number, y: number, enemyKey: string, zoneKey: string, requiresFlag?: string, cooldownSeconds?: number}[]} [def.enemySpawns]
  *   Gegner-Startpunkte (Punkt, Kachelmitte); Übungspuppen stehen auf einer Puppenkachel 'D'. Optional: requiresFlag
  *   (Voraussetzung zum Herausfordern) und cooldownSeconds (Abklingzeit nach Sieg; fehlt sie, gilt serverseitig 60 s).
@@ -108,7 +108,9 @@ function buildMap(def) {
     }, p.w, p.h)),
     ...(def.lights ?? []).map((l) => obj('light', l.name ?? `light${id}`, l.x, l.y, { color: l.color, radius: l.radius, ...(l.kind ? { kind: l.kind } : {}) })),
     ...(def.flags ?? []).map((f) => obj('flag', f.name, f.x, f.y, { color: f.color, face: f.face })),
-    ...(def.combatZones ?? []).map((z) => obj('combat_zone', z.zoneKey, z.x, z.y, { zoneKey: z.zoneKey, minLevel: z.minLevel, enemyGroup: z.enemyGroup }, z.w, z.h)),
+    ...(def.combatZones ?? []).map((z) => obj('combat_zone', z.zoneKey, z.x, z.y, {
+      zoneKey: z.zoneKey, minLevel: z.minLevel, enemyGroup: z.enemyGroup, ...(z.requiresFlag ? { requiresFlag: z.requiresFlag } : {}),
+    }, z.w, z.h)),
     ...(def.enemySpawns ?? []).map((e) => ({ ...obj('enemy_spawn', e.name, e.x, e.y, {
       enemyKey: e.enemyKey, zoneKey: e.zoneKey,
       ...(e.requiresFlag ? { requiresFlag: e.requiresFlag } : {}),
@@ -145,6 +147,9 @@ function buildMap(def) {
   // Kampfzonen: eindeutige Schlüssel, Spawns liegen in ihrer Zone; jede Puppenkachel hat genau einen Puppen-Spawn.
   const zones = new Map((def.combatZones ?? []).map((z) => [z.zoneKey, z]));
   if (zones.size !== (def.combatZones ?? []).length) throw new Error(`${def.key}: doppelte Kampfzone`);
+  for (const z of def.combatZones ?? []) {
+    if (z.requiresFlag !== undefined && !/^[a-z0-9_.:]{1,64}$/.test(z.requiresFlag)) throw new Error(`${def.key}: Zone ${z.zoneKey} mit ungültigem requiresFlag`);
+  }
   for (const e of def.enemySpawns ?? []) {
     const z = zones.get(e.zoneKey);
     if (!z) throw new Error(`${def.key}: Spawn ${e.name} ohne Zone ${e.zoneKey}`);

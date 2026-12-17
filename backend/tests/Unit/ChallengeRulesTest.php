@@ -34,6 +34,13 @@ final class ChallengeRulesTest extends TestCase
                     ['name' => 'warden', 'type' => 'enemy_spawn', 'x' => 272, 'y' => 176, 'width' => 0, 'height' => 0,
                         'properties' => [$prop('enemyKey', 'string', 'warden'), $prop('zoneKey', 'string', 'test.zone'),
                             $prop('requiresFlag', 'string', 'tutorial.combat_done'), $prop('cooldownSeconds', 'int', 600)]],
+                    ['name' => 'gate', 'type' => 'combat_zone', 'x' => 416, 'y' => 64, 'width' => 192, 'height' => 320,
+                        'properties' => [$prop('zoneKey', 'string', 'gated.zone'), $prop('minLevel', 'int', 1), $prop('enemyGroup', 'string', 'wisps'),
+                            $prop('requiresFlag', 'string', 'quest.gate')]],
+                    ['name' => 'gated_open', 'type' => 'enemy_spawn', 'x' => 496, 'y' => 176, 'width' => 0, 'height' => 0,
+                        'properties' => [$prop('enemyKey', 'string', 'wisp'), $prop('zoneKey', 'string', 'gated.zone')]],
+                    ['name' => 'gated_both', 'type' => 'enemy_spawn', 'x' => 560, 'y' => 176, 'width' => 0, 'height' => 0,
+                        'properties' => [$prop('enemyKey', 'string', 'wisp'), $prop('zoneKey', 'string', 'gated.zone'), $prop('requiresFlag', 'string', 'quest.inner')]],
                     ['name' => 'stray', 'type' => 'enemy_spawn', 'x' => 496, 'y' => 496, 'width' => 0, 'height' => 0,
                         'properties' => [$prop('enemyKey', 'string', 'wisp'), $prop('zoneKey', 'string', 'missing.zone')]],
                 ]],
@@ -76,6 +83,7 @@ final class ChallengeRulesTest extends TestCase
         self::assertSame(60, $result['spawn']['cooldownSeconds']);
         self::assertSame('test.zone', $result['zone']['key']);
         self::assertSame(3, $result['zone']['minLevel']);
+        self::assertNull($result['zone']['requiresFlag']);
     }
 
     public function testDiagonalDistanceCounts(): void
@@ -130,6 +138,26 @@ final class ChallengeRulesTest extends TestCase
         $ok = ChallengeRules::check(self::CHAR, self::pos(8.5, 6.5), ['tutorial.combat_done'], self::map(), 'test.map:warden', null, self::now());
         self::assertSame(600, $ok['spawn']['cooldownSeconds']);
         self::assertSame('tutorial.combat_done', $ok['spawn']['requiresFlag']);
+    }
+
+    public function testMissingZoneFlagIsLocked(): void
+    {
+        $r = self::reject(self::CHAR, self::pos(15.5, 6.5), ['quest.inner'], 'test.map:gated_open');
+        self::assertSame([403, 'locked'], [$r['status'], $r['code']]);
+        $ok = ChallengeRules::check(self::CHAR, self::pos(15.5, 6.5), ['quest.gate'], self::map(), 'test.map:gated_open', null, self::now());
+        self::assertSame('quest.gate', $ok['zone']['requiresFlag']);
+    }
+
+    public function testZoneFlagPresentButSpawnFlagMissingIsLocked(): void
+    {
+        $r = self::reject(self::CHAR, self::pos(17.5, 6.5), ['quest.gate'], 'test.map:gated_both');
+        self::assertSame([403, 'locked'], [$r['status'], $r['code']]);
+    }
+
+    public function testZoneAndSpawnFlagsPresentAllowChallenge(): void
+    {
+        $ok = ChallengeRules::check(self::CHAR, self::pos(17.5, 6.5), ['quest.gate', 'quest.inner'], self::map(), 'test.map:gated_both', null, self::now());
+        self::assertSame(['quest.gate', 'quest.inner'], [$ok['zone']['requiresFlag'], $ok['spawn']['requiresFlag']]);
     }
 
     public function testCooldownIn30SecondsReportsRetryAfter(): void
