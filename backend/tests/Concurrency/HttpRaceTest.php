@@ -19,12 +19,19 @@ use Arcantis\Tests\Support\FakeClock;
  * Prozessgruppe (setsid) und wird in tearDownAfterClass sowie zusätzlich per register_shutdown_function beendet
  * (auch bei Fehlern im Aufbau).
  *
- * Parallele Anfragen gehen mit curl_multi gleichzeitig hinaus (2–4 je Rennen, höchstens so viele wie Arbeitsprozesse).
+ * Rennen (sendBarrier, Fix-Runde 1): je Anfrage eine eigene TCP-Verbindung, Anfrage bis auf das letzte Byte gesendet;
+ * Verbindungen, die ein schon belegter Arbeitsprozess angenommen hat (pid laut Server-Log), werden unvollständig verworfen
+ * und neu aufgebaut, bis jede Anfrage einen eigenen Prozess hat; dann gehen die letzten Bytes zugleich hinaus. Jedes
+ * Szenario prüft am Ende (assertOverlap): alle 20 Rennen liefen in verschiedenen Prozessen gleichzeitig, und – wenn der
+ * Zähler verfügbar ist – Innodb_row_lock_waits > 0 über die 20 Rennen (die Transaktionen überlappten auch in der
+ * Datenbank). Start + Portal/Sync geben die Weltanfrage reihum 0–4,5 ms später frei, weil der Kampfbeginn vor seiner
+ * ersten Sperre länger braucht (sonst gewinnt die Weltanfrage immer, ohne Sperrüberlappung).
  * Jedes Szenario läuft 20-mal. Nach jedem Rennen prüft der Test die Datenbank: höchstens ein aktiver Kampf je Charakter,
  * Kampfzeile ↔ Sitzung widerspruchsfrei, Position = erwartete Position, combat_rewards/Journal/Meilenstein höchstens
  * einmal, und jede Antwort hat einen Status aus der für das Szenario erlaubten Menge (nie 500 – ein nicht wiederholter
- * Deadlock 1213 würde als 500 auffallen; Database::transaction wiederholt 1213/1205 bis zu 3-mal). Die InnoDB-Zähler
- * Innodb_deadlocks/Innodb_row_lock_waits werden je Szenario nur für den Bericht gesammelt (ARCANTIS_RACE_REPORT=1).
+ * Deadlock 1213 würde als 500 auffallen; Database::transaction wiederholt 1213/1205 bis zu 3-mal). Zähler portabel über
+ * `SHOW GLOBAL STATUS` (MariaDB und MySQL 8; Innodb_deadlocks gibt es unter MySQL 8 nicht → im Bericht null).
+ * Bericht der Verteilungen und Zähler mit ARCANTIS_RACE_REPORT=1.
  *
  * Testaufbau ohne HTTP (dokumentiert, nur Testvorbereitung): Konten/Figuren legt CombatFixture::player() in diesem
  * Prozess an (Registrierung, Figur, Stufe/Zauber/Meilensteine per SQL). Zurücksetzen von Position und
@@ -65,6 +72,10 @@ final class HttpRaceTest extends DbTestCase
         'frost.kristallschild', 'nature.lebensfunke'], 'milestones' => ['tutorial.combat'], 'enemy' => 'forgotten_guardian', 'seedHint' => '2'];
     /** Figuren, die im Gleichschritt vorbereitet werden (= Arbeitsprozesse des Servers). */
     private const LANES = 4;
+    /** Jedes der 20 Rennen je Szenario muss nachweislich in verschiedenen Arbeitsprozessen gleichzeitig laufen. */
+    private const MIN_PARALLEL = self::REPETITIONS;
+    /** Höchstzahl Verbindungsversuche je Anfrage, bis sie einen eigenen Arbeitsprozess hat (Annahme durch den Kernel zufällig). */
+    private const MAX_PLACEMENT_TRIES = 1000;
     /** Teiler für den Schaden von Boss und Kristallen in der Testkopie (siehe Klassenkommentar). */
     private const BOSS_DAMAGE_DIVISOR = 8;
 
@@ -73,10 +84,12 @@ final class HttpRaceTest extends DbTestCase
     private static $server = null;
     private static int $serverPid = 0;
     private static string $base = '';
-    /** @var array<string, array<string, int>> Ausgangsverteilung je Szenario (Bericht) */
+    /** @var array<string, array<string, mixed>> Ausgangsverteilung und Zähler je Szenario (Bericht) */
     private static array $stats = [];
     /** @var array<string, array{seed: string, n: int, trail: list<string>}> Probeläufe je Gegner */
     private static array $brinks = [];
+    /** @var array<string, array{races?: int, parallel?: int}> Rennen je Szenario und davon nachweislich parallele */
+    private static array $overlap = [];
     /** @var array<string, array{target: string, essence: int, mana: int}>|null */
     private static ?array $spells = null;
 
@@ -224,7 +237,7 @@ final class HttpRaceTest extends DbTestCase
             [$start, $portal] = $this->race($p, [
                 $this->startRequest('race_gate', (string) ($i + 1)),
                 ['POST', '/api/v1/world/portal', ['portal' => 'to_plaza', 'map' => self::ARENA, 'dir' => 's'], []],
-            ], [[201, 409], [200, 409]]);
+            ], [[201, 409], [200, 409]], [0, self::worldOffsetMs($i)]);
             $this->tallyCounters(__FUNCTION__, $deadlocks);
             self::assertTrue(($start['status'] === 201) xor ($portal['status'] === 200), self::dump([$start, $portal]));
             if ($start['status'] === 201) {
@@ -240,6 +253,7 @@ final class HttpRaceTest extends DbTestCase
             }
             $this->assertConsistent($p['char'], null, 0);
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /** Vier gleichzeitige Kampfbeginne mit verschiedenen Schlüsseln: genau einer 201, die anderen 409 in_combat. */
@@ -265,6 +279,7 @@ final class HttpRaceTest extends DbTestCase
             $this->assertConsistent($p['char'], self::AT_SPAWNS, 0);
             $this->tally(__FUNCTION__, '1× 201, 3× 409 in_combat');
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /** Kampfbeginn (dummy_nw) gegen Sync, der die Figur aus der Reichweite bewegt: genau ein Ausgang. */
@@ -278,7 +293,7 @@ final class HttpRaceTest extends DbTestCase
             [$start, $sync] = $this->race($p, [
                 $this->startRequest('dummy_nw', '1'),
                 ['POST', '/api/v1/world/sync', ['map' => self::ARENA, 'path' => [[10.5, 6.5]], 'dir' => 'e'], []],
-            ], [[201, 409], [200, 409]]);
+            ], [[201, 409], [200, 409]], [0, self::worldOffsetMs($i)]);
             $this->tallyCounters(__FUNCTION__, $deadlocks);
             self::assertTrue(($start['status'] === 201) xor ($sync['status'] === 200), self::dump([$start, $sync]));
             if ($start['status'] === 201) {
@@ -295,6 +310,7 @@ final class HttpRaceTest extends DbTestCase
             // Eine im Kampf abgelehnte Bewegung ist kein Verstoß.
             self::assertSame(0, (int) $this->db()->scalar('SELECT COUNT(*) FROM anti_cheat_events WHERE character_id = ?', [$p['char']]));
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     // ------------------------------------------------------------------ Szenarien: Aktionen
@@ -333,6 +349,7 @@ final class HttpRaceTest extends DbTestCase
             $this->flee($p, $ok[0]['data']);
             $this->assertConsistent($p['char'], self::AT_SPAWNS, 0);
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /** Siegaktion gegen Flucht (verschiedene Schlüssel): genau eines gilt; Belohnung nur beim Sieg und dann genau einmal. */
@@ -365,6 +382,7 @@ final class HttpRaceTest extends DbTestCase
                 $this->assertConsistent($p['char'], self::AT_SPAWNS, 0);
             }
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /** Zwei gleichzeitige Siegaktionen mit DEMSELBEN Schlüssel: eine Wirkung, die zweite Antwort ist die gespeicherte. */
@@ -386,6 +404,7 @@ final class HttpRaceTest extends DbTestCase
                 $this->tally(__FUNCTION__, '2× 200, identische Antwort, 1 Belohnung');
             }
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /**
@@ -413,6 +432,7 @@ final class HttpRaceTest extends DbTestCase
                 $this->assertConsistent($p['char'], self::AT_SPAWNS, 0);
             }
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /**
@@ -439,6 +459,7 @@ final class HttpRaceTest extends DbTestCase
                 $this->tally(__FUNCTION__, 'Sieg + 409 ' . $lost[0]['code']);
             }
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     /** Boss-Erstsieg mit DEMSELBEN Schlüssel zweimal parallel: eine Wirkung, die zweite Antwort ist die gespeicherte. */
@@ -459,6 +480,7 @@ final class HttpRaceTest extends DbTestCase
                 $this->tally(__FUNCTION__, '2× 200, identische Antwort');
             }
         }
+        $this->assertOverlap(__FUNCTION__, true);
     }
 
     // ------------------------------------------------------------------ „Nächste Aktion gewinnt“
@@ -644,17 +666,26 @@ final class HttpRaceTest extends DbTestCase
     }
 
     /**
-     * Rennen: alle Anfragen gleichzeitig (curl_multi), dann Statusprüfung gegen die erlaubten Mengen. Kein 500.
+     * Rennen mit Startschranke (sendBarrier), dann Statusprüfung gegen die erlaubten Mengen. Kein 500.
+     * Je Rennen wird festgehalten, ob die Anfragen nachweislich parallel liefen (mindestens zwei verschiedene
+     * Arbeitsprozesse, siehe sendBarrier); assertOverlap() prüft das am Ende jedes Szenarios.
      * Wiederholungsschutz: rate_limits wird vorher geleert (nur Testvorbereitung).
      * @param array{sid: string, char: int} $p
      * @param list<array{0: string, 1: string, 2: array<string, mixed>, 3: array<string, string>}> $requests
      * @param list<list<int>> $allowed
+     * @param list<float> $offsetsMs Versatz der Freigabe je Anfrage (Standard: alle zugleich)
      * @return list<array{status: int, ok: bool, code: ?string, data: mixed, details: mixed, raw: string}>
      */
-    private function race(array $p, array $requests, array $allowed): array
+    private function race(array $p, array $requests, array $allowed, array $offsetsMs = []): array
     {
         $this->db()->run('DELETE FROM rate_limits');
-        $results = $this->send($p, $requests);
+        [$results, $pids] = $this->sendBarrier($p, $requests, $offsetsMs);
+        $test = $this->name();
+        self::$overlap[$test]['races'] = (self::$overlap[$test]['races'] ?? 0) + 1;
+        $distinct = count(array_unique(array_filter($pids, static fn (int $pid): bool => $pid > 0)));
+        if ($distinct === count($requests)) {
+            self::$overlap[$test]['parallel'] = (self::$overlap[$test]['parallel'] ?? 0) + 1;
+        }
         foreach ($results as $i => $r) {
             self::assertContains($r['status'], $allowed[$i], 'Unerwarteter Status in Anfrage ' . $i . ': ' . self::dump($results) . "\nServer:\n" . self::serverLog());
         }
@@ -662,7 +693,152 @@ final class HttpRaceTest extends DbTestCase
     }
 
     /**
-     * Sendet alle Anfragen gleichzeitig über curl_multi (POST mit frischem Idempotency-Key, falls keiner vorgegeben).
+     * Startschranke auf Client-Seite („last byte sync“) mit Verteilung auf verschiedene Arbeitsprozesse:
+     * Für jede Anfrage eine eigene TCP-Verbindung (HTTP/1.0, Connection: close), Anfrage bis auf das letzte Byte senden
+     * und im Server-Log nachsehen, welcher Arbeitsprozess die Verbindung angenommen hat („[pid] … 127.0.0.1:<port>
+     * Accepted“, die Zeile entsteht beim Annehmen). Hat derselbe Prozess schon eine andere Verbindung dieses Rennens,
+     * wird die neue unvollständig geschlossen (der Server verwirft sie ohne Bearbeitung) und neu aufgebaut – ein Prozess
+     * bearbeitet seine Anfragen nacheinander, zwei Anfragen im selben Prozess wären kein Wettlauf. Sind alle Anfragen auf
+     * verschiedene Prozesse verteilt, gehen die letzten Bytes unmittelbar nacheinander hinaus (optional je Anfrage um
+     * $offsetsMs versetzt); erst dann ist eine Anfrage vollständig und ihr Prozess beginnt – alle zugleich.
+     * Rückgabe: Antworten und je Anfrage die pid (0 = nach MAX_PLACEMENT_TRIES keine Verteilung gefunden; dann wird
+     * trotzdem gesendet und das Rennen gilt nicht als parallel). Nur Testcode, keine Änderung am Server.
+     * @param array{sid: string, char: int} $p
+     * @param list<array{0: string, 1: string, 2: array<string, mixed>|null, 3: array<string, string>}> $requests
+     * @param list<float> $offsetsMs
+     * @return array{0: list<array{status: int, ok: bool, code: ?string, data: mixed, details: mixed, raw: string}>, 1: list<int>}
+     */
+    private function sendBarrier(array $p, array $requests, array $offsetsMs = []): array
+    {
+        $host = substr(self::$base, strlen('http://'));
+        $socks = [];
+        $lastBytes = [];
+        $pids = [];
+        $tries = 0;
+        foreach ($requests as $n => [$method, $path, $body, $headers]) {
+            if ($method === 'POST' && str_starts_with($path, '/api/v1/combat/') && !isset($headers['Idempotency-Key'])) {
+                $headers['Idempotency-Key'] = self::uuid();
+            }
+            $content = $body === null ? '' : (string) json_encode($body);
+            $lines = [$method . ' ' . $path . ' HTTP/1.0', 'Host: ' . $host, 'Connection: close',
+                'Content-Type: application/json', 'Origin: ' . self::ORIGIN, 'X-CSRF-Token: ' . self::csrf(), 'User-Agent: phpunit-http-race',
+                'Cookie: arc_sid=' . rawurlencode($p['sid']) . '; arc_csrf=' . self::csrf(), 'Content-Length: ' . strlen($content)];
+            foreach ($headers as $k => $v) {
+                $lines[] = $k . ': ' . $v;
+            }
+            $raw = implode("\r\n", $lines) . "\r\n\r\n" . $content;
+            $slotTries = 0;
+            while (true) {
+                $tries++;
+                $slotTries++;
+                $sock = stream_socket_client('tcp://' . $host, $errno, $errstr, 5);
+                self::assertIsResource($sock, 'Keine Verbindung zum Testserver: ' . $errstr);
+                stream_set_timeout($sock, 30);
+                self::assertSame(strlen($raw) - 1, fwrite($sock, substr($raw, 0, -1)));
+                $name = (string) stream_socket_get_name($sock, false);
+                $pid = self::acceptedBy((int) substr($name, (int) strrpos($name, ':') + 1));
+                if ($pid > 0 && !in_array($pid, $pids, true)) {
+                    break;
+                }
+                if ($slotTries >= self::MAX_PLACEMENT_TRIES) {
+                    $pid = 0;
+                    break;
+                }
+                fclose($sock); // unvollständige Anfrage: der Server verwirft die Verbindung
+            }
+            $socks[$n] = $sock;
+            $lastBytes[$n] = substr($raw, -1);
+            $pids[$n] = $pid;
+        }
+        // Freigabe: letzte Bytes in Reihenfolge der Versätze.
+        $order = array_keys($socks);
+        usort($order, static fn (int $a, int $b): int => ($offsetsMs[$a] ?? 0) <=> ($offsetsMs[$b] ?? 0));
+        $t0 = microtime(true);
+        foreach ($order as $n) {
+            $wait = ($offsetsMs[$n] ?? 0) / 1000 - (microtime(true) - $t0);
+            if ($wait > 0) {
+                usleep((int) ($wait * 1e6));
+            }
+            fwrite($socks[$n], $lastBytes[$n]);
+        }
+        $out = [];
+        foreach ($socks as $sock) {
+            $raw = (string) stream_get_contents($sock);
+            fclose($sock);
+            $out[] = self::parseResponse($raw);
+        }
+        self::$stats['_placement_tries'][$this->name()] = (self::$stats['_placement_tries'][$this->name()] ?? 0) + $tries;
+        return [$out, array_values($pids)];
+    }
+
+    /** Arbeitsprozess, der die Verbindung vom lokalen Port $port angenommen hat (Server-Log), 0 nach 1 s ohne Eintrag. */
+    private static function acceptedBy(int $port): int
+    {
+        $file = self::$tmp . '/server.log';
+        $needle = '127.0.0.1:' . $port . ' Accepted';
+        $until = microtime(true) + 1.0;
+        do {
+            clearstatcache(true, $file);
+            $size = (int) filesize($file);
+            // Nur das Ende lesen (die Zeile ist ganz neu).
+            $tail = (string) file_get_contents($file, false, null, max(0, $size - 8192));
+            if (preg_match('/^\[(\d+)\] \[[^\]]*\] ' . preg_quote($needle, '/') . '$/m', $tail, $m) === 1) {
+                return (int) $m[1];
+            }
+            usleep(500);
+        } while (microtime(true) < $until);
+        return 0;
+    }
+
+    /** @return array{status: int, ok: bool, code: ?string, data: mixed, details: mixed, raw: string} */
+    private static function parseResponse(string $raw): array
+    {
+        $split = strpos($raw, "\r\n\r\n");
+        self::assertNotFalse($split, 'Keine HTTP-Antwort: ' . substr($raw, 0, 300) . "\n" . self::serverLog());
+        $head = substr($raw, 0, $split);
+        $body = substr($raw, $split + 4);
+        self::assertSame(1, preg_match('#^HTTP/1\.[01] (\d{3})#', $head, $sm), 'Statuszeile fehlt: ' . $head);
+        if (preg_match('/^transfer-encoding:\s*chunked/mi', $head) === 1) {
+            $decoded = '';
+            while (($eol = strpos($body, "\r\n")) !== false) {
+                $size = (int) hexdec(substr($body, 0, $eol));
+                if ($size === 0) {
+                    break;
+                }
+                $decoded .= substr($body, $eol + 2, $size);
+                $body = substr($body, $eol + 2 + $size + 2);
+            }
+            $body = $decoded;
+        }
+        $json = json_decode($body, true);
+        $json = is_array($json) ? $json : [];
+        return ['status' => (int) $sm[1], 'ok' => ($json['ok'] ?? false) === true, 'code' => $json['error']['code'] ?? null,
+            'data' => $json['data'] ?? null, 'details' => $json['error']['details'] ?? null, 'raw' => $body];
+    }
+
+    /**
+     * Überlappung je Szenario (Review Fix-Runde 1): Mindestens MIN_PARALLEL der 20 Rennen liefen nachweislich in
+     * verschiedenen Arbeitsprozessen gleichzeitig (Startschranke + pid aus dem Server-Log) – unabhängig von
+     * Datenbankzählern. Zusätzlich, wenn $lockWaits und der Zähler Innodb_row_lock_waits verfügbar ist: mindestens eine
+     * Sperrwartezeit über alle Rennen des Szenarios (die Transaktionen überlappten auch in der Datenbank). Ist der Zähler
+     * nicht verfügbar, bleibt der pid-Nachweis (immer geprüft) die Überlappungsprüfung; das wird im Bericht vermerkt.
+     */
+    private function assertOverlap(string $test, bool $lockWaits): void
+    {
+        $o = self::$overlap[$test] ?? [];
+        self::assertSame(self::REPETITIONS, $o['races'] ?? 0, 'Rennen gezählt');
+        self::assertGreaterThanOrEqual(self::MIN_PARALLEL, $o['parallel'] ?? 0,
+            'Zu wenige Rennen liefen in verschiedenen Arbeitsprozessen gleichzeitig: ' . json_encode($o));
+        $waits = self::$stats['_row_lock_waits'][$test] ?? null;
+        if ($lockWaits && is_int($waits)) {
+            self::assertGreaterThan(0, $waits, 'Keine Sperrwartezeit – die Transaktionen überlappten nie');
+        }
+        self::$stats['_parallel_races'][$test] = ($o['parallel'] ?? 0) . '/' . ($o['races'] ?? 0);
+    }
+
+    /**
+     * Sendet Anfragen gleichzeitig über curl_multi (POST mit frischem Idempotency-Key, falls keiner vorgegeben) – nur für
+     * Vorbereitung und Einzelanfragen; Rennen laufen über sendBarrier().
      * @param array{sid: string, char: int} $p
      * @param list<array{0: string, 1: string, 2: array<string, mixed>|null, 3: array<string, string>}> $requests
      * @return list<array{status: int, ok: bool, code: ?string, data: mixed, details: mixed, raw: string}>
@@ -856,27 +1032,56 @@ final class HttpRaceTest extends DbTestCase
 
     // ------------------------------------------------------------------ Bericht
 
-    /** @return array{0: int, 1: int} Innodb_deadlocks, Innodb_row_lock_waits */
+    /** @return array{0: ?int, 1: ?int} Innodb_deadlocks, Innodb_row_lock_waits (null = auf diesem Server nicht verfügbar) */
     private function counters(): array
     {
-        return [self::innodb('INNODB_DEADLOCKS'), self::innodb('INNODB_ROW_LOCK_WAITS')];
+        return [self::globalStatus('Innodb_deadlocks'), self::globalStatus('Innodb_row_lock_waits')];
     }
 
-    /** @param array{0: int, 1: int} $before */
+    /**
+     * Summiert die Zähler je Szenario; ist ein Zähler nicht verfügbar, steht im Bericht „n/a“ (Wert null).
+     * @param array{0: ?int, 1: ?int} $before
+     */
     private function tallyCounters(string $test, array $before): void
     {
-        self::$stats['_deadlocks'][$test] = (self::$stats['_deadlocks'][$test] ?? 0) + self::innodb('INNODB_DEADLOCKS') - $before[0];
-        self::$stats['_row_lock_waits'][$test] = (self::$stats['_row_lock_waits'][$test] ?? 0) + self::innodb('INNODB_ROW_LOCK_WAITS') - $before[1];
+        [$deadlocks, $waits] = $this->counters();
+        foreach (['_deadlocks' => [$before[0], $deadlocks], '_row_lock_waits' => [$before[1], $waits]] as $key => [$from, $to]) {
+            $prev = self::$stats[$key][$test] ?? 0;
+            self::$stats[$key][$test] = $from === null || $to === null || $prev === null ? null : $prev + $to - $from;
+        }
     }
 
-    private static function innodb(string $name): int
+    /**
+     * Globaler Statuszähler, portabel für MariaDB und MySQL 8 (`SHOW GLOBAL STATUS LIKE …`; MySQL 8 kennt z. B.
+     * Innodb_deadlocks nicht als Statusvariable). Null, wenn der Server den Zähler nicht führt.
+     */
+    private static function globalStatus(string $name): ?int
     {
-        return (int) self::connection()->scalar('SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME = ?', [$name]);
+        // Platzhalter sind in SHOW … LIKE nicht vorbereitbar; daher feste Anweisungen je (im Code festgelegtem) Zähler.
+        $sql = match ($name) {
+            'Innodb_deadlocks' => "SHOW GLOBAL STATUS LIKE 'Innodb_deadlocks'",
+            'Innodb_row_lock_waits' => "SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_waits'",
+            default => throw new \InvalidArgumentException('Unbekannter Zähler ' . $name),
+        };
+        $row = self::connection()->one($sql);
+        $value = $row === null ? null : ($row['Value'] ?? $row['VALUE'] ?? null);
+        return is_numeric($value) ? (int) $value : null;
     }
 
     private function tally(string $test, string $outcome): void
     {
         self::$stats[$test][$outcome] = (self::$stats[$test][$outcome] ?? 0) + 1;
+    }
+
+    /**
+     * Versatz der Weltanfrage gegenüber dem Kampfbeginn in Wiederholung $i: reihum 0–4,5 ms in Schritten von 0,5 ms (gemessen: ab etwa 1–4 ms Versatz gewinnt der Kampfbeginn). Der Kampfbeginn hat einen
+     * längeren Vorlauf vor seiner ersten Sperre (Kampfinhalte laden, Recovery-Prüfung in eigener Transaktion); bei
+     * gleichzeitiger Freigabe gewinnt die schnelle Weltanfrage praktisch immer. Der Versatz verschiebt den Zeitpunkt über
+     * das Sperrfenster des Kampfbeginns, damit beide Reihenfolgen und überlappende Transaktionen vorkommen.
+     */
+    private static function worldOffsetMs(int $i): float
+    {
+        return ($i % 10) * 0.5;
     }
 
     /** CSRF-Doppelsendung (Cookie arc_csrf = Kopf X-CSRF-Token, mindestens 32 Zeichen) wie DbTestCase. */
