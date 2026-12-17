@@ -377,4 +377,43 @@ final class EnemyAiTest extends TestCase
         self::assertFalse($chilled['permanent'] ?? false);
         self::assertSame(2, $chilled['turns'] ?? null);
     }
+
+    public function testPlayerBurnReplacesPermanentMarkerInsteadOfStacking(): void
+    {
+        $s = F::versus('runaway_fire_spirit', 'inferno');
+        $spirit = $s->participants[1];
+        EffectEngine::cast($s, 0, F::spell('inferno.glutfunke'), null, F::rng(), F::log());
+        $burn = F::status($spirit, 'burn');
+        self::assertNotNull($burn);
+        self::assertSame(1, $burn['stacks']);
+        self::assertFalse($burn['permanent'] ?? false, 'Spielerbrand ist eine gewöhnliche Instanz');
+        $value = $burn['value'];
+        self::assertGreaterThan(0, $value);
+
+        $log = F::log();
+        $hp = $spirit->hp;
+        StatusEngine::trigger($s, 'round_start', $log, F::rng());
+        self::assertSame($hp - $value, $spirit->hp, 'ein Tick entspricht genau dem Zauberwert');
+
+        // Ablauf der Spielerbrand-Instanz, danach kehrt der Marker zurück
+        for ($i = 0; $i < 5 && F::status($spirit, 'burn') !== null; $i++) {
+            StatusEngine::trigger($s, 'round_start', F::log(), F::rng());
+        }
+        self::assertNull(F::status($spirit, 'burn'));
+        StatusEngine::reapplyPermanent($s, F::log());
+        $marker = F::status($spirit, 'burn');
+        self::assertTrue($marker['permanent'] ?? false);
+        self::assertSame(0, $marker['value'] ?? null);
+    }
+
+    public function testFeuerwyrmCallKeepsItsOwnBurnStacksOnTheMarkedSpirit(): void
+    {
+        $s = F::versus('runaway_fire_spirit', 'inferno');
+        $s->participants[1]->hp = $s->participants[1]->hpMax = 1000; // überlebt den Burst
+        EffectEngine::cast($s, 0, F::spell('inferno.ruf_des_feuerwyrms', ['accuracy' => 100]), null, F::rng(), F::log());
+        $burn = F::status($s->participants[1], 'burn');
+        self::assertNotNull($burn);
+        self::assertSame(2, $burn['stacks']);
+        self::assertFalse($burn['permanent'] ?? false);
+    }
 }

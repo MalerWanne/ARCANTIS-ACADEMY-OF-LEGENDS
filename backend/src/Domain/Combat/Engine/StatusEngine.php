@@ -72,6 +72,15 @@ final class StatusEngine
             return;
         }
         $cur = $t->statuses[$idx];
+        if (isset($cur['permanent'])) {
+            // Ruling 14: der Wert-0-Marker ist nur ein Reaktionsmarker; fremde Anwendung ersetzt ihn vollständig (kein Stapeln)
+            $t->statuses[$idx] = [
+                'key' => $statusKey, 'turns' => $duration, 'stacks' => $stacks, 'sourceSlot' => $sourceSlot,
+                'order' => self::nextOrder($s), 'value' => $value, 'school' => $cur['school'], 'ticks' => 0,
+            ];
+            self::pushAdd($log, $targetSlot, $t->statuses[$idx], true);
+            return;
+        }
         if ($stacking === 'ignore') {
             return;
         }
@@ -89,7 +98,6 @@ final class StatusEngine
             $cur['turns'] = $duration;
             $cur['value'] = $value;
         }
-        unset($cur['permanent']); // fremde Anwendung: gewöhnliche Instanz mit eigener Dauer
         $cur['sourceSlot'] = $sourceSlot;
         $cur['order'] = self::nextOrder($s);
         $t->statuses[$idx] = $cur;
