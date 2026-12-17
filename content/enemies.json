@@ -17,6 +17,10 @@
         "xp": 2,
         "gold": 0
       },
+      "tutorialReward": {
+        "xp": 55,
+        "gold": 10
+      },
       "description": "Eine mit Runen bestickte Übungspuppe der Akademie. Sie schlägt kaum zurück und zeigt Anfängern, wie ein Kampf abläuft.",
       "abilities": [
         {

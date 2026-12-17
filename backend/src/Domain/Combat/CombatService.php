@@ -46,9 +46,15 @@ final class CombatService
     public const ENDPOINT_EXCHANGE = 'combat.exchange';
     public const ENDPOINT_FLEE = 'combat.flee';
     public const ENDPOINT_RESUME = 'combat.resume';
+    public const ENDPOINT_TUTORIAL_START = 'combat.tutorial.start';
+    public const ENDPOINT_TUTORIAL_SKIP = 'combat.tutorial.skip';
+    /** Kampftutorial (Spec 9.3): Voraussetzung Flag des Bibliotheksrätsels, Ort Trainingsarena, Gegner Trainingspuppe. */
+    public const TUTORIAL_REQUIRED_FLAG = 'riddle_solved';
+    public const TUTORIAL_MAP = 'arcantis.arena';
+    public const TUTORIAL_ZONE = 'arena.training';
     public const RULES_VERSION = 1;
     public const BOSS_KEY = 'forgotten_guardian';
-    public const TUTORIAL_MILESTONE = 'tutorial.combat';
+    public const TUTORIAL_MILESTONE = RewardService::TUTORIAL_MILESTONE;
 
     /** Spielerseitige Ablehnungen der Engine → HTTP-Status; alle anderen Codes gelten als beschädigter Zustand. */
     private const VIOLATIONS = [
@@ -106,6 +112,55 @@ final class CombatService
             $idemKey,
             fn (array $char, array $spawn, array $zone): array => $this->createSession($char, $spawn, $zone, $seed),
         );
+    }
+
+    /**
+     * Kampftutorial beginnen (201 + CombatView), wiederholbar: Gerüst CombatGate::enter (Kampfzeile → Idempotenz
+     * combat.tutorial.start → idle → Position), dann Flag riddle_solved (sonst 403 locked) und Karte arcantis.arena
+     * (sonst 409 wrong_map); Sitzung kind tutorial mit DeckBuilder::tutorialDeck gegen training_dummy (TutorialScript).
+     * Kein Spawn: keine Abklingzeit, Rückkehr an die Startposition.
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    public function startTutorial(int $accountId, string $idemKey, ?string $testSeed): array
+    {
+        $seed = $this->seed($testSeed);
+        return $this->gate->enter(
+            $accountId,
+            self::ENDPOINT_TUTORIAL_START,
+            $idemKey,
+            ['testSeed' => $testSeed],
+            function (array $char, array $pos) use ($seed): array {
+                if (!in_array(self::TUTORIAL_REQUIRED_FLAG, $this->world->flags($char['id']), true)) {
+                    throw new HttpException(403, 'locked', 'Löse zuerst Wennas Rätsel in der Bibliothek.');
+                }
+                if ($pos['map'] !== self::TUTORIAL_MAP) {
+                    throw HttpException::conflict('wrong_map', 'Das Kampftraining findet in der Trainingsarena statt.');
+                }
+                return $this->createTutorialSession($char, $seed);
+            },
+        );
+    }
+
+    /**
+     * Kampftutorial überspringen (nur ohne Meilenstein): Meilenstein tutorial.combat (source skip), Flag
+     * tutorial.combat_done, Kristallschild, Lebensfunke, Partner-Grundzauber – keine EP. Mit Meilenstein → 409 already_done.
+     * Sperrreihenfolge: Kampfzeile → Idempotenz combat.tutorial.skip → Belohnungstabellen.
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    public function skipTutorial(int $accountId, string $idemKey): array
+    {
+        $char = $this->world->selectedCharacter($accountId);
+        return $this->db->transaction(function () use ($char, $idemKey): array {
+            $this->lock->acquire($char['id']);
+            $result = $this->idempotency->once($char['id'], self::ENDPOINT_TUTORIAL_SKIP, $idemKey, [], function () use ($char): array {
+                $done = $this->rewards->skipTutorial($char['id'])
+                    ?? throw HttpException::conflict('already_done', 'Das Kampftraining ist bereits abgeschlossen.');
+                return ['status' => 200, 'body' => [
+                    'skipped' => true, 'milestone' => RewardService::TUTORIAL_MILESTONE, 'xp' => 0, 'unlocks' => $done['unlocks'],
+                ]];
+            });
+            return ['status' => $result['status'], 'body' => $result['body']];
+        });
     }
 
     /**
@@ -277,6 +332,29 @@ final class CombatService
     }
 
     /**
+     * Tutorialsitzung (unter Kampf- und Positionssperre, nach den Tutorialprüfungen).
+     * @param array{id: int, name: string, school: string, level: int} $char
+     * @return array{combatRef: string, body: array<string, mixed>, combatId: int}
+     */
+    private function createTutorialSession(array $char, string $seed): array
+    {
+        $nowMs = $this->nowMs();
+        $created = CombatEngine::create(
+            'tutorial',
+            [['characterId' => $char['id'], 'name' => $char['name'], 'school' => $char['school'], 'level' => $char['level'],
+                'deck' => DeckBuilder::tutorialDeck($char['school'], $this->content)]],
+            [['enemyKey' => RewardService::DUMMY_KEY]],
+            $this->content,
+            $seed,
+            $nowMs,
+        );
+        $row = ['ref' => self::uuid(), 'kind' => 'tutorial', 'arena' => self::TUTORIAL_ZONE, 'spawn_key' => null, 'seed' => $seed,
+            'rules_version' => self::RULES_VERSION];
+        $id = $this->repo->create($row, $created['state'], $created['events']);
+        return ['combatRef' => $row['ref'], 'combatId' => $id, 'body' => CombatView::for($created['state'], 0, $row, $created['events'], $nowMs)];
+    }
+
+    /**
      * Gemeinsame Pipeline der schreibenden Kampfaufrufe (siehe Klassenkommentar).
      * @param array<string, mixed> $payload
      * @param callable(BattleState, int, int, int, array<int, mixed>, array<int, mixed>): ?array{status: int, code: string, message: string} $step
@@ -393,6 +471,9 @@ final class CombatService
         $this->gate->finish($characterId, (string) $row['ref'], $result, $spawnKey, $cooldown);
         if ($result !== 'victory' || !$grantRewards) {
             return null;
+        }
+        if ($state->kind === 'tutorial') {
+            return $this->rewards->grantTutorial($characterId, (int) $row['id'], (string) $row['ref'], $enemy);
         }
         return $this->rewards->grantVictory($characterId, (int) $row['id'], (string) $row['ref'], $enemy, $state->kind);
     }

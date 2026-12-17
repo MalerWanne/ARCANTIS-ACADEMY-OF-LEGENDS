@@ -23,7 +23,8 @@ namespace Arcantis\Domain\Combat\Content;
  * @phpstan-type StartStatus array{status: string, duration: int, value: int, stacks?: int, permanent: bool}
  * @phpstan-type Enemy array{key: string, name: string, school: string, level: int, hp: int, mana: int, initiative: int,
  *     profile: list<string>, abilities: list<array<string, mixed>>, deck: list<string>, tutorialDeck?: list<string>,
- *     startStatuses: list<StartStatus>, reward: array{xp: int, gold: int}, cooldownSeconds: int, kind: string,
+ *     startStatuses: list<StartStatus>, reward: array{xp: int, gold: int}, tutorialReward?: array{xp: int, gold: int},
+ *     cooldownSeconds: int, kind: string,
  *     description?: string, boss?: array<string, mixed>}
  */
 final class CombatContent
@@ -348,6 +349,12 @@ final class CombatContent
             $reward = $e['reward'] ?? null;
             if (!is_array($reward) || !$int($reward['xp'] ?? null, 0) || !$int($reward['gold'] ?? null, 0)) {
                 $fail('reward {xp, gold} ungültig');
+            }
+            // Erstsieg-Belohnung des Kampftutorials (nur Trainingspuppe, Task 8): optional, gleiches Schema wie reward.
+            $tutorialReward = $e['tutorialReward'] ?? null;
+            if (array_key_exists('tutorialReward', $e)
+                && (!is_array($tutorialReward) || !$int($tutorialReward['xp'] ?? null, 0) || !$int($tutorialReward['gold'] ?? null, 0))) {
+                $fail('tutorialReward {xp, gold} ungültig');
             }
             $own = [];
             foreach (is_array($e['abilities'] ?? null) && array_is_list($e['abilities']) ? $e['abilities'] : [] as $j => $a) {

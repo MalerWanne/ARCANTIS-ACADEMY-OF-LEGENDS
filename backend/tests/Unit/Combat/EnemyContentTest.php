@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Unit\Combat;
 
+use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\Content\SpellValidator;
 use Arcantis\Tests\Support\EngineFixture as F;
 use PHPUnit\Framework\TestCase;
@@ -169,6 +170,29 @@ final class EnemyContentTest extends TestCase
             self::assertSame($expected, $enemy['cooldownSeconds'], $key);
         }
         self::assertSame(['xp' => 2, 'gold' => 0], F::content()->enemy('training_dummy')['reward']);
+    }
+
+    /** Erstsieg-Belohnung des Kampftutorials (Task 8): nur an der Trainingspuppe, Schema wie reward, wird geprüft. */
+    public function testTutorialRewardOnlyOnDummyAndValidated(): void
+    {
+        foreach (F::content()->enemies() as $key => $enemy) {
+            self::assertSame($key === 'training_dummy', isset($enemy['tutorialReward']), $key);
+        }
+        $tmp = sys_get_temp_dir() . '/arcantis-tutreward-' . bin2hex(random_bytes(4));
+        exec('cp -r ' . escapeshellarg(ARCANTIS_ROOT . '/content') . ' ' . escapeshellarg($tmp));
+        try {
+            $data = json_decode((string) file_get_contents($tmp . '/enemies.json'), true, 512, JSON_THROW_ON_ERROR);
+            $data['enemies'][0]['tutorialReward'] = ['xp' => -1, 'gold' => 0];
+            file_put_contents($tmp . '/enemies.json', json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+            try {
+                CombatContent::load($tmp, ARCANTIS_ROOT . '/shared/data');
+                self::fail('Ungültige tutorialReward akzeptiert');
+            } catch (\UnexpectedValueException $e) {
+                self::assertStringContainsString('training_dummy: tutorialReward', $e->getMessage());
+            }
+        } finally {
+            exec('rm -rf ' . escapeshellarg($tmp));
+        }
     }
 
     public function testSnapshotHoldsEnemiesAndCastableAbilities(): void

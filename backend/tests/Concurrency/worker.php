@@ -8,10 +8,11 @@ declare(strict_types=1);
  * genau eine Aktion ausführt und das Ergebnis als eine JSON-Zeile auf STDOUT schreibt.
  *
  * Aufruf: php worker.php <szenario> <accountId> <startAtMicrotime> [<json-parameter>]
- *   szenario   begin | portal | sync | discover | state | finish
+ *   szenario   begin | portal | sync | discover | state | finish | tutorial_action | tutorial_skip | tutorial_grant
  *   parameter  {"key": Idempotenzschlüssel, "spawn": Spawn-Schlüssel, "counter": Zählerdatei der Sitzungsattrappe,
  *               "content": Inhaltsverzeichnis, "path": Wegpunkte, "map": Karte, "portal": Portalname,
- *               "discovery": Entdeckungsschlüssel, "character": Charakter-ID, "ref": Kampfreferenz}
+ *               "discovery": Entdeckungsschlüssel, "character": Charakter-ID, "ref": Kampfreferenz,
+ *               "combat": Sitzungs-ID, "round"/"version"/"card": Aktion im Tutorial (M3-B Task 8)}
  * Ausgabe:    {"ok": bool, "status": int, "code": string|null, "body": mixed, "lateMs": float}
  *
  * Nur Testcode: Die Sitzungsfabrik ist eine Attrappe, die jeden Aufruf in einer Datei zählt (prozessübergreifend
@@ -19,10 +20,14 @@ declare(strict_types=1);
  */
 
 use Arcantis\Domain\Combat\CombatGate;
+use Arcantis\Domain\Combat\CombatService;
+use Arcantis\Domain\Combat\Content\CombatContent;
+use Arcantis\Domain\Combat\RewardService;
 use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\WorldService;
 use Arcantis\Infra\Clock;
+use Arcantis\Infra\Crypto;
 use Arcantis\Infra\Database;
 use Arcantis\Kernel\HttpException;
 
@@ -54,6 +59,10 @@ $content->map('arcantis.arena'); // Karte vorab laden (Dateizugriff nicht im Ren
 $world = new WorldService($db, $clock, $content, new CombatState($db));
 $gate = new CombatGate($db, $clock, $content, $world);
 $counter = (string) ($p['counter'] ?? '');
+// Kampfdienst für die Tutorial-Szenarien (Schlüssel wie DbTestCase::makeApp, Inhalte aus dem Repository).
+$combatContent = CombatContent::load(ARCANTIS_ROOT . '/content', ARCANTIS_ROOT . '/shared/data');
+$combat = new CombatService($db, $clock, Crypto::fromBase64(base64_encode(str_repeat('k', 32))), $content, $world, $combatContent, true);
+$rewards = new RewardService($db, $clock, $combatContent);
 
 $factory = static function (array $char, array $spawn, array $zone) use ($counter): array {
     $ref = 'race-' . getmypid() . '-' . bin2hex(random_bytes(4));
@@ -79,10 +88,15 @@ try {
         'discover' => $world->discover($accountId, (string) $p['discovery'], (string) $p['map'], $p['path'] ?? null, 'n'),
         'state' => $world->state($accountId),
         'finish' => $gate->finish((int) $p['character'], (string) $p['ref'], 'victory', (string) $p['spawn'], 0),
+        'tutorial_action' => $combat->action($accountId, (string) $p['ref'], (int) $p['round'], (int) $p['version'],
+            ['action' => 'cast', 'cardInstance' => (string) $p['card'], 'targetSlot' => 1], (string) $p['key']),
+        'tutorial_skip' => $combat->skipTutorial($accountId, (string) $p['key']),
+        'tutorial_grant' => $db->transaction(static fn (): array => $rewards->grantTutorial((int) $p['character'], (int) $p['combat'], (string) $p['ref'],
+            ['key' => RewardService::DUMMY_KEY] + $combatContent->enemy(RewardService::DUMMY_KEY))),
         default => throw new \InvalidArgumentException('Unbekanntes Szenario: ' . $scenario),
     };
-    $status = $scenario === 'begin' ? (int) $body['status'] : 200;
-    if ($scenario === 'begin') {
+    $status = in_array($scenario, ['begin', 'tutorial_action', 'tutorial_skip'], true) ? (int) $body['status'] : 200;
+    if (in_array($scenario, ['begin', 'tutorial_action', 'tutorial_skip'], true)) {
         $body = $body['body'];
     } elseif ($scenario === 'state') {
         $body = ['position' => $body['position'] ?? null, 'combat' => $body['combat'] ?? null];

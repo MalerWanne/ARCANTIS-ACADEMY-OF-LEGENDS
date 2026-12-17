@@ -6,6 +6,7 @@ namespace Arcantis\Domain\Combat;
 
 use Arcantis\Domain\Character\CharacterStats;
 use Arcantis\Domain\Combat\Content\CombatContent;
+use Arcantis\Domain\Combat\Engine\DeckBuilder;
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Infra\Clock;
 use Arcantis\Infra\Database;
@@ -22,6 +23,14 @@ use Arcantis\Infra\Database;
  *  5. Boss-Erstsieg: Meilenstein boss.forgotten_guardian.first (UNIQUE-Paar) und Flag guardian_defeated;
  *     spätere Bosssiege: normale Belohnung ohne Meilenstein.
  * Trainingspuppe: höchstens DUMMY_MAX_XP EP, nie Gold.
+ *
+ * Kampftutorial (Task 8, Spec 9.3/14.3/14.8): grantTutorial() (Sieg) und skipTutorial() (Überspringen) laufen über
+ * denselben Meilenstein tutorial.combat (UNIQUE-Paar) als Tor: ZUERST INSERT IGNORE des Meilensteins – ein zweiter
+ * Versuch (Wiederholung, Überspringen nach Sieg, paralleler Sieg) scheitert dort und schreibt nichts, auch keine
+ * combat_rewards-Zeile. Erstabschluss: Flag tutorial.combat_done und Freischaltung Kristallschild, Lebensfunke und
+ * Grundzauber der Partnerschule (Partner aus content/reactions.json); nur der Sieg gibt zusätzlich EP/Gold
+ * (Gegner `tutorialReward`, Journal reason tutorial_victory). Der Meilenstein steht hier vor combat_rewards (innerhalb
+ * der Belohnungstabellen): er ist das Tor; Zeilen anderer Kämpfe berührt combat_rewards ohnehin nie.
  */
 final class RewardService
 {
@@ -29,6 +38,8 @@ final class RewardService
     public const DUMMY_MAX_XP = 2;
     public const BOSS_MILESTONE = 'boss.forgotten_guardian.first';
     public const BOSS_FLAG = 'guardian_defeated';
+    public const TUTORIAL_MILESTONE = 'tutorial.combat';
+    public const TUTORIAL_FLAG = 'tutorial.combat_done';
 
     public function __construct(
         private readonly Database $db,
@@ -62,18 +73,135 @@ final class RewardService
             return ['xp' => 0, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => [], 'alreadyDone' => true];
         }
 
-        if ($gold > 0) {
-            $this->db->run(
-                "INSERT INTO character_wallet_ledger (character_id, delta, reason, ref, created_at) VALUES (?, ?, 'combat_victory', ?, ?)",
-                [$characterId, $gold, 'combat:' . $combatRef, $now],
-            );
-            $this->db->run(
-                'INSERT INTO character_wallets (character_id, gold, updated_at) VALUES (?, ?, ?)
-                 ON DUPLICATE KEY UPDATE gold = gold + VALUES(gold), updated_at = VALUES(updated_at)',
-                [$characterId, $gold, $now],
-            );
+        $this->payGold($characterId, $gold, 'combat_victory', $combatRef);
+        ['levelUp' => $levelUp, 'unlocks' => $unlocks] = $this->addXp($characterId, $xp);
+
+        $milestones = [];
+        if ($kind === 'boss' && $this->milestone($characterId, self::BOSS_MILESTONE, 'victory')) {
+            $milestones[] = self::BOSS_MILESTONE;
+            $this->db->run('INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, ?)', [$characterId, self::BOSS_FLAG, $now]);
         }
 
+        $this->db->run(
+            'UPDATE combat_rewards SET unlocks = ? WHERE combat_id = ? AND character_id = ?',
+            [json_encode($unlocks, JSON_THROW_ON_ERROR), $combatId, $characterId],
+        );
+        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $levelUp, 'unlocks' => $unlocks, 'milestones' => $milestones];
+    }
+
+    /**
+     * Sieg im Kampftutorial: beim ersten Abschluss Meilenstein (source victory) + Flag + drei Freischaltungen + EP/Gold
+     * aus `tutorialReward`; danach (auch nach Überspringen) nur {alreadyDone: true} ohne jede Zeile.
+     * @param array<string, mixed> $enemy Gegnerdefinition aus dem Kampf-Snapshot (key, tutorialReward{xp, gold})
+     * @return array{xp: int, gold: int, levelUp: ?int, unlocks: list<string>, milestones: list<string>}|array{alreadyDone: true}
+     */
+    public function grantTutorial(int $characterId, int $combatId, string $combatRef, array $enemy): array
+    {
+        if (!$this->db->pdo->inTransaction()) {
+            throw new \LogicException('RewardService::grantTutorial braucht die Transaktion des Kampfendes.');
+        }
+        if (!$this->milestone($characterId, self::TUTORIAL_MILESTONE, 'victory')) {
+            return ['alreadyDone' => true];
+        }
+        $reward = is_array($enemy['tutorialReward'] ?? null) ? $enemy['tutorialReward'] : [];
+        $xp = max(0, is_int($reward['xp'] ?? null) ? $reward['xp'] : 0);
+        $gold = max(0, is_int($reward['gold'] ?? null) ? $reward['gold'] : 0);
+        $this->db->run(
+            "INSERT INTO combat_rewards (combat_id, character_id, xp, gold, unlocks, created_at) VALUES (?, ?, ?, ?, '[]', ?)",
+            [$combatId, $characterId, $xp, $gold, $this->clock->sql()],
+        );
+        $this->payGold($characterId, $gold, 'tutorial_victory', $combatRef);
+        ['levelUp' => $levelUp, 'unlocks' => $levelUnlocks] = $this->addXp($characterId, $xp);
+        $unlocks = [...$this->completeTutorial($characterId), ...$levelUnlocks];
+        $this->db->run(
+            'UPDATE combat_rewards SET unlocks = ? WHERE combat_id = ? AND character_id = ?',
+            [json_encode($unlocks, JSON_THROW_ON_ERROR), $combatId, $characterId],
+        );
+        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $levelUp, 'unlocks' => $unlocks, 'milestones' => [self::TUTORIAL_MILESTONE]];
+    }
+
+    /**
+     * Tutorial überspringen: Meilenstein (source skip) + Flag + drei Freischaltungen, keine EP, kein Gold, keine
+     * combat_rewards-Zeile. null = Meilenstein besteht bereits (nichts geschrieben).
+     * @return array{unlocks: list<string>}|null
+     */
+    public function skipTutorial(int $characterId): ?array
+    {
+        if (!$this->db->pdo->inTransaction()) {
+            throw new \LogicException('RewardService::skipTutorial braucht eine Transaktion.');
+        }
+        if (!$this->milestone($characterId, self::TUTORIAL_MILESTONE, 'skip')) {
+            return null;
+        }
+        return ['unlocks' => $this->completeTutorial($characterId)];
+    }
+
+    /**
+     * Freischaltungen nach dem Tutorial (Spec 14.3): Kristallschild, Lebensfunke, Grundzauber der Partnerschule.
+     * Dedupliziert (Inferno: Partner-Grundzauber = Lebensfunke).
+     * @return list<string>
+     */
+    public function tutorialUnlocks(string $school): array
+    {
+        $partner = null;
+        foreach ($this->content->reactions() as $reaction) {
+            [$a, $b] = $reaction['pair'];
+            $partner = $a === $school ? $b : ($b === $school ? $a : $partner);
+        }
+        $keys = DeckBuilder::TUTORIAL_TEACHING;
+        foreach ($this->content->spells() as $key => $spell) {
+            if ($partner !== null && $spell['school'] === $partner && $spell['unlock'] === 'level1') {
+                $keys[] = $key;
+                break;
+            }
+        }
+        if (count($keys) !== count(DeckBuilder::TUTORIAL_TEACHING) + 1) {
+            throw new \UnexpectedValueException('Keine Partnerschule mit Grundzauber für ' . $school);
+        }
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * Flag tutorial.combat_done und die Tutorial-Freischaltungen (idempotente Zeilen, source tutorial).
+     * @return list<string> neu freigeschaltete Zauber
+     */
+    private function completeTutorial(int $characterId): array
+    {
+        $school = (string) $this->db->scalar('SELECT school FROM characters WHERE id = ?', [$characterId]);
+        $unlocks = [];
+        foreach ($this->tutorialUnlocks($school) as $key) {
+            if ($this->unlock($characterId, $key, 'tutorial')) {
+                $unlocks[] = $key;
+            }
+        }
+        $this->db->run('INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, ?)', [$characterId, self::TUTORIAL_FLAG, $this->clock->sql()]);
+        return $unlocks;
+    }
+
+    /** Gold nur mit Journalzeile (ref "combat:<ref>" UNIQUE), danach die Geldbörse. */
+    private function payGold(int $characterId, int $gold, string $reason, string $combatRef): void
+    {
+        if ($gold <= 0) {
+            return;
+        }
+        $now = $this->clock->sql();
+        $this->db->run(
+            'INSERT INTO character_wallet_ledger (character_id, delta, reason, ref, created_at) VALUES (?, ?, ?, ?, ?)',
+            [$characterId, $gold, $reason, 'combat:' . $combatRef, $now],
+        );
+        $this->db->run(
+            'INSERT INTO character_wallets (character_id, gold, updated_at) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE gold = gold + VALUES(gold), updated_at = VALUES(updated_at)',
+            [$characterId, $gold, $now],
+        );
+    }
+
+    /**
+     * EP gutschreiben (Charakterzeile FOR UPDATE), Stufenaufstieg nach xpCurve, Freischaltungen je erreichter Stufe.
+     * @return array{levelUp: ?int, unlocks: list<string>}
+     */
+    private function addXp(int $characterId, int $xp): array
+    {
         $char = $this->db->one('SELECT level, xp, school FROM characters WHERE id = ? FOR UPDATE', [$characterId])
             ?? throw new \UnexpectedValueException('Unbekannter Charakter: ' . $characterId);
         $oldLevel = (int) $char['level'];
@@ -89,18 +217,7 @@ final class RewardService
                 }
             }
         }
-
-        $milestones = [];
-        if ($kind === 'boss' && $this->milestone($characterId, self::BOSS_MILESTONE, 'victory')) {
-            $milestones[] = self::BOSS_MILESTONE;
-            $this->db->run('INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, ?)', [$characterId, self::BOSS_FLAG, $now]);
-        }
-
-        $this->db->run(
-            'UPDATE combat_rewards SET unlocks = ? WHERE combat_id = ? AND character_id = ?',
-            [json_encode($unlocks, JSON_THROW_ON_ERROR), $combatId, $characterId],
-        );
-        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $newLevel > $oldLevel ? $newLevel : null, 'unlocks' => $unlocks, 'milestones' => $milestones];
+        return ['levelUp' => $newLevel > $oldLevel ? $newLevel : null, 'unlocks' => $unlocks];
     }
 
     /** Höchste Stufe, deren Schwelle in stats.json xpCurve erreicht ist (1 … MAX_LEVEL). */
