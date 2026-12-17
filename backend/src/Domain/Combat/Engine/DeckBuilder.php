@@ -41,16 +41,40 @@ final class DeckBuilder
     }
 
     /**
-     * Tutorialdeck: eigener Grundzauber, Kristallschild, Lebensfunke, eigene Signatur (Leihkarte), dedupliziert.
+     * Tutorialdeck in fester Lehrreihenfolge (Ruling 25, Spec 9.3), wird im Tutorial NICHT gemischt: eigener Grundzauber,
+     * Kristallschild, Lebensfunke, eigene Signatur (Leihkarte, 1×), dedupliziert, Anzahlen wie build().
+     * Die ersten fünf Karten (Starthand) sind TEACHING_HEAD: Grundzauber (Schritt 1–4, zweimal), Kristallschild
+     * (Schritt 5), Lebensfunke (Schritt 6), Signatur (Schritt 8) – jede Lehrkarte liegt also ab Runde 1 auf der Hand,
+     * ohne Glück und ohne Tausch. Der Rest folgt reihum Grundzauber → Kristallschild → Lebensfunke.
+     * Nature: Grundzauber = Lebensfunke (3 verschiedene Karten).
      * @return list<string>
      */
     public static function tutorialDeck(string $school, ?CombatContent $content = null): array
     {
         $content ??= self::defaultContent();
         $signature = self::signatureKey($content, $school);
-        $others = array_values(array_unique([self::basicKey($content, $school), ...self::TUTORIAL_TEACHING]));
+        $basic = self::basicKey($content, $school);
+        $others = array_values(array_unique([$basic, ...self::TUTORIAL_TEACHING]));
         $others = array_values(array_filter($others, static fn (string $k): bool => $k !== $signature));
-        return self::fill($content, $signature, 1, $others);
+        $left = array_count_values(self::fill($content, $signature, 1, $others));
+        $order = [];
+        $take = static function (string $key) use (&$left, &$order): void {
+            if (($left[$key] ?? 0) > 0) {
+                $left[$key]--;
+                $order[] = $key;
+            }
+        };
+        foreach ([$basic, $basic, self::TUTORIAL_TEACHING[0], self::TUTORIAL_TEACHING[1], $signature] as $key) {
+            $take($key);
+        }
+        $cycle = array_values(array_unique([$basic, ...self::TUTORIAL_TEACHING]));
+        while (array_sum($left) > 0) {
+            foreach ($cycle as $key) {
+                $take($key);
+            }
+            $take($signature);
+        }
+        return $order;
     }
 
     /**

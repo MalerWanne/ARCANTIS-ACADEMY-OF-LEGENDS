@@ -143,7 +143,8 @@ final class CombatService
 
     /**
      * Kampftutorial überspringen (nur ohne Meilenstein): Meilenstein tutorial.combat (source skip), Flag
-     * tutorial.combat_done, Kristallschild, Lebensfunke, Partner-Grundzauber – keine EP. Mit Meilenstein → 409 already_done.
+     * tutorial.combat_done, Kristallschild, Lebensfunke, Partner-Grundzauber – keine EP. Mit Meilenstein → 409 already_done,
+     * während eines laufenden Kampfes → 409 in_combat (Ruling 26).
      * Sperrreihenfolge: Kampfzeile → Idempotenz combat.tutorial.skip → Belohnungstabellen.
      * @return array{status: int, body: array<string, mixed>}
      */
@@ -151,8 +152,12 @@ final class CombatService
     {
         $char = $this->world->selectedCharacter($accountId);
         return $this->db->transaction(function () use ($char, $idemKey): array {
-            $this->lock->acquire($char['id']);
-            $result = $this->idempotency->once($char['id'], self::ENDPOINT_TUTORIAL_SKIP, $idemKey, [], function () use ($char): array {
+            $current = $this->lock->acquire($char['id']);
+            $result = $this->idempotency->once($char['id'], self::ENDPOINT_TUTORIAL_SKIP, $idemKey, [], function () use ($char, $current): array {
+                // Ruling 26: nicht während eines Kampfes (auch nicht während des Tutorialkampfs) überspringen.
+                if ($current['status'] === 'in_combat') {
+                    throw HttpException::conflict('in_combat', 'Du befindest dich gerade in einem Kampf.');
+                }
                 $done = $this->rewards->skipTutorial($char['id'])
                     ?? throw HttpException::conflict('already_done', 'Das Kampftraining ist bereits abgeschlossen.');
                 return ['status' => 200, 'body' => [

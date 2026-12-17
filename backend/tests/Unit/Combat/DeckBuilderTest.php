@@ -101,9 +101,12 @@ final class DeckBuilderTest extends TestCase
             sort($distinct);
             self::assertSame($expected, $distinct, $school);
             self::assertSame(1, array_count_values($deck)[$own['level3']]);
-            $sorted = $deck;
-            sort($sorted);
-            self::assertSame($sorted, $deck);
+            // Feste Lehrreihenfolge (Ruling 25): Starthand = Grundzauber 2×, Kristallschild, Lebensfunke, Signatur.
+            $head = $school === 'nature'
+                ? ['nature.lebensfunke', 'nature.lebensfunke', 'frost.kristallschild', 'nature.lebensfunke', $own['level3']]
+                : [$own['level1'], $own['level1'], 'frost.kristallschild', 'nature.lebensfunke', $own['level3']];
+            self::assertSame($head, array_slice($deck, 0, 5), $school);
+            self::assertSame($deck, DeckBuilder::tutorialDeck($school, self::$content), 'deterministisch');
         }
         self::assertCount(3, array_unique(DeckBuilder::tutorialDeck('nature', self::$content)) , 'Nature: Grundzauber = Lebensfunke');
         self::assertCount(4, array_unique(DeckBuilder::tutorialDeck('frost', self::$content)));

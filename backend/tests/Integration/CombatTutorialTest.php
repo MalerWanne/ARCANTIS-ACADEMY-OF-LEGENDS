@@ -15,16 +15,17 @@ use Arcantis\Tests\Support\FakeClock;
 
 /**
  * Kampftutorial serverseitig (M3-B Task 8, Spec 9.3, 14.3, 14.8) gegen die echte Datenbank: Voraussetzungen,
- * Lehrablauf Schritt 1–9 mit Testseed, Erstsieg mit Meilenstein und drei Freischaltungen, Wiederholung ohne
+ * Lehrablauf Schritt 1–9 für alle Schulen mit Zufallsseeds (festes Lehrdeck), Erstsieg mit Meilenstein und drei Freischaltungen, Wiederholung ohne
  * Belohnung, Überspringen, Fluchtverbot, EP-Bemessung bis Stufe 3 und parallele Siege (zwei Prozesse).
  */
 final class CombatTutorialTest extends DbTestCase
 {
     private const APPEARANCE = ['body' => 'average', 'skin' => 's3', 'face' => 'soft', 'eyes' => 'bright', 'eyeColor' => 'green',
         'hair' => 'tousled', 'hairColor' => 'copper', 'outfit' => 'novice', 'robeColor' => 'arcane'];
-    /** Testseed für den Lehrablauf (Frost): Signaturzauber kommt rechtzeitig auf die Hand (ermittelt per Simulation). */
-    private const SEED = '00001eef';
-    private const TEACHING = ['frost.kristallschild', 'nature.lebensfunke'];
+    /** Beliebiger Testseed für Tests, die nur einen Kampf brauchen (das Lehrdeck ist ohnehin fest, Ruling 25). */
+    private const SEED = '5eed0008';
+    /** Anzahl Zufallsseeds je Schule im Lehrablauf-Test. */
+    private const PATH_SEEDS = 5;
 
     /** Charakternamen sind eindeutig: je angelegter Figur ein anderer Vorname. */
     private const NAMES = ['Talin', 'Mira', 'Ilva', 'Doran', 'Fenna', 'Joris', 'Kaela', 'Lio', 'Nerys', 'Oren', 'Pia', 'Ruvan'];
@@ -48,7 +49,7 @@ final class CombatTutorialTest extends DbTestCase
         self::connection()->run('DELETE FROM rate_limits'); // mehrere Konten je Test (Registrierung: 5 je Stunde und IP)
         $res = $this->request('POST', '/api/v1/auth/register', ['email' => $email, 'password' => 'sternenstaub42', 'acceptTerms' => true]);
         $sid = self::sessionCookie($res);
-        $res = $this->request('POST', '/api/v1/characters', ['name' => self::NAMES[$this->players++ % count(self::NAMES)] . ' ' . ucfirst($school), 'school' => $school, 'appearance' => self::APPEARANCE], ['arc_sid' => $sid]);
+        $res = $this->request('POST', '/api/v1/characters', ['name' => $this->uniqueName(), 'school' => $school, 'appearance' => self::APPEARANCE], ['arc_sid' => $sid]);
         $this->charId = (int) self::body($res)['data']['character']['id'];
         $this->accountId = (int) self::connection()->scalar('SELECT account_id FROM characters WHERE id = ?', [$this->charId]);
         self::assertSame(200, $this->request('POST', '/api/v1/characters/' . $this->charId . '/select', [], ['arc_sid' => $sid])->status);
@@ -59,6 +60,13 @@ final class CombatTutorialTest extends DbTestCase
         if ($riddle) {
             self::connection()->run("INSERT INTO character_flags (character_id, flag_key, set_at) VALUES (?, 'riddle_solved', UTC_TIMESTAMP(3))", [$this->charId]);
         }
+    }
+
+    private function uniqueName(): string
+    {
+        $i = $this->players++;
+        $n = count(self::NAMES);
+        return self::NAMES[$i % $n] . ' ' . self::NAMES[intdiv($i, $n) % $n]; // eindeutig für bis zu 144 Figuren, ≤ 16 Zeichen
     }
 
     private function service(): CombatService
@@ -223,7 +231,7 @@ final class CombatTutorialTest extends DbTestCase
         $state = json_decode((string) $row['state'], true);
         $player = array_values(array_filter($state['participants'], static fn (array $p): bool => $p['slot'] === 0))[0];
         $cards = array_column([...$player['hand'], ...$player['deck'], ...$player['discard']], 'spell');
-        sort($cards);
+        // Fest und ungemischt (Ruling 25): Starthand + Ziehstapel = Lehrreihenfolge.
         self::assertSame(DeckBuilder::tutorialDeck('frost', EngineFixture::content()), $cards);
         self::assertSame(1, count(array_keys($cards, 'frost.zorn_des_frosttitans', true)));
         // Die Leihkarte wird NICHT freigeschaltet.
@@ -245,94 +253,112 @@ final class CombatTutorialTest extends DbTestCase
     }
 
     /**
-     * Lehrablauf Spec 9.3 als Aktionsfolge (Frost, Testseed): 1–4 Karte wählen, Ziel wählen, Essenz verstehen,
-     * angreifen; 5 Schützen gegen den angekündigten Wuchtschlag; 6 Heilen; 7 Essenz ansparen (aussetzen, bis der
-     * Signaturzauber bezahlbar ist; Kartentausch, falls er noch nicht auf der Hand liegt); 8 Signaturzauber; 9 Sieg.
+     * Lehrablauf Spec 9.3 als Aktionsfolge für ALLE acht Schulen mit je PATH_SEEDS Zufallsseeds, ohne Kartentausch:
+     * 1–4 Karte wählen, Ziel wählen, Essenz verstehen, angreifen (Runde 1–2); Runde 3 kündigt die Puppe den
+     * Wuchtschlag an; 5 Schützen (Kristallschild, Runde 4); 6 Heilen (Lebensfunke, Runde 5); 7 Essenz ansparen
+     * (aussetzen, bis der Signaturzauber bezahlbar ist – mehrere Runden, Ruling 27); 8 Signaturzauber; 9 Sieg.
+     * Jede Lehrkarte muss in ihrem Schritt auf der Hand liegen (festes Lehrdeck, Ruling 25).
      */
     public function testTutorialWinnableWithScriptedPath(): void
     {
-        $this->player();
-        $view = $this->startTutorial();
-        $signature = 'frost.zorn_des_frosttitans';
-        $sigCost = EngineFixture::content()->spell($signature)['cost'];
-        $steps = [];
-
-        // Schritt 1–4: Karte (Grundzauber) wählen, Ziel (Puppe) wählen, Essenz verstehen, angreifen.
-        self::assertSame(3, $view['you']['essence'], 'Runde 1: Start 2 + 1');
-        $before = self::dummy($view)['hp'];
-        $card = self::card($view, 'frost.eissplitter');
-        self::assertNotNull($card);
-        $view = $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 1])['body'];
-        self::assertLessThan($before, self::dummy($view)['hp'], 'Angriff trifft');
-        self::assertSame(3, $view['you']['essence'], 'Essenz: 3 − 1 (Kosten) + 1 (neue Runde)');
-        $steps[] = 'attack';
-        // Zweiter Angriff; die Puppe stößt harmlos zurück (Polsterstoß).
-        $card = self::card($view, 'frost.eissplitter');
-        self::assertNotNull($card);
-        $res = $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 1]);
-        $view = $res['body'];
-        self::assertSame(TutorialScript::TAP, self::ofType($view['events'], 'cast')[1]['payload']['spell'] ?? null);
-
-        // Runde 3: die Puppe kündigt den Wuchtschlag an; der Spieler setzt aus.
-        $view = $this->act($view, ['action' => 'pass'])['body'];
-        $announce = self::ofType($view['events'], 'announce');
-        self::assertCount(1, $announce);
-        self::assertSame([TutorialScript::STRIKE, 4], [$announce[0]['payload']['spell'], $announce[0]['payload']['round']]);
-
-        // Schritt 5: Schützen – Kristallschild fängt den Wuchtschlag (30) ab.
-        self::assertSame(4, $view['round']);
-        $hpBefore = $view['you']['hp'];
-        $card = self::card($view, 'frost.kristallschild');
-        self::assertNotNull($card);
-        $view = $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 0])['body'];
-        $strike = array_values(array_filter(self::ofType($view['events'], 'cast'), static fn (array $e): bool => $e['payload']['spell'] === TutorialScript::STRIKE));
-        self::assertCount(1, $strike, 'Wuchtschlag in Runde 4');
-        self::assertNotEmpty(self::ofType($view['events'], 'absorb'), 'Schild absorbiert');
-        self::assertGreaterThan($hpBefore - 30, $view['you']['hp']);
-        $steps[] = 'shield';
-
-        // Schritt 6: Heilen (Lebensfunke).
-        self::assertLessThan($view['you']['hpMax'], $view['you']['hp'], 'Es gibt etwas zu heilen');
-        $card = self::card($view, 'nature.lebensfunke');
-        self::assertNotNull($card);
-        $view = $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 0])['body'];
-        self::assertNotEmpty(self::ofType($view['events'], 'heal'));
-        $steps[] = 'heal';
-
-        // Schritt 7: Essenz ansparen, bis der Signaturzauber bezahlbar ist.
-        for ($i = 0; $i < 8 && ($view['you']['essence'] < $sigCost['essence'] || self::card($view, $signature) === null); $i++) {
-            if (self::card($view, $signature) === null && $view['you']['exchangesLeft'] > 0) {
-                $view = $this->service()->exchange($this->accountId, (string) $view['combatRef'], (int) $view['round'], (int) $view['stateVersion'],
-                    (string) $view['you']['hand'][0]['id'], self::key())['body'];
+        $content = EngineFixture::content();
+        $basics = [];
+        $signatures = [];
+        foreach ($content->spells() as $key => $spell) {
+            if ($spell['unlock'] === 'level1') {
+                $basics[$spell['school']] ??= $key;
             }
-            $view = $this->act($view, ['action' => 'pass'])['body'];
-            $steps[] = 'save';
+            if (in_array('signature', $spell['tags'], true)) {
+                $signatures[$spell['school']] = $key;
+            }
         }
-        self::assertContains('save', $steps);
-        self::assertGreaterThanOrEqual($sigCost['essence'], $view['you']['essence']);
-        self::assertGreaterThanOrEqual($sigCost['mana'], $view['you']['mana']);
-        self::assertGreaterThan(0, self::dummy($view)['hp'], 'Die Puppe steht bis zum Signaturzauber');
-        self::assertSame('active', $view['status']);
+        $target = static fn (string $spell): int => $content->spell($spell)['target'] === 'enemy' ? 1 : 0;
+        foreach ($basics as $school => $basic) {
+            for ($n = 0; $n < self::PATH_SEEDS; $n++) {
+                $seed = bin2hex(random_bytes(8));
+                $label = $school . ' seed ' . $seed;
+                $this->player($school, true, 'arcantis.arena', 'pfad-' . $school . $n . '@arcantis.test');
+                $view = $this->startTutorial($seed);
+                $signature = $signatures[$school];
+                $sigCost = $content->spell($signature)['cost'];
+                $cast = function (array $view, string $spell, string $step) use ($target, $label): array {
+                    $card = self::card($view, $spell);
+                    self::assertNotNull($card, "{$label}: {$spell} fehlt in Schritt {$step}");
+                    $res = $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => $target($spell)]);
+                    self::assertSame(200, $res['status'], $label . ' ' . json_encode($res['body']['error'] ?? null));
+                    return $res['body'];
+                };
 
-        // Schritt 8: Signaturzauber (Leihkarte).
-        $card = self::card($view, $signature);
-        self::assertNotNull($card);
-        $res = $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 1]);
-        self::assertSame(200, $res['status']);
-        $view = $res['body'];
-        self::assertSame($signature, self::ofType($view['events'], 'cast')[0]['payload']['spell']);
-        $steps[] = 'signature';
+                // Schritt 1–4: Grundzauber auf die Puppe; Essenz 3 → 3 (Kosten 1, +1 in der neuen Runde).
+                self::assertSame(3, $view['you']['essence'], $label);
+                $view = $cast($view, $basic, '1-4');
+                self::assertNotEmpty(self::casts($view, $basic), $label . ': Angriff (Treffer oder Fehlschlag)');
+                self::assertSame(3, $view['you']['essence'], $label);
+                $view = $cast($view, $basic, '4');
+                self::assertNotEmpty(self::casts($view, TutorialScript::TAP), $label . ': Polsterstoß in Runde 2');
 
-        // Schritt 9: Sieg (falls nötig mit weiteren Grundzaubern).
-        for ($i = 0; $i < 10 && $view['status'] === 'active'; $i++) {
-            $card = self::card($view, 'frost.eissplitter');
-            $view = $this->act($view, $card === null ? ['action' => 'pass'] : ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 1])['body'];
+                // Runde 3: Ankündigung des Wuchtschlags für Runde 4.
+                $view = $this->act($view, ['action' => 'pass'])['body'];
+                $announce = self::ofType($view['events'], 'announce');
+                self::assertCount(1, $announce, $label);
+                self::assertSame([TutorialScript::STRIKE, 4], [$announce[0]['payload']['spell'], $announce[0]['payload']['round']], $label);
+
+                // Schritt 5: Schützen – der Schild fängt den Wuchtschlag (30) ab.
+                $hpBefore = $view['you']['hp'];
+                $view = $cast($view, 'frost.kristallschild', '5');
+                self::assertCount(1, self::casts($view, TutorialScript::STRIKE), $label . ': Wuchtschlag in Runde 4');
+                self::assertNotEmpty(self::ofType($view['events'], 'absorb'), $label . ': Schild absorbiert');
+                self::assertGreaterThan($hpBefore - 30, $view['you']['hp'], $label);
+
+                // Schritt 6: Heilen.
+                $view = $cast($view, 'nature.lebensfunke', '6');
+                self::assertNotEmpty(self::casts($view, 'nature.lebensfunke'), $label);
+
+                // Schritt 7: Essenz ansparen; die Signatur liegt die ganze Zeit auf der Hand.
+                $saved = 0;
+                while ($view['you']['essence'] < $sigCost['essence'] && $saved < 10) {
+                    self::assertNotNull(self::card($view, $signature), $label . ': Signatur auf der Hand');
+                    $view = $this->act($view, ['action' => 'pass'])['body'];
+                    $saved++;
+                }
+                self::assertGreaterThanOrEqual(1, $saved, $label);
+                self::assertGreaterThanOrEqual($sigCost['essence'], $view['you']['essence'], $label);
+                self::assertGreaterThanOrEqual($sigCost['mana'], $view['you']['mana'], $label);
+                self::assertSame('active', $view['status'], $label . ': die Puppe steht bis zum Signaturzauber');
+                self::assertGreaterThan(0, self::dummy($view)['hp'], $label);
+
+                // Schritt 8: Signaturzauber.
+                $view = $cast($view, $signature, '8');
+                self::assertNotEmpty(self::casts($view, $signature), $label);
+
+                // Schritt 9: Sieg – bezahlbare Lehrkarten spielen (Schaden zuerst), bis die Puppe fällt.
+                for ($i = 0; $i < 30 && $view['status'] === 'active'; $i++) {
+                    $action = ['action' => 'pass'];
+                    foreach ([$signature, $basic, 'nature.lebensfunke', 'frost.kristallschild'] as $spell) {
+                        $card = self::card($view, $spell);
+                        $cost = $content->spell($spell)['cost'];
+                        if ($card !== null && $cost['essence'] <= $view['you']['essence'] && $cost['mana'] <= $view['you']['mana']) {
+                            $action = ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => $target($spell)];
+                            break;
+                        }
+                    }
+                    $view = $this->act($view, $action)['body'];
+                }
+                self::assertSame('victory', $view['status'], $label);
+                self::assertSame(self::tutorialReward()['xp'], $view['rewards']['xp'], $label);
+                self::assertSame('idle', self::connection()->scalar('SELECT status FROM character_combat_state WHERE character_id = ?', [$this->charId]), $label);
+            }
         }
-        self::assertSame('victory', $view['status']);
-        $steps[] = 'victory';
-        self::assertSame(['attack', 'shield', 'heal', 'save', 'signature', 'victory'], array_values(array_unique($steps)));
-        self::assertSame(self::tutorialReward()['xp'], $view['rewards']['xp']);
-        self::assertSame('idle', self::connection()->scalar('SELECT status FROM character_combat_state WHERE character_id = ?', [$this->charId]));
+    }
+
+    /**
+     * Zauber-Ereignisse eines Zaubers in der Antwort.
+     * @param array<string, mixed> $view
+     * @return list<array<string, mixed>>
+     */
+    private static function casts(array $view, string $spell): array
+    {
+        return array_values(array_filter(self::ofType($view['events'], 'cast'), static fn (array $e): bool => ($e['payload']['spell'] ?? null) === $spell));
     }
 
     public function testTutorialFirstWinUnlocksThreeCardsAndMilestone(): void
@@ -405,6 +431,25 @@ final class CombatTutorialTest extends DbTestCase
         self::assertSame(['xp' => 0, 'level' => 1], $this->progress());
         self::assertSame(0, $this->rows('combat_rewards'));
         self::assertSame('skip', self::connection()->scalar('SELECT source FROM character_milestones WHERE character_id = ?', [$this->charId]));
+    }
+
+    /** Ruling 26: Überspringen während des laufenden Tutorialkampfs → 409 in_combat, nichts geschrieben. */
+    public function testSkipDuringTutorialFightIs409(): void
+    {
+        $this->player();
+        $this->startTutorial();
+        self::expectHttp(409, 'in_combat', fn () => $this->service()->skipTutorial($this->accountId, self::key()));
+        self::assertSame(0, $this->rows('character_milestones'));
+        self::assertSame(['frost.eissplitter'], $this->spells());
+        self::assertFalse($this->hasFlag('tutorial.combat_done'));
+        self::assertSame(0, $this->rows('combat_idempotency', "endpoint = 'combat.tutorial.skip'"));
+        // Nach dem Kampf ist Überspringen wieder möglich – hier schon erledigt durch den Sieg.
+        $this->setDummyHp(1);
+        $view = $this->service()->state($this->accountId, 0);
+        $card = self::card($view, 'frost.eissplitter');
+        self::assertNotNull($card);
+        self::assertSame('victory', $this->act($view, ['action' => 'cast', 'cardInstance' => $card, 'targetSlot' => 1])['body']['status']);
+        self::expectHttp(409, 'already_done', fn () => $this->service()->skipTutorial($this->accountId, self::key()));
     }
 
     public function testSkipAfterWinIs409(): void
@@ -541,28 +586,23 @@ final class CombatTutorialTest extends DbTestCase
             self::assertSame([false, true], $done, json_encode($results, JSON_THROW_ON_ERROR));
             $this->assertGrantedOnce($reward['xp'], 'victory');
 
-            // b) Siegaktion und Überspringen gleichzeitig.
+            // b) Siegaktion und Überspringen gleichzeitig: Überspringen ist während des Kampfes verboten (Ruling 26) –
+            //    409 in_combat (Kampf läuft noch) oder 409 already_done (nach dem Sieg); der Sieg belohnt genau einmal.
             $this->player('frost', true, 'arcantis.arena', 'parallel-b' . $rep . '@arcantis.test');
             $view = $this->startTutorial();
             $this->setDummyHp(1);
             $card = self::card($view, 'frost.eissplitter');
             self::assertNotNull($card);
-            $results = $this->race([
+            [$action, $skip] = $this->race([
                 ['tutorial_action', ['ref' => $view['combatRef'], 'round' => $view['round'], 'version' => $view['stateVersion'], 'card' => $card, 'key' => self::key()]],
                 ['tutorial_skip', ['key' => self::key(), 'offsetMs' => $rep % 2 === 0 ? 0 : 1]],
             ]);
-            [$action, $skip] = $results;
             self::assertSame(200, $action['status'], json_encode($action, JSON_THROW_ON_ERROR));
             self::assertSame('victory', $action['body']['status']);
-            $source = (string) self::connection()->scalar('SELECT source FROM character_milestones WHERE character_id = ?', [$this->charId]);
-            if ($source === 'skip') {
-                self::assertSame(200, $skip['status']);
-                self::assertSame(['alreadyDone' => true], $action['body']['rewards']);
-                $this->assertGrantedOnce(0, 'skip');
-            } else {
-                self::assertSame([409, 'already_done'], [$skip['status'], $skip['code']]);
-                $this->assertGrantedOnce($reward['xp'], 'victory');
-            }
+            self::assertSame(['tutorial.combat'], $action['body']['rewards']['milestones']);
+            self::assertSame(409, $skip['status']);
+            self::assertContains($skip['code'], ['in_combat', 'already_done']);
+            $this->assertGrantedOnce($reward['xp'], 'victory');
         }
     }
 

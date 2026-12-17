@@ -62,7 +62,9 @@ final class CombatEngine
                 $slot, RoundResolver::PLAYER_TEAM, 'player', $pl['characterId'], null, $pl['name'], $pl['school'], $pl['level'],
                 $hp, $hp, $mana, $mana, RoundResolver::essence($s, 'start'), $pl['initiative'] ?? $initiative,
             );
-            $p->deck = $rng->shuffle(RoundResolver::cards($s, $pl['deck']));
+            // Tutorial (Ruling 25): festes Lehrdeck in der Reihenfolge von DeckBuilder::tutorialDeck, ungemischt.
+            $cards = RoundResolver::cards($s, $pl['deck']);
+            $p->deck = $kind === 'tutorial' ? $cards : $rng->shuffle($cards);
             $s->participants[$slot++] = $p;
         }
         foreach ($enemies as $en) {
@@ -161,7 +163,7 @@ final class CombatEngine
             $log = self::log($s);
             $log->beginAction();
             if ($p->deck === [] && $p->discard !== []) {
-                $p->deck = $rng->shuffle($p->discard);
+                $p->deck = EffectEngine::reshuffle($s, $p->discard, $rng);
                 $p->discard = [];
             }
             $p->deck[] = $p->hand[$idx];

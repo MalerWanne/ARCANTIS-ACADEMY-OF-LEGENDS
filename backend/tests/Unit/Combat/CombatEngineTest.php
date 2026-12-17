@@ -7,8 +7,11 @@ namespace Arcantis\Tests\Unit\Combat;
 use Arcantis\Domain\Combat\Engine\BattleState;
 use Arcantis\Domain\Combat\Engine\CombatEngine;
 use Arcantis\Domain\Combat\Engine\CorruptStateException;
+use Arcantis\Domain\Combat\Engine\DeckBuilder;
+use Arcantis\Domain\Combat\Engine\EffectEngine;
 use Arcantis\Domain\Combat\Engine\Phase;
 use Arcantis\Domain\Combat\Engine\RuleViolation;
+use Arcantis\Domain\Combat\Engine\Rng;
 use Arcantis\Domain\Combat\Engine\StatusEngine;
 use Arcantis\Domain\Combat\Engine\TutorialScript;
 use Arcantis\Tests\Support\EngineFixture as F;
@@ -173,6 +176,26 @@ final class CombatEngineTest extends TestCase
         $this->assertRejected($s, 'invalid_actor', static fn () => CombatEngine::act($s, 1, self::PASS, 2000));
         $s->participants[1]->defeated = true;
         $this->assertRejected($s, 'invalid_target', static fn () => CombatEngine::act($s, 0, ['action' => 'cast', 'cardInstance' => $splitter, 'targetSlot' => 1], 2000));
+    }
+
+    /** Ruling 25/28: Spielerdeck im Tutorial ungemischt; Ablage → Ziehstapel stellt die Lehrreihenfolge ohne Zufall her. */
+    public function testTutorialPlayerDeckUnshuffledAndReshuffleRestoresTeachingOrder(): void
+    {
+        $deck = DeckBuilder::tutorialDeck('frost', F::content());
+        $t = F::combat('tutorial', 'training_dummy', 'frost', $deck);
+        $p = $t->participants[0];
+        self::assertSame($deck, array_column([...$p->hand, ...$p->deck], 'spell'));
+        $pve = F::combat('pve', 'training_dummy', 'frost', $deck);
+        self::assertNotSame($deck, array_column([...$pve->participants[0]->hand, ...$pve->participants[0]->deck], 'spell'), 'außerhalb des Tutorials gemischt');
+
+        $cards = [...$p->hand, ...$p->deck];
+        $shuffled = array_reverse($cards);
+        $rng = Rng::fromSeed('5eed', 3);
+        self::assertSame($cards, EffectEngine::reshuffle($t, $shuffled, $rng));
+        self::assertSame(3, $rng->cursor(), 'kein Zufall im Tutorial');
+        $pveRng = Rng::fromSeed('5eed', 3);
+        EffectEngine::reshuffle($pve, $shuffled, $pveRng);
+        self::assertGreaterThan(3, $pveRng->cursor());
     }
 
     public function testFleeForbiddenInTutorialAllowedOtherwise(): void

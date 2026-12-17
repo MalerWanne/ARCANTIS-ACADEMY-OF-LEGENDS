@@ -214,7 +214,7 @@ final class EffectEngine
                 if ($p->discard === []) {
                     break;
                 }
-                $p->deck = $rng->shuffle($p->discard);
+                $p->deck = self::reshuffle($s, $p->discard, $rng);
                 $p->discard = [];
             }
             $card = array_shift($p->deck);
@@ -228,6 +228,21 @@ final class EffectEngine
             $log->push('draw', ['slot' => $slot, 'count' => $drawn]);
         }
         return $drawn;
+    }
+
+    /**
+     * Ablage → Ziehstapel: gemischt per Seed; im Tutorial (Ruling 28) ohne Zufall in der festen Lehrreihenfolge, d. h.
+     * nach Karten-ID (IDs werden beim Start in Deckreihenfolge vergeben).
+     * @param list<array{id: string, spell: string}> $discard
+     * @return list<array{id: string, spell: string}>
+     */
+    public static function reshuffle(BattleState $s, array $discard, Rng $rng): array
+    {
+        if ($s->kind !== 'tutorial') {
+            return $rng->shuffle($discard);
+        }
+        usort($discard, static fn (array $a, array $b): int => (int) substr($a['id'], 2) <=> (int) substr($b['id'], 2));
+        return $discard;
     }
 
     /** Setzt die Resonanzkette zurück (Runde ohne Zauber; aufgerufen von der Rundenauflösung). */
