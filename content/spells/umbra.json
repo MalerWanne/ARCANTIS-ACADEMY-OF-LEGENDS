@@ -13,7 +13,7 @@
       "speed": "fast",
       "target": "enemy",
       "effects": [
-        {"type": "damage", "target": "enemy", "base": 28},
+        {"type": "damage", "target": "enemy", "base": 26},
         {"type": "status", "target": "enemy", "status": "umbral_veil", "duration": 2, "value": 5}
       ],
       "tags": ["damage", "weaken", "reaction_setup"],
@@ -34,11 +34,12 @@
       "speed": "normal",
       "target": "enemy",
       "effects": [
-        {"type": "drain", "target": "enemy", "base": 58, "healPct": 50},
+        {"type": "drain", "target": "enemy", "base": 58, "healPct": 15},
         {"type": "status", "target": "enemy", "status": "weaken", "duration": 2, "value": 5}
       ],
       "tags": ["damage", "drain", "weaken"],
-      "purpose": "Lebensraub: Schaden, die Hälfte heilt dich, und das Ziel wird geschwächt.",
+      "purpose": "Lebensraub: Schaden, ein Teil davon heilt dich, und das Ziel wird geschwächt.",
+      "budgetNote": "Simulation M3: mit 50 % Lebensraub gewann Umbra jeden Kampf ab Stufe 2 zu über 95 %; Entzug 15 %.",
       "art": "spell.umbra.seelenraub",
       "vfx": "vfx.umbra.seelenraub",
       "sfx": "sfx.umbra.seelenraub"

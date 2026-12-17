@@ -6,6 +6,7 @@ declare(strict_types=1);
 /**
  * ARCANTIS Kommandozeile (per SSH auf dem Hetzner-Webhosting oder lokal).
  *   install | doctor | migrate | migrate:rollback | seed | cron:run | maintenance on|off | ratelimit:clear | news:add
+ *   combat:release | sim:combat
  */
 
 require dirname(__DIR__) . '/bootstrap.php';

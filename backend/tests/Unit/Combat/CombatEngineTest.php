@@ -39,9 +39,9 @@ final class CombatEngineTest extends TestCase
         self::assertCount(24 + 3, $s->snapshot['spells']);
         // Ruling 14: dauerhafter Startstatus beim Start
         self::assertTrue(F::status($s->participants[1], 'umbral_veil')['permanent'] ?? false);
-        // Spieler: Werte aus stats.json (Frost Stufe 3: 120 + 2·12, 55 + 2·4), Initiative aus combat.json
+        // Spieler: Werte aus stats.json (Frost Stufe 3: 112 + 2·11, 55 + 2·4), Initiative aus combat.json
         $p = $s->participants[0];
-        self::assertSame([144, 144, 63, 10], [$p->hp, $p->hpMax, $p->mana, $p->initiative]);
+        self::assertSame([134, 134, 63, 10], [$p->hp, $p->hpMax, $p->mana, $p->initiative]);
         $ids = [];
         foreach ($s->participants as $q) {
             array_push($ids, ...array_column($q->allCards(), 'id'));

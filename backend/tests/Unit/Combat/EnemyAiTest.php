@@ -146,13 +146,16 @@ final class EnemyAiTest extends TestCase
         for ($seed = 0; $seed < 50; $seed++) {
             $s = F::versus('rune_golem');
             $s->snapshot['enemies']['rune_golem']['profile'] = ['charger'];
+            // feste Trefferchance: die Prüfung gilt dem Sparen, nicht der getunten Genauigkeit (BALANCING „Simulation M3“)
+            $s->snapshot['spells']['enemy.rune_golem.runenhammer']['accuracy'] = 95;
             $golem = $s->participants[1];
             self::setHand($golem, ['enemy.rune_golem.steinfaust', 'enemy.rune_golem.runenpanzer', 'enemy.rune_golem.runenhammer', 'enemy.rune_golem.steinfaust', 'enemy.rune_golem.steinfaust']);
-            for ($essence = 0; $essence < 4; $essence++) {
+            $cost = F::content()->ability('enemy.rune_golem.runenhammer')['cost']['essence'];
+            for ($essence = 0; $essence < $cost; $essence++) {
                 $golem->essence = $essence;
                 self::assertSame(['action' => 'pass'], EnemyAi::choose($s, 1, Rng::fromSeed(dechex(0x100 + $seed))), 'spart bei Essenz ' . $essence);
             }
-            $golem->essence = 4;
+            $golem->essence = $cost;
             $choice = EnemyAi::choose($s, 1, Rng::fromSeed(dechex(0x100 + $seed)));
             self::assertSame('cast', $choice['action']);
             self::assertSame('enemy.rune_golem.runenhammer', self::spellOf($golem, $choice['card'] ?? ''));
@@ -335,7 +338,7 @@ final class EnemyAiTest extends TestCase
         self::assertNotNull($spread);
         self::assertFalse($spread['permanent'] ?? false);
         StatusEngine::reapplyPermanent($s, $log);
-        self::assertSame(6, F::status($spirit, 'burn')['value'] ?? null, 'vorhandener Status bleibt unberührt');
+        self::assertSame(2, F::status($spirit, 'burn')['value'] ?? null, 'vorhandener Status bleibt unberührt');
 
         // nach Ablauf der verteilten Verbrennung kehrt der Marker zur nächsten Rundenbeginn-Phase zurück
         for ($i = 0; $i < 2; $i++) {

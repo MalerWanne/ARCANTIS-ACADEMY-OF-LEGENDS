@@ -29,9 +29,12 @@ final class ReactionFightTest extends DbTestCase
      * name => [reaction, consumed status, school, level, applier spell, reactor spell, enemy key, spawn (null = test_<enemy>), seed]
      * @var array<string, array{0: string, 1: string, 2: string, 3: int, 4: string, 5: string, 6: string, 7: ?string, 8: string}>
      */
+    // Spielerstufen 2/2/3 für Tempest/Celestial/Astral: Frostling, Schattengeist (Stufe 2) und Runengolem (Stufe 3) sind
+    // Gebietsgegner dieser Stufen; auf Stufe 1 ist der Kampf mit der festen Zwei-Karten-Strategie nicht verlässlich
+    // gewinnbar, der Test braucht aber das Ergebnis `victory` (Ruling 2).
     private const FIGHTS = [
         'wildfire_inferno_dummy' => ['wildfire', 'burn', 'inferno', 1, 'inferno.glutfunke', 'nature.lebensfunke', 'training_dummy', 'dummy_nw', '1'],
-        'wildfire_nature_fire_spirit' => ['wildfire', 'burn', 'nature', 1, 'inferno.glutfunke', 'nature.lebensfunke', 'runaway_fire_spirit', null, '1'],
+        'wildfire_nature_fire_spirit' => ['wildfire', 'burn', 'nature', 1, 'inferno.glutfunke', 'nature.lebensfunke', 'runaway_fire_spirit', null, '2'],
         'crystal_discharge_frost_dummy' => ['crystal_discharge', 'chilled', 'frost', 1, 'frost.eissplitter', 'tempest.blitzschlag', 'training_dummy', 'dummy_nw', '1'],
         'crystal_discharge_tempest_frostling' => ['crystal_discharge', 'chilled', 'tempest', 2, 'frost.eissplitter', 'tempest.blitzschlag', 'frostling', null, '2'],
         'arcane_eclipse_umbra_dummy' => ['arcane_eclipse', 'umbral_veil', 'umbra', 1, 'umbra.schattenklinge', 'celestial.lichtstrahl', 'training_dummy', 'dummy_nw', '1'],

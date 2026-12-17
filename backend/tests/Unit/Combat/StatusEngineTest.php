@@ -187,19 +187,19 @@ final class StatusEngineTest extends TestCase
         $this->cast($s, 'frost.eissplitter');
         self::assertSame(300 - 28, $s->participants[1]->hp);
         $this->cast($s, 'inferno.glutfunke');
-        self::assertSame(300 - 28 - 32, $s->participants[1]->hp, 'Frost-Verwundbarkeit wirkt nicht auf Inferno');
+        self::assertSame(300 - 28 - 28, $s->participants[1]->hp, 'Frost-Verwundbarkeit wirkt nicht auf Inferno');
 
         $s = F::duel();
         StatusEngine::apply($s, 1, 'elemental_vulnerability', 2, 1, 0, F::log(), 0, 20, 'all');
         $this->cast($s, 'inferno.glutfunke');
-        self::assertSame(300 - 38, $s->participants[1]->hp);
+        self::assertSame(300 - 33, $s->participants[1]->hp);
 
         $s = F::duel();
         StatusEngine::apply($s, 1, 'elemental_resist', 2, 1, 1, F::log(), 0, 50, 'inferno');
         $this->cast($s, 'frost.eissplitter');
         self::assertSame(300 - 24, $s->participants[1]->hp);
         $this->cast($s, 'inferno.glutfunke');
-        self::assertSame(300 - 24 - 16, $s->participants[1]->hp);
+        self::assertSame(300 - 24 - 14, $s->participants[1]->hp);
 
         $s = F::duel();
         StatusEngine::apply($s, 1, 'elemental_resist', 2, 1, 1, F::log(), 0, 90, 'all');

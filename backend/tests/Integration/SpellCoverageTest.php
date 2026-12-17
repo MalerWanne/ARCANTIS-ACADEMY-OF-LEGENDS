@@ -41,16 +41,18 @@ final class SpellCoverageTest extends DbTestCase
     private const SPELLS = [
         'inferno.glutfunke' => ['inferno', 1, ['inferno.glutfunke'], self::DUMMY, ['damage@1', 'status_add:burn@1'], null, [], '1'],
         'inferno.flammensturm' => ['inferno', 2, ['inferno.flammensturm'], self::DUMMY, ['damage@1', 'status_add:burn@1'], null, [], '1'],
-        'inferno.ruf_des_feuerwyrms' => ['inferno', 3, ['inferno.glutfunke', 'inferno.ruf_des_feuerwyrms'], self::BOSS, ['damage@1', 'status_add:burn@1'], null, [], '1'],
+        'inferno.ruf_des_feuerwyrms' => ['inferno', 3, ['inferno.glutfunke', 'inferno.ruf_des_feuerwyrms'], self::BOSS, ['damage@1', 'status_add:burn@1'], null, [], '2'],
         'frost.eissplitter' => ['frost', 1, ['frost.eissplitter'], self::DUMMY, ['damage@1', 'status_add:chilled@1'], null, [], '1'],
         'frost.kristallschild' => ['frost', 2, ['frost.kristallschild'], self::BROOM, ['status_add:shield@0', 'status_add:elemental_resist@0'], null, ['absorb@0'], '1'],
-        'frost.zorn_des_frosttitans' => ['frost', 3, ['frost.eissplitter', 'frost.zorn_des_frosttitans'], self::DUMMY,
-            ['damage@1', 'status_add:stun@1', 'status_add:chilled@1', 'status_add:shield@0'], null, [], '1'],
+        // gegen den Boss: die Trainingspuppe (115 LP seit dem Balancing, Task 13) fällt schon am Schadensbaustein (140),
+        // dann treffen Betäubung und Unterkühlt kein lebendes Ziel mehr; die Phasenschwelle des Bosses fängt den Treffer ab
+        'frost.zorn_des_frosttitans' => ['frost', 3, ['frost.eissplitter', 'frost.zorn_des_frosttitans'], self::BOSS,
+            ['damage@1', 'status_add:stun@1', 'status_add:chilled@1', 'status_add:shield@0'], null, [], '2'],
         'tempest.blitzschlag' => ['tempest', 1, ['tempest.blitzschlag'], self::DUMMY, ['damage@1', 'status_add:crit_up@0'], null, [], '1'],
         'tempest.donnerkette' => ['tempest', 2, ['tempest.donnerkette'], self::DUMMY, ['damage@1', 'damage@1', 'damage@1'], null, [], '1'],
         'tempest.auge_des_sturms' => ['tempest', 3, ['tempest.blitzschlag', 'tempest.auge_des_sturms'], self::DUMMY, ['damage@1', 'status_add:crit_up@0'], null, [], '2'],
         'nature.lebensfunke' => ['nature', 1, ['nature.lebensfunke'], self::DUMMY, ['heal@0', 'status_add:regeneration@0', 'damage@1'], null, [], '1'],
-        'nature.heilende_wurzeln' => ['nature', 2, ['nature.heilende_wurzeln'], self::FIRE, ['heal@0', 'status_add:regeneration@0', 'status_expire:cleanse@0'], 'burn', [], '1'],
+        'nature.heilende_wurzeln' => ['nature', 2, ['nature.heilende_wurzeln'], self::FIRE, ['heal@0', 'status_add:regeneration@0', 'status_expire:cleanse@0'], 'burn', [], '4'],
         'nature.waechter_des_weltenbaums' => ['nature', 3, ['nature.lebensfunke', 'nature.waechter_des_weltenbaums'], self::DUMMY,
             ['damage@1', 'heal@0', 'status_add:regeneration@0', 'status_add:damage_reduction@0'], null, [], '1'],
         'umbra.schattenklinge' => ['umbra', 1, ['umbra.schattenklinge'], self::DUMMY, ['damage@1', 'status_add:umbral_veil@1'], null, [], '1'],
@@ -139,7 +141,7 @@ final class SpellCoverageTest extends DbTestCase
     {
         return [
             'feuerwyrm_auf_brennendes_ziel' => ['inferno', 'inferno.glutfunke', 'inferno.ruf_des_feuerwyrms', 'burn', '1'],
-            'sternenkatastrophe_auf_verwundbares_ziel' => ['astral', 'astral.sternenfunke', 'astral.sternenkatastrophe', 'elemental_vulnerability', '2'],
+            'sternenkatastrophe_auf_verwundbares_ziel' => ['astral', 'astral.sternenfunke', 'astral.sternenkatastrophe', 'elemental_vulnerability', '1'],
         ];
     }
 

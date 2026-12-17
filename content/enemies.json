@@ -5,7 +5,7 @@
       "name": "Arkane Trainingspuppe",
       "school": "neutral",
       "level": 1,
-      "hp": 150,
+      "hp": 115,
       "mana": 0,
       "initiative": 2,
       "profile": [
@@ -149,7 +149,7 @@
       "name": "Verzauberter Besen",
       "school": "neutral",
       "level": 1,
-      "hp": 105,
+      "hp": 110,
       "mana": 0,
       "initiative": 30,
       "profile": [
@@ -174,14 +174,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 57,
           "speed": "fast",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 16
+              "base": 23
             }
           ],
           "tags": [
@@ -203,14 +203,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 85,
+          "accuracy": 51,
           "speed": "fast",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 28
+              "base": 39
             }
           ],
           "tags": [
@@ -243,7 +243,7 @@
       "name": "Entlaufener Feuergeist",
       "school": "inferno",
       "level": 1,
-      "hp": 115,
+      "hp": 105,
       "mana": 0,
       "initiative": 12,
       "profile": [
@@ -268,14 +268,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 37,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 12
+              "base": 29
             },
             {
               "type": "status",
@@ -305,14 +305,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 90,
+          "accuracy": 35,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 28
+              "base": 66
             }
           ],
           "tags": [
@@ -353,9 +353,9 @@
       "name": "Magischer Bücherwurm",
       "school": "astral",
       "level": 2,
-      "hp": 130,
+      "hp": 142,
       "mana": 0,
-      "initiative": 8,
+      "initiative": 28,
       "profile": [
         "controller"
       ],
@@ -378,14 +378,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 28,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 18
+              "base": 53
             }
           ],
           "tags": [
@@ -407,14 +407,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 28,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 10
+              "base": 29
             },
             {
               "type": "status",
@@ -444,14 +444,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 90,
+          "accuracy": 26,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 14
+              "base": 41
             },
             {
               "type": "essence",
@@ -490,7 +490,7 @@
       "name": "Schattengeist",
       "school": "umbra",
       "level": 2,
-      "hp": 125,
+      "hp": 90,
       "mana": 0,
       "initiative": 14,
       "profile": [
@@ -515,14 +515,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 26,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "drain",
               "target": "enemy",
-              "base": 16,
+              "base": 62,
               "healPct": 50
             }
           ],
@@ -546,14 +546,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 26,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 8
+              "base": 31
             },
             {
               "type": "status",
@@ -583,14 +583,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 26,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 12
+              "base": 47
             },
             {
               "type": "status",
@@ -639,7 +639,7 @@
       "name": "Frostling",
       "school": "frost",
       "level": 2,
-      "hp": 140,
+      "hp": 130,
       "mana": 0,
       "initiative": 6,
       "profile": [
@@ -664,14 +664,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 36,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 18
+              "base": 43
             }
           ],
           "tags": [
@@ -723,14 +723,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 90,
+          "accuracy": 35,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 30
+              "base": 73
             }
           ],
           "tags": [
@@ -771,7 +771,7 @@
       "name": "Kristallwächter",
       "school": "celestial",
       "level": 2,
-      "hp": 130,
+      "hp": 140,
       "mana": 0,
       "initiative": 5,
       "profile": [
@@ -796,14 +796,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 44,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 17
+              "base": 42
             }
           ],
           "tags": [
@@ -893,9 +893,9 @@
     {
       "key": "rune_golem",
       "name": "Runengolem",
-      "school": "chronos",
+      "school": "neutral",
       "level": 3,
-      "hp": 185,
+      "hp": 140,
       "mana": 0,
       "initiative": 2,
       "profile": [
@@ -912,7 +912,7 @@
       "abilities": [
         {
           "key": "enemy.rune_golem.steinfaust",
-          "school": "chronos",
+          "school": "neutral",
           "name": "Steinfaust",
           "tier": 1,
           "unlock": "enemy",
@@ -921,14 +921,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 54,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 18
+              "base": 44
             }
           ],
           "tags": [
@@ -941,23 +941,23 @@
         },
         {
           "key": "enemy.rune_golem.runenhammer",
-          "school": "chronos",
+          "school": "neutral",
           "name": "Runenhammer",
           "tier": 3,
           "unlock": "enemy",
           "rarity": "legendary",
           "cost": {
-            "essence": 4,
+            "essence": 3,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 54,
           "speed": "slow",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 62
+              "base": 84
             }
           ],
           "tags": [
@@ -972,7 +972,7 @@
         },
         {
           "key": "enemy.rune_golem.runenpanzer",
-          "school": "chronos",
+          "school": "neutral",
           "name": "Runenpanzer",
           "tier": 1,
           "unlock": "enemy",
@@ -1031,7 +1031,7 @@
       "name": "The Forgotten Guardian",
       "school": "neutral",
       "level": 3,
-      "hp": 400,
+      "hp": 110,
       "mana": 0,
       "initiative": 10,
       "profile": [
@@ -1056,14 +1056,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 43,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 16
+              "base": 26
             }
           ],
           "tags": [
@@ -1085,14 +1085,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 95,
+          "accuracy": 43,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 12
+              "base": 18
             },
             {
               "type": "status",
@@ -1122,14 +1122,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 90,
+          "accuracy": 40,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 24
+              "base": 35
             }
           ],
           "tags": [
@@ -1151,14 +1151,14 @@
             "essence": 3,
             "mana": 0
           },
-          "accuracy": 90,
+          "accuracy": 40,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 28
+              "base": 40
             },
             {
               "type": "status",
@@ -1188,14 +1188,14 @@
             "essence": 0,
             "mana": 0
           },
-          "accuracy": 100,
+          "accuracy": 45,
           "speed": "slow",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 55
+              "base": 88
             }
           ],
           "tags": [
@@ -1286,7 +1286,7 @@
           "count": 2,
           "whileAlive": {
             "damageDealtPct": 25,
-            "regeneration": 8
+            "regeneration": 6
           }
         },
         "judgement": {
@@ -1302,7 +1302,7 @@
       "name": "Arkaner Kristall",
       "school": "neutral",
       "level": 3,
-      "hp": 45,
+      "hp": 35,
       "mana": 0,
       "initiative": 0,
       "profile": [
@@ -1334,7 +1334,7 @@
             {
               "type": "damage",
               "target": "enemy",
-              "base": 6
+              "base": 3
             }
           ],
           "tags": [

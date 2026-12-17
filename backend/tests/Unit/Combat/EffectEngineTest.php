@@ -59,17 +59,17 @@ final class EffectEngineTest extends TestCase
         // Heilung ohne Kreis
         $s = F::state([F::player(0, 'nature', 100), F::enemy(1, 'umbra')]);
         $this->cast($s, 'nature.lebensfunke', 0);
-        self::assertSame(118, $s->participants[0]->hp);
+        self::assertSame(113, $s->participants[0]->hp);
     }
 
     public function testPerEffectTargetsLebensfunke(): void
     {
         $s = F::state([F::player(0, 'nature', 100), F::enemy(1), F::enemy(2)]);
         $log = $this->cast($s, 'nature.lebensfunke', 0);
-        self::assertSame(118, $s->participants[0]->hp);
-        self::assertSame(4, F::status($s->participants[0], 'regeneration')['value'] ?? null);
-        self::assertSame(292, $s->participants[1]->hp);
-        self::assertSame(292, $s->participants[2]->hp);
+        self::assertSame(113, $s->participants[0]->hp);
+        self::assertSame(3, F::status($s->participants[0], 'regeneration')['value'] ?? null);
+        self::assertSame(288, $s->participants[1]->hp);
+        self::assertSame(288, $s->participants[2]->hp);
         self::assertSame(1, $log->all()[0]['payload']['target'], 'Primärziel des Flächenteils: kleinster lebender Gegner');
     }
 
@@ -83,7 +83,7 @@ final class EffectEngineTest extends TestCase
         EffectEngine::cast($s, 0, F::spell('nature.lebensfunke'), 0, F::rng($seed), $log);
         self::assertSame(['cast', 'miss', 'heal', 'status_add'], array_column($log->all(), 'type'));
         self::assertSame('roll', $log->all()[1]['payload']['reason']);
-        self::assertSame(118, $s->participants[0]->hp);
+        self::assertSame(113, $s->participants[0]->hp);
         self::assertNotNull(F::status($s->participants[0], 'regeneration'));
         self::assertSame(300, $s->participants[1]->hp);
         self::assertSame(300, $s->participants[2]->hp);
@@ -144,7 +144,7 @@ final class EffectEngineTest extends TestCase
         $s->participants[0]->hp = 100;
         $s->participants[0]->resonance = ['school' => 'nature', 'count' => 1];
         $this->cast($s, 'nature.lebensfunke', 0);
-        self::assertSame(100 + 20, $s->participants[0]->hp, 'Stufe 2 = +16 %: 18 × 116 / 100 = 20');
+        self::assertSame(100 + 15, $s->participants[0]->hp, 'Stufe 2 = +16 %: 13 × 116 / 100 = 15');
     }
 
     public function testResonanceAtLeastCondition(): void
@@ -177,7 +177,7 @@ final class EffectEngineTest extends TestCase
         $s = F::state([F::player(0, 'umbra', 100), F::enemy(1)]);
         $this->cast($s, 'umbra.seelenraub');
         self::assertSame(300 - 58, $s->participants[1]->hp);
-        self::assertSame(129, $s->participants[0]->hp);
+        self::assertSame(108, $s->participants[0]->hp, 'Entzug 15 %: 58 × 15 / 100 = 8');
         self::assertSame(5, F::status($s->participants[1], 'weaken')['value'] ?? null);
     }
 

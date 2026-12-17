@@ -78,6 +78,33 @@ final class DeckBuilder
     }
 
     /**
+     * Freischaltungen nach dem Kampftutorial (Spec 14.3): Kristallschild, Lebensfunke, Grundzauber der Partnerschule
+     * (Partner aus content/reactions.json). Dedupliziert (Inferno: Partner-Grundzauber = Lebensfunke).
+     * @return list<string>
+     * @throws \UnexpectedValueException wenn die Schule keine Partnerschule mit Grundzauber hat
+     */
+    public static function tutorialUnlocks(string $school, ?CombatContent $content = null): array
+    {
+        $content ??= self::defaultContent();
+        $partner = null;
+        foreach ($content->reactions() as $reaction) {
+            [$a, $b] = $reaction['pair'];
+            $partner = $a === $school ? $b : ($b === $school ? $a : $partner);
+        }
+        $keys = self::TUTORIAL_TEACHING;
+        foreach ($content->spells() as $key => $spell) {
+            if ($partner !== null && $spell['school'] === $partner && $spell['unlock'] === 'level1') {
+                $keys[] = $key;
+                break;
+            }
+        }
+        if (count($keys) !== count(self::TUTORIAL_TEACHING) + 1) {
+            throw new \UnexpectedValueException('Keine Partnerschule mit Grundzauber für ' . $school);
+        }
+        return array_values(array_unique($keys));
+    }
+
+    /**
      * @param list<string> $others
      * @return list<string>
      */

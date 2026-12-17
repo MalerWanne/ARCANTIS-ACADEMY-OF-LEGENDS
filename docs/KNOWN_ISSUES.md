@@ -87,3 +87,9 @@ Quellen: Reviews der Tasks 5–7 (`.superpowers/sdd/2026-12-17-m3a-preflight/`).
     - Die in Spec 6.1/14.4 verlangten HTTP-Wettlauftests (`php -S` mit mehreren Workern + `curl_multi`, u. a. „Aktion + Aktion“, „Ende + Flucht“) gibt es noch nicht; M3-A testet auf Prozessebene (Dienstaufrufe). Sie folgen mit den ersten HTTP-Kampfendpunkten in M3-B.
     - `combat:release` setzt nur die Kampfzeile zurück; in M3-B muss es zusätzlich die Kampfsitzung auf `ABORTED` setzen und `combat_invalid` schreiben, sonst bleiben verwaiste aktive Sitzungen.
     - Der echte Messpfad der Automatik („Automatisch“, Nr. 39) braucht vor dem iPhone-Staging-Paket einen Ende-zu-Ende-Test (leerer Speicher, gestubbtes `frameCount()`).
+
+## Offene Punkte aus M3-B Task 13 (Balancing, 17.12.2026)
+
+45. **Balancing beruht auf einer einfachen Simulationspolitik** (`SimplePlayerPolicy`, `sim:combat`), nicht auf echten Spielern. Die Zielwerte (`BalanceTargetsTest`, 500 Läufe je Paarung) sind erfüllt; im Referenzlauf mit 2000 Läufen (`BALANCING.md` Abschnitt 9.2) liegt der Kristallwächter mit einer Spanne von 17,4 Prozentpunkten (Inferno 78,6 % – Chronos 96,0 %) **über** dem Ziel von 15. Bei 500 Läufen liegt der Wert knapp darunter (Rauschen ±3 pp).
+46. Gegner treffen selten (Trefferchance 26–57 %), dafür hart. Das flacht die Siegkurven der Schulen ab, kann sich im Spiel aber wie Glück anfühlen; mit echten Testern prüfen.
+47. Der Boss „Vergessener Wächter“ hat nur noch 110 LP (vorher 400); die Länge des Kampfs kommt aus den Kristallen und der Phasenmechanik. Der Runengolem ist jetzt schulneutral (keine Kreis-Schwäche) und bekommt dadurch wie der Boss die neutrale Resonanz. Die Rundenziele (3–7, Boss 8–14) gelten als Mittel über alle Schulen je Gegner, nicht je Schule.

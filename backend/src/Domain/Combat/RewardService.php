@@ -143,22 +143,7 @@ final class RewardService
      */
     public function tutorialUnlocks(string $school): array
     {
-        $partner = null;
-        foreach ($this->content->reactions() as $reaction) {
-            [$a, $b] = $reaction['pair'];
-            $partner = $a === $school ? $b : ($b === $school ? $a : $partner);
-        }
-        $keys = DeckBuilder::TUTORIAL_TEACHING;
-        foreach ($this->content->spells() as $key => $spell) {
-            if ($partner !== null && $spell['school'] === $partner && $spell['unlock'] === 'level1') {
-                $keys[] = $key;
-                break;
-            }
-        }
-        if (count($keys) !== count(DeckBuilder::TUTORIAL_TEACHING) + 1) {
-            throw new \UnexpectedValueException('Keine Partnerschule mit Grundzauber für ' . $school);
-        }
-        return array_values(array_unique($keys));
+        return DeckBuilder::tutorialUnlocks($school, $this->content);
     }
 
     /**

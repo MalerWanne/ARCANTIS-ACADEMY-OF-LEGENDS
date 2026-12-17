@@ -13,11 +13,12 @@
       "speed": "normal",
       "target": "enemy",
       "effects": [
-        {"type": "damage", "target": "enemy", "base": 32},
+        {"type": "damage", "target": "enemy", "base": 28},
         {"type": "status", "target": "enemy", "status": "burn", "duration": 2, "value": 6}
       ],
       "tags": ["damage", "burn", "reaction_setup"],
       "purpose": "Günstiger Brandstarter: legt Verbrennung für Wildfeuer und für Ruf des Feuerwyrms.",
+      "budgetNote": "Simulation M3: mit 32 Schaden lagen Inferno und Nature (Wildfeuer) gegen Feuergeist und Boss deutlich vor den übrigen Schulen; 28 hält die Spanne je Gegner unter 15 Prozentpunkten.",
       "art": "spell.inferno.glutfunke",
       "vfx": "vfx.inferno.glutfunke",
       "sfx": "sfx.inferno.glutfunke"

@@ -7,7 +7,9 @@ namespace Arcantis\Cli;
 use Arcantis\Domain\Account\AccountService;
 use Arcantis\Domain\Account\OperatorGuard;
 use Arcantis\Domain\Combat\CombatRecovery;
+use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\IdempotencyStore;
+use Arcantis\Domain\Combat\Sim\Simulator;
 use Arcantis\Domain\Security\Authorizer;
 use Arcantis\Domain\Security\PasswordHasher;
 use Arcantis\Domain\Security\Totp;
@@ -57,6 +59,7 @@ final class Console
                 'ratelimit:clear' => $this->rateLimitClear(),
                 'news:add' => $this->newsAdd($args[1] ?? '', $args[2] ?? '', $args[3] ?? 'news'),
                 'combat:release' => $this->combatRelease($args[1] ?? ''),
+                'sim:combat' => $this->simCombat(array_slice($args, 1)),
                 default => $this->help(),
             };
         } catch (\Throwable $e) {
@@ -79,6 +82,8 @@ final class Console
           ratelimit:clear         Alle aktiven Ratenbegrenzungen aufheben (z. B. nach Fehlalarm bei geteilter IP)
           news:add TITEL TEXT [news|event|maintenance|patch]   Neuigkeit veröffentlichen
           combat:release CHARAKTER-ID   Hängenden Kampf technisch abbrechen (Rückkehrposition, keine Belohnung, Audit)
+          sim:combat [--school=<key>|all] [--enemy=<key>|all] [--runs=N] [--seed=S] [--csv=<pfad>]
+                                  Kampfsimulation ohne Datenbank (Schule × Gegner, Boss, Tutorial; Balancing)
         TXT);
         return 0;
     }
@@ -388,6 +393,70 @@ final class Console
         }
         $back = $released['return'];
         $this->line(sprintf('Kampf abgebrochen: Charakter %d zurück auf %s (%.3f/%.3f), keine Belohnung.', $characterId, $back['map'], $back['x'], $back['y']));
+        return 0;
+    }
+
+    /**
+     * `sim:combat` (Spec 9.7, BALANCING.md „Simulation M3“): reine Engine ohne Datenbank, feste Seeds
+     * (Simulator::seedHex). Gegner „all“ = alle Standardgegner, der Boss und das Kampftutorial („tutorial“).
+     *
+     * @param list<string> $args
+     */
+    private function simCombat(array $args): int
+    {
+        $opt = ['school' => 'all', 'enemy' => 'all', 'runs' => '200', 'seed' => '1', 'csv' => ''];
+        foreach ($args as $arg) {
+            if (preg_match('/^--(school|enemy|runs|seed|csv)=(.*)$/', $arg, $m) !== 1) {
+                $this->line('Unbekannte Option: ' . $arg);
+                return 1;
+            }
+            $opt[$m[1]] = $m[2];
+        }
+        if (preg_match('/^[1-9][0-9]{0,5}$/', $opt['runs']) !== 1 || preg_match('/^[0-9]{1,9}$/', $opt['seed']) !== 1) {
+            $this->line('--runs muss 1–999999 sein, --seed eine nicht negative Zahl');
+            return 1;
+        }
+        $sim = new Simulator(CombatContent::load(ARCANTIS_ROOT . '/content', ARCANTIS_ROOT . '/shared/data'));
+        $allEnemies = [...$sim->enemies(), Simulator::TUTORIAL];
+        $schools = $opt['school'] === 'all' ? $sim->schools() : [$opt['school']];
+        $enemies = $opt['enemy'] === 'all' ? $allEnemies : [$opt['enemy']];
+        foreach ($schools as $school) {
+            if (!in_array($school, $sim->schools(), true)) {
+                $this->line('Unbekannte Schule: ' . $school);
+                return 1;
+            }
+        }
+        foreach ($enemies as $enemy) {
+            if (!in_array($enemy, $allEnemies, true)) {
+                $this->line('Unbekannter Gegner: ' . $enemy . ' (erlaubt: ' . implode(', ', $allEnemies) . ')');
+                return 1;
+            }
+        }
+        $runs = (int) $opt['runs'];
+        $seed = (int) $opt['seed'];
+        $this->line(sprintf('%-20s %-10s %5s %9s %8s %10s %12s %14s', 'Gegner', 'Schule', 'Stufe', 'Siegquote', 'Ø Runden', 'Ø Rest-LP', 'Reaktionen', 'Karteneinsatz'));
+        $rows = [['enemy', 'school', 'level', 'runs', 'wins', 'defeats', 'stalled', 'win_rate', 'avg_rounds', 'avg_hp_left_pct', 'reactions_per_fight', 'reaction_fight_pct', 'cast_rate']];
+        foreach ($enemies as $enemy) {
+            foreach ($schools as $school) {
+                $r = $sim->pairing($school, $enemy, $runs, $seed);
+                $this->line(sprintf('%-20s %-10s %5d %8.1f%% %8.2f %9.1f%% %5.2f (%3.0f%%) %13.1f%%', $enemy, $school, $r['level'], $r['winRate'], $r['avgRounds'], $r['avgHpLeftPct'], $r['reactionsPerFight'], $r['reactionFightPct'], $r['castRate']));
+                $rows[] = [$enemy, $school, (string) $r['level'], (string) $runs, (string) $r['wins'], (string) $r['defeats'], (string) $r['stalled'],
+                    sprintf('%.1f', $r['winRate']), sprintf('%.2f', $r['avgRounds']), sprintf('%.1f', $r['avgHpLeftPct']),
+                    sprintf('%.2f', $r['reactionsPerFight']), sprintf('%.1f', $r['reactionFightPct']), sprintf('%.1f', $r['castRate'])];
+            }
+        }
+        if ($opt['csv'] !== '') {
+            $fh = fopen($opt['csv'], 'w');
+            if ($fh === false) {
+                $this->line('CSV-Datei nicht schreibbar: ' . $opt['csv']);
+                return 1;
+            }
+            foreach ($rows as $row) {
+                fputcsv($fh, $row, ',', '"', '');
+            }
+            fclose($fh);
+            $this->line('CSV geschrieben: ' . $opt['csv']);
+        }
         return 0;
     }
 }

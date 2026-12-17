@@ -185,7 +185,7 @@ final class BossRulesTest extends TestCase
             EffectEngine::cast($s, 1, $archiv, 0, F::rng('aaaa'), new EventLog(0, 1, 1000));
             return $p->hpMax - $p->hp;
         };
-        self::assertSame(intdiv(16 * 125, 100), $hit($s));
+        self::assertSame(intdiv($archiv['effects'][0]['base'] * 125, 100), $hit($s));
 
         $boss->hp = 200;
         $log = F::log();
@@ -199,7 +199,7 @@ final class BossRulesTest extends TestCase
         // beide fallen → kein Bonus, keine Regeneration
         EffectEngine::applyDamage($s, 0, 3, 999, null, F::log());
         self::assertSame(0, BossRules::damageDealtPct($s, 1));
-        self::assertSame(16, $hit($s));
+        self::assertSame($archiv['effects'][0]['base'], $hit($s));
         BossRules::roundEnd($s, F::log());
         self::assertSame(208, $boss->hp);
     }
@@ -324,6 +324,11 @@ final class BossRulesTest extends TestCase
     {
         $s = F::combat('boss', 'forgotten_guardian', 'frost', null, 'b055');
         $s->participants[0]->hpMax = $s->participants[0]->hp = 2000;
+        // Regelprüfung mit festen Rechenwerten (400 LP, Kristallregeneration 8), unabhängig vom getunten Inhalt
+        // (BALANCING.md „Simulation M3“); Snapshot mitgezogen, damit validateAgainstSnapshot greift.
+        $s->participants[1]->hpMax = $s->participants[1]->hp = 400;
+        $s->snapshot['enemies']['forgotten_guardian']['hp'] = 400;
+        $s->snapshot['enemies']['forgotten_guardian']['boss']['summon']['whileAlive']['regeneration'] = 8;
         return $s;
     }
 

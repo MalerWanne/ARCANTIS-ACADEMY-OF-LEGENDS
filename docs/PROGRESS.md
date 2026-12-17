@@ -249,6 +249,10 @@ Bewusst offen und als erste Schritte des M3-B-Plans vorgesehen (Details `KNOWN_I
 5. `combat:release` bricht zusätzlich die Kampfsitzung ab (`ABORTED`, `combat_invalid`).
 6. Echter Messpfad der Automatik Ende-zu-Ende testen, bevor das iPhone-Staging-Paket entsteht.
 
+### M3-B Task 13: Simulation und Balancing
+
+`php backend/bin/arcantis sim:combat [--school=…] [--enemy=…] [--runs=…] [--seed=…] [--csv=…]` simuliert Kämpfe mit der echten Engine (`Domain/Combat/Sim`, einfache Spielerpolitik). Werte aller Schulen, Gegner, des Bosses und mehrerer Zauber/Reaktionen angepasst; Referenzlauf mit 2000 Läufen und alle Änderungen in `BALANCING.md` Abschnitt 9. **Getestet:** `SimulatorTest`, `BalanceTargetsTest` (Zielwerte, 500 Läufe, ≈ 40 s). Offene Punkte: `KNOWN_ISSUES.md` Nr. 45–47.
+
 ## M3–M11
 
 Geplant, siehe `ROADMAP.md`. M3-A (Fundament) ist abgeschlossen, **M3-B bis M3-D (Kampf-Engine, Arena, Gegner/Boss) nicht begonnen**: kein Kampf (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.

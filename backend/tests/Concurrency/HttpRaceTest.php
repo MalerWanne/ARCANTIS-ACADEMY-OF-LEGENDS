@@ -51,11 +51,10 @@ use Arcantis\Tests\Support\FakeClock;
  *
  * Testinhalte: Kopie von CombatFixture::contentRoot() (Spawns test_<gegner> ohne Abklingzeit an dummy_nw) plus Puppe
  * race_gate (12/4, 1,5 Kacheln vor dem Arenator – wie ConcurrencyTest), damit Kampfbeginn und Portal aus derselben
- * Position möglich sind. Außerdem ist in der Kopie der Schaden aller Fähigkeiten von „The Forgotten Guardian“ und Arkanem
- * Kristall durch 8 geteilt (LP 400, Phasen, Runenschild, Kristalle, Urteil unverändert): Mit den Inhalten vor dem
- * Balancing (Task 13) gewann eine Stufe-3-Figur mit der einfachen Strategie in 0 von 20 Seeds – für einen Wettlauf um
- * den Erstsieg braucht der Test aber einen gewinnbaren Bosskampf. Die Wettlaufeigenschaften (Sperren, Idempotenz,
- * Belohnung genau einmal) hängen nicht von den Schadenswerten ab.
+ * Position möglich sind. Der Boss läuft mit den echten Inhalten: Seit dem Balancing (Task 13, BALANCING.md §9) ist
+ * er auf Stufe 3 gewinnbar, die Probeläufe finden einen Sieg-Seed; die frühere Schadensteilung der Testkopie (Ruling 38)
+ * ist entfallen. Die Wettlaufeigenschaften (Sperren, Idempotenz, Belohnung genau einmal) hängen nicht von den
+ * Schadenswerten ab.
  */
 final class HttpRaceTest extends DbTestCase
 {
@@ -76,8 +75,6 @@ final class HttpRaceTest extends DbTestCase
     private const MIN_PARALLEL = self::REPETITIONS;
     /** Höchstzahl Verbindungsversuche je Anfrage, bis sie einen eigenen Arbeitsprozess hat (Annahme durch den Kernel zufällig). */
     private const MAX_PLACEMENT_TRIES = 1000;
-    /** Teiler für den Schaden von Boss und Kristallen in der Testkopie (siehe Klassenkommentar). */
-    private const BOSS_DAMAGE_DIVISOR = 8;
 
     private static string $tmp = '';
     /** @var resource|null */
@@ -109,7 +106,6 @@ final class HttpRaceTest extends DbTestCase
             exec('cp -r ' . escapeshellarg(CombatFixture::contentRoot()) . ' ' . escapeshellarg(self::$tmp . '/content'), $out, $code);
             self::assertSame(0, $code, 'Inhalte nicht kopierbar');
             self::addRaceGate(self::$tmp . '/content/maps/' . self::ARENA . '.json');
-            self::softenBoss(self::$tmp . '/content/enemies.json');
             self::startServer();
         } catch (\Throwable $e) {
             self::stopServer();
@@ -195,28 +191,6 @@ final class HttpRaceTest extends DbTestCase
         }
         unset($layer);
         file_put_contents($file, json_encode($map, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-    }
-
-    /** Schaden der Fähigkeiten von Boss und Arkanem Kristall in der Testkopie teilen (LP, Phasen, Schild, Kristalle unverändert). */
-    private static function softenBoss(string $file): void
-    {
-        $data = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
-        foreach ($data['enemies'] as &$enemy) {
-            if (!in_array($enemy['key'], ['forgotten_guardian', 'arcane_crystal'], true)) {
-                continue;
-            }
-            foreach ($enemy['abilities'] as &$ability) {
-                foreach ($ability['effects'] as &$effect) {
-                    if (($effect['type'] ?? '') === 'damage' && is_int($effect['base'] ?? null)) {
-                        $effect['base'] = max(1, intdiv($effect['base'], self::BOSS_DAMAGE_DIVISOR));
-                    }
-                }
-                unset($effect);
-            }
-            unset($ability);
-        }
-        unset($enemy);
-        file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     }
 
     protected function setUp(): void

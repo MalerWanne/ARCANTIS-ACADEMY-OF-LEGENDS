@@ -13,9 +13,9 @@
       "speed": "normal",
       "target": "self",
       "effects": [
-        {"type": "heal", "target": "self", "base": 18},
-        {"type": "status", "target": "self", "status": "regeneration", "duration": 2, "value": 4},
-        {"type": "damage", "target": "all_enemies", "base": 8}
+        {"type": "heal", "target": "self", "base": 13},
+        {"type": "status", "target": "self", "status": "regeneration", "duration": 2, "value": 3},
+        {"type": "damage", "target": "all_enemies", "base": 12}
       ],
       "tags": ["heal", "academy", "reaction_trigger"],
       "purpose": "Heilkarte: heilt dich und regeneriert; der Funkenregen streift alle Gegner mit Naturschaden und löst so Wildfeuer aus.",
@@ -30,17 +30,18 @@
       "tier": 2,
       "unlock": "level2",
       "rarity": "rare",
-      "cost": {"essence": 3, "mana": 10},
+      "cost": {"essence": 3, "mana": 0},
       "accuracy": 100,
       "speed": "normal",
       "target": "ally",
       "effects": [
-        {"type": "heal", "target": "ally", "base": 56},
-        {"type": "status", "target": "ally", "status": "regeneration", "duration": 4, "value": 12},
+        {"type": "heal", "target": "ally", "base": 30},
+        {"type": "status", "target": "ally", "status": "regeneration", "duration": 3, "value": 6},
         {"type": "cleanse", "target": "ally", "count": 1}
       ],
       "tags": ["heal", "regeneration", "cleanse"],
-      "purpose": "Starke Heilung mit Nachwirkung: Sofortheilung, vier Runden Regeneration, entfernt eine Schwächung.",
+      "purpose": "Heilung mit Nachwirkung: Sofortheilung, drei Runden Regeneration, entfernt eine Schwächung.",
+      "budgetNote": "Simulation M3: bei einer Karte je Runde ist Heilung mehr wert als ihr Bausteinpreis; mit 56 + 4 × 12 gewann Nature nahezu jeden Kampf ab Stufe 2. Deshalb 30 + 3 × 6 und ohne Manakosten.",
       "art": "spell.nature.heilende_wurzeln",
       "vfx": "vfx.nature.heilende_wurzeln",
       "sfx": "sfx.nature.heilende_wurzeln"
@@ -58,12 +59,13 @@
       "target": "all_enemies",
       "effects": [
         {"type": "damage", "target": "all_enemies", "base": 55},
-        {"type": "heal", "target": "self", "base": 60},
-        {"type": "status", "target": "self", "status": "regeneration", "duration": 3, "value": 10},
+        {"type": "heal", "target": "self", "base": 20},
+        {"type": "status", "target": "self", "status": "regeneration", "duration": 3, "value": 4},
         {"type": "status", "target": "self", "status": "damage_reduction", "duration": 2, "value": 15}
       ],
       "tags": ["damage", "aoe", "heal", "protection", "signature"],
       "purpose": "Wende im Dauerkampf: Wurzeln treffen alle Gegner, der Wächter heilt und schützt dich.",
+      "budgetNote": "Simulation M3: die volle Heilung (60 + 3 × 10) trug Nature gegen den Boss weit über die übrigen Schulen; Heilung 20, Regeneration 4.",
       "art": "spell.nature.waechter_des_weltenbaums",
       "vfx": "vfx.nature.waechter_des_weltenbaums",
       "sfx": "sfx.nature.waechter_des_weltenbaums"

@@ -58,13 +58,14 @@
       "target": "enemy",
       "effects": [
         {"type": "damage", "target": "enemy", "base": 110},
-        {"type": "heal", "target": "self", "base": 50},
-        {"type": "heal", "target": "self", "base": 60, "condition": {"hp_below_pct": 35}},
+        {"type": "heal", "target": "self", "base": 25},
+        {"type": "heal", "target": "self", "base": 30, "condition": {"hp_below_pct": 35}},
         {"type": "cleanse", "target": "self", "count": 2},
         {"type": "shield", "target": "self", "base": 40, "duration": 2}
       ],
       "tags": ["damage", "heal", "cleanse", "protection", "signature"],
       "purpose": "Wiedergeburt: Schaden plus Heilung, Reinigung und Schild; in Not heilt der Phönix doppelt.",
+      "budgetNote": "Simulation M3: die Heilung 50 + 60 hielt Celestial gegen den Boss deutlich über den übrigen Schulen; 25 + 30.",
       "art": "spell.celestial.ruf_des_sonnenphoenix",
       "vfx": "vfx.celestial.ruf_des_sonnenphoenix",
       "sfx": "sfx.celestial.ruf_des_sonnenphoenix"

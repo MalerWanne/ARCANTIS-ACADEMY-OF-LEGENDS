@@ -1,13 +1,13 @@
 {
   "schools": {
-    "inferno":   { "hpBase": 100, "hpPerLevel": 9,  "manaBase": 60, "manaPerLevel": 5 },
-    "frost":     { "hpBase": 120, "hpPerLevel": 12, "manaBase": 55, "manaPerLevel": 4 },
-    "tempest":   { "hpBase": 95,  "hpPerLevel": 8,  "manaBase": 65, "manaPerLevel": 6 },
-    "nature":    { "hpBase": 110, "hpPerLevel": 10, "manaBase": 60, "manaPerLevel": 5 },
-    "umbra":     { "hpBase": 105, "hpPerLevel": 10, "manaBase": 60, "manaPerLevel": 5 },
-    "celestial": { "hpBase": 100, "hpPerLevel": 9,  "manaBase": 70, "manaPerLevel": 6 },
-    "astral":    { "hpBase": 90,  "hpPerLevel": 8,  "manaBase": 75, "manaPerLevel": 7 },
-    "chronos":   { "hpBase": 100, "hpPerLevel": 9,  "manaBase": 70, "manaPerLevel": 6 }
+    "inferno":   { "hpBase": 106, "hpPerLevel": 9,  "manaBase": 60, "manaPerLevel": 5 },
+    "frost":     { "hpBase": 112, "hpPerLevel": 11, "manaBase": 55, "manaPerLevel": 4 },
+    "tempest":   { "hpBase": 108, "hpPerLevel": 9,  "manaBase": 65, "manaPerLevel": 6 },
+    "nature":    { "hpBase": 94,  "hpPerLevel": 10, "manaBase": 60, "manaPerLevel": 5 },
+    "umbra":     { "hpBase": 100, "hpPerLevel": 10, "manaBase": 60, "manaPerLevel": 5 },
+    "celestial": { "hpBase": 104, "hpPerLevel": 9,  "manaBase": 70, "manaPerLevel": 6 },
+    "astral":    { "hpBase": 107, "hpPerLevel": 9,  "manaBase": 75, "manaPerLevel": 7 },
+    "chronos":   { "hpBase": 106, "hpPerLevel": 9,  "manaBase": 70, "manaPerLevel": 6 }
   },
   "xpCurve": [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700, 3250, 3850, 4500, 5200, 5950, 6750, 7600, 8500, 9450, 10450]
 }
