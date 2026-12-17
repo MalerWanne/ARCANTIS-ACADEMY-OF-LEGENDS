@@ -155,7 +155,7 @@ final class ClientErrorApiTest extends DbTestCase
 
         $out = fopen('php://memory', 'w+');
         self::assertNotFalse($out);
-        self::assertSame(0, (new Console($db, $out))->run(['cron:run']));
+        self::assertSame(0, (new Console($db, $out, $this->app->crypto))->run(['cron:run']));
         rewind($out);
         self::assertStringContainsString('client_errors=1', (string) stream_get_contents($out));
         self::assertSame(['frisch'], array_column($this->rows(), 'asset'));

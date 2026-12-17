@@ -47,6 +47,9 @@ final class WorldService
     /**
      * @param \Closure(int): void|null $afterLock Nur für Tests: Haltepunkt direkt nach der Kampfsperre jeder
      *        schreibenden Transaktion (z. B. um aus einer zweiten Verbindung die Sperrreihenfolge zu prüfen).
+     * @param \Closure(int): void|null $recoverCombat Kampf-Recovery (CombatRecovery::checkCharacter, M3-B Task 11): wird
+     *        gerufen, wenn die Figur einer schreibenden Weltanfrage im Kampf ist; gibt verwaiste/ungültige/beendete Kämpfe
+     *        frei. Als Closure, weil CombatRecovery selbst auf der Welt aufbaut (kein Konstruktorzyklus).
      */
     public function __construct(
         private readonly Database $db,
@@ -54,6 +57,7 @@ final class WorldService
         private readonly ContentRepository $content,
         private readonly CombatState $combat,
         private readonly ?\Closure $afterLock = null,
+        private readonly ?\Closure $recoverCombat = null,
     ) {
         $this->combatLock = new CombatLock($db);
     }
@@ -64,10 +68,19 @@ final class WorldService
      * Kampf abgelehnte Sync-Anfrage ist kein Verstoß und erzeugt kein anti_cheat_events. Weil die Kampfzeile bis zum
      * Ende der Transaktion gesperrt bleibt, kann kein gleichzeitiger Kampfbeginn die Figur „unter der Hand“ bewegen.
      * GET /world/state ruft dies NICHT auf (liest nur, schreibt keine Kampfzeile).
+     *
+     * Ist die Figur im Kampf, prüft zuerst die Kampf-Recovery (Ruling 24) in DIESER Transaktion: ein verwaister,
+     * beendeter, beschädigter oder seit 24 h pausierter Kampf wird freigegeben und die Anfrage läuft normal weiter; ein
+     * gültiger laufender Kampf bleibt unverändert (409 in_combat, die Recovery hat dann nichts geschrieben).
      */
     private function lockWorld(int $characterId): void
     {
-        if ($this->combatLock->acquire($characterId)['status'] === 'in_combat') {
+        $status = $this->combatLock->acquire($characterId)['status'];
+        if ($status === 'in_combat' && $this->recoverCombat !== null) {
+            ($this->recoverCombat)($characterId);
+            $status = $this->combatLock->acquire($characterId)['status'];
+        }
+        if ($status === 'in_combat') {
             throw HttpException::conflict('in_combat', 'Du befindest dich gerade in einem Kampf.');
         }
         if ($this->afterLock !== null) {

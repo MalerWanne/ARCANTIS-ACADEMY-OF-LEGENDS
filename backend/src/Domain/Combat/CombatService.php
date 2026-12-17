@@ -34,8 +34,11 @@ use Arcantis\Kernel\HttpException;
  * nachgeholte Runden gespeichert (Review Focus 2) und die Ablehnung wird unter dem Idempotenz-Schlüssel wiederholt.
  * Fehlerkörper: {error: {code, message}, state: CombatView}. Erfolgskörper: CombatView.
  *
+ * Ruling 24 (Task 11): Vor jedem schreibenden Kampfaufruf läuft CombatRecovery::checkCharacter in einer eigenen kurzen
+ * Transaktion (verwaiste/beendete/beschädigte/seit 24 h pausierte Kämpfe werden freigegeben).
+ *
  * Beschädigter Zustand (CorruptStateException beim Laden oder in der Engine, RuleViolation event_budget o. ä.) →
- * Sitzung `aborted`, anti_cheat_events `combat_invalid` (Engine-Fehler TypeError/ValueError zusätzlich als `engineError`),
+ * CombatRecovery::abortInvalid: Sitzung `aborted`, anti_cheat_events `combat_invalid` (Engine-Fehler TypeError/ValueError zusätzlich als `engineError`),
  * Charakter frei ohne Belohnung; Antwort 409 not_in_combat mit {inCombat: false, status: aborted} – nie ein 500.
  *
  * GET state() schreibt nichts und holt nichts nach (abgelaufene Frist nur als deadlinePassed).
@@ -85,6 +88,7 @@ final class CombatService
     private readonly CombatRepository $repo;
     private readonly CombatGate $gate;
     private readonly RewardService $rewards;
+    private readonly CombatRecovery $recovery;
 
     public function __construct(
         private readonly Database $db,
@@ -101,6 +105,20 @@ final class CombatService
         $this->repo = new CombatRepository($db, $crypto, $clock);
         $this->gate = new CombatGate($db, $clock, $maps, $world);
         $this->rewards = new RewardService($db, $clock, $content);
+        $this->recovery = new CombatRecovery($db, $clock, $crypto, $maps, $logger);
+    }
+
+    /**
+     * Ruling 24: ERSTER Schritt jedes schreibenden Kampfaufrufs – verwaiste, beendete, beschädigte oder seit 24 h
+     * pausierte Kämpfe der gewählten Figur werden in einer eigenen kurzen Transaktion freigegeben, bevor die Anfrage
+     * (mit Idempotenz) bearbeitet wird; ein gültiger laufender Kampf bleibt unverändert.
+     * @return array{id: int, name: string, school: string, level: int, xp: int, appearance: mixed, map_key: string}
+     */
+    private function recoveredCharacter(int $accountId): array
+    {
+        $char = $this->world->selectedCharacter($accountId);
+        $this->recovery->checkCharacter($char['id']);
+        return $char;
     }
 
     /** Testseed nur im Entwicklungs-/Testbetrieb (app.env) oder mit combat.allowTestSeed; Produktion ignoriert ihn. */
@@ -117,6 +135,7 @@ final class CombatService
     public function start(int $accountId, string $spawnKey, string $idemKey, ?string $testSeed): array
     {
         $seed = $this->seed($testSeed);
+        $this->recoveredCharacter($accountId);
         return $this->gate->begin(
             $accountId,
             $spawnKey,
@@ -135,6 +154,7 @@ final class CombatService
     public function startTutorial(int $accountId, string $idemKey, ?string $testSeed): array
     {
         $seed = $this->seed($testSeed);
+        $this->recoveredCharacter($accountId);
         return $this->gate->enter(
             $accountId,
             self::ENDPOINT_TUTORIAL_START,
@@ -161,7 +181,7 @@ final class CombatService
      */
     public function skipTutorial(int $accountId, string $idemKey): array
     {
-        $char = $this->world->selectedCharacter($accountId);
+        $char = $this->recoveredCharacter($accountId);
         return $this->db->transaction(function () use ($char, $idemKey): array {
             $current = $this->lock->acquire($char['id']);
             $result = $this->idempotency->once($char['id'], self::ENDPOINT_TUTORIAL_SKIP, $idemKey, [], function () use ($char, $current): array {
@@ -389,7 +409,7 @@ final class CombatService
      */
     private function mutate(int $accountId, string $endpoint, string $idemKey, array $payload, string $combatRef, callable $step): array
     {
-        $char = $this->world->selectedCharacter($accountId);
+        $char = $this->recoveredCharacter($accountId);
         return $this->db->transaction(function () use ($char, $endpoint, $idemKey, $payload, $combatRef, $step): array {
             $this->lock->acquire($char['id']);
             $result = $this->idempotency->once($char['id'], $endpoint, $idemKey, $payload, function () use ($char, $endpoint, $combatRef, $step): array {
@@ -420,7 +440,7 @@ final class CombatService
             $state = $this->repo->loadState($row);
             $ctx = ['characterId' => $characterId, 'combatRef' => (string) $row['ref'], 'endpoint' => $endpoint,
                 'version' => $state->version, 'round' => $state->round];
-            $this->catchUp($state, $slot, $nowMs, $events, $actions);
+            CombatRecovery::catchUp($state, $slot, $nowMs, $events, $actions);
             try {
                 $error = $step($state, $slot, $ctx, $nowMs, $events, $actions);
             } catch (RuleViolation $e) {
@@ -430,7 +450,8 @@ final class CombatService
                 $error = ['status' => self::VIOLATIONS[$e->reason][0], 'code' => $e->reason, 'message' => self::VIOLATIONS[$e->reason][1]];
             }
         } catch (CorruptStateException | RuleViolation $e) {
-            return $this->abortInvalid($characterId, $row, $e);
+            $this->recovery->abortInvalid($characterId, $row, $e);
+            return self::reject(409, 'not_in_combat', 'Dieser Kampf war fehlerhaft und wurde ohne Folgen beendet.', CombatView::ended((string) $row['ref'], 'aborted'));
         }
 
         /** @var list<array{seq: int, round: int, type: string, payload: array<string, mixed>}> $events */
@@ -441,22 +462,6 @@ final class CombatService
         $rewards = $this->finishIfDecided($characterId, $row, $state, true);
         $view = CombatView::for($state, $slot, $row, $events, $nowMs, $rewards);
         return $error === null ? ['status' => 200, 'body' => $view] : self::reject($error['status'], $error['code'], $error['message'], $view);
-    }
-
-    /**
-     * Abgelaufene Runden als `pass` nachholen, höchstens combat.catchUpRoundsMax je Anfrage (danach ist der Kampf pausiert).
-     * @param array<int, mixed> $events
-     * @param array<int, mixed> $actions
-     */
-    private function catchUp(BattleState $s, int $slot, int $nowMs, array &$events, array &$actions): void
-    {
-        $max = $s->snapshot['combat']['catchUpRoundsMax'] ?? 2;
-        for ($n = 0; $n < (is_int($max) ? $max : 2) && $s->phase === Phase::SELECT_ACTION && $nowMs >= CombatEngine::deadlineMs($s); $n++) {
-            $round = $s->round;
-            array_push($events, ...CombatEngine::timeout($s, $nowMs));
-            $actions[] = ['round' => $round, 'slot' => $slot, 'action' => 'pass', 'source' => 'timeout'];
-            $s->fastActionStreak = 0; // eine verpasste Runde unterbricht die Serie schneller Aktionen
-        }
     }
 
     /**
@@ -534,75 +539,22 @@ final class CombatService
 
     /**
      * Kampfende nach einem Engine-Aufruf: Charakter zurück in die Welt (CombatGate::finish) und – nur wenn
-     * $grantRewards (eigener POST des Spielers, Ruling 22) – Siegbelohnung. Recovery (Task 11) ruft mit false.
+     * $grantRewards (eigener POST des Spielers, Ruling 22) – Siegbelohnung. Die Recovery (Task 11) nutzt nur
+     * CombatGate::conclude und kennt den Belohnungsdienst nicht.
      * @param array<string, mixed> $row
      * @return array<string, mixed>|null Belohnung bei Sieg
      */
     private function finishIfDecided(int $characterId, array $row, BattleState $state, bool $grantRewards): ?array
     {
-        $result = CombatEngine::result($state);
-        if ($result === null) {
-            return null;
-        }
-        $enemy = $this->primaryEnemy($state);
-        $cooldown = $result === 'victory' ? $this->cooldownSeconds($state, $enemy) : 0;
-        $spawnKey = $row['spawn_key'] === null ? null : (string) $row['spawn_key'];
-        $this->gate->finish($characterId, (string) $row['ref'], $result, $spawnKey, $cooldown);
+        $result = $this->gate->conclude($characterId, $row, $state);
         if ($result !== 'victory' || !$grantRewards) {
             return null;
         }
+        $enemy = CombatGate::primaryEnemy($state);
         if ($state->kind === 'tutorial') {
             return $this->rewards->grantTutorial($characterId, (int) $row['id'], (string) $row['ref'], $enemy);
         }
         return $this->rewards->grantVictory($characterId, (int) $row['id'], (string) $row['ref'], $enemy, $state->kind);
-    }
-
-    /**
-     * Beschädigter Zustand: Sitzung aborted, Meldung combat_invalid, Charakter frei (ohne Belohnung).
-     * @param array<string, mixed> $row
-     * @return array{status: int, body: array<string, mixed>}
-     */
-    private function abortInvalid(int $characterId, array $row, \Throwable $e): array
-    {
-        $ref = (string) $row['ref'];
-        $details = ['combatRef' => $ref, 'reason' => $e instanceof RuleViolation ? $e->reason : $e->getMessage()];
-        $previous = $e->getPrevious();
-        if ($previous instanceof \TypeError || $previous instanceof \ValueError) {
-            // Engine-Fehler (kein manipulierter Zustand): getrennt erkennbar im Bericht und im Fehlerprotokoll.
-            $details['engineError'] = $previous::class . ': ' . $previous->getMessage() . ' @ ' . basename($previous->getFile()) . ':' . $previous->getLine();
-            $this->logger?->error('combat_engine_error', ['combatRef' => $ref, 'type' => $previous::class, 'msg' => $previous->getMessage(),
-                'at' => $previous->getFile() . ':' . $previous->getLine()]);
-        }
-        $this->repo->abort((int) $row['id'], 'invalid');
-        $this->repo->report($characterId, 'combat_invalid', $details);
-        $current = $this->db->scalar("SELECT combat_ref FROM character_combat_state WHERE character_id = ? AND status = 'in_combat'", [$characterId]);
-        if ($current === $ref) {
-            $this->gate->finish($characterId, $ref, 'aborted', null, 0);
-        }
-        return self::reject(409, 'not_in_combat', 'Dieser Kampf war fehlerhaft und wurde ohne Folgen beendet.', CombatView::ended($ref, 'aborted'));
-    }
-
-    /** @return array<string, mixed> Gegnerdefinition (Snapshot) des ersten regulären Gegners */
-    private function primaryEnemy(BattleState $s): array
-    {
-        foreach ($s->participants as $p) {
-            if ($p->enemyKey !== null && $p->kind === 'enemy') {
-                $def = $s->snapshot['enemies'][$p->enemyKey] ?? null;
-                return ['key' => $p->enemyKey] + (is_array($def) ? $def : []);
-            }
-        }
-        return [];
-    }
-
-    /**
-     * Abklingzeit nach Sieg aus combat.json cooldowns (Snapshot): Boss, Gegnerschlüssel (Trainingspuppe 0), sonst default.
-     * @param array<string, mixed> $enemy
-     */
-    private function cooldownSeconds(BattleState $s, array $enemy): int
-    {
-        $cd = is_array($s->snapshot['combat']['cooldowns'] ?? null) ? $s->snapshot['combat']['cooldowns'] : [];
-        $value = $s->kind === 'boss' ? ($cd['boss'] ?? null) : ($cd[(string) ($enemy['key'] ?? '')] ?? $cd['default'] ?? null);
-        return is_int($value) && $value >= 0 ? $value : 60;
     }
 
     private function seed(?string $testSeed): string

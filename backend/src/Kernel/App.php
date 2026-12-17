@@ -13,6 +13,7 @@ use Arcantis\Domain\Security\RateLimiter;
 use Arcantis\Domain\Security\SessionManager;
 use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Settings;
+use Arcantis\Domain\Combat\CombatRecovery;
 use Arcantis\Domain\Combat\CombatService;
 use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\Combat\Content\CombatContent;
@@ -51,6 +52,7 @@ final class App
     private readonly Csrf $csrf;
     private readonly Router $router;
     private ?CombatService $combatService = null;
+    private ?CombatRecovery $combatRecovery = null;
     /** Inhaltsverzeichnis (Karten, Zauber, Gegner); `paths.content` nur für Tests mit temporären Inhalten, sonst content/. */
     private readonly string $contentRoot;
 
@@ -75,7 +77,8 @@ final class App
         $this->accounts = new AccountService($this->db, new PasswordHasher(), $this->sessions, $this->limiter, $this->settings, $this->authorizer, $this->audit, $this->crypto, $this->clock);
         $this->characters = new CharacterService($this->db, $this->settings);
         $this->contentRoot = $config->string('paths.content', ARCANTIS_ROOT . '/content');
-        $this->world = new WorldService($this->db, $this->clock, new ContentRepository($this->contentRoot), new CombatState($this->db));
+        $this->world = new WorldService($this->db, $this->clock, new ContentRepository($this->contentRoot), new CombatState($this->db), null,
+            fn (int $characterId) => $this->combatRecovery()->checkCharacter($characterId));
         /** @var list<string> $origins */
         $origins = (array) $config->get('app.allowed_origins', []);
         $this->csrf = new Csrf($origins);
@@ -99,6 +102,12 @@ final class App
             CombatService::testSeedAllowed($this->config),
             $this->logger,
         );
+    }
+
+    /** Kampf-Recovery für schreibende Weltanfragen (Ruling 24), erst bei Bedarf gebaut; lädt keine Kampfinhalte. */
+    public function combatRecovery(): CombatRecovery
+    {
+        return $this->combatRecovery ??= new CombatRecovery($this->db, $this->clock, $this->crypto, new ContentRepository($this->contentRoot), $this->logger);
     }
 
     /** @return list<string> Methode und Pfadmuster aller registrierten Routen. */

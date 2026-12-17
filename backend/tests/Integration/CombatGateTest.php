@@ -10,6 +10,7 @@ use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Kernel\HttpException;
 use Arcantis\Kernel\Response;
+use Arcantis\Tests\Support\EngineFixture;
 use Arcantis\Tests\Support\FakeClock;
 
 /**
@@ -186,6 +187,7 @@ final class CombatGateTest extends DbTestCase
         $this->player();
         $this->placeInArena();
         $this->begin();
+        EngineFixture::persistSession(self::connection(), $this->app->crypto, $this->clock, $this->charId, 'test-1');
         $before = $this->position();
         $this->clock->advance(2.5);
         $sync = $this->call('POST', 'sync', ['map' => 'arcantis.arena', 'path' => [[8.5, 6.5]], 'dir' => 'e']);
@@ -271,7 +273,7 @@ final class CombatGateTest extends DbTestCase
 
         $out = fopen('php://memory', 'w+');
         self::assertNotFalse($out);
-        $console = new Console(self::connection(), $out);
+        $console = new Console(self::connection(), $out, $this->app->crypto, $this->clock);
         self::assertSame(0, $console->run(['combat:release', (string) $this->charId]));
         self::assertSame('idle', $this->combatRow()['status'] ?? null);
         self::assertSame(['map' => 'arcantis.arena', 'x' => 7.5, 'y' => 6.5], $this->position());

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Arcantis\Domain\Combat;
 
+use Arcantis\Domain\Combat\Engine\BattleState;
+use Arcantis\Domain\Combat\Engine\CombatEngine;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\MapGrid;
 use Arcantis\Domain\World\WorldService;
@@ -174,6 +176,47 @@ final class CombatGate
             }
             return $back;
         });
+    }
+
+    /**
+     * Kampfende nach einem Engine-Aufruf (M3-B): ist der Kampf entschieden, kehrt die Figur über finish() in die Welt
+     * zurück (Sieg: Abklingzeit nach combat.json im Snapshot). Vergibt KEINE Belohnungen – die schreibt nur der eigene
+     * POST des Spielers (CombatService, Ruling 22); die Recovery (Task 11) ruft nur dies. Gibt das Ergebnis zurück.
+     * @param array<string, mixed> $row Sitzungszeile (ref, spawn_key)
+     */
+    public function conclude(int $characterId, array $row, BattleState $state): ?string
+    {
+        $result = CombatEngine::result($state);
+        if ($result === null) {
+            return null;
+        }
+        $cooldown = $result === 'victory' ? self::cooldownSeconds($state, self::primaryEnemy($state)) : 0;
+        $spawnKey = $row['spawn_key'] === null ? null : (string) $row['spawn_key'];
+        $this->finish($characterId, (string) $row['ref'], $result, $spawnKey, $cooldown);
+        return $result;
+    }
+
+    /** @return array<string, mixed> Gegnerdefinition (Snapshot) des ersten regulären Gegners */
+    public static function primaryEnemy(BattleState $s): array
+    {
+        foreach ($s->participants as $p) {
+            if ($p->enemyKey !== null && $p->kind === 'enemy') {
+                $def = $s->snapshot['enemies'][$p->enemyKey] ?? null;
+                return ['key' => $p->enemyKey] + (is_array($def) ? $def : []);
+            }
+        }
+        return [];
+    }
+
+    /**
+     * Abklingzeit nach Sieg aus combat.json cooldowns (Snapshot): Boss, Gegnerschlüssel (Trainingspuppe 0), sonst default.
+     * @param array<string, mixed> $enemy
+     */
+    private static function cooldownSeconds(BattleState $s, array $enemy): int
+    {
+        $cd = is_array($s->snapshot['combat']['cooldowns'] ?? null) ? $s->snapshot['combat']['cooldowns'] : [];
+        $value = $s->kind === 'boss' ? ($cd['boss'] ?? null) : ($cd[(string) ($enemy['key'] ?? '')] ?? $cd['default'] ?? null);
+        return is_int($value) && $value >= 0 ? $value : 60;
     }
 
     /**

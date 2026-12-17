@@ -9,6 +9,7 @@ use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Infra\Migrator;
 use Arcantis\Kernel\HttpException;
 use Arcantis\Kernel\Response;
+use Arcantis\Tests\Support\EngineFixture;
 use Arcantis\Tests\Support\FakeClock;
 
 /**
@@ -149,6 +150,7 @@ final class CombatStateTest extends DbTestCase
         $this->placeInArena();
         $before = $this->storedPosition();
         self::combat()->enter($this->charId, 'arena.training:1', self::RETURN_POS);
+        EngineFixture::persistSession(self::connection(), $this->app->crypto, $this->clock, $this->charId, 'arena.training:1');
         self::assertTrue(self::combat()->isInCombat($this->charId));
 
         $this->clock->advance(2.5);
@@ -198,6 +200,7 @@ final class CombatStateTest extends DbTestCase
         $this->player();
         $this->placeInArena();
         self::combat()->enter($this->charId, 'arena.training:1', self::RETURN_POS);
+        EngineFixture::persistSession(self::connection(), $this->app->crypto, $this->clock, $this->charId, 'arena.training:1');
         for ($i = 0; $i < 10; $i++) {
             // Absichtlich unmögliche Strecke (durch das Geländer, weit über dem Guthaben): ohne Kampf wäre das ein Verstoß.
             $err = $this->data($this->call('POST', 'sync', ['map' => 'arcantis.arena', 'path' => [[1.5, 15.5], [22.5, 2.5]], 'dir' => 's']), 409);

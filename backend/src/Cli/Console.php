@@ -6,9 +6,7 @@ namespace Arcantis\Cli;
 
 use Arcantis\Domain\Account\AccountService;
 use Arcantis\Domain\Account\OperatorGuard;
-use Arcantis\Domain\Combat\CombatGate;
-use Arcantis\Domain\Combat\CombatLock;
-use Arcantis\Domain\Combat\CombatState;
+use Arcantis\Domain\Combat\CombatRecovery;
 use Arcantis\Domain\Combat\IdempotencyStore;
 use Arcantis\Domain\Security\Authorizer;
 use Arcantis\Domain\Security\PasswordHasher;
@@ -17,7 +15,6 @@ use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Seeder;
 use Arcantis\Domain\System\Settings;
 use Arcantis\Domain\World\ContentRepository;
-use Arcantis\Domain\World\WorldService;
 use Arcantis\Http\Controller\ClientErrorController;
 use Arcantis\Infra\Clock;
 use Arcantis\Infra\Config;
@@ -33,9 +30,15 @@ final class Console
     /**
      * @param Database|null $database Nur für Tests: feste Verbindung statt config/config.php
      * @param resource|null $out Nur für Tests: Ausgabestrom statt STDOUT
+     * @param Crypto|null $crypto Nur für Tests: Schlüssel statt app.key aus config/config.php (Kampf-Seeds entschlüsseln)
+     * @param Clock|null $clock Nur für Tests: feste Uhr
      */
-    public function __construct(private readonly ?Database $database = null, private readonly mixed $out = null)
-    {
+    public function __construct(
+        private readonly ?Database $database = null,
+        private readonly mixed $out = null,
+        private readonly ?Crypto $crypto = null,
+        private readonly ?Clock $clock = null,
+    ) {
     }
 
     /** @param list<string> $args */
@@ -117,6 +120,13 @@ final class Console
             'user' => $c->string('db.user'),
             'password' => $c->string('db.password'),
         ]);
+    }
+
+    /** Kampf-Recovery mit dem Anwendungsschlüssel (app.key) und dem Anwendungslog. */
+    private function recovery(Database $db): CombatRecovery
+    {
+        $crypto = $this->crypto ?? Crypto::fromBase64(Config::load()->string('app.key'));
+        return new CombatRecovery($db, $this->clock ?? new Clock(), $crypto, new ContentRepository(), new Logger(ARCANTIS_ROOT . '/storage/logs'));
     }
 
     private function migrator(Database $db): Migrator
@@ -304,7 +314,10 @@ final class Console
         // Fehlerprotokoll des Clients: 30 Tage Aufbewahrung.
         $clientErrors = $db->run('DELETE FROM client_error_logs WHERE created_at < (UTC_TIMESTAMP(3) - INTERVAL ? DAY)', [ClientErrorController::RETENTION_DAYS])->rowCount();
         $logs = (new Logger(ARCANTIS_ROOT . '/storage/logs'))->prune(14);
+        // Kämpfe (Spec 14.5): höchstens 50 je Lauf, je Kampf eine eigene kurze Transaktion, nie Belohnungen.
+        $combat = $this->recovery($db)->sweep(CombatRecovery::SWEEP_LIMIT);
         $this->line(sprintf('cron: sessions=%d rate_limits=%d idempotency=%d combat_idempotency=%d client_errors=%d logs=%d', $sessions, $limits, $idem, $combatIdem, $clientErrors, $logs));
+        $this->line(sprintf('cron: combat caught_up=%d paused=%d aborted=%d released=%d', $combat['caughtUp'], $combat['paused'], $combat['aborted'], $combat['released']));
         return 0;
     }
 
@@ -344,8 +357,9 @@ final class Console
     }
 
     /**
-     * Technischer Abbruch eines hängenden Kampfes durch den Betreiber: Kampfzeile auf idle, Figur an die
-     * Rückkehrposition, keine Belohnung, keine Abklingzeit; Audit-Eintrag combat.release.
+     * Technischer Abbruch eines hängenden Kampfes durch den Betreiber (CombatRecovery::release): laufende Sitzung
+     * aborted mit Ereignis result {reason: operator_release}, Kampfzeile auf idle, Figur an die Rückkehrposition, keine
+     * Belohnung, keine Abklingzeit, keine Anti-Cheat-Meldung; Audit-Eintrag combat.release in derselben Transaktion.
      */
     private function combatRelease(string $arg): int
     {
@@ -359,23 +373,21 @@ final class Console
             $this->line('Unbekannter Charakter: ' . $characterId);
             return 1;
         }
-        $clock = new Clock();
-        $content = new ContentRepository();
-        $gate = new CombatGate($db, $clock, $content, new WorldService($db, $clock, $content, new CombatState($db)));
-        $released = $db->transaction(function () use ($db, $gate, $characterId): ?array {
-            $state = (new CombatLock($db))->acquire($characterId);
-            if ($state['status'] !== 'in_combat' || $state['combatRef'] === null) {
-                return null;
+        $recovery = $this->recovery($db);
+        $released = $db->transaction(function () use ($db, $recovery, $characterId): ?array {
+            $done = $recovery->release($characterId);
+            if ($done !== null) {
+                (new Audit($db))->record(null, 'combat.release', 'character', (string) $characterId, 'CLI',
+                    ['combatRef' => $done['combatRef'], 'sessionAborted' => $done['sessionAborted'], 'return' => $done['return']]);
             }
-            $back = $gate->finish($characterId, $state['combatRef'], 'aborted', null, 0);
-            (new Audit($db))->record(null, 'combat.release', 'character', (string) $characterId, 'CLI', ['combatRef' => $state['combatRef'], 'return' => $back]);
-            return $back;
+            return $done;
         });
         if ($released === null) {
             $this->line('Charakter ' . $characterId . ' ist nicht im Kampf.');
             return 1;
         }
-        $this->line(sprintf('Kampf abgebrochen: Charakter %d zurück auf %s (%.3f/%.3f), keine Belohnung.', $characterId, $released['map'], $released['x'], $released['y']));
+        $back = $released['return'];
+        $this->line(sprintf('Kampf abgebrochen: Charakter %d zurück auf %s (%.3f/%.3f), keine Belohnung.', $characterId, $back['map'], $back['x'], $back['y']));
         return 0;
     }
 }

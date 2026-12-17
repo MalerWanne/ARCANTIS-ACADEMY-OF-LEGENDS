@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Support;
 
+use Arcantis\Domain\Combat\CombatRepository;
 use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\Engine\BattleState;
 use Arcantis\Domain\Combat\Engine\CombatEngine;
@@ -12,6 +13,9 @@ use Arcantis\Domain\Combat\Engine\Participant;
 use Arcantis\Domain\Combat\Engine\Phase;
 use Arcantis\Domain\Combat\Engine\Rng;
 use Arcantis\Domain\Combat\Engine\StatusEngine;
+use Arcantis\Infra\Clock;
+use Arcantis\Infra\Crypto;
+use Arcantis\Infra\Database;
 
 /**
  * Testhelfer für die reine Engine: Snapshot aus den echten Inhalten (Ruling 13:
@@ -129,6 +133,27 @@ final class EngineFixture
         $deck ??= [...array_fill(0, 6, 'frost.eissplitter'), ...array_fill(0, 3, 'frost.kristallschild'), ...array_fill(0, 3, 'nature.lebensfunke')];
         $pl = ['characterId' => 7, 'name' => 'Testschüler', 'school' => $school, 'level' => 3, 'deck' => $deck] + $player;
         return CombatEngine::create($kind, [$pl], [['enemyKey' => $enemy]], self::content(), $seed, 1000)['state'];
+    }
+
+    /**
+     * Echte laufende Kampfsitzung (Trainingspuppe, Runde 1) für eine Kampfreferenz, die ein M3-A-Test über
+     * CombatState::enter/CombatGate mit einer Attrappe vergeben hat. Seit M3-B Task 11 gibt die Kampf-Recovery eine
+     * in_combat-Zeile ohne laufende Sitzung bei der nächsten schreibenden Weltanfrage frei; wer „Welt im Kampf gesperrt“
+     * prüft, braucht deshalb eine Sitzung. Teilnehmer Slot 0 ist $characterId.
+     * @return int combat_sessions.id
+     */
+    public static function persistSession(Database $db, Crypto $crypto, Clock $clock, int $characterId, string $ref): int
+    {
+        $deck = [...array_fill(0, 6, 'frost.eissplitter'), ...array_fill(0, 3, 'frost.kristallschild'), ...array_fill(0, 3, 'nature.lebensfunke')];
+        $created = CombatEngine::create('pve', [['characterId' => $characterId, 'name' => 'Testschüler', 'school' => 'frost', 'level' => 1, 'deck' => $deck]],
+            [['enemyKey' => 'training_dummy']], self::content(), '5eed', (int) round($clock->micro() * 1000));
+        $id = (new CombatRepository($db, $crypto, $clock))->create(
+            ['ref' => $ref, 'kind' => 'pve', 'arena' => 'arena.training', 'spawn_key' => null, 'seed' => '5eed', 'rules_version' => 1],
+            $created['state'],
+            $created['events'],
+        );
+        $db->run('UPDATE character_combat_state SET combat_id = ? WHERE character_id = ? AND combat_ref = ?', [$id, $characterId, $ref]);
+        return $id;
     }
 
     /** Erste Handkarte mit diesem Zauber (Karten-ID); legt sie notfalls auf die Hand, indem die erste Handkarte umgewidmet wird. */
