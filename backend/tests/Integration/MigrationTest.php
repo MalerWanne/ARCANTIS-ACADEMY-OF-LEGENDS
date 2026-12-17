@@ -22,10 +22,26 @@ final class MigrationTest extends DbTestCase
     /** 0006: Up/Down/Up, Schema der neuen Tabellen, Rückfüllung einer idle-Zeile für Bestandsfiguren. */
     public function testCombatPreflightUpDownUp(): void
     {
-        $db = self::connection();
-        $m = new Migrator($db, ARCANTIS_ROOT . '/database/migrations');
+        $m = new Migrator(self::connection(), ARCANTIS_ROOT . '/database/migrations');
         self::assertContains('0006_combat_preflight', $m->available());
-        self::assertSame('0006_combat_preflight', $m->rollback());
+        try {
+            $this->verifyCombatPreflight($m);
+        } finally {
+            // Schema in jedem Fall wiederherstellen (auch wenn eine Zusicherung fehlschlägt).
+            $m->migrate();
+        }
+    }
+
+    /** Rollt zurück, bis 0006 zurückgenommen ist (spätere Migrationen 0007 … zuerst), und migriert wieder hoch. */
+    private function verifyCombatPreflight(Migrator $m): void
+    {
+        $db = self::connection();
+        $later = [];
+        do {
+            $undone = $m->rollback();
+            self::assertNotNull($undone, '0006 muss zurückrollbar sein');
+            $later[] = $undone;
+        } while ($undone !== '0006_combat_preflight');
         foreach (['combat_idempotency', 'character_spawn_cooldowns', 'client_error_logs'] as $table) {
             self::assertNull($db->scalar('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$table]), $table);
         }
@@ -44,7 +60,7 @@ final class MigrationTest extends DbTestCase
             [$ids[1]],
         );
 
-        self::assertSame(['0006_combat_preflight'], $m->migrate());
+        self::assertSame(array_reverse($later), $m->migrate());
         self::assertSame($m->available(), $m->applied());
         self::assertSame(['status' => 'idle', 'combat_ref' => null, 'state_version' => 0], $db->one('SELECT status, combat_ref, state_version FROM character_combat_state WHERE character_id = ?', [$ids[0]]));
         // Bestehende Zeilen bleiben unverändert (nur Version 0 ergänzt).

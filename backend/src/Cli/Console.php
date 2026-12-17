@@ -6,6 +6,7 @@ namespace Arcantis\Cli;
 
 use Arcantis\Domain\Account\AccountService;
 use Arcantis\Domain\Account\OperatorGuard;
+use Arcantis\Domain\Combat\IdempotencyStore;
 use Arcantis\Domain\Security\Authorizer;
 use Arcantis\Domain\Security\PasswordHasher;
 use Arcantis\Domain\Security\Totp;
@@ -279,8 +280,9 @@ final class Console
         $sessions = $db->run('DELETE FROM account_sessions WHERE expires_at < UTC_TIMESTAMP(3) OR revoked_at < (UTC_TIMESTAMP(3) - INTERVAL 7 DAY)')->rowCount();
         $limits = $db->run('DELETE FROM rate_limits WHERE window_start < ?', [time() - 86400])->rowCount();
         $idem = $db->run('DELETE FROM idempotency_keys WHERE created_at < (UTC_TIMESTAMP(3) - INTERVAL 1 DAY)')->rowCount();
+        $combatIdem = IdempotencyStore::purgeExpired($db);
         $logs = (new Logger(ARCANTIS_ROOT . '/storage/logs'))->prune(14);
-        $this->line(sprintf('cron: sessions=%d rate_limits=%d idempotency=%d logs=%d', $sessions, $limits, $idem, $logs));
+        $this->line(sprintf('cron: sessions=%d rate_limits=%d idempotency=%d combat_idempotency=%d logs=%d', $sessions, $limits, $idem, $combatIdem, $logs));
         return 0;
     }
 
