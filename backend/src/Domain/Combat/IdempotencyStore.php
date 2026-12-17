@@ -16,7 +16,21 @@ use Arcantis\Kernel\HttpException;
  * - der Eintrag entsteht in derselben Transaktion wie die Wirkung; wirft die Wirkung, wird nichts gespeichert.
  *
  * Gleichzeitige Anfragen mit demselben Schlüssel serialisiert der Aufrufer über CombatLock::acquire (gleiche
- * Charakter-Kampfzeile) vor dem Aufruf von once().
+ * Charakter-Kampfzeile) vor dem Aufruf von once(). Sperrreihenfolge: character_combat_state → combat_idempotency
+ * (Zeile desselben Charakters) → character_positions → …
+ *
+ * Erst einfügen, dann lesen (Fix-Welle M3-A, I1): Ein sperrendes Lesen (`SELECT … FOR UPDATE`) eines FEHLENDEN
+ * Schlüssels nähme unter REPEATABLE READ eine Lückensperre; zwei VERSCHIEDENE Charaktere, deren neue Schlüssel in
+ * dieselbe Indexlücke fallen (leere Tabelle, Supremum), blockierten dann gegenseitig ihr INSERT → Deadlock 1213.
+ * Deshalb legt once() zuerst einen Platzhalter an (`INSERT … ON DUPLICATE KEY UPDATE`): ein neuer Schlüssel nimmt nur
+ * eine Einfügeabsichtssperre (verträglich mit anderen Einfügungen) und die Datensatzsperre der eigenen neuen Zeile;
+ * ein vorhandener Schlüssel wird exklusiv als Datensatz gesperrt (Primärschlüssel, keine Lücke) und dann gelesen.
+ * Nach der Wirkung wird der Platzhalter mit Status und Antwort überschrieben. Wirft die Wirkung, rollt die Transaktion
+ * den Platzhalter mit zurück – er ist nie für eine andere Transaktion sichtbar.
+ *
+ * Abgewiesene Anfragen, die trotzdem etwas festhalten sollen (z. B. ein Anti-Cheat-Ereignis in M3-B), müssen den
+ * 4xx-Status als Ergebnis {status, body} ZURÜCKGEBEN statt zu werfen; dann bleiben Ereignis und gespeicherte
+ * Ablehnung erhalten (und die Ablehnung wird bei Wiederholung ausgeliefert). Eine geworfene Ausnahme rollt alles zurück.
  */
 final class IdempotencyStore
 {
@@ -41,30 +55,43 @@ final class IdempotencyStore
         }
         $hash = self::canonicalHash($payload);
 
-        $row = $this->db->one(
-            'SELECT endpoint, request_hash, response_status, response_body, created_at < (UTC_TIMESTAMP(3) - INTERVAL 1 DAY) AS expired
-             FROM combat_idempotency WHERE character_id = ? AND idem_key = ? FOR UPDATE',
-            [$characterId, $key],
-        );
-        if ($row !== null && (int) $row['expired'] === 1) {
-            // Abgelaufen, aber noch nicht vom Cron entfernt: wie ein neuer Schlüssel behandeln.
-            $this->db->run('DELETE FROM combat_idempotency WHERE character_id = ? AND idem_key = ?', [$characterId, $key]);
-            $row = null;
-        }
-        if ($row !== null) {
-            if ($row['endpoint'] !== $endpoint || $row['request_hash'] !== $hash) {
-                throw new HttpException(422, 'idempotency_conflict', 'Dieser Idempotenz-Schlüssel wurde bereits für eine andere Anfrage verwendet.');
+        // Platzhalter anlegen; bei vorhandenem Schlüssel ändert ODKU nichts (rowCount 0), sperrt die Zeile aber exklusiv.
+        $inserted = $this->db->run(
+            "INSERT INTO combat_idempotency (character_id, idem_key, endpoint, request_hash, response_status, response_body, created_at)
+             VALUES (?, ?, ?, ?, 0, '{}', UTC_TIMESTAMP(3))
+             ON DUPLICATE KEY UPDATE character_id = character_id",
+            [$characterId, $key, $endpoint, $hash],
+        )->rowCount() === 1;
+        if (!$inserted) {
+            $row = $this->db->one(
+                'SELECT endpoint, request_hash, response_status, response_body, created_at < (UTC_TIMESTAMP(3) - INTERVAL 1 DAY) AS expired
+                 FROM combat_idempotency WHERE character_id = ? AND idem_key = ? FOR UPDATE',
+                [$characterId, $key],
+            );
+            if ($row === null) {
+                throw new \UnexpectedValueException('Idempotenz-Eintrag verschwunden: ' . $characterId);
             }
-            /** @var array<string, mixed> $body */
-            $body = json_decode((string) $row['response_body'], true, 512, JSON_THROW_ON_ERROR);
-            return ['status' => (int) $row['response_status'], 'body' => $body, 'replayed' => true];
+            if ((int) $row['expired'] === 1) {
+                // Abgelaufen, aber noch nicht vom Cron entfernt: wie ein neuer Schlüssel behandeln (Zeile übernehmen).
+                $this->db->run(
+                    "UPDATE combat_idempotency SET endpoint = ?, request_hash = ?, response_status = 0, response_body = '{}', created_at = UTC_TIMESTAMP(3)
+                     WHERE character_id = ? AND idem_key = ?",
+                    [$endpoint, $hash, $characterId, $key],
+                );
+            } else {
+                if ($row['endpoint'] !== $endpoint || $row['request_hash'] !== $hash) {
+                    throw new HttpException(422, 'idempotency_conflict', 'Dieser Idempotenz-Schlüssel wurde bereits für eine andere Anfrage verwendet.');
+                }
+                /** @var array<string, mixed> $body */
+                $body = json_decode((string) $row['response_body'], true, 512, JSON_THROW_ON_ERROR);
+                return ['status' => (int) $row['response_status'], 'body' => $body, 'replayed' => true];
+            }
         }
 
         $result = $effect();
         $this->db->run(
-            'INSERT INTO combat_idempotency (character_id, idem_key, endpoint, request_hash, response_status, response_body, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))',
-            [$characterId, $key, $endpoint, $hash, $result['status'], json_encode($result['body'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)],
+            'UPDATE combat_idempotency SET response_status = ?, response_body = ? WHERE character_id = ? AND idem_key = ?',
+            [$result['status'], json_encode($result['body'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $characterId, $key],
         );
         return ['status' => $result['status'], 'body' => $result['body'], 'replayed' => false];
     }

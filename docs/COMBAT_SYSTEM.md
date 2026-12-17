@@ -246,7 +246,7 @@ entfällt im Kampf: `GET /world/state` verändert die Position einer Figur im Ka
 
 **Wettlauf Kampfbeginn gegen Welt-Schreibzugriffe – geschlossen in M3-A (17.12.2026, KNOWN_ISSUES Nr. 28):** Die frühere
 Lücke (Kampfprüfung ohne Sperre vor der Welt-Transaktion) besteht nicht mehr. Seither gilt überall die
-**Sperrreihenfolge `character_combat_state` → `character_positions` → `combat_sessions` → `combat_participants`/Belohnungstabellen**
+**Sperrreihenfolge `character_combat_state` → `combat_idempotency` (nur die Zeile desselben Charakters, über `IdempotencyStore::once`) → `character_positions` → `combat_sessions` → `combat_participants`/Belohnungstabellen**
 (nicht mehr „Position zuerst“):
 
 - `CombatLock::acquire(charId)` sperrt als **erste** Anweisung jeder schreibenden Transaktion die Kampfzeile

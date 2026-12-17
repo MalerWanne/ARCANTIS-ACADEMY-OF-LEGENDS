@@ -12,7 +12,8 @@ use Arcantis\Kernel\HttpException;
  *
  * - Seit 0006 hat jede Figur eine Zeile (Anlage mit dem Charakter, Rückfüllung in der Migration); eine dennoch fehlende
  *   Zeile gilt als idle. Lesen (isInCombat, GET /world/state) schreibt nie.
- * - Sperrreihenfolge: CombatLock::acquire (Kampfzeile) → Position → combat_sessions → Teilnehmer/Belohnungen.
+ * - Sperrreihenfolge: CombatLock::acquire (Kampfzeile) → combat_idempotency (eigene Zeile) → Position → combat_sessions →
+ *   Teilnehmer/Belohnungen.
  *   enterLocked()/leaveLocked() setzen voraus, dass acquire() in DERSELBEN Transaktion lief; enter()/leave() sind
  *   Hüllen mit eigener Transaktion.
  * - state_version steigt bei jedem Wechsel; enterLocked() mit veralteter erwarteter Version → 409 stale_state.

@@ -11,7 +11,7 @@ use Arcantis\Infra\Clock;
 /**
  * Echte Parallelitätstests (M3-A, Task 4): Je Szenario starten 2–8 eigene PHP-Prozesse (tests/Concurrency/worker.php)
  * mit eigener Datenbankverbindung, warten auf einen gemeinsamen Startzeitpunkt und führen gleichzeitig Kampfbeginn,
- * Portal, Sync, Entdecken, Weltzustand oder Kampfende aus. Danach prüft der Test die Datenbank auf die Invarianten:
+ * Portal, Sync, Entdecken, Weltzustand oder Kampfende aus (seit der Fix-Welle auch 8 verschiedene Charaktere parallel). Danach prüft der Test die Datenbank auf die Invarianten:
  * höchstens ein Kampf, Rückkehrposition = Position vor jeder parallelen Bewegung (die Position ändert sich nach dem
  * Kampfbeginn nicht mehr), Sitzungszähler der Attrappe = Zahl der erfolgreichen Kampfbeginne. 20 Wiederholungen je
  * Szenario.
@@ -271,6 +271,51 @@ final class ConcurrencyTest extends DbTestCase
         }
     }
 
+    /**
+     * 8 VERSCHIEDENE Charaktere beginnen gleichzeitig je einen Kampf mit neuem Schlüssel (Fix-Welle I1).
+     * Jeder hält nur seine eigene Kampfzeile; nichts ordnet die Charaktere gegeneinander. Erwartet: 8× 201, jede
+     * Sitzungsfabrik genau einmal (eine Deadlock-Wiederholung riefe sie doppelt), kein InnoDB-Deadlock.
+     * Gerade Runden: leere Tabelle (frisches Deployment / nach der 24-h-Bereinigung); ungerade Runden: die Einträge
+     * der Vorrunde bleiben stehen, die neuen Schlüssel fallen in Lücken zwischen vorhandenen Einträgen und das Supremum.
+     */
+    public function testBeginManyCharactersParallel(): void
+    {
+        $start = ['map' => self::ARENA, 'x' => 7.5, 'y' => 6.5];
+        $accounts = [$this->accountId => $this->charId];
+        $names = ['Alva Rennen', 'Bero Rennen', 'Cira Rennen', 'Dano Rennen', 'Elin Rennen', 'Fenn Rennen', 'Gwen Rennen'];
+        foreach ($names as $n => $name) {
+            $acc = $this->createAccount('rennen' . $n . '@arcantis.test');
+            $char = $this->app->characters->create($acc, $name, 'frost', self::APPEARANCE);
+            $this->app->characters->select($acc, (int) $char['id']);
+            $this->app->world->completeArrival($acc);
+            $this->app->world->state($acc);
+            $accounts[$acc] = (int) $char['id'];
+        }
+        $deadlocks = 0;
+        for ($i = 0; $i < self::REPETITIONS; $i++) {
+            foreach ($accounts as $charId) {
+                $this->resetCharacter($charId, $start, $i % 2 === 0);
+            }
+            $jobs = [];
+            foreach (array_keys($accounts) as $acc) {
+                $jobs[] = ['begin', ['spawn' => self::ARENA . ':dummy_nw', 'key' => self::uuid(), 'account' => $acc]];
+            }
+            $before = self::innodbCounter('Innodb_deadlocks');
+            $results = $this->race($jobs);
+            $deadlocks += self::innodbCounter('Innodb_deadlocks') - $before;
+            foreach ($results as $r) {
+                self::assertTrue($r['ok'], json_encode($r) ?: '');
+                self::assertSame(201, $r['status']);
+            }
+            $calls = is_file($this->counter) ? count(array_filter(explode("\n", (string) file_get_contents($this->counter)))) : 0;
+            self::assertSame(count($accounts), $calls, 'Sitzungsfabrik nicht genau einmal je Charakter (Deadlock-Wiederholung?)');
+            self::assertSame(count($accounts), (int) self::connection()->scalar("SELECT COUNT(*) FROM character_combat_state WHERE status = 'in_combat'"));
+            $this->tally(__FUNCTION__, '8× 201');
+        }
+        self::$stats['_deadlocks_many_characters'] = $deadlocks;
+        self::assertSame(0, $deadlocks, 'InnoDB-Deadlocks zwischen verschiedenen Charakteren');
+    }
+
     // ------------------------------------------------------------------ Hilfen
 
     /**
@@ -291,9 +336,11 @@ final class ConcurrencyTest extends DbTestCase
         foreach ($jobs as [$scenario, $params]) {
             // offsetMs: optionaler Versatz eines Workers gegenüber dem gemeinsamen Start (streut die Reihenfolge).
             $startAt = sprintf('%.6f', $base + (float) ($params['offsetMs'] ?? 0) / 1000);
-            unset($params['offsetMs']);
+            // account: optional anderer Account (Szenario mit mehreren Charakteren).
+            $account = (int) ($params['account'] ?? $this->accountId);
+            unset($params['offsetMs'], $params['account']);
             $params += ['content' => self::$tmp . '/content', 'counter' => $this->counter];
-            $cmd = [PHP_BINARY, dirname(__DIR__) . '/Concurrency/worker.php', $scenario, (string) $this->accountId, $startAt, (string) json_encode($params)];
+            $cmd = [PHP_BINARY, dirname(__DIR__) . '/Concurrency/worker.php', $scenario, (string) $account, $startAt, (string) json_encode($params)];
             $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
             self::assertIsResource($proc);
             fclose($pipes[0]);
@@ -352,6 +399,21 @@ final class ConcurrencyTest extends DbTestCase
         $row = $this->combatRow();
         self::assertSame('idle', $row['status'] ?? null);
         self::assertNull($row['return_map'] ?? null);
+    }
+
+    /** @param array{map: string, x: float, y: float} $pos */
+    private function resetCharacter(int $charId, array $pos, bool $clearIdempotency): void
+    {
+        $db = self::connection();
+        $db->run("UPDATE character_combat_state SET status = 'idle', combat_ref = NULL, return_map = NULL, return_x = NULL, return_y = NULL WHERE character_id = ?", [$charId]);
+        if ($clearIdempotency) {
+            $db->run('DELETE FROM combat_idempotency WHERE character_id = ?', [$charId]);
+        }
+        $db->run('UPDATE character_positions SET map_key = ?, x = ?, y = ?, move_clock = ? WHERE character_id = ?', [$pos['map'], $pos['x'], $pos['y'], round(microtime(true) - 10, 3), $charId]);
+        $db->run('UPDATE characters SET map_key = ? WHERE id = ?', [$pos['map'], $charId]);
+        if (is_file($this->counter)) {
+            unlink($this->counter);
+        }
     }
 
     /** @param array{map: string, x: float, y: float} $pos */

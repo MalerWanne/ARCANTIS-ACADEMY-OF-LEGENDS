@@ -9,8 +9,8 @@ use Arcantis\Infra\Database;
 /**
  * Erste Sperre jeder schreibenden Welt- und Kampfanfrage (M3-A).
  *
- * Verbindliche Sperrreihenfolge: character_combat_state → character_positions → combat_sessions →
- * combat_participants/Belohnungstabellen. Wer die Kampfzeile hält, kann sicher prüfen, ob die Figur im Kampf ist,
+ * Verbindliche Sperrreihenfolge: character_combat_state → combat_idempotency (nur Zeile desselben Charakters) →
+ * character_positions → combat_sessions → combat_participants/Belohnungstabellen. Wer die Kampfzeile hält, kann sicher prüfen, ob die Figur im Kampf ist,
  * und danach die Position sperren – ein gleichzeitiger Kampfbeginn und eine Bewegung schließen sich so gegenseitig aus.
  *
  * acquire() muss innerhalb einer laufenden Transaktion gerufen werden (sonst würde die Sperre sofort wieder

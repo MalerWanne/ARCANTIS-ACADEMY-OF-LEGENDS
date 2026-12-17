@@ -188,4 +188,33 @@ final class IdempotencyStoreTest extends DbTestCase
         self::assertSame(1, $this->rows());
         self::assertSame(self::KEY_B, self::connection()->scalar('SELECT idem_key FROM combat_idempotency'));
     }
+
+    /**
+     * Fix-Welle I1: Ein offener once() eines Charakters darf das once() eines ANDEREN Charakters nicht blockieren.
+     * Vorher: SELECT … FOR UPDATE auf den fehlenden Schlüssel nahm eine Lückensperre (leere Tabelle), das INSERT des
+     * zweiten Charakters wartete darauf (und lief bei gleichzeitigem Zugriff in Deadlock 1213). Zweite echte Verbindung.
+     */
+    public function testOpenOnceDoesNotBlockOtherCharacter(): void
+    {
+        $other = \Arcantis\Infra\Database::connect([
+            'host' => (string) getenv('ARCANTIS_TEST_DB_HOST'),
+            'name' => (string) getenv('ARCANTIS_TEST_DB_NAME'),
+            'user' => (string) getenv('ARCANTIS_TEST_DB_USER'),
+            'password' => (string) getenv('ARCANTIS_TEST_DB_PASSWORD'),
+        ]);
+        $other->pdo->exec('SET SESSION innodb_lock_wait_timeout = 2');
+        $otherStore = new IdempotencyStore($other);
+        $inner = null;
+        self::connection()->transaction(function () use ($other, $otherStore, &$inner): void {
+            $this->store->once($this->charA, 'combat.begin', self::KEY, [], function () use ($other, $otherStore, &$inner): array {
+                // Transaktion A ist offen und hat ihren Schlüssel angefasst; B (anderer Charakter) muss sofort durchkommen.
+                $started = microtime(true);
+                $inner = $other->transaction(fn (): array => $otherStore->once($this->charB, 'combat.begin', self::KEY_B, [], static fn (): array => ['status' => 201, 'body' => ['b' => 1]]));
+                self::assertLessThan(1.0, microtime(true) - $started, 'Charakter B hat auf die Sperre von Charakter A gewartet');
+                return ['status' => 201, 'body' => ['a' => 1]];
+            });
+        });
+        self::assertSame(['status' => 201, 'body' => ['b' => 1], 'replayed' => false], $inner);
+        self::assertSame(2, $this->rows());
+    }
 }
