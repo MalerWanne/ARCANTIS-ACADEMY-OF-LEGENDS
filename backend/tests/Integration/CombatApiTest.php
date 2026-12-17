@@ -325,34 +325,69 @@ final class CombatApiTest extends DbTestCase
         self::assertSame(1, (int) self::connection()->scalar('SELECT state_version FROM combat_sessions'));
     }
 
-    public function testVersionSkewOfOneIsSilentTwoOrMoreIsReported(): void
+    /** Review Focus 1 (Ruling 31): Tab A tauscht und wirkt, Tab B schickt die alte Version → 409 ohne Meldung. */
+    public function testTwoTabsExchangeThenCastBehindIsSilent(): void
     {
         $this->player();
         $view = $this->start();
         $this->clock->advance(1.0);
-        // Tab A wirkt.
-        $a = self::data($this->act($view, self::nextAction($view)));
-        self::assertSame(2, $a['stateVersion']);
-        // Tab B mit Version 1 (genau 1 daneben): 409 stale_state mit aktuellem Zustand, keine Meldung.
+        // Tab A: Tausch (Version 1 → 2), dann Wirken (2 → 3).
+        $ex = self::data($this->call('POST', 'exchange', ['combatRef' => $view['combatRef'], 'round' => 1, 'expectedVersion' => 1,
+            'cardInstance' => $view['you']['hand'][0]['id']]));
+        self::assertSame(2, $ex['stateVersion']);
         $this->clock->advance(1.0);
-        $err = self::data($this->act($view, ['action' => 'pass']), 409);
+        $a = self::data($this->act($ex, self::nextAction($ex)));
+        self::assertSame(3, $a['stateVersion']);
+        // Tab B mit Version 1 (2 zurück): 409 stale_state mit aktuellem Zustand, keine Meldung, keine zweite Aktion.
+        $this->clock->advance(1.0);
+        $err = self::data($this->act($view, self::nextAction($view)), 409);
         self::assertSame('stale_state', $err['code']);
-        self::assertSame([2, 2], [$err['details']['state']['stateVersion'], $err['details']['state']['round']]);
-        self::assertSame(0, $this->rows('anti_cheat_events'));
+        self::assertSame([3, 2], [$err['details']['state']['stateVersion'], $err['details']['state']['round']]);
         self::assertSame(1, $this->rows('combat_actions'));
+        // Noch eine Runde von Tab A: Tab B liegt jetzt 3 zurück, weiterhin ohne Meldung.
+        $this->clock->advance(1.0);
+        $a = self::data($this->act($a, ['action' => 'pass']));
+        $this->clock->advance(1.0);
+        self::assertSame('stale_state', self::data($this->act($view, ['action' => 'pass']), 409)['code']);
+        self::assertSame(4, $a['stateVersion']);
+        self::assertSame(0, $this->rows('anti_cheat_events'));
+    }
 
-        // Version 3 daneben (5 statt 2): 409 stale_state und Meldung.
-        $err = self::data($this->act($a, ['action' => 'pass'], null, 5), 409);
-        self::assertSame('stale_state', $err['code']);
+    /** Ruling 31: nur ein Vorgriff um ≥ 2 (Version/Runde, die der Server nie ausgegeben hat) wird gemeldet. */
+    public function testVersionAndRoundAheadByTwoOrMoreAreReportedBehindNever(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->clock->advance(1.0);
+        $a = self::data($this->act($view, self::nextAction($view)));
+        self::assertSame([2, 2], [$a['stateVersion'], $a['round']]);
+        $this->clock->advance(1.0);
+
+        // Version: 1 voraus → ohne Meldung; 3 zurück ist bei Version 2 nicht möglich, 1 zurück → ohne Meldung.
+        self::assertSame('stale_state', self::data($this->act($a, ['action' => 'pass'], null, 3), 409)['code']);
+        self::assertSame('stale_state', self::data($this->act($a, ['action' => 'pass'], null, 1), 409)['code']);
+        self::assertSame(0, $this->reports('combat_version_skew'));
+        // 2 voraus → Meldung; Wiederholung mit demselben Schlüssel: gleiche Antwort, keine zweite Meldung.
+        $key = self::key();
+        $first = $this->act($a, ['action' => 'pass'], $key, 4);
+        self::assertSame('stale_state', self::data($first, 409)['code']);
         self::assertSame(1, $this->reports('combat_version_skew'));
         $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_version_skew'"), true);
-        self::assertSame(['combatRef' => $a['combatRef'], 'endpoint' => 'combat.action', 'field' => 'expectedVersion', 'sent' => 5, 'actual' => 2], $details);
-
-        // Richtige Version, Runde 2 daneben (4 statt 2): round_mismatch und Meldung; um 1 daneben: ohne Meldung.
-        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 3), 409)['code']);
+        self::assertSame(['combatRef' => $a['combatRef'], 'endpoint' => 'combat.action', 'field' => 'expectedVersion', 'sent' => 4, 'actual' => 2], $details);
+        $replay = $this->act($a, ['action' => 'pass'], $key, 4);
+        self::assertSame([$first->status, $first->body], [$replay->status, $replay->body]);
         self::assertSame(1, $this->reports('combat_version_skew'));
-        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 4), 409)['code']);
+        // 5 voraus → zweite Meldung.
+        self::data($this->act($a, ['action' => 'pass'], null, 7), 409);
         self::assertSame(2, $this->reports('combat_version_skew'));
+
+        // Runde bei richtiger Version: 1 voraus → ohne Meldung, 2 voraus → Meldung, zurück → ohne Meldung.
+        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 3), 409)['code']);
+        self::assertSame(2, $this->reports('combat_version_skew'));
+        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 4), 409)['code']);
+        self::assertSame(3, $this->reports('combat_version_skew'));
+        self::assertSame('round_mismatch', self::data($this->act($a, ['action' => 'pass'], null, null, 0), 409)['code']);
+        self::assertSame(3, $this->reports('combat_version_skew'));
         self::assertSame(1, $this->rows('combat_actions'));
     }
 
@@ -379,10 +414,19 @@ final class CombatApiTest extends DbTestCase
         }
         self::assertSame(0, $this->reports('combat_fast_actions'));
         // drei schnelle Runden in Folge (< 150 ms nach Rundenöffnung): eine Meldung.
-        foreach ([0.149, 0.0, 0.1] as $delay) {
+        foreach ([0.149, 0.0] as $delay) {
             $this->clock->advance($delay);
             $view = self::data($this->act($view, ['action' => 'pass']));
         }
+        $this->clock->advance(0.1);
+        $thirdKey = self::key();
+        $before = $view;
+        $third = $this->act($before, ['action' => 'pass'], $thirdKey);
+        $view = self::data($third);
+        self::assertSame(1, $this->reports('combat_fast_actions'));
+        // Wiederholung der dritten Aktion mit demselben Schlüssel: gespeicherte Antwort, keine zweite Meldung.
+        $replay = $this->act($before, ['action' => 'pass'], $thirdKey);
+        self::assertSame([$third->status, $third->body], [$replay->status, $replay->body]);
         self::assertSame(1, $this->reports('combat_fast_actions'));
         $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_fast_actions'"), true);
         self::assertSame($view['combatRef'], $details['combatRef']);

@@ -42,7 +42,8 @@ use Arcantis\Kernel\HttpException;
  *
  * Anti-Cheat (Task 9, nur Meldungen in anti_cheat_events, nie Sperren; die Antwort bleibt der normale 4xx bzw. 200):
  * combat_card_not_in_hand (genannte Karte nicht auf der Hand, action/exchange), combat_version_skew (expectedVersion
- * oder round um ≥ 2 neben dem Stand vor dem Nachholen), combat_fast_actions (3 angenommene Rundenaktionen in Folge
+ * oder round um ≥ 2 VOR dem Stand vor dem Nachholen – Werte, die der Server nie ausgegeben hat; Ruling 31),
+ * combat_fast_actions (3 angenommene Rundenaktionen in Folge
  * < 150 ms nach Rundenöffnung, Serverzeit). Die Meldungen entstehen innerhalb von IdempotencyStore::once; eine
  * Wiederholung mit demselben Schlüssel liefert die gespeicherte Antwort ohne zweite Meldung.
  */
@@ -61,7 +62,7 @@ final class CombatService
     public const RULES_VERSION = 1;
     public const BOSS_KEY = 'forgotten_guardian';
     public const TUTORIAL_MILESTONE = RewardService::TUTORIAL_MILESTONE;
-    /** Anti-Cheat (nur Meldungen): Versions-/Rundenabweichung ab 2, Reaktionszeit unter 150 ms in 3 Runden in Folge. */
+    /** Anti-Cheat (nur Meldungen): Version/Runde ab 2 voraus (Ruling 31), Reaktionszeit unter 150 ms in 3 Runden in Folge. */
     public const SKEW_REPORT_MIN = 2;
     public const FAST_ACTION_MS = 150;
     public const FAST_ACTION_STREAK = 3;
@@ -461,9 +462,10 @@ final class CombatService
     /**
      * Versions- und Rundenprüfung nach dem Nachholen. $round null = keine Rundenprüfung (Flucht).
      * Veraltete Version (vor dem Nachholen) → stale_state; pausiert → combat_paused (außer Flucht); andere Runde → round_mismatch.
-     * Anti-Cheat (nur Meldung): Version oder Runde um ≥ 2 neben dem Stand VOR dem Nachholen → combat_version_skew.
-     * Um genau 1 daneben ist normal (zwei Tabs, verpasste Antwort) und bleibt ohne Meldung; nachgeholte Runden zählen nicht
-     * als Abweichung, weil gegen Version/Runde vor dem Nachholen verglichen wird.
+     * Anti-Cheat (nur Meldung, Ruling 31): Version oder Runde um ≥ 2 VORAUS gegenüber dem Stand vor dem Nachholen →
+     * combat_version_skew – der Server hat diesen Wert nie ausgegeben. Ein Client, der zurückliegt (um beliebig viel:
+     * zweiter Tab nach Tausch + Wirken, Cron-Nachholen bei Abwesenheit, Wiederholung nach verlorener Antwort), bekommt
+     * nur die normale 409 mit aktuellem Zustand; ebenso ein Vorgriff um genau 1.
      * @param array{characterId: int, combatRef: string, endpoint: string, version: int, round: int} $ctx
      * @return array{status: int, code: string, message: string}|null
      */
@@ -489,7 +491,7 @@ final class CombatService
     /** @param array{characterId: int, combatRef: string, endpoint: string, version: int, round: int} $ctx */
     private function reportSkew(array $ctx, string $field, int $sent, int $actual): void
     {
-        if (abs($sent - $actual) >= self::SKEW_REPORT_MIN) {
+        if ($sent - $actual >= self::SKEW_REPORT_MIN) {
             $this->repo->report($ctx['characterId'], 'combat_version_skew',
                 ['combatRef' => $ctx['combatRef'], 'endpoint' => $ctx['endpoint'], 'field' => $field, 'sent' => $sent, 'actual' => $actual]);
         }
