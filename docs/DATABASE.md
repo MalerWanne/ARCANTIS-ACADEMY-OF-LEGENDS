@@ -174,7 +174,7 @@ Sperrreihenfolge beim Schreiben: `character_combat_state` → `character_positio
 
 ## Migrations-Workflow (Implementiert)
 
-- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`.
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`, `0007_combat_engine`.
 - Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
 - `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
 - `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).

@@ -1,10 +1,9 @@
 # ARCANTIS – Balancing
 
-> Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
+> Status: Stand M1 war Entwurf; **seit M3-B** sind §8 (Zauber, Status, Reaktionen) und §9 (Simulation) umgesetzt und per `sim:combat` bestätigt. Übrige Abschnitte: Startwerte.
 
 > **Geplant.** Alle Zahlen sind Startwerte für M3/M4 und müssen per Simulation bestätigt werden.
-> Es gibt noch keine Kampf-Engine, keine Karten, keine Wirtschaft und keinen Befehl
-> `sim:combat` (`backend/bin/arcantis` kennt heute u. a. install, doctor, migrate, seed, cron:run).
+> (Stand M1, historisch.) Seit M3-B gibt es Kampf-Engine und `sim:combat`; eine Wirtschaft gibt es weiterhin nicht.
 >
 > **Ausnahme ab M3-B:** §8 „Zauberübersicht M3“ ist als geprüfter Inhalt angelegt (24 Zauber, Status,
 > Reaktionen, Kampfkonstanten); die ausführende Engine und `sim:combat` sind seit M3-B umgesetzt, die

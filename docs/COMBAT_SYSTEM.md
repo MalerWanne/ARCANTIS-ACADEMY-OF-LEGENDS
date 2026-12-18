@@ -32,7 +32,7 @@ Jede Karte kostet Essenz (0–8) und optional Mana (nur Signaturzauber und stark
 
 1. **Rundenbeginn:** Zustand `round = n`, `deadline = now + roundSeconds` (Standard 30 s,
    konfigurierbar pro Kampftyp).
-2. **Effekte ticken:** DoT/HoT, Laufzeiten −1, Konstellation wechselt (falls angekündigt).
+2. **Effekte ticken:** DoT/HoT, Laufzeiten −1 (Konstellationswechsel entfällt in M3, §5).
 3. **+1 Essenz** (max. 10).
 4. **Ziehen bis Handgröße 5** aus dem Deck; leerer Ziehstapel → Ablage mischen, deterministisch
    per Kampf-Seed.
@@ -56,7 +56,7 @@ derselben Runde bzw. Folgerunde – erzeugen Resonanzstufen.
 | 0 | erster Zauber der Schule | – |
 | 1 | 2. Zauber in Folge | +8 % Wirkung |
 | 2 | 3. Zauber in Folge | +16 % Wirkung |
-| 3 (max.) | 4.+ Zauber in Folge | +24 % Wirkung, Zusatzeffekt der Schule (z. B. Inferno: Verbrennung +1 Runde) |
+| 3 (max.) | 4.+ Zauber in Folge | +24 % Wirkung (der Schul-Zusatzeffekt des Entwurfs, z. B. Inferno: Verbrennung +1 Runde, ist in M3 **nicht implementiert**, §15.1) |
 
 Ein Zauber einer anderen Schule oder eine Runde ohne Zauber setzt die Kette zurück. Resonanz ist
 der wichtigste Koop-Anreiz: Gruppen stimmen Schulen und Reihenfolge ab.
@@ -171,16 +171,17 @@ schaden = basis
 Aktion des Clients:
 
 ```json
-{ "combatId": 123, "round": 4, "stateVersion": 17,
-  "cardInstanceId": "c-88", "targetId": "e-2", "idempotencyKey": "uuid" }
+POST /api/v1/combat/action   Kopf: Idempotency-Key: <uuid v4>
+{ "combatRef": "uuid", "round": 4, "expectedVersion": 17,
+  "action": "cast", "cardInstance": "c-4", "targetSlot": 1 }
 ```
 
 - Abgelehnt, wenn Runde oder Version nicht passen, die Karte nicht auf der Hand ist, Ressourcen
   fehlen oder das Ziel ungültig ist. Besitz wird über die Sitzung geprüft.
-- `combat_actions` hat Unique-Constraints auf `(combat_id, round, participant_id)` und
-  `idempotency_key` – doppelte Requests liefern das gespeicherte Ergebnis.
+- `combat_actions` hat den Primärschlüssel `(combat_id, round, slot)` und
+  der Kopf `Idempotency-Key` (Tabelle `combat_idempotency`) – doppelte Requests liefern das gespeicherte Ergebnis.
 - **Reconnect:** `combat/state` liefert den vollständigen Zustand + alle Ereignisse seit
-  `lastEventSeq`. Der Client spielt fehlende Ereignisse verkürzt nach.
+  `since` (`GET combat/state?since=<seq>`). Der Client spielt fehlende Ereignisse verkürzt nach.
 - Verpasste Runden = Passen; keine automatische Niederlage bei Verbindungsverlust.
 - Anti-Cheat-Signale: unmögliche Aktionen, Reaktionszeiten unter Schwelle (nur Meldung an Staff).
 
@@ -200,14 +201,14 @@ Karten: **24 Zauber in M3** (je Schule Grundzauber, zweiter Zauber, Signaturzaub
 ## 13 · Abnahmekriterien M3 (Server: umgesetzt, Stand M3-B)
 
 - PHPUnit-Tests für jede Formel und jeden Baustein, inkl. Caps und Rundung.
-- Integrationstests: parallele Polls lösen genau einmal auf; Belohnung genau einmal; Timeout;
-  Reconnect mit `lastEventSeq`; doppelte `idempotencyKey`.
+- Integrationstests: parallele Anfragen (`HttpRaceTest`) lösen genau einmal auf; Belohnung genau einmal; Timeout;
+  Reconnect mit `since`; doppelter `Idempotency-Key` (Kopf).
 - `sim:combat` liefert reproduzierbare Ergebnisse bei gleichem Seed.
 
 ## 14 · Schnittstellen aus M2 (Implementiert, Task 13 der M2-Quality-Runde)
 
-M2 legt nur die Andockpunkte für M3 an. Es gibt **keinen Kampf, keine Kampf-Engine, keinen Endpunkt und keine
-Belohnung** (weder Gold noch XP noch Gegenstände).
+(Stand M2, historisch; seit M3-B gibt es Engine, Endpunkte und Belohnungen, siehe §15 und `API.md`.) M2 legte nur die Andockpunkte für M3 an: keinen Kampf, keine Kampf-Engine, keinen Endpunkt und keine
+Belohnung.
 
 **Kartenobjekte (Tiled, `tools/content/build-maps.mjs` → `content/maps/*.json`)**
 

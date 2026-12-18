@@ -1,6 +1,6 @@
 # Tests
 
-> Status: Stand M3-A-Fix-Welle (17.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 203 / 8310 Assertions, Playwright 47; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+> Status: Stand Paketabschluss M3-B (18.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 580 / 64 075 Assertions, Playwright 47; davor M3-A-Fix-Welle: PHPUnit 203 / 8310; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
 
 ## Implementiert (M1)
 
