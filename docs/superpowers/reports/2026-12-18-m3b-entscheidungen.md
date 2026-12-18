@@ -1,0 +1,126 @@
+# M3-B – Entscheidungen und zurückgestellte Kleinpunkte
+
+Wörtlicher Auszug aus dem Arbeitsprotokoll der subagentengesteuerten Umsetzung (Plan `docs/superpowers/plans/2026-12-17-m3b-combat-engine.md`). Jede Entscheidung („Ruling“) wurde ohne Rückfrage getroffen und nennt, was sie kostet, falls sie falsch ist. Der Nutzer kann jede davon umstoßen.
+
+## Entscheidungen (Rulings)
+
+- Ruling 1: spell key slug = school + "." + German name lowercased, umlauts ä→ae ö→oe ü→ue ß→ss, spaces → "_" (e.g. inferno.glutfunke, inferno.ruf_des_feuerwyrms, nature.waechter_des_weltenbaums, chronos.zerbrochene_ewigkeit) — plan leaves slug open, T2 test needs it — cost if wrong: rename keys before content is used anywhere.
+- Ruling 2: Task 13 must keep Task 10 tests green; it may change a test seed only if the asserted reaction/event still occurs and must say so in its report — cost if wrong: weaker T10 evidence.
+- Ruling 3: BalanceTargetsTest must run ≤ 120 s; if slower, put it in a PHPUnit group `balance` run explicitly in Task 13/14 and documented — cost if wrong: slower CI.
+- Ruling 5: a miss cancels only the effects aimed at enemies; effects on the caster (self heal/shield/essence) still apply — implementer recommendation, keeps budget-by-accuracy roughly fair — cost if wrong: Task 4 rule change + rebalancing. Carry to Task 4 brief.
+- Ruling 6: Lebensfunke stays a heal card: target self (heal + regeneration on caster) plus a nature-school effect aimed at an enemy (random_enemy/all_enemies) so Wildfeuer stays solo-reachable — spec 7.5 "(Heilung)" + 9.3 "Heilen" bind — cost if wrong: one more content tweak.
+- Ruling 7: pricing timed buffs/debuffs (empower, elemental_vulnerability, crit_up) per % per round is a legitimate extension (analog to ward/curse in §4; sigil is one-shot); fix BALANCING.md wording to "Erweiterung von §4" with rationale instead of "unverändert" — cost if wrong: re-price 5 cards.
+- Ruling 8: PROGRESS/ARCHITECTURE docs for 0007 + guard are deferred to Task 14 (docs task) — brief lists no docs — cost if wrong: docs lag until Task 14.
+- Ruling 9: combat_actions uniqueness as PK (combat_id, round, slot) satisfies "UNIQUE (combat_id, round, slot)"; xp/gold INT UNSIGNED accepted — equivalent constraint — cost if wrong: trivial migration tweak.
+- Ruling 10: DeckBuilder::build — signature only if its key is in unlockedSpellKeys (bossFirstWin adds 2nd copy only then); remaining slots split evenly over the other unlocked keys, remainder given one each in stable sorted key order; partner basic counts as a normal unlocked key — plan says "Rest gleichmäßig" without remainder rule — cost if wrong: deck composition tweak.
+- Ruling 11: tutorialDeck teaching set is deduplicated (Nature: own basic = Lebensfunke → 3 distinct teaching cards); test asserts the distinct set — plan assumed 4 distinct — cost if wrong: test tweak.
+- Ruling 12: deck composition is computed by DeckBuilder from unlocked keys (plan) rather than a per-stage table in content (spec 7.5 wording) — deterministic rule over content-driven unlocks gives the same guarantee with less duplication; user-approved plan — cost if wrong: add content deck table later.
+- Ruling 13: BattleState::snapshot shape = {spells:{key→def as in content}, statuses:{key→def}, reactions:{key→def}, combat:<shared/data/combat.json>, enemies:{} (filled Task 5)} — Task 3 left it opaque, Task 4 is first consumer — cost if wrong: one refactor in Task 6/7.
+- Ruling 14: "dauerhafter" Startstatus = startStatuses entry with `permanent: true` → never expires by duration; if consumed (e.g. by Wildfeuer) it is re-applied at the owner's next round_start; Feuergeist's own burn has value 0 (marker, no self-damage) — plan says "dauerhaft" without mechanics; keeps reactions repeatably reachable — cost if wrong: content/engine tweak.
+- Ruling 15: enemy HP/values in Task 5 are first estimates targeting 3–7 rounds; Task 13 tunes them via sim — cost if wrong: none (tuning step exists).
+- Ruling 16: BossRules (Task 6) owns the judgement mechanic and its announce timing, not the AI — plan lists phase-3 judgement under boss rules — cost if wrong: move hook into phased AI.
+- Ruling 17: CombatEngine public methods (act, exchange, timeout, resume) are atomic — on any throw (RuleViolation incl. event_budget, CorruptStateException) the passed BattleState is left unchanged (snapshot via toArray before, restore on catch); Task 7 maps event_budget/CorruptState → aborted + combat_invalid — closes Task 4 carry — cost if wrong: copy overhead per action (small).
+- Ruling 18: phase-transition +3 essence goes to the boss (spec 9.2 lists it under the boss's documented mechanic, as exception to resource rules) — cost if wrong: one-line change + rebalance.
+- Ruling 19: crystals' regeneration starts at the end of their summon round — spec silent — cost if wrong: one-line change.
+- Ruling 20: shared/data/combat.json `initiative` (player 10, fast +5, normal 0, slow −5) accepted as first values; Task 13 may tune.
+- Ruling 21: participant kind 'player' (engine) maps to DB enum 'character' in CombatRepository (Task 7) — engine vocabulary stays — cost if wrong: trivial.
+- Ruling 22: a victory reached inside the player's own POST (action/resume/exchange/flee, incl. catch-up rounds run in that request) grants rewards normally; a victory reached by cron recovery (CombatRecovery::sweep, Task 11) ends the session as `victory` WITHOUT rewards (spec §14.5 "Recovery schreibt nie Belohnungen"), cooldown still applied; documented in Task 14 — cost if wrong: AFK-DoT wins via cron give nothing.
+- Ruling 23: corrupt-state abort answers 409 `not_in_combat` with state {inCombat:false, status:aborted} — no spec code for it; existing code fits the client flow — cost if wrong: one-line code change.
+- Ruling 24: resume of a session paused > 24 h must not revive it — CombatRecovery::checkCharacter (Task 11) runs first in every combat POST and aborts it (no reward, no loss) — spec §14.5 — cost if wrong: none.
+- Ruling 25: the player's tutorial deck is NOT shuffled — fixed teaching order so each §9.3 step has its card in hand when the script reaches it (signature reachable without luck/exchange) — a teaching sequence must be reliable — cost if wrong: small DeckBuilder/create change. (To be applied in Task 8 fix round if reviewer confirms gap; else immediately as fix.)
+- Ruling 26: skipTutorial while a tutorial fight is running → 409 `in_combat` — avoids skip-then-win ambiguity — cost if wrong: trivial.
+- Ruling 27: spec §9.3 "eine Runde aussetzen" for signature is replaced by "Essenz ansparen" (several rounds) under global essence rules; client hint text in M3-C; Nature tutorial length (~26 rounds) tuned in Task 13 (dummy HP 120–130 candidate).
+- Ruling 28: in a tutorial fight, a discard→draw reshuffle restores the fixed teaching order (no rng) — keeps the tutorial deterministic end to end — cost if wrong: trivial.
+- Ruling 29: "GET is read-only" means no game-state writes and no catch-up; infrastructure writes (rate_limits counter, session last_seen_at) are allowed and documented — same as every existing GET endpoint — cost if wrong: none for gameplay.
+- Ruling 30: rejection state travels in error.details.state inside the standard {ok:false,error} envelope (existing client passes it through) — cost if wrong: one-place change.
+- Ruling 31: combat_version_skew / round skew is reported ONLY when the client is AHEAD of the server (sent − actual ≥ 2, a version/round the server never issued); a client behind the server (stale tab, AFK, cron catch-up, lost response) gets 409 with state and NO report — spec §14.4 "deutlich falsch" + never trust client but avoid moderator noise — overrides plan "um ≥ 2 daneben" (symmetric) — cost if wrong: fewer reports for exotic replay attempts.
+- Ruling 32: optional `paths.content` config key in App accepted (test fixture needs a temp content root through the real router); must be documented in config.example.php in Task 14 — cost if wrong: trivial.
+- Ruling 33: M3-A tests that set in_combat without a session now persist a real active session (EngineFixture::persistSession) — the brief mandates releasing orphaned in_combat rows; the tests' intent (running fight blocks world) is kept — cost if wrong: test-only.
+- Ruling 34: deleted character (soft deleted_at or hard SET NULL) → abort reason `character_deleted`, no anti-cheat — brief named no reason — cost: string rename.
+- Ruling 35: checkCharacter runs in its own short transaction before each combat POST (keeps lock order and a release survives a 409); inside world transaction for world writes — cost if wrong: reviewer to check lock order.
+- Ruling 36: cron selects paused fights with fixed 24 h, per-fight decision uses frozen abortPausedHours — only matters if the setting is lowered below 24 — cost: delayed abort; documented in Task 14.
+- Ruling 37: "Boss-Erstsieg aus zwei Kämpfen desselben Charakters" impossible (one active fight per character) → two parallel victory actions in one boss fight, different keys and same key; milestone exactly once — cost if wrong: one scenario reshaped.
+- Ruling 38: race-test temp content divides boss + crystal damage by 8 so a winning seed exists — boss is unwinnable today (0/20 at L3..L20); real fix is Task 13 balance — cost if wrong: test-only scaffolding, must be re-checked/removed after Task 13 tuning.
+- Ruling 39: ConcurrencyTest scenarios begin-vs-portal/sync/discover moved to a real `start` worker scenario (fake session factory produced orphans the recovery hook correctly freed) — cost: +9 s suite.
+- Ruling 40: Kristallwächter school span 17.4 in the 2000-run reference (500-run test 12.8 ≤ 15) accepted as noise-level and documented (BALANCING §9.2, KNOWN_ISSUES 45) — cost if wrong: one enemy slightly school-skewed; revisit with M4 participant stats.
+- Ruling 41: balance targets read as per-enemy averages across schools for rounds; win-rate bounds per school — cost: a single school could have long fights.
+- Ruling 42: Wildfeuer — fix the rule, not just the number: a permanent start marker consumed by a reaction must not re-arm instantly (re-arm only after a cooldown, implementer picks ≥2 rounds, engine + test); restore a meaningful Wildfeuer value; SimplePlayerPolicy fires a reaction only when its expected value ≥ best damage card — §14.3 "reactions matter" — cost if wrong: retune round.
+- Ruling 43: §14.7 feel — standard-enemy attack hit chance ≥ 60 %, telegraphed boss judgement ≥ 75 % (announce+shield loop must matter), damage lowered to compensate; retune to targets — cost if wrong: another balance pass; the user can still ask for swingier fights.
+- Ruling 44: crystal_warden per-school band: retune Chronos into 75–95 % in the reference run, else disclose explicitly in BALANCING §9.2 + KNOWN_ISSUES 45 — CLAUDE.md honesty rule.
+- Ruling 45: testSchoolVersusSchoolIsInformational → gated behind ARCANTIS_SIM_REPORT (skipped otherwise); CLI keeps the info output — plan-mandated as "informativ"; asserting nothing on every run buys nothing.
+- Ruling 46: include in fix round: aggregate boss phase reached + judgement casts in pairing() and assert boss fights reach phase 3 / judgement in a meaningful share (§14.6 evidence); correct Feuerwyrm one-shot claim; span test docblock seed note.
+- Ruling 47: Boss normal attacks may keep 40–43 % hit chance (Ruling 43 floor covered standard enemies + judgement only) — a 60 % floor on the boss could not get the school spread below ~20 points; judgement ≥75 % keeps the telegraph readable — cost if wrong: boss feels swingy, retune in M3-D feel pass (KNOWN_ISSUES 46 must disclose).
+- Ruling 48: Elemental enemy attacks neutral (avoids double school-circle counting) accepted provisionally — cost: Kristallschild's elemental resistance has no target among M3 enemies; disclose, revisit in M3-C/M4 when elemental attacks return.
+- Ruling 49: I-3 resolved by correcting the docs (status_resist/announce_cancel are NOT emitted; listed as M3-C work), not by implementing the events now — EventLog type additions belong with the client rendering in M3-C — cost if wrong: small engine add in M3-C.
+- Ruling 50: PRIORITY b implemented as "document where characters sits in the lock order" (reviewer showed CombatGate::finish already X-locks characters; locking it first would invert the world order) + INSERT IGNORE → ON DUPLICATE KEY/rowCount — cost if wrong: none expected.
+- Ruling 51: the three final minors and two out-of-scope notes are parked for the M3-C opening task, not a second fix wave (skill allows one wave) — cost if wrong: a corrupt-view bug gives 500 instead of a clean abort until M3-C.
+
+## Zurückgestellte Kleinpunkte und Übergaben
+
+- Task 1: review: spec ❌, 2 Important (Lebensfunke heal card targets enemy; validator prices empower/vulnerability/crit_up per %·round while docs claim §4 unchanged), 5 Minor (task-1-review.md)
+- Task 1: deferred note (re-review): Lebensfunke spell target self but damage effect on all_enemies → engine (Task 3/4/6) must resolve per-effect targets independently of spell target.
+- Task 2: minor (deferred): LockOrderGuardTest:157 isHeld assertion outside tx is vacuous
+- Task 2: minor (deferred): CombatContent::basicSpellKeys throw → 500 on char creation with broken content; add doctor/content check
+- Task 2: minor (deferred): CombatGate::finish assertHeld right after acquire is tautological (harmless)
+- Task 2: minor (deferred): Database::transaction needs comment "do not catch deadlocks inside $fn" (isHeld would be stale)
+- Task 2: minor (deferred): MigrationTest::verifyCombatEngine ~110 lines, split helpers
+- Task 3: minor (deferred): Rng chance/hitRoll/critRoll "exactly one draw" docblocks + RngTest::testChanceExtremes exact cursor — rejection sampling can rarely take 2
+- Task 3: minor (carry to Task 7/13): DeckBuilder default CombatContent loads from repo path (hidden I/O) — callers must pass content
+- Task 3: minor (carry to Task 6/7): BattleState::fromArray should validate card spell keys + status keys against snapshot, essence ≤10, resonance ≤3 → corrupt state must route to aborted+combat_invalid, never 500
+- Task 3: minor (deferred): BattleState.php:66 (int)$key slot check lax
+- Task 3: minor (deferred): DeckBuilder $level unused — param docblock
+- Task 3: minor (deferred): Formulas bonusSum lower clamp −100 undocumented in COMBAT_SYSTEM.md
+- Task 4: minor (deferred): Reactions static $active guard never fires, process-global — delete or depth arg
+- Task 4: minor (deferred/Task 14 doc): spread burn stacks can feed a later Wildfeuer in same cast (bounded by cap 3 + budget)
+- Task 4: minor (deferred): reactions.json spread.target ignored (hard-coded livingOpponents)
+- Task 4: minor (deferred): snapshot combat config fallbacks (essenceMax, handSize, maxDepth) silently default; others throw — one throwing accessor
+- Task 4: minor (carry to M3-C replay): stun-on-immune and depth-guard drops emit no event (status_resist)
+- Task 4: minor (deferred): cast event logs unvalidated targetSlot for non-hostile spells
+- Task 4: minor (deferred): essence_gain emitted for 0/negative
+- Task 4: minor (Task 14 doc): drain/lifesteal heal on absorbed+HP damage
+- Task 4: minor (deferred): EffectEngine 434 / StatusEngine 408 lines; rules accessor
+- Task 5: review: spec ❌, 1 Important (permanent value-0 burn marker merges as real stack → player burn on Feuergeist ticks double), 8 Minor
+- Task 5: minor (Task 13): marker always satisfies target_has_status (Feuerwyrm +40 vs Feuergeist)
+- Task 5: minor (carry to Task 6): TutorialScript step vs round-parity clocks — must be called exactly once per round incl. stun, or derive from step
+- Task 5: minor (carry to Task 6): announced strike silently dropped → consider announce_cancel event
+- Task 5: minor (deferred): checkBoss array_diff on non-string → PHP warning instead of content error
+- Task 5: minor (deferred): double is_file in CombatContent
+- Task 5: minor (Task 14 doc): enemy profile is a list
+- Task 5: minor (deferred): testHealerHealsAllyBelowHalf conditional assertion
+- Task 5: minor (Task 13): shadow_spirit/rune_golem outside targets
+- Task 6: minor (Task 14 doc / maybe fix): AI chooses at resolve time not round start (spec 7.3); exchange can perturb AI rng
+- Task 6: minor (deferred): exchange with empty draw+discard is a counted no-op
+- Task 6: minor (deferred): expectPhase illegal_transition for persisted mid-resolution phase → CorruptStateException fits better
+- Task 6: minor (deferred): BossRules judgement beat advances only via enemyChoice (test override path) — due<round catch-up
+- Task 6: minor (deferred): create doesn't check boss kind ↔ boss enemy
+- Task 6: minor (deferred): TDD order not followed (mutation table compensates)
+- Task 6: minor (deferred): EngineFixture::cardFor silently rewrites hand[0]
+- Task 7: minor (PRIORITY for final wave): CombatService::run catches only CorruptState|RuleViolation → other Throwables 500 — catch Throwable (except HttpException) → abortInvalid with engineError (Ruling 23 "never 500")
+- Task 7: minor (PRIORITY for final wave): RewardService locks characters late (S→X upgrade) and outside documented order — lock first + document
+- Task 7: minor (PRIORITY for final wave): INSERT IGNORE as exactly-once guard hides FK/truncation errors — ON DUPLICATE KEY UPDATE + rowCount (rewards, spells, milestones, flags)
+- Task 7: minor (deferred): lockSession not bound to character_combat_state.combat_id
+- Task 7: minor (deferred): createSession level read pre-lock (conservative)
+- Task 7: minor (deferred): testSeed not in combat.start idempotency payload
+- Task 7: minor (deferred): test gaps — seed decrypt failure, content_hash mismatch, engineError path, gold/ledger + boss 600s + default 60s cooldown at service level, 422 idempotency_conflict for action
+- Task 7: minor (deferred): TDD order not followed
+- Task 8: review: spec ❌, 3 Important (deck still shuffled — Ruling 25; skip during running tutorial allowed — Ruling 26; scripted test relies on cherry-picked seed + exchange), 5 Minor
+- Task 8: minor (Task 14 doc): grantTutorial milestone-before-combat_rewards lock order exception → ARCHITECTURE/KNOWN_ISSUES
+- Task 8: minor (deferred): tutorialReward ?? [] silently pays 0 — log
+- Task 8: minor (deferred): redundant school SELECT in completeTutorial
+- Task 8: minor (deferred): step-order assertion via array_unique is loose
+- Task 8: minor (deferred): race test slow (16 processes)
+- Task 9: review: spec ✅, quality Approved; 1 Important plan-mandated (version skew ≥2 reports honest two-tab/AFK/cron-catch-up behaviour), 6 Minor
+- Task 9: minor (deferred): respond() defensive fallback for ≥400 without error key
+- Task 9: minor (deferred): foreign vs unknown combatRef bodies identical assertion
+- Task 9: minor (deferred): CombatStateTest regex brittle
+- Task 9: minor (deferred): engineError test writes storage/logs
+- Task 9: minor (deferred): replays/validation failures consume write quota (consistent)
+- Task 10 minors (deferred, final wave): table assertions check types not amounts (assert amount>0; tie absorb to slot1+reaction tag); undocumented player levels 2/2/3 in Tempest/Celestial/Astral reaction fights (comment); cardTarget duplicates CombatFixture::spellCost (one helper); stale testConditionalBonuses reference in class comment; Kristallentladung stun / Raumzeitbruch shift unasserted in fights; DeckBuilder::defaultContent + Console.php:363 + CharacterService.php:108 ignore paths.content (document in Task 14)
+- Task 11 minors: (PRIORITY for final wave) poison fight stalls sweep — a non-Corrupt/RuleViolation throw rolls back so updated_at never moves; ≥50 such fights stop recovery; same makes world writes 500 → on unexpected Throwable abort as combat_invalid (ties to Task 7 PRIORITY "catch all Throwables") or at least bump updated_at / skip; frozen abortPausedHours>24 reselected forever.
+- Task 11 minors (deferred): idempotent replay after checkCharacter release returns stale active body; dead CHECKSUM in testActiveCombatStillBlocksWorld; testRecoveryNeverWritesRewards vacuous for ledger/milestones (use tutorial victory in catch-up, snapshot character_spells/flags); no-participant session labelled character_deleted instead of combat_invalid; Console::recovery always real logger.
+- Task 12: minor (deferred): php -S server survives SIGKILL of PHPUnit (own process group).
+- Task 12 minors (deferred): acceptedBy stall ~17 min if php -S log format lacks "Accepted" (fail fast after N pid==0); stale-port log match theoretical; header building duplicated sendBarrier/sendMany; 0–4.5 ms world offset hardware-tuned (loud failure if timing shifts); php -S survives SIGKILL; no 422 idempotency_conflict race; rate_limits wiped before races.
+- Task 13: fix round 1/5 (re-review CLEAN: Important 1-5, R46, R47/R48 disclosures ADDRESSED; minors deferred: markerRearm keyed by status key only; judgement threshold seed-tuned)
+- Task 14: fix round 1/5 (re-review CLEAN, 5/5 ADDRESSED; minor deferred: COMBAT_SYSTEM §10 sentence lacks verb)
+- Final review: With fixes (0 Critical, 4 Important, 7 Minor). PRIORITY a/c confirmed, b partly refuted (late-lock deadlock refuted; INSERT IGNORE still to replace), I-3 docs claim nonexistent events.
+- Final re-review: CLEAN (I-1..I-4 + all SHOULD addressed). Minors parked: GET catch-all logs nothing + API.md overstates "next write aborts"; ARCHITECTURE:126 lock-order bullet lacks characters/character_spawn_cooldowns; recovery test logger leaves temp files. Out of scope (KNOWN-ISSUE): state-caused save() failure (JsonException) still 500 until combat:release; mustPropagate checks top-level class only.
