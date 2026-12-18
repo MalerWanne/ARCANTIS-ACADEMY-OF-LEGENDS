@@ -1,12 +1,11 @@
 # ARCANTIS – Kampfsystem
 
-> Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
-
-> **NICHT IMPLEMENTIERT.** Das gesamte Kampfsystem ist Planung für Meilenstein **M3 „The First
-> Duel“** (Erweiterung auf alle Schulen in M4, Koop in M6, PvP in M9; einzige Ausnahme: die vorbereitenden
-> Schnittstellen aus M2 in Abschnitt 14). Es gibt derzeit weder Kampf-Engine noch Kampftabellen (außer
-> `character_combat_state`, Abschnitt 14) noch Kampfinhalte (außer Kampfzonen und Übungspuppen als Kartenobjekte). Vorhanden sind nur UI-Bausteine zur
-> Darstellung (`SpellCard`, `EnergyGems`, `ResourceBar`) auf der Designseite mit Beispieldaten.
+> Status: **M3-B implementiert (serverseitig, 18.12.2026).** Die Kampf-Engine, der Kampfdienst, die HTTP-Endpunkte,
+> die Recovery und `sim:combat` existieren und sind getestet (Belege in `PROGRESS.md`, Abschnitt „M3-B“). **Noch nicht
+> vorhanden:** jede Darstellung (Arena, Karten-Oberfläche, Animation – M3-C), die Platzierung der Gegner in den Karten
+> (M3-D), Koop (M6), PvP (M9) und die weiteren Schulen-Zauber (M4). Abschnitte 1–13 beschreiben die Regeln; wo der
+> ursprüngliche Entwurf vom Umgesetzten abweicht, steht das im Abschnitt „15 · Stand M3-B: Umgesetzte Regeln und Abweichungen vom Entwurf“ am Ende,
+> und dieser **hat Vorrang**. Die Zahlen aller 24 Zauber, 15 Statuseffekte und 4 Reaktionen stehen in `BALANCING.md` §8, die Simulation in §9.
 
 ---
 
@@ -23,21 +22,21 @@
 
 | Ressource | Verhalten | Entscheidung |
 |---|---|---|
-| **Arkane Energie** | +1 pro Runde, Maximum 10. Talente/Ausrüstung können die **Startenergie** erhöhen, den Zuwachs aber nie multiplizieren. | *Wann* spiele ich einen großen Zauber? |
+| **Essenz** (im Entwurf „Arkane Energie“) | Start 2, +1 je Runde (Runde 1 inklusive, also 3 verfügbar), Maximum 10, wird **angespart**. Kartenkosten 0–8, Signaturzauber 6–8. Talente/Ausrüstung dürfen später die Startessenz erhöhen, den Zuwachs nie multiplizieren. | *Wann* spiele ich einen großen Zauber? |
 | **Mana** | Pool über den ganzen Kampf bzw. Dungeon-Run; regeneriert nicht automatisch pro Runde. | *Wie oft* kann ich mir starke Zauber leisten? |
 | **Lebenspunkte** | aus Level und Schulprofil (BALANCING.md §1) | – |
 
-Jede Karte kostet Energie (0–10) und optional Mana. Starke Zauber kosten beides.
+Jede Karte kostet Essenz (0–8) und optional Mana (nur Signaturzauber und starke Heilungen). Mana regeneriert im Kampf nicht, nach dem Kampf ist es voll; LP werden nicht zwischen Kämpfen getragen. Starke Zauber kosten beides.
 
 ## 3 · Rundenablauf (serverseitig autoritativ)
 
 1. **Rundenbeginn:** Zustand `round = n`, `deadline = now + roundSeconds` (Standard 30 s,
    konfigurierbar pro Kampftyp).
 2. **Effekte ticken:** DoT/HoT, Laufzeiten −1, Konstellation wechselt (falls angekündigt).
-3. **+1 Arkane Energie** (max. 10).
-4. **Ziehen bis Handgröße 6** aus dem Deck; leerer Ziehstapel → Ablage mischen, deterministisch
+3. **+1 Essenz** (max. 10).
+4. **Ziehen bis Handgröße 5** aus dem Deck; leerer Ziehstapel → Ablage mischen, deterministisch
    per Kampf-Seed.
-5. **Wahl:** Karte + Ziel **oder** „Passen“ **oder** „Karte verwerfen“.
+5. **Wahl:** Karte + Ziel **oder** „Aussetzen“ (`pass`) **oder** Flucht (`flee`). „Karte verwerfen“ gibt es nicht; stattdessen **Karte tauschen** (siehe Abschnitt 15).
 6. **Bestätigen** (bis zur Bestätigung änderbar).
 7. **Gegner-KI** wählt serverseitig (gleiche Regeln, kein Informationsvorteil über die Hand).
 8. **Auflösung**, sobald alle bestätigt haben **oder** die Deadline abgelaufen ist (Standardaktion:
@@ -62,7 +61,9 @@ derselben Runde bzw. Folgerunde – erzeugen Resonanzstufen.
 Ein Zauber einer anderen Schule oder eine Runde ohne Zauber setzt die Kette zurück. Resonanz ist
 der wichtigste Koop-Anreiz: Gruppen stimmen Schulen und Reihenfolge ab.
 
-## 5 · Arena-Konstellationen
+## 5 · Arena-Konstellationen (verschoben – nicht in M3 umgesetzt)
+
+> **Verschoben.** M3 hat **keine** Arena-Sternzeichen/Konstellationen (Formel-Summand `konstellation` ist immer 0). Sie folgen mit der Arena-Ausbau in einem späteren Paket; die Tabelle unten ist reiner Entwurf.
 
 Jede Arena hat ein wechselndes Sternbild als Feldeffekt. Die nächste Konstellation wird **eine Runde
 vorher angekündigt**, damit Spieler planen können.
@@ -104,7 +105,7 @@ JSON-Schema (Ziel, Werte, Dauer, Bedingung).
 | `cleanse` | entfernt negative Effekte |
 | `counter` | reagiert auf eine Bedingung (z. B. nächster erhaltener Treffer) |
 | `modify_duration` | verlängert/verkürzt Effekte (Chronos-Kern) |
-| `energy` | Arkane Energie gewinnen/entziehen (begrenzt) |
+| `energy` | Essenz gewinnen/entziehen (begrenzt; im Code `essence`) |
 | `draw` | Karten ziehen |
 
 Ziele: `self`, `ally`, `enemy`, `all_allies`, `all_enemies`, `random_enemy`. Bedingungen: z. B.
@@ -124,8 +125,7 @@ Beispielkarte (Schema-Entwurf):
 }
 ```
 
-Der Kartensatz eines laufenden Kampfes wird **versioniert gepinnt** (`spell_version_id`), damit
-Content-Updates keine laufenden Kämpfe verändern.
+Der Kartensatz eines laufenden Kampfes wird beim Start **eingefroren**: Die Definitionen stehen als **Snapshot im Kampfzustand** (`combat_sessions.state`, Prüfsumme `content_hash`), nicht als Verweis auf eine Versionstabelle (`spell_version_id` gibt es nicht). Ein Deployment mit neuen Zauberwerten verändert laufende Kämpfe nicht und bricht sie nicht ab.
 
 **Dauerhafte Startstatus (Marker, Stand M3-B):** Feuergeist (Verbrennung), Frostling (Unterkühlt), Schattengeist
 (Umbra-Schleier) und Runengolem (Zeitrunen) tragen ihren Status dauerhaft als Reaktionsmarker (Wert 0, läuft nicht
@@ -158,16 +158,13 @@ schaden = basis
 
 ## 9 · Ohne Daemon: lazy Auflösung
 
-- Es gibt keinen Dauerprozess. Die Auflösung einer Runde wird **von der ersten Anfrage** ausgelöst,
-  die feststellt, dass alle bestätigt haben oder die Deadline abgelaufen ist. Jeder `combat/poll`
-  prüft das.
+- Es gibt keinen Dauerprozess. Die Auflösung einer Runde wird **von der ersten schreibenden Anfrage** ausgelöst,
+  die feststellt, dass die Deadline abgelaufen ist (Solo: eine Aktion löst sofort auf). `GET combat/state` schreibt nichts und holt nichts nach.
 - **Ein Resolver gewinnt:** `SELECT … FROM combat_sessions WHERE id = ? FOR UPDATE` plus Prüfung von
   `state_version`. Wer die Sperre erhält und die erwartete Version sieht, löst auf, schreibt
   Zustand, Ereignisse und ggf. Belohnungen in **einer** Transaktion und erhöht `state_version`.
   Alle anderen erhalten danach den neuen Zustand.
-- **Cron** (1×/min, optional) räumt verwaiste Kämpfe auf und löst abgelaufene Runden auf, falls
-  niemand mehr pollt.
-- Kampf-Polling 1 s nur während der Wartezeit auf die Auflösung, sonst adaptiv.
+- **Cron** (`cron:run`, optional) räumt verwaiste Kämpfe auf (`CombatRecovery::sweep`, siehe Abschnitt 15.3). Es gibt **kein** `combat/poll`; der Client liest mit `GET combat/state?since=<seq>`.
 
 ## 10 · Idempotenz, Validierung, Wiederverbindung
 
@@ -198,9 +195,9 @@ Aktion des Clients:
 ## 12 · Umfang der Alpha
 
 Solo-PvE, Koop 2–4, Bossphasen (Phasenwechsel bei HP-Schwellen); PvP 1v1 ab M9.
-Karten: 16 in M3, 48 in M4 (6 je Schule).
+Karten: **24 Zauber in M3** (je Schule Grundzauber, zweiter Zauber, Signaturzauber), weitere in M4.
 
-## 13 · Abnahmekriterien M3 (geplant)
+## 13 · Abnahmekriterien M3 (Server: umgesetzt, Stand M3-B)
 
 - PHPUnit-Tests für jede Formel und jeden Baustein, inkl. Caps und Rundung.
 - Integrationstests: parallele Polls lösen genau einmal auf; Belohnung genau einmal; Timeout;
@@ -274,8 +271,7 @@ Lücke (Kampfprüfung ohne Sperre vor der Welt-Transaktion) besteht nicht mehr. 
 - Belege: `CombatLockTest`, `CombatGateTest`, `IdempotencyStoreTest`, `ConcurrencyTest` (echte Prozesse mit eigener
   Datenbankverbindung, je 20 Wiederholungen: genau ein Ausgang, 0 Deadlocks). Details `ARCHITECTURE.md` ADR-13/14.
 
-**Verbleibend (M3-B):** Es gibt weiterhin keinen HTTP-Endpunkt für Kampfbeginn/-ende und keine Engine; die
-Recovery mit echten Kampfsitzungen (Abschnitt 14.5 der Spec) fehlt. Testgrenzen laut KNOWN_ISSUES Nr. 28: Erkennung
+**Stand M3-B (18.12.2026):** Engine, HTTP-Endpunkte (`API.md`) und Recovery mit echten Sitzungen (Abschnitt 15.3) existieren; die Wächter-Aufgabe aus KNOWN_ISSUES Nr. 44 ist erledigt (Sperrreihenfolge wird erzwungen). Der Text dieses Absatzes beschreibt den Stand M3-A; Testgrenzen laut KNOWN_ISSUES Nr. 28: Erkennung
 einer fehlenden Sperre je Lauf nur etwa zwei Drittel, `lockPosition` ist öffentlich und nur dokumentiert (nicht
 erzwungen) „nach `acquire`“ zu verwenden, die Entdeckungs-Transaktion mit Flag-Schreibzugriff wird von der Gegenprobe
 nicht erfasst. Jede neue Schreibroute muss `CombatLock::acquire` zuerst aufrufen.
@@ -286,3 +282,45 @@ alle sieben Aktionen, kein Anti-Cheat-Eintrag, `leave` mit Rückkehrposition und
 `combat.test.ts` (Parser, Platzierung, Interaktion), `world.spec.ts` „Trainingsarena“ (Desktop + 844×390
 **simuliert**).
 
+
+## 15 · Stand M3-B: Umgesetzte Regeln und Abweichungen vom Entwurf
+
+Serverseitig implementiert in `backend/src/Domain/Combat/` (Engine `Engine/*` rein und ohne Datenbank, Uhr oder äußeren Zufall; Dienst `CombatService`; Recovery `CombatRecovery`). Der Client sendet nur `cardInstance`, `targetSlot`, `action`; Werte stammen aus den Serverinhalten (`content/spells`, `content/enemies.json`, `shared/data/combat.json`). **Getestet** ist die Serverseite (PHPUnit, `sim:combat`); eine Client-Darstellung gibt es nicht.
+
+### 15.1 Regelauslegungen (verbindlich, so implementiert)
+
+- **Betäubung** zählt übersprungene Aktionen: eine betäubte Figur setzt aus, und jede ausgesetzte Aktion verbraucht eine Dauer. Bedingungen eines Zaubers (`target_has_effect`, `resonance_at_least`, `hp_below_pct`) werden **zu Beginn des Wirkens** ausgewertet, nicht je Effekt neu.
+- **Ein Trefferwurf je Zauber.** Ein Zauber ohne lebenden Gegner **verpufft vollständig**, einschließlich seiner Selbstwirkungen.
+- **Ruling 5 (Fehlschlag):** Ein Fehlschlag streicht nur die auf Gegner gerichteten Effekte; Selbstheilung, Schild und Essenzgewinn derselben Karte wirken weiter.
+- **Wildfeuer und Verbrennungsstapel:** Durch Wildfeuer verbreitete Verbrennungsstapel können im selben Zauber eine spätere Wildfeuer-Reaktion speisen (begrenzt durch Stapelgrenze 3 und das Ereignisbudget von 32).
+- **Entzug/Lebensraub** heilt aus **absorbiertem plus LP-Schaden** (nicht nur LP-Schaden).
+- **Gegnerprofil ist eine Liste** (`content/enemies.json`: ein Gegner = mehrere Aktionsprofile, nicht ein einzelnes).
+- **Gegner-KI wählt zum Auflösungszeitpunkt**, nicht zu Rundenbeginn (**Abweichung von Spec 7.3**). Folge: Ein Kartentausch des Spielers kann den Zufallsstrom der KI verschieben (der Zufall ist ein einziger Seed-Strom).
+- **Ruling 14 + 42 – Marker:** Die dauerhaften Startmarker (Wert 0, siehe Abschnitt 7) werden von einer Reaktion verbraucht und kehren erst nach **2 vollen Runden** zurück (`StatusEngine::MARKER_REARM_ROUNDS`).
+- **Ruling 17:** Alle öffentlichen Engine-Methoden sind **atomar**: Wirft eine, wird der Zustand vorher wiederhergestellt.
+- **Resonanz:** In M3 gilt nur der Wirkungsbonus +8/+16/+24 % je Wirker (Abschnitt 4). Der **Zusatzeffekt der Schule auf Stufe 3** aus dem ursprünglichen Entwurf (z. B. „Inferno: Verbrennung +1 Runde“) ist **nicht implementiert**.
+- **Reihenfolge der Statusauflösung:** Auslöser → Priorität → Slot → Einfügereihenfolge; Tiefe > 2 bricht ab (verworfene Wirkung meldet `status_resist`, ebenso eine Betäubung gegen ein immunes Ziel), höchstens 32 Ereignisse je Aktion, **Reaktionen lösen keine Reaktionen aus**. Ein angekündigter Bossschlag, der verfällt, erzeugt `announce_cancel`.
+- **Reaktionen** (genau vier, andere Paare ausgeschlossen, der auslösende Status wird verbraucht): Wildfeuer (Inferno + Nature), Kristallentladung (Frost + Tempest; Betäubung mit Seed-Chance), Arkane Finsternis (Umbra + Celestial; reinigt Buffs, Lebensraub), Raumzeitbruch (Astral + Chronos; Schwächungen +1, Stärkungen −1, plus Schaden). Werte `BALANCING.md` §8.4.
+- **Essenz ansparen:** Wer eine Runde aussetzt, behält seine Essenz (Hinweistext für M3-C, Ruling 27: „Essenz ansparen“).
+- **Zeitschranken:** Entscheidung 30 s plus Abspielzugabe (`animationGraceMs`, aus den Ereignissen geschätzt, max. 12 000 ms); Frist verpasst = `pass`; zwei Fristen in Folge ohne Aktion → `paused`; 24 h pausiert → `aborted` ohne Belohnung; höchstens 2 nachgeholte Runden je Anfrage.
+- **Karte tauschen:** vor der Aktion, 1× je Runde, 3× je Kampf, verbraucht keine Aktion, ressourcenneutral (Karte unter den Stapel, oberste ziehen). `mercy_draw`: Hat die Hand zu Rundenbeginn keine spielbare Karte, wird eine Karte mit Kosten ≤ verfügbarer Essenz aus dem Stapel nachgezogen, falls vorhanden.
+- **Boss „Vergessener Wächter“ (The Forgotten Guardian):** drei Phasen (Versiegelt 100–70 % mit Runenschild 75 %, Erwacht 70–35 % mit zwei Kristallen, Zorn des Archivs < 35 % mit Urteil der Ewigkeit alle 2 Runden, eine Runde vorher angekündigt); Schaden endet an der Schwelle, Überschuss verfällt, jeder Übergang genau einmal (+3 Essenz); `CHECK_RESULT` prüft zuerst die Spielerseite. **Beide Seiten fallen in derselben Runde = `defeat`**, keine Belohnung. Voraussetzung Stufe ≥ 3 und Meilenstein `tutorial.combat`.
+- **Boss-Normalangriffe treffen mit 40–43 %** (Ruling 47/48, offen in KNOWN_ISSUES Nr. 46); **Elementargegner greifen schulneutral an** (der Kreis zählt sonst doppelt); die Elementarresistenz des Kristallschilds hat deshalb in M3 kein Ziel.
+
+### 15.2 Sperrreihenfolge (vollständig)
+
+`character_combat_state` → `character_positions` → `combat_sessions` → `combat_participants`/`combat_actions`/`combat_events`/Belohnungstabellen (`combat_rewards`, `character_wallets`, `character_wallet_ledger`, `character_spells`, `character_milestones`, `character_flags`). `combat_idempotency` wird **nur als Platzhalterzeile desselben Charakters** innerhalb von `IdempotencyStore::once`, **nach** der Kampfzeile, gesperrt. Ein Wächter (`CombatLock`) erzwingt „Kampfzeile gehalten“ für `lockPosition` und `finish`. **Bekannte Ausnahme:** `grantTutorial` schreibt den Meilenstein vor `combat_rewards` (Task 8); sie ist dokumentiert und nicht behoben (KNOWN_ISSUES Nr. 52).
+
+### 15.3 Recovery ohne Dauerprozess
+
+- `CombatRecovery::sweep` (aus `cron:run`, höchstens **50** Kämpfe je Lauf) und `CombatRecovery::checkCharacter` (eigene Transaktion **vor** jedem schreibenden Kampfaufruf, Ruling 35; zusätzlich im Hook von `WorldService::lockWorld`).
+- Abbruchgründe (`aborted`): `inactive`, `combat_invalid`, `character_deleted` (**ohne** Anti-Cheat-Eintrag, Ruling 34) und `operator_release` (`php backend/bin/arcantis combat:release <characterId>`, bricht seit M3-B auch die Sitzung ab).
+- **Ruling 22:** Wird ein Sieg erst durch die Cron-Recovery erreicht, endet er als `victory` **ohne Belohnung**; die Abklingzeit gilt trotzdem. Recovery schreibt nie Belohnungen.
+- **Ruling 23:** Beschädigter Zustand → `aborted` + `anti_cheat_events` Art `combat_invalid`, HTTP `409 not_in_combat`. **Ruling 24:** pausiert > 24 h → `aborted` durch `checkCharacter`.
+- **Ruling 36:** Der Cron wählt pausierte Kämpfe mit festem 24-h-Schnitt aus; die Entscheidung je Kampf nutzt die beim Start eingefrorene `abortPausedHours` (wirkt nur, wenn die Einstellung unter 24 gesenkt wird).
+- `Console` hat optionale Konstruktorparameter `?Crypto` und `?Clock` (Tests).
+- **Offen (priorisiert, KNOWN_ISSUES Nr. 48):** Wirft ein Kampf eine andere Throwable als `CorruptStateException`/`RuleViolation`, bleibt er im Lauf hängen (`updated_at` wird nie erhöht) und blockiert den Cron.
+
+### 15.4 Belohnung, Niederlage, Flucht
+
+Belohnung nur im Übergang zu `victory`, in derselben Transaktion (EP mit Stufenaufstieg, Gold nur mit Journalzeile `character_wallet_ledger.ref` UNIQUE, Zauberfreischaltungen, Flags/Meilensteine `tutorial.combat`, `boss.forgotten_guardian.first`); `combat_rewards(combat_id, character_id)` UNIQUE. Trainingspuppe wiederholt: höchstens 2 EP, 0 Gold. Abklingzeit nach Sieg 60 s, Puppe 0, Boss 600 s. Niederlage: keine Verluste, volle LP/Mana, Rückkehr zum Spawn `safe` bzw. Standard-Spawn der Karte, keine Abklingzeit. Flucht (außer Tutorial): sofort, ohne Belohnung und Strafe. Fehlercodes und Endpunkte: `API.md`; Tabellen: `DATABASE.md` (Migration 0007); Zahlen und Simulation: `BALANCING.md` §8–§9.

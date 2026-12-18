@@ -26,6 +26,10 @@ return [
         'smtp_password' => '',
         'from' => 'noreply@example.org',
     ],
+    'paths' => [
+        // optional (Ruling 32): abweichender Inhaltsordner; Standard ist <Repo>/content. DeckBuilder::defaultContent, Console und CharacterService ignorieren den Schlüssel (siehe KNOWN_ISSUES).
+        // 'content' => '/pfad/zu/inhalten',
+    ],
     'combat' => [
         'allowTestSeed' => false,         // nur Test/Entwicklung: Kopf X-Arcantis-Test-Seed übernehmen; in Produktion false lassen
     ],

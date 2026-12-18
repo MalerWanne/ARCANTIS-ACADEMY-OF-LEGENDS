@@ -33,6 +33,19 @@ Kampf, Wirtschaft und Handel existieren noch nicht – entsprechende Schutzmaßn
 - **Manipulierter `spawnKey`:** `unknown_spawn` (404) bei fremder Karte, Spawn ohne Zone, Leerstring oder überlangem Wert; Abstand, Stufe und Flag werden serverseitig gegen die Kartendaten geprüft. Diese Ablehnungen erzeugen derzeit **keine** `anti_cheat_events`-Meldung (kein Aufrufer ohne Endpunkt).
 - **Festhängender Kampf:** `combat:release` (nur CLI auf dem Server, mit Audit).
 
+## Implementiert (M3-B) – Kampf
+
+Nur Meldungen in `anti_cheat_events`, **nie** automatische Sperren; die Antwort an den Spieler bleibt der normale Status. Die Meldung wird auch bei einer abgelehnten Aktion geschrieben (der 4xx-Status kommt als Ergebnis aus `IdempotencyStore::once`, damit der Eintrag nicht zurückgerollt wird).
+
+| Art (`kind`) | Auslöser | Besonderheit |
+|---|---|---|
+| `combat_card_not_in_hand` | `action`/`exchange` nennt eine Karte, die nicht auf der Hand ist | Antwort `400 invalid_card` |
+| `combat_version_skew` | `expectedVersion` oder `round` liegt um **≥ 2 voraus** (Ruling 31) | **Zurückliegen wird nie gemeldet** (zweiter Tab, verpasste Antwort); Abweichung um genau 1 ebenfalls nicht; Wiederholungen derselben Anfrage ohne Doppelmeldung |
+| `combat_fast_actions` | Reaktionszeit < 150 ms in **3 Runden in Folge** | Bot-Verdacht, nur Meldung |
+| `combat_invalid` | beschädigter Kampfzustand beim Laden oder in der Recovery (Ruling 23) | Sitzung → `aborted` ohne Belohnung, `409 not_in_combat`; **nicht** bei `character_deleted` (Ruling 34) |
+
+Weitere Kampfsicherungen: Werte nur aus Serverinhalten, Zufall nur aus dem geheimen Seed, Belohnung genau einmal (`combat_rewards` UNIQUE, Goldjournal `ref` UNIQUE), Ratenbegrenzung 180/min schreibend und 240/min lesend je Konto, `X-Arcantis-Test-Seed` nur in Test/Entwicklung oder mit `combat.allowTestSeed`. Die Meldungen sind weiter nirgends sichtbar (Teamoberfläche M7, KNOWN_ISSUES Nr. 22). Die Schwellen (150 ms, 3 Runden) sind ungeprüfte Annahmen ohne echte Spielerdaten.
+
 ## STRIDE-Bedrohungsmodell
 
 | Kategorie | Bereich | Bedrohung | Gegenmaßnahme | Status |
@@ -60,7 +73,7 @@ Kampf, Wirtschaft und Handel existieren noch nicht – entsprechende Schutzmaßn
 | Elevation of privilege | GM-Befehle | Dienstmodus als Rechteersatz | Dienst nur Zusatzbedingung zu jedem Recht | Geplant M7 |
 | Elevation of privilege | Content | Ausführbarer Code in Inhalten | Nur validierte Bausteine, keine Code-Felder | Geplant M8 |
 
-## Anti-Cheat-Signale (Geplant M3–M9)
+## Anti-Cheat-Signale (Kampf seit M3-B umgesetzt, Rest geplant M3–M9)
 
 **Grundsatz: Signale erzeugen Meldungen, keine automatischen Dauersperren.** Heuristiken können falsch liegen (geteilte IPs, schnelle Spieler, Netzwerk-Jitter). Jede Meldung landet mit Belegdaten in `anti_cheat_events` und wird von Staff mit `security.view` geprüft. Automatisch erlaubt sind nur unmittelbare, nicht strafende Reaktionen (Request ablehnen, Position korrigieren, Rate-Limit).
 

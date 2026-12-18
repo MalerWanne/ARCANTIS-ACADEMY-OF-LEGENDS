@@ -608,3 +608,4 @@ Trainingspuppe 150 → 115 LP: Nature brauchte im Tutorial Ø 26 Runden; jetzt g
 Lauf in Ø 4–11 Runden (Nature 11,0). Der geskriptete Tutorialpfad (8 Schulen × 5 Seeds, `CombatTutorialTest`)
 bleibt abschließbar.
 
+> **Querverweis (Paketabschluss M3-B, 18.12.2026):** Die Rulings 47/48 (Boss-Normalangriffe 40–43 % Trefferchance, Elementargegner greifen schulneutral an, die Elementarresistenz des Kristallschilds hat in M3 kein Ziel) und die offenen Balancing-Punkte stehen in `KNOWN_ISSUES.md` Nr. 45–47; Regelauslegungen der Engine in `COMBAT_SYSTEM.md` §15. §9 wurde mit dem Paketabschluss nicht verändert.

@@ -1,6 +1,6 @@
 # Fortschritt
 
-> Stand: 17.12.2026, Version **0.3.0-m2q** (Abnahme M2-Quality, Task 15; seit 17.12. zusätzlich Paket M3-A „Stabilisierung und Performance“, noch ohne Versionsänderung), Branch `claude/m3-the-first-duel`. Nur belegte Aussagen; „Getestet“ heißt: durch die unten genannten automatisierten Läufe abgedeckt.
+> Stand: 18.12.2026 (Paketabschluss M3-B), Version **0.3.0-m2q** (Abnahme M2-Quality, Task 15; seit 17.12. zusätzlich Paket M3-A „Stabilisierung und Performance“, noch ohne Versionsänderung), Branch `claude/m3-the-first-duel`. Nur belegte Aussagen; „Getestet“ heißt: durch die unten genannten automatisierten Läufe abgedeckt.
 >
 > Statusstufen: **Geplant** · **In Entwicklung** · **Implementiert** · **Getestet** · **Produktiv freigegeben** · **Bekannte Probleme** (siehe `KNOWN_ISSUES.md`).
 > Es ist noch **nichts produktiv freigegeben**: Es gab weder einen Test auf echtem Hetzner-Webspace noch auf echten iOS-/Android-Geräten.
@@ -9,13 +9,13 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **203 Tests, 8310 Assertions** (Lauf vom 17.12.2026, M3-A-Fix-Welle, Dauer 1:24 min inkl. `ConcurrencyTest`; Paketabschluss davor: 200 Tests, 7461 Assertions; Stand Task 15: 132 Tests, 4024 Assertions, davon zusätzlich `testSeederRefreshesGameVersion` und vier Tests der Ratenbegrenzung) |
-| PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler (Lauf vom 17.12.2026, M3-A-Fix-Welle: „No errors“) |
-| TypeScript `tsc --noEmit` (strict) | 0 Fehler (Lauf vom 17.12.2026) |
-| ESLint | 0 Fehler (Lauf vom 17.12.2026) |
-| Vitest | OK – **220 Tests in 24 Dateien** (Lauf vom 17.12.2026, M3-A-Fix-Welle; Paketabschluss: 218; Task 15: 170 in 20) |
-| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – **47 von 47** Tests in einem Gesamtlauf (Lauf vom 17.12.2026, M3-A-Fix-Welle, 8,4 min, `--trace off` nach `ratelimit:clear`; Paketabschluss: 44 von 44, 8,3 min, `--trace off` nach `ratelimit:clear`; Stand M3-A Task 7: zusätzlich `loading.spec.ts` und `graphics.spec.ts`). Davor: **32 von 32** Tests in einem Gesamtlauf (Stand Task 15, 14.12.2026: zusätzlich Robenfarbe per Pixelprobe, Kollision (Antippen der Mauer und freies Laufen gegen die Mauer), Position nach Ab- und Anmelden, Steuerung per Tastatur bzw. Joystick – je Desktop + 844×390 simuliert; jeder Welt-Test prüft die Browser-Konsole. Stand Task 14: der Tutorial-Test prüft zusätzlich den Weltklang je Karte; Stand Task 13: zusätzlich „Trainingsarena“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 12: zusätzlich „Entdeckung“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 11: zusätzlich „Lebendige NPCs“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 8: zusätzlich `hud.spec.ts` mit HUD-Werten, Zoom, Interaktion und Layoutprüfung 740×360/667×375 per Touch-Emulation – simuliert) |
-| Produktions-Build (`npm run build`) | erfolgreich (Lauf vom 17.12.2026, M3-A-Fix-Welle); Startbundle `main` 311,7 kB (99,5 kB gzip) + CSS 61,2 kB (13,2 kB gzip); erst beim Betreten der Welt geladen: `WorldScreen` 183,0 kB (36,6 kB gzip) + CSS 5,5 kB; `createGame` mit Phaser 1.622 kB (438,1 kB gzip); DEV-Haken `?sceneFail` nicht im Build. Paketabschluss davor: `main` 311,6 kB, `WorldScreen` 182,0 kB, `createGame` 1.621 kB. Stand Task 15 (14.12.2026): `main` 305 kB (97 kB gzip) + CSS 58 kB (13 kB gzip); `WorldScreen` 171 kB (32 kB gzip) + CSS 5 kB und `createGame` mit Phaser 1.616 kB (436 kB gzip) – Phaser steckt weiter nur in diesem Bundle (im Startbundle nur als Wort in den Mitwirkenden); keine DEV-Testschnittstelle im Build |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **580 Tests, 64 075 Assertions, 1 absichtlich übersprungen** (Lauf vom 18.12.2026, Paketabschluss M3-B, 4:16 min; `unit` 322 + `integration` 249 + `http-race` 9; vorher M3-A-Fix-Welle: 203 Tests, 8310 Assertions, 1:24 min) |
+| PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler (Lauf vom 18.12.2026, Paketabschluss M3-B: „[OK] No errors“, 68 Dateien) |
+| TypeScript `tsc --noEmit` (strict) | 0 Fehler (Lauf vom 18.12.2026) |
+| ESLint | 0 Fehler (Lauf vom 18.12.2026) |
+| Vitest | OK – **220 Tests in 24 Dateien** (Lauf vom 18.12.2026, Paketabschluss M3-B; unverändert, M3-B hat keinen Clientcode) |
+| Playwright E2E (Desktop 1280×800 + **simuliertes** Smartphone quer 844×390) | OK – **47 von 47** Tests in einem Gesamtlauf (Lauf vom 18.12.2026, Paketabschluss M3-B, 9,2 min, `--trace off` nach `ratelimit:clear`; ein erster Lauf schlug mit 36 von 47 fehl, weil der Entwicklungsdatenbank Migration 0007 fehlte – nach `arcantis migrate` grün, KNOWN_ISSUES Nr. 55; **kein** Test des Kampfs, es gibt noch keinen Client). Davor: M3-A-Fix-Welle (17.12.2026, 8,4 min, `--trace off` nach `ratelimit:clear`; Paketabschluss: 44 von 44, 8,3 min, `--trace off` nach `ratelimit:clear`; Stand M3-A Task 7: zusätzlich `loading.spec.ts` und `graphics.spec.ts`). Davor: **32 von 32** Tests in einem Gesamtlauf (Stand Task 15, 14.12.2026: zusätzlich Robenfarbe per Pixelprobe, Kollision (Antippen der Mauer und freies Laufen gegen die Mauer), Position nach Ab- und Anmelden, Steuerung per Tastatur bzw. Joystick – je Desktop + 844×390 simuliert; jeder Welt-Test prüft die Browser-Konsole. Stand Task 14: der Tutorial-Test prüft zusätzlich den Weltklang je Karte; Stand Task 13: zusätzlich „Trainingsarena“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 12: zusätzlich „Entdeckung“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 11: zusätzlich „Lebendige NPCs“ in `world.spec.ts` (Desktop + 844×390 simuliert); Stand Task 8: zusätzlich `hud.spec.ts` mit HUD-Werten, Zoom, Interaktion und Layoutprüfung 740×360/667×375 per Touch-Emulation – simuliert) |
+| Produktions-Build (`npm run build`) | erfolgreich (Lauf vom 18.12.2026, `tsc` + Vite in 1,2 s, übliche Chunk-Warnung > 500 kB); keine Clientänderung in M3-B, Bundlegrößen daher wie im M3-A-Lauf (Startbundle `main` 311,7 kB, 99,5 kB gzip; `WorldScreen` 183,0 kB; `createGame` mit Phaser 1.622 kB, 438,1 kB gzip) |
 | Visuelle Prüfung per Screenshot (667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430) | Task 15: alle sieben begehbaren Karten + Stilles Archiv, Ankunft (zwei Momente), HUD, Gespräch, Lesefenster, Barrierehinweis und Weltmenü auf allen sechs Viewports (`screenshots/t15-*`, 84 Bilder, Headless-Chromium – **simuliert**) angesehen; Befund siehe Abschnitt „Abnahme M2-Quality“ |
 
 ## M0 – Foundation
@@ -255,6 +255,70 @@ Bewusst offen und als erste Schritte des M3-B-Plans vorgesehen (Details `KNOWN_I
 
 **Nachbesserung (Fix-Runde 1):** Dauerhafte Startmarker kehren nach Verbrauch durch eine Reaktion erst nach zwei vollen Runden zurück (`StatusEngine::MARKER_REARM_ROUNDS`, gespeichert im Kampfzustand); Reaktionen dafür stärker (Wildfeuer 10/3, Kristallentladung 29, Raumzeitbruch 27). Schadende Angriffe der Standardgegner treffen mit ≥ 60 %, das Urteil mit 75 % (Boss-Normalangriffe bewusst 40–43 %, offen in Nr. 46); Gegner, Schul-LP und Boss neu abgestimmt. `sim:combat` zeigt beim Boss Phase 3 und Urteile und mit `--mirror` den Spiegel. **Getestet:** `EnemyBalanceTest` (Gegnertabelle = JSON, Trefferuntergrenzen), `EnemyAiTest` (Abklingzeit, auch über echte Runden), `BalanceTargetsTest` (zusätzlich Phase 3/Urteil), Referenzlauf mit 2000 Läufen: alle Paarungen in den Zielwerten.
 
+## M3-B – Kampf-Engine (Server) (Paketabschluss, 18.12.2026)
+
+Serverautoritatives Solo-PvE-Kampfsystem (Plan `docs/superpowers/plans/2026-12-17-m3b-combat-engine.md`, Spec §6.1–6.2, 7, 9, 14). **Nur Serverseite:** keine Arena, keine Kartenoberfläche, keine Gegner in den Karten (M3-C/M3-D). Commits `e50bd4f` … `080acbb` plus dieser Abschluss (Branch `claude/m3-the-first-duel`, nicht gepusht; zwischen Plan `2d92ec5` und `080acbb` liegen 21 Commits, darunter reine Doku-Commits zu ForgeGUI). Version unverändert 0.3.0-m2q.
+
+| Task | Inhalt | Status | Belege |
+|---|---|---|---|
+| 1 | Zauberübersicht (24 Zauber, 15 Statuseffekte, 4 Reaktionen, Konstanten), Lebensfunke als Heilkarte | Getestet | `e50bd4f`, `f29c901`; `BALANCING.md` §8; `shared/data/combat.json`, `content/` |
+| 2 | Migration 0007, erzwungene Sperrreihenfolge (`CombatLock::assertHeld`) | Getestet | `39ab41a`; `MigrationTest::testCombatEngineUpDownUp`, `LockOrderGuardTest` |
+| 3 | Engine-Kern: Seed-Zufall, Zustand, Formeln, Decks | Getestet | `ca97119`; `RngTest`, `FormulasTest`, `BattleStateTest`, `DeckBuilderTest` |
+| 4 | Effekt-Engine: 15 Statuseffekte, 4 Reaktionen, Resonanz | Getestet | `3c4fbc3`, `55074a1`; `EffectEngineTest`, `StatusEngineTest`, `ReactionsTest` |
+| 5 | Acht Gegner, Boss-Daten, Gegner-KI | Getestet | `6f537d7`; `EnemyAiTest`, `EnemyContentTest` |
+| 6 | Rundenauflösung, Ergebnisprüfung, Boss in drei Phasen | Getestet | `9f7a9f1`; `RoundResolverTest`, `BossRulesTest`, `PhaseTest`, `CombatEngineTest` |
+| 7 | Kampfdienst: Speicherung, Aktionen, Flucht, Niederlage, Belohnungen genau einmal | Getestet | `b5605cb`; `CombatServiceTest`, `RewardServiceTest` |
+| 8 | Kampftutorial (Lehrdeck, Skript, Meilenstein, Überspringen) | Getestet | `b0d3485`, `615c46a`; `CombatTutorialTest` |
+| 9 | HTTP-Endpunkte mit Idempotenz, Validierung, Ratenbegrenzung, Anti-Cheat-Meldungen | Getestet | `951dd4c`, `605bc10`; `CombatApiTest` |
+| 10 | Jeder Zauber und jede Reaktion im echten Kampf über die API | Getestet | `e477fa5`; `SpellCoverageTest`, `ReactionFightTest` |
+| 11 | Recovery: Nachholen, Pause, Abbruch nach 24 h, Freigabe ohne Belohnung | Getestet | `f0d6159`; `CombatRecoveryTest` |
+| 12 | HTTP-Wettlauftests (mehrere PHP-Arbeitsprozesse, `curl_multi`) | Getestet (Wiederholungen mit Überlappungsnachweis, kein Beweis) | `5daae8f`, `803e6f0`; `Concurrency/HttpRaceTest` (9 Tests, 14 621 Assertions, 34 s) |
+| 13 | `sim:combat` und Balancing aller Schulen | Getestet (einfache Simulationspolitik) | `0a7d105`, `080acbb`; `SimulatorTest`, `BalanceTargetsTest`, `EnemyBalanceTest`; `BALANCING.md` §9 |
+| 14 | Dokumentation und Abnahme (dieser Abschnitt) | – | Volle Regression siehe Tabelle „Letzte Testläufe“ |
+
+### Abnahme nach Spec §10 / Direktive §22 (Stand nach M3-B)
+
+Ehrlich gelesen: Der **Serverteil** ist nachgewiesen; Bedingungen, die Oberfläche, Arena oder Gerätetests verlangen, bleiben offen. „Getestet“ = durch die genannten automatisierten Läufe abgedeckt (kein Client, keine echten Geräte).
+
+| # | Bedingung | Stand | Beleg / offen |
+|---|---|---|---|
+| 1 | Race Condition aus M2 geschlossen | erfüllt (M3-A, bestätigt) | siehe M3-A; zusätzlich `HttpRaceTest` auf HTTP-Ebene |
+| 2 | Spieler können Gegner herausfordern | **Serverteil erfüllt**, Bedienung offen | `POST combat/start` (`CombatApiTest`); in der Welt fehlen Gegner-Spawns (M3-D) und der Knopf (M3-C) |
+| 3 | Übergang in die Kampfarena | **offen** | M3-C |
+| 4 | Rundenbasiertes Kampfsystem vollständig | **Serverteil erfüllt** | `RoundResolverTest`, `CombatEngineTest`, `CombatServiceTest`, `SpellCoverageTest`; `COMBAT_SYSTEM.md` §15; Abweichungen KNOWN_ISSUES Nr. 50 |
+| 5 | Mindestens 24 Zauber nutzbar | **teilweise** (Server: 24 Zauber in echten Kämpfen über die API gewirkt) | `SpellCoverageTest`; „nutzbar“ für Spieler erst mit Oberfläche (M3-C) |
+| 6 | Signaturzauber je Schule | Server erfüllt (acht Signaturzauber, Kosten 6–8) | `BALANCING.md` §8.2, `SpellCoverageTest`; Darstellung offen |
+| 7 | Kartenziehen und Deckvalidierung | **erfüllt (Server)** | `DeckBuilderTest` (12 Karten, Signatur 1×, Mischen per Seed), Tausch in `CombatServiceTest`/`CombatApiTest`, `mercy_draw` in `CombatEngineTest`, `invalid_card` in `CombatApiTest` |
+| 8 | Gegner treffen eigenständige Entscheidungen | **erfüllt (Server)** | `EnemyAiTest`, acht Gegner mit Profilliste, Boss; Grenze: KI wählt zum Auflösungszeitpunkt (Nr. 50) |
+| 9 | Statuseffekte zuverlässig | **erfüllt (Server)** | `StatusEngineTest`, `EffectEngineTest`, `ReactionsTest`, `ReactionFightTest` (15 Statuseffekte, 4 Reaktionen) |
+| 10 | Erster Boss vollständig besiegbar | Serverteil erfüllt, Darstellung offen | `BossRulesTest`, `PhaseTest`; Simulation: Sieg 47,3–59,5 % je Schule (`BALANCING.md` §9.2); Boss nicht in den Karten (M3-D) |
+| 11 | Kampftutorial abschließbar | Serverteil erfüllt | `CombatTutorialTest`; Oberfläche offen |
+| 12 | Sieg und Niederlage vollständig | Serverteil erfüllt | `CombatServiceTest`, `RoundResolverTest` (Sieg, Niederlage, gleichzeitiger Fall beider Seiten = `defeat`, Flucht) |
+| 13 | Belohnungen ausschließlich serverseitig | **erfüllt (Server)** | `RewardServiceTest`, `CombatApiTest`: Belohnung nur im Übergang zu `victory` in derselben Transaktion, Recovery vergibt nie |
+| 14 | Keine doppelten Belohnungen | **erfüllt (Server)** | `combat_rewards` PK `(combat_id, character_id)`, Goldjournal `ref` UNIQUE; `HttpRaceTest` (u. a. Siegaktion gegen Flucht), `IdempotencyStoreTest` |
+| 15 | Wiederverbindungen funktionieren | **erfüllt (Server)** | `GET combat/state?since=<seq>`, `resume`, Nachholen verpasster Runden (`CombatApiTest`, `CombatRecoveryTest`); Client-Wiederverbinden offen (M3-C) |
+| 16 | Festhängende Kämpfe sicher aufgelöst | **erfüllt (Server), mit einem offenen Fehler** | `CombatRecovery` (Cron ≤ 50, `checkCharacter`, `combat:release`), `CombatRecoveryTest`; **offen:** Sweep kann bei einer unerwarteten Throwable hängen bleiben (KNOWN_ISSUES Nr. 48, priorisiert) |
+| 17 | Mobile Viewports getestet | **offen** | keine Oberfläche; M3-C (dann nur simuliert) |
+| 18 | Keine kritischen Sicherheitsprobleme | **nicht bewertet** | `SECURITY.md` (Kampf M3-B); kein unabhängiges Audit; Nr. 48 ist ein Verfügbarkeitsrisiko, keine Rechteausweitung |
+| 19 | Bisherige Tests bestehen | **erfüllt** | 220 Vitest, 47 Playwright, PHPUnit 580 (ursprünglich 203) – Läufe vom 18.12.2026 |
+| 20 | Alle neuen relevanten Tests bestehen | **erfüllt für M3-B** | PHPUnit 580 OK (1 absichtlich übersprungen) |
+| 21 | Performance untersucht und dokumentiert | erfüllt für M3-A (nur headless), für M3-B nicht neu bewertet | `PERFORMANCE.md` |
+| 22 | Dokumentation vollständig aktualisiert | **für M3-B erfüllt**, M3 insgesamt offen | diese Aktualisierung (COMBAT_SYSTEM, API, DATABASE, SECURITY, ANTI_CHEAT, ARCHITECTURE, TESTING, BALANCING, KNOWN_ISSUES, CHANGELOG, PROGRESS) |
+
+### Übergabe an M3-C
+
+Nicht Teil von M3-B und ausdrücklich offen:
+1. **Client-Darstellung** des Kampfs (Arena, Kartenhand, Zielwahl, Ereignisprotokoll abspielen, Wiederverbinden über `GET combat/state?since=`), Übergang aus der Welt.
+2. **Arena** und Darstellung; **Platzierung der Gegner in den Karten (`enemy_spawn`, `combat_zone`) gehört zu M3-D**.
+3. **Playwright-Lauf je Reaktion** (Spec §14.3): jede der vier Elementarreaktionen im Browser nachweisen.
+4. **Echter Messpfad der Grafik-Automatik** Ende-zu-Ende (KNOWN_ISSUES Nr. 44 Punkt 6, Nr. 39) vor dem iPhone-Staging-Paket.
+5. **Offene Lade-Kleinigkeiten aus M3-A:** KNOWN_ISSUES Nr. 32, 34, 36 (`?loadTimeout` in Produktion, Platzhalterfiguren außerhalb des 60-s-Fensters, Fehlerseite 844×390 mit Details), außerdem Nr. 38 (Kontextverlust-Wiederherstellung ungetestet) und Nr. 41/43.
+6. **Hinweistext „Essenz ansparen“** (Ruling 27): Wer aussetzt, behält seine Essenz – die Oberfläche muss das erklären.
+7. **Ereignisse `status_resist`** (Betäubung gegen Immunität, durch Tiefenschutz verworfene Wirkung) und **`announce_cancel`** (angekündigter Bossschlag verfällt) darstellen (Nr. 54).
+8. **Audio:** ForgeGUI-Serie Abschnitt 1 (3 Musikstücke, 16 Soundeffekte) ist erzeugt, aber **nicht angehört und nicht eingebunden**; der prozedurale WebAudio-Rückfall ist zwingend; Teil 2 der Serie ab 14.01.2027 (Nr. 51, `ASSET_LICENSES.md`).
+9. Server-Restpunkte, die M3-C nicht blockieren, aber vor dem Abschluss von M3 zu klären sind: Nr. 48 (Sweep), 49 (`paths.content`), 52, Entscheidungen zu Nr. 45–47.
+10. Messung auf echten Geräten und auf Hetzner (Nr. 1, 2, 37) steht weiter aus.
+
 ## M3–M11
 
-Geplant, siehe `ROADMAP.md`. M3-A (Fundament) ist abgeschlossen, **M3-B bis M3-D (Kampf-Engine, Arena, Gegner/Boss) nicht begonnen**: kein Kampf (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.
+Geplant, siehe `ROADMAP.md`. M3-A (Fundament) und M3-B (Kampf-Engine, nur Server) sind abgeschlossen, **M3-C/M3-D (Kampfoberfläche, Arena, Gegner in den Karten) nicht begonnen**: kein spielbarer Kampf im Client (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.

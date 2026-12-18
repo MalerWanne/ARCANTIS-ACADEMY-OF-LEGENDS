@@ -154,6 +154,24 @@ Im Kampf antworten die schreibenden Welt-Endpunkte mit `409 in_combat` (siehe `C
 
 Down: die drei Tabellen löschen und die Spalte entfernen; die rückgefüllten idle-Zeilen bleiben (nach 0005 gleichbedeutend mit „keine Zeile“). Getestet über `MigrationTest` (up → down → up) und `CombatLockTest`.
 
+## Migration 0007 `combat_engine` (Implementiert, M3-B)
+
+Sperrreihenfolge beim Schreiben: `character_combat_state` → `character_positions` → `combat_sessions` → `combat_participants`/`combat_actions`/`combat_events`/Belohnungstabellen (`combat_rewards`, `character_wallets`, `character_wallet_ledger`, `character_spells`, `character_milestones`, `character_flags`); `combat_idempotency` (0006) nur als Platzhalterzeile desselben Charakters innerhalb von `IdempotencyStore::once`, nach der Kampfzeile. Alle Zeitstempel `DATETIME(3)` in UTC.
+
+| Tabelle | Zweck | Schlüssel / Besonderheiten |
+|---|---|---|
+| `combat_sessions` | eine Sitzung: `ref CHAR(36)` (öffentliche Referenz), `kind` (`pve`/`tutorial`/`boss`), `arena`, `spawn_key`, `status` (`active`/`paused`/`victory`/`defeat`/`fled`/`aborted`), `phase`, `round`, `state_version`, `deadline_at`, `paused_at`, `seed_enc` (`Crypto::encrypt`, nie ausgeliefert), `rules_version`, `content_hash` (Prüfsumme der eingefrorenen Inhalte), `state MEDIUMTEXT` (serialisierter Engine-Zustand **mit Inhalts-Snapshot** – statt einer Versionstabelle) | UNIQUE `ref`; Indizes `(status, deadline_at)`, `(status, paused_at)`, `(status, updated_at)` für `cron:run` |
+| `combat_participants` | Teilnehmer je Slot 0–7 (`team`, `kind` character/enemy/summon, `character_id`, `enemy_key`) | PK `(combat_id, slot)`; `character_id` FK **ON DELETE SET NULL** (Sitzung bleibt lesbar, `cron:run` bricht sie ab: `character_deleted`) |
+| `combat_actions` | genau eine verbindliche Aktion je Runde und Slot (`cast`/`pass`/`flee`, `source` player/timeout/ai) | PK `(combat_id, round, slot)` |
+| `combat_events` | Ereignisprotokoll mit fortlaufender `seq`, `type`, `payload JSON` | PK `(combat_id, seq)` |
+| `combat_rewards` | Belohnung genau einmal (`xp`, `gold`, `unlocks JSON`) | PK `(combat_id, character_id)` |
+| `character_wallet_ledger` | Goldjournal, jede Änderung eine Zeile (`delta`, `reason`, `ref`) | UNIQUE `ref` (doppelte Gutschrift unmöglich) |
+| `character_spells` | freigeschaltete Zauber (`spell_key`, `source`) | PK `(character_id, spell_key)`; Rückfüllung: Stufe-1-Grundzauber je vorhandener Figur |
+| `character_milestones` | Meilensteine (`tutorial.combat`, `boss.forgotten_guardian.first`) | PK `(character_id, milestone_key)` |
+| `character_combat_state.combat_id` | verweist auf die laufende Sitzung | FK ON DELETE SET NULL |
+
+`character_wallets` stammt aus Migration 0004, `character_flags` aus 0003. Alle `character_id`-Fremdschlüssel sind `ON DELETE CASCADE` (außer `combat_participants`). Down: Spalte und Tabellen in umgekehrter Reihenfolge entfernen. Getestet: `MigrationTest::testCombatEngineUpDownUp` (up → down → up, Rückfüllung gegen `content/spells/*.json`).
+
 ## Migrations-Workflow (Implementiert)
 
 - Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`.
@@ -171,7 +189,7 @@ Down: die drei Tabellen löschen und die Spalte entfernen; die rückgefüllten i
 | Meilenstein | Tabellen (laut Plan, Namen vorläufig) |
 |---|---|
 | M2 | umgesetzt als Migration 0003 (siehe oben); Dialoge liegen als Dateien in `content/dialogues/`, nicht in Tabellen |
-| M3 | (`character_combat_state` liegt seit M2 als Migration 0005 vor, `combat_idempotency`, `character_spawn_cooldowns` und `client_error_logs` seit M3-A als Migration 0006) `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
+| M3 | **M3-B umgesetzt als Migration 0007 (siehe oben); die folgende Planliste ist überholt.** (`character_combat_state` liegt seit M2 als Migration 0005 vor, `combat_idempotency`, `character_spawn_cooldowns` und `client_error_logs` seit M3-A als Migration 0006) `combat_sessions`, `combat_participants`, `combat_actions` (unique `(combat_id, round, participant_id)` + Idempotenzschlüssel), `combat_events`, `combat_rewards` (unique `(combat_id, character_id)`), `character_stats` |
 | M4 | `item_instances`, `character_equipment`, `currency_balances` (CHECK ≥ 0), `currency_transactions` (Journal, unique Idempotenzschlüssel), Deck-Tabellen |
 | M5 | `character_quests`, Laufzeittabellen `spells`, `items`, `npcs`, `quests`, `enemies`, `dungeons`, `loot_tables`, `maps` |
 | M6 | `friends`, `parties`, `party_members`, `chat_messages` (Retention 30 Tage), `player_blocks`, `player_reports` |

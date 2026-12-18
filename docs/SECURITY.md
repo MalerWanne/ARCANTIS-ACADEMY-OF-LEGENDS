@@ -78,6 +78,15 @@
 - **Ladeparameter:** `?loadTimeout=<ms>` im Client kann Zeitlimits nur verkürzen, nie verlängern (reine UI-Testhilfe, kein Sicherheitsmerkmal).
 - Noch **nicht** geprüft: ein vollständiges Sicherheitsaudit; der Kampfbeginn hat keinen öffentlichen Endpunkt.
 
+### Kampf (M3-B, Implementiert, nur Serverseite)
+
+- **Server ist Autorität:** Der Client sendet nur `cardInstance`, `targetSlot`, `action` (plus `round`, `expectedVersion`, `combatRef`); Kosten und Werte stammen aus Serverinhalten, die beim Start in der Sitzung eingefroren werden.
+- **Zufall und Seed:** nur aus dem geheimen Kampf-Seed (`seed_enc`, `Crypto::encrypt`); Seed, KI-Gedächtnis, Hände der Gegner und Zufallszähler verlassen den Server nie. Der Kopf `X-Arcantis-Test-Seed` wirkt nur bei `app.env` = development/testing oder `combat.allowTestSeed = true` (Vorlage `false`); in Produktion wird er ignoriert.
+- **Idempotenz** auf allen schreibenden Kampfendpunkten (`Idempotency-Key`, UUID v4); **IDOR:** fremde oder unbekannte `combatRef` ist nicht unterscheidbar (`404 not_in_combat`).
+- **Sperrreihenfolge** erzwungen (Wächter), HTTP-Wettlauftests mit mehreren PHP-Arbeitsprozessen (9 Tests, Suite `http-race`); Belohnungen nur im Übergang zu `victory` in derselben Transaktion, Recovery schreibt nie Belohnungen.
+- **Ratenbegrenzung:** 180 schreibende / 240 lesende Anfragen je Konto und Minute. Anti-Cheat nur als Meldung (`ANTI_CHEAT.md`).
+- **Nicht geprüft:** kein unabhängiges Sicherheitsaudit der Kampfendpunkte; keine Lasttests; Details zur Grenze der Wettlauftests in `TESTING.md`.
+
 ## Umgang mit Geheimnissen
 
 - Das Repository ist **öffentlich**. Es enthält keine Zugangsdaten; `config/config.example.php` ist nur eine Vorlage.

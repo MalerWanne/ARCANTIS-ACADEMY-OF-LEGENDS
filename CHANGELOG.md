@@ -2,6 +2,28 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 
+## Unveröffentlicht – M3-B (Kampf-Engine, Server, 18.12.2026)
+
+Serverseitiges Solo-PvE-Kampfsystem. Die Version bleibt 0.3.0-m2q. **Nur Serverseite:** keine Kampfoberfläche, keine Arena, keine Gegner in den Karten (M3-C/M3-D); im Client gibt es weiterhin nur den Hinweis „Übungskämpfe folgen mit M3.“
+
+### Hinzugefügt
+- Kampf-Engine (`Domain/Combat/Engine`, rein, Seed-Zufall): 24 Zauber (acht Schulen), 15 Statuseffekte, 4 Elementarreaktionen (Wildfeuer, Kristallentladung, Arkane Finsternis, Raumzeitbruch), Resonanz, Essenz (Start 2, +1 je Runde, Maximum 10), Hand 5, Karte tauschen, acht Gegner mit KI, Boss „Vergessener Wächter“ in drei Phasen
+- Kampfdienst und HTTP-API `/api/v1/combat` (`start`, `tutorial/start`, `tutorial/skip`, `resume`, `exchange`, `action`, `flee`, `GET state`) mit `Idempotency-Key`, `409 stale_state`/`round_mismatch` mit aktuellem Zustand, Ratenbegrenzung und Anti-Cheat-Meldungen (`combat_card_not_in_hand`, `combat_version_skew`, `combat_fast_actions`, `combat_invalid`)
+- Belohnungen genau einmal (EP mit Stufenaufstieg, Gold mit Journal, Zauberfreischaltung, Meilensteine `tutorial.combat`, `boss.forgotten_guardian.first`), Niederlage ohne Verlust, Flucht
+- Kampftutorial (Serverseite) mit festem Lehrdeck, Überspringen
+- Migration 0007: `combat_sessions`, `combat_participants`, `combat_actions`, `combat_events`, `combat_rewards`, `character_wallet_ledger`, `character_spells`, `character_milestones`, `character_combat_state.combat_id`
+- Recovery ohne Dauerprozess (`CombatRecovery::sweep` im Cron, `checkCharacter` vor jedem Kampfaufruf); `combat:release` bricht jetzt auch die Sitzung ab
+- `php backend/bin/arcantis sim:combat` (Simulation mit der echten Engine) und Balancing aller Schulen (`BALANCING.md` §9)
+- Erzwungene Sperrreihenfolge (Wächter „Kampfzeile gehalten“); HTTP-Wettlauftests (Suite `http-race`)
+- Konfiguration `paths.content` (optional) und `combat.allowTestSeed` (Standard `false`) in der Vorlage
+
+### Geändert
+- Regeln gegenüber dem Entwurf: Essenz statt Arkane Energie, Hand 5 statt 6, Karte tauschen statt verwerfen, Inhalts-Snapshot im Kampfzustand statt Versionstabelle, Arena-Konstellationen verschoben (`COMBAT_SYSTEM.md` §15)
+
+### Bekannte Probleme
+- Recovery-Sweep kann bei einer unerwarteten Throwable hängen bleiben (KNOWN_ISSUES Nr. 48, priorisiert); weitere Nr. 49–55; Balancing beruht auf einer einfachen Simulationspolitik (Nr. 45–47)
+- Tests: PHPUnit 580 (1 absichtlich übersprungen), Vitest 220, Playwright 47, PHPStan Level 8 sauber – ohne Client des Kampfs und ohne echte Geräte
+
 ## Unveröffentlicht – M3-A (Stabilisierung und Performance, 17.12.2026)
 
 Vorbereitungspaket für M3 „The First Duel“. Die Version bleibt 0.3.0-m2q; 0.4.0-m3 folgt erst am Ende von M3. **Es gibt weiterhin keinen Kampf und keinen HTTP-Endpunkt zum Kampfbeginn.**

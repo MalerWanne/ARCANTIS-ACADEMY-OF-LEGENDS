@@ -10,11 +10,12 @@
 |---|---|
 | `npm run typecheck` (tsc strict) | sauber |
 | `npm run lint` (ESLint) | sauber |
-| `npm test` (Vitest) | 220 Tests in 24 Dateien grün (Lauf vom 17.12.2026, M3-A-Fix-Welle; vorher 218) |
-| PHPUnit 11 | 203 Tests / 8310 Assertions grün (Lauf vom 17.12.2026, M3-A-Fix-Welle, 1:24 min; inkl. Parallelitätstests `ConcurrencyTest` mit mehreren Datenbankverbindungen – seit der Fix-Welle auch 8 verschiedene Charaktere parallel, 0 Deadlocks; vorher 200 / 7461) |
-| PHPStan 2, Level 8 | keine Fehler |
-| `npx playwright test --trace off` | 47 von 47 Tests grün (Lauf vom 17.12.2026, M3-A-Fix-Welle, 8,4 min; Desktop + **simuliertes** Smartphone 844×390; vorher 44) |
-| `npm run build` | erfolgreich; Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |
+| `npm run typecheck` / `npm run lint` | beide Exit 0 (Lauf vom 18.12.2026, Paketabschluss M3-B) |
+| `npm test` (Vitest) | 220 Tests in 24 Dateien grün (Lauf vom 18.12.2026, Paketabschluss M3-B; unverändert gegenüber M3-A, M3-B hat keinen Clientcode) |
+| PHPUnit 11 | **580 Tests / 64 075 Assertions, OK, 1 übersprungen** (Lauf vom 18.12.2026, Paketabschluss M3-B, 4:16 min; Suiten: `unit` 322, `integration` 249, `http-race` 9 = 580; `http-race` einzeln 9 Tests / 14 621 Assertions in 34 s). Übersprungen: `BalanceTargetsTest::testSchoolVersusSchoolIsInformational` (absichtlich, nur mit `ARCANTIS_SIM_REPORT=1`). Vorher M3-A: 203 / 8310 |
+| PHPStan 2, Level 8 | `[OK] No errors` (68 Dateien, Lauf vom 18.12.2026) |
+| `npx playwright test --trace off` | 47 von 47 Tests grün (Lauf vom 18.12.2026 nach `ratelimit:clear`, 9,2 min; Desktop + **simuliertes** Smartphone 844×390). **Ein erster Lauf scheiterte (36 von 47 rot)**, weil der lokalen Entwicklungsdatenbank Migration 0007 fehlte (`character_spells` nicht vorhanden → `500` bei der Charaktererstellung); nach `php backend/bin/arcantis migrate` grün. Kein Codefehler, siehe KNOWN_ISSUES Nr. 55. Es gibt **keinen** Playwright-Test des Kampfs (kein Client). |
+| `npm run build` | erfolgreich (18.12.2026, `tsc` + Vite in 1,2 s, nur die übliche Warnung über Chunks > 500 kB); Phaser liegt weiter in einem eigenen, erst beim Betreten der Welt geladenen Bundle |
 
 Diese Ergebnisse stammen aus der lokalen Cloud-Entwicklungsumgebung (PHP 8.3, lokale MariaDB, Chromium). Eine Verifikation auf echten Geräten und auf Hetzner steht aus.
 
@@ -73,6 +74,14 @@ GRANT ALL ON arcantis_test.* TO 'arcantis'@'127.0.0.1';
 | `tests/Integration/CharacterApiTest.php` | Anlegen/Liste/Auswahl; ungültige Schule/Erscheinung; Namen eindeutig ohne Groß-/Kleinschreibung; konfigurierbares Slotlimit; Premium-Bonusplätze; fremde Charaktere (IDOR); Löschen mit Namensbestätigung gibt Namen frei; Anmeldung erforderlich |
 | `tests/Integration/RanksAndPermissionsTest.php` | genau sechs Ränge in verbindlicher Schreibweise; neue Accounts sind Spieler ohne Teamrechte; kritische Rechte nie über Rollen; BETA TESTER/Premium ohne Adminrechte; Betreiber hat alle Rechte und ist Game Master, kein zweiter Erstbetreiber; letzter Betreiber nicht entfernbar/sperrbar/degradierbar; nur Betreiber vergibt kritische Rechte und Game Master; Deny schlägt Rollenrecht; Begründung Pflicht |
 | `tests/Integration/MigrationTest.php` | Rollback der letzten Migration und erneutes Anwenden |
+
+### Kampf-Engine (M3-B, Serverseite)
+
+Dateien unter `backend/tests/` (Auswahl; Zählung der Suiten oben): `Unit/Combat/*` (Engine, Formeln, Statuseffekte, Reaktionen, Boss, KI, Decks, `EnemyBalanceTest`, `SimulatorTest`, `BalanceTargetsTest` – Zielwerte mit 500 Läufen, ≈ 40 s), `Integration/CombatApiTest`, `CombatServiceTest`, `CombatTutorialTest`, `CombatRecoveryTest`, `CombatGateTest`, `CombatLockTest`, `CombatStateTest`, `MigrationTest` (0007 up → down → up), `Concurrency/HttpRaceTest` (Suite `http-race`: echte `php -S`-Arbeitsprozesse und `curl_multi`, u. a. Siegaktion gegen Flucht; Überlappung je Szenario belegt), `SpellCoverageTest` und `ReactionFightTest` (je Zauber und je Reaktion ein Nachweis im echten Kampf über die API), `LockOrderGuardTest`, `RewardServiceTest`, `ConcurrencyTest`.
+
+Ausführen: `cd backend && php tools/phpunit.phar -c phpunit.xml` (alle Suiten, ≈ 4 min), einzeln `--testsuite http-race`. Simulation: `php backend/bin/arcantis sim:combat [--school=…] [--enemy=…] [--runs=…] [--seed=…]` (Methode und Ergebnis `BALANCING.md` §9). Vor Playwright: Entwicklungsdatenbank migrieren und `php backend/bin/arcantis ratelimit:clear`.
+
+**Grenzen (ehrlich):** Wettlauftests sind Wiederholungen mit Überlappungsnachweis, kein Beweis. Die Balance gilt für eine einfache Simulationspolitik, nicht für echte Spieler. Kein Clienttest und kein Browserlauf des Kampfs, keine Gerätetests, kein Hetzner-Test.
 
 ### End-to-End: Playwright
 
