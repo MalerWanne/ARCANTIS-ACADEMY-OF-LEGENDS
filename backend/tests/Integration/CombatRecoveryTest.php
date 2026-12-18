@@ -9,6 +9,9 @@ use Arcantis\Domain\Combat\CombatRecovery;
 use Arcantis\Domain\Combat\CombatService;
 use Arcantis\Domain\Combat\RewardService;
 use Arcantis\Domain\World\ContentRepository;
+use Arcantis\Infra\Logger;
+use Arcantis\Kernel\HttpException;
+use Arcantis\Tests\Support\CombatFixture;
 use Arcantis\Tests\Support\EngineFixture;
 use Arcantis\Tests\Support\FakeClock;
 
@@ -74,15 +77,17 @@ final class CombatRecoveryTest extends DbTestCase
         return $accountId;
     }
 
-    private function service(): CombatService
+    private function service(?string $contentRoot = null): CombatService
     {
-        return new CombatService(self::connection(), $this->clock, $this->app->crypto, new ContentRepository(), $this->app->world,
-            EngineFixture::content(), true);
+        return new CombatService(self::connection(), $this->clock, $this->app->crypto, new ContentRepository($contentRoot ?? ARCANTIS_ROOT . '/content'),
+            $this->app->world, EngineFixture::content(), true);
     }
 
-    private function recovery(): CombatRecovery
+    /** Ohne Logger wirft isolated() weiter (sichtbar in Tests); mit $cronLike = true verhält sich der Lauf wie cron:run. */
+    private function recovery(?string $contentRoot = null, bool $cronLike = false): CombatRecovery
     {
-        return new CombatRecovery(self::connection(), $this->clock, $this->app->crypto, new ContentRepository());
+        $logger = $cronLike ? new Logger(sys_get_temp_dir() . '/arcantis-recovery-test-logs') : null;
+        return new CombatRecovery(self::connection(), $this->clock, $this->app->crypto, new ContentRepository($contentRoot ?? ARCANTIS_ROOT . '/content'), $logger);
     }
 
     private static function key(): string
@@ -94,9 +99,9 @@ final class CombatRecoveryTest extends DbTestCase
     }
 
     /** @return array<string, mixed> */
-    private function start(?int $accountId = null): array
+    private function start(?int $accountId = null, string $spawn = self::SPAWN, ?string $contentRoot = null): array
     {
-        $res = $this->service()->start($accountId ?? $this->accountId, self::SPAWN, self::key(), self::SEED);
+        $res = $this->service($contentRoot)->start($accountId ?? $this->accountId, $spawn, self::key(), self::SEED);
         self::assertSame(201, $res['status'], json_encode($res['body'], JSON_THROW_ON_ERROR));
         return $res['body'];
     }
@@ -153,7 +158,11 @@ final class CombatRecoveryTest extends DbTestCase
             'character_wallet_ledger' => $this->rows('character_wallet_ledger'),
             'character_milestones' => $this->rows('character_milestones'),
             'character_wallets' => $this->rows('character_wallets'),
+            'gold' => (int) self::connection()->scalar('SELECT COALESCE(SUM(gold), 0) FROM character_wallets'),
+            'character_spells' => $this->rows('character_spells'),
+            'character_flags' => $this->rows('character_flags'),
             'xp' => (int) self::connection()->scalar('SELECT COALESCE(SUM(xp), 0) FROM characters'),
+            'level' => (int) self::connection()->scalar('SELECT COALESCE(SUM(level), 0) FROM characters'),
         ];
     }
 
@@ -293,6 +302,134 @@ final class CombatRecoveryTest extends DbTestCase
         self::assertSame(2, $this->rows('anti_cheat_events', "kind = 'combat_invalid'"));
     }
 
+    /**
+     * I-1/I-2: Fehlerpolitik. Nur Datenbank-, HTTP- und Sperrfolgefehler verlassen die Transaktion; jede andere
+     * Throwable wird zum Abbruch combat_invalid.
+     */
+    public function testMustPropagatePolicy(): void
+    {
+        self::assertTrue(CombatRecovery::mustPropagate(new \PDOException('deadlock')));
+        self::assertTrue(CombatRecovery::mustPropagate(HttpException::conflict('x', 'y')));
+        self::assertTrue(CombatRecovery::mustPropagate(new \LogicException('lock_order')));
+        self::assertFalse(CombatRecovery::mustPropagate(new \LogicException('Sicherung des Kampfzustands unlesbar')));
+        self::assertFalse(CombatRecovery::mustPropagate(new \RuntimeException('kaputt')));
+        self::assertFalse(CombatRecovery::mustPropagate(new \TypeError('kaputt')));
+        self::assertFalse(CombatRecovery::mustPropagate(new \DivisionByZeroError('kaputt')));
+        self::assertFalse(CombatRecovery::mustPropagate(new \JsonException('kaputt')));
+    }
+
+    /**
+     * I-2: Mehr „vergiftete“ Kämpfe als das Laufbudget (Grenze im Test auf 3 gesenkt) halten den Sweep nicht an.
+     * Gift = roundOpenedAtMs am Maximum → roher TypeError in catchUp (außerhalb von CombatEngine::atomic). Vorher wurde
+     * er isoliert und geloggt, der Kampf blieb vorn stehen und der gesunde Kampf dahinter wurde nie nachgeholt.
+     */
+    public function testPoisonedFightsDoNotStallSweep(): void
+    {
+        $this->player();
+        $poisoned = [(string) $this->start()['combatRef']];
+        for ($i = 1; $i <= 4; $i++) {
+            $poisoned[] = (string) $this->start($this->cloneAccount($i))['combatRef'];
+        }
+        foreach ($poisoned as $ref) {
+            $this->patchState($ref, static function (array $s): array {
+                $s['roundOpenedAtMs'] = PHP_INT_MAX;
+                return $s;
+            });
+        }
+        $healthy = (string) $this->start($this->cloneAccount(99))['combatRef'];
+        $this->clock->advance(3600);
+
+        self::assertSame(['caughtUp' => 0, 'paused' => 0, 'aborted' => 3, 'released' => 3], $this->recovery(null, true)->sweep(3));
+        self::assertSame(['caughtUp' => 1, 'paused' => 1, 'aborted' => 2, 'released' => 2], $this->recovery(null, true)->sweep(3));
+        self::assertSame('paused', $this->session($healthy)['status']);
+        self::assertSame(5, $this->rows('combat_sessions', "status = 'aborted'"));
+        self::assertSame(5, $this->rows('anti_cheat_events', "kind = 'combat_invalid'"));
+        foreach (self::connection()->all("SELECT details FROM anti_cheat_events WHERE kind = 'combat_invalid'") as $r) {
+            self::assertStringStartsWith('TypeError: ', json_decode((string) $r['details'], true)['engineError']);
+        }
+        self::assertSame(5, $this->rows('character_combat_state', "status = 'idle'"));
+    }
+
+    /**
+     * I-2: Ein Kampf, der trotz der Fehlerpolitik scheitert (hier ein Datenbankfehler beim Speichern, ausgelöst durch
+     * einen Testtrigger), wird in einer eigenen Transaktion ans Ende der Reihenfolge gestellt (updated_at), statt in
+     * jedem Lauf wieder vorn zu stehen. Der gesunde Kampf dahinter wird im zweiten Lauf nachgeholt.
+     */
+    public function testFailingFightRotatesBehindHealthyOne(): void
+    {
+        $this->player();
+        $failing = [(string) $this->start()['combatRef']];
+        for ($i = 1; $i <= 2; $i++) {
+            $failing[] = (string) $this->start($this->cloneAccount($i))['combatRef'];
+        }
+        $healthy = (string) $this->start($this->cloneAccount(99))['combatRef'];
+        $db = self::connection();
+        $db->pdo->exec('DROP TRIGGER IF EXISTS trg_test_sweep_save_fails');
+        $db->pdo->exec('SET @arc_poison_max_id = ' . (int) $this->session($failing[2])['id']);
+        $db->pdo->exec("CREATE TRIGGER trg_test_sweep_save_fails BEFORE UPDATE ON combat_sessions FOR EACH ROW
+            BEGIN
+              IF OLD.id <= COALESCE(@arc_poison_max_id, 0) AND NEW.state_version <> OLD.state_version THEN
+                SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'simulated save failure';
+              END IF;
+            END");
+        try {
+            $this->clock->advance(3600);
+            $updatedBefore = (string) $this->session($failing[0])['updated_at'];
+            self::assertSame(['caughtUp' => 0, 'paused' => 0, 'aborted' => 0, 'released' => 0], $this->recovery(null, true)->sweep(3));
+            foreach ($failing as $ref) {
+                self::assertSame('active', $this->session($ref)['status']);
+                self::assertSame($this->clock->sql(), (string) $this->session($ref)['updated_at']);
+            }
+            self::assertNotSame($updatedBefore, (string) $this->session($failing[0])['updated_at']);
+            self::assertSame('active', $this->session($healthy)['status']);
+            // Zweiter Lauf: der gesunde Kampf steht jetzt vorn.
+            $counts = $this->recovery(null, true)->sweep(3);
+            self::assertSame(1, $counts['caughtUp']);
+            self::assertSame('paused', $this->session($healthy)['status']);
+            // Ohne Logger (Tests/direkte Aufrufe) bleibt der Fehler sichtbar – rotiert wird trotzdem.
+            $this->clock->advance(60);
+            try {
+                $this->recovery()->sweep(1);
+                self::fail('PDOException erwartet');
+            } catch (\PDOException $e) {
+                self::assertStringContainsString('simulated save failure', $e->getMessage());
+            }
+        } finally {
+            $db->pdo->exec('DROP TRIGGER IF EXISTS trg_test_sweep_save_fails');
+            $db->pdo->exec('SET @arc_poison_max_id = NULL');
+        }
+        self::assertSame(0, $this->rows('anti_cheat_events'));
+    }
+
+    /**
+     * Ruling 36 / I-2: Der Cron wählt pausierte Kämpfe mit festem 24-h-Schnitt aus; ein Kampf mit eingefrorener
+     * abortPausedHours > 24 ist dann ausgewählt, aber nicht fällig. Er rückt ans Ende (updated_at) und belegt das
+     * Fenster nicht dauerhaft; abgebrochen wird er erst nach seiner eigenen Frist.
+     */
+    public function testPausedFightWithFrozenHoursAbove24DoesNotBlockWindow(): void
+    {
+        $this->player();
+        $long = (string) $this->start()['combatRef'];
+        $this->patchState($long, static function (array $s): array {
+            $s['snapshot']['combat']['abortPausedHours'] = 48;
+            return $s;
+        });
+        $this->clock->advance(3600);
+        self::assertSame(['caughtUp' => 1, 'paused' => 1, 'aborted' => 0, 'released' => 0], $this->recovery()->sweep(1));
+        $healthy = (string) $this->start($this->cloneAccount(1))['combatRef'];
+        $this->clock->advance(25 * 3600);
+
+        self::assertSame(['caughtUp' => 0, 'paused' => 0, 'aborted' => 0, 'released' => 0], $this->recovery()->sweep(1));
+        self::assertSame('paused', $this->session($long)['status']);
+        self::assertSame(['caughtUp' => 1, 'paused' => 1, 'aborted' => 0, 'released' => 0], $this->recovery()->sweep(1));
+        self::assertSame('paused', $this->session($healthy)['status']);
+        // Nach 48 h Pause bricht der Cron ihn ab.
+        $this->clock->advance(23 * 3600);
+        $counts = $this->recovery()->sweep();
+        self::assertSame(1, $counts['aborted']);
+        self::assertSame('aborted', $this->session($long)['status']);
+    }
+
     public function testDeletedCharacterSessionAbortedCleanly(): void
     {
         $this->player();
@@ -417,6 +554,46 @@ final class CombatRecoveryTest extends DbTestCase
         }
 
         $this->player();
+
+        // Spec 14.5 mit Gegenprobe: ein Gegner, der Gold, EP, Meilenstein und Flag VERGÄBE (Boss-Erstsieg, 60 Gold).
+        // Sieg beim Nachholen durch cron → victory, aber Journal, Geldbörse, Meilensteine, Flags, Zauber, EP unverändert.
+        self::connection()->run('UPDATE characters SET level = 3, xp = 250 WHERE id = ?', [$this->charId]);
+        self::connection()->run("INSERT INTO character_milestones (character_id, milestone_key, source, created_at) VALUES (?, 'tutorial.combat', 'test', UTC_TIMESTAMP(3))", [$this->charId]);
+        $root = CombatFixture::contentRoot();
+        $bossSpawn = 'arcantis.arena:test_' . CombatService::BOSS_KEY;
+        $lethalBoss = static function (array $s): array {
+            // Phase 3 (keine Schwelle mehr, die Schaden kappt), 1 LP, Gift tötet beim nächsten Rundenbeginn.
+            $s['boss']['phase'] = 3;
+            $s['boss']['transitioned'] = [2, 3];
+            $s['boss']['shieldSchool'] = null;
+            $s['participants'][1]['hp'] = 1;
+            $s['participants'][1]['statuses'][] = ['key' => 'poison', 'turns' => 3, 'stacks' => 1, 'sourceSlot' => 0, 'order' => 900,
+                'value' => 50, 'school' => null, 'ticks' => 0];
+            return $s;
+        };
+        $before = $this->rewardSnapshot();
+        $boss = $this->start(null, $bossSpawn, $root);
+        self::assertSame('boss', $boss['kind']);
+        $this->patchState((string) $boss['combatRef'], $lethalBoss);
+        $this->clock->advance(3600);
+        self::assertSame(['caughtUp' => 1, 'paused' => 0, 'aborted' => 0, 'released' => 1], $this->recovery($root)->sweep());
+        self::assertSame('victory', $this->session((string) $boss['combatRef'])['status']);
+        self::assertSame($before, $this->rewardSnapshot());
+        self::assertSame(0, $this->rows('character_wallet_ledger'));
+        self::assertSame(0, $this->rows('character_milestones', "milestone_key = '" . RewardService::BOSS_MILESTONE . "'"));
+        self::assertSame(0, $this->rows('character_flags', "flag_key = '" . RewardService::BOSS_FLAG . "'"));
+
+        // Gegenprobe: derselbe Aufbau, aber der Sieg entsteht im eigenen POST des Spielers → es WIRD belohnt.
+        $this->clock->advance(601); // Boss-Abklingzeit 600 s (auch nach einem Sieg ohne Belohnung)
+        $boss = $this->start(null, $bossSpawn, $root);
+        $this->patchState((string) $boss['combatRef'], $lethalBoss);
+        $res = $this->service($root)->action($this->accountId, (string) $boss['combatRef'], (int) $boss['round'], (int) $boss['stateVersion'],
+            ['action' => 'pass'], self::key());
+        self::assertSame([200, 'victory'], [$res['status'], $this->session((string) $boss['combatRef'])['status']], json_encode($res['body'], JSON_THROW_ON_ERROR));
+        self::assertGreaterThan(0, $res['body']['rewards']['gold']);
+        self::assertSame([RewardService::BOSS_MILESTONE], $res['body']['rewards']['milestones']);
+        self::assertSame(1, $this->rows('character_wallet_ledger'));
+        self::assertSame(1, $this->rows('character_flags', "flag_key = '" . RewardService::BOSS_FLAG . "'"));
         $before = $this->rewardSnapshot();
 
         // Sieg während des Nachholens (Gift tötet die Puppe beim Rundenbeginn trotz ihres Schutzpolsters): Ergebnis ja, Belohnung nein (Ruling 22).

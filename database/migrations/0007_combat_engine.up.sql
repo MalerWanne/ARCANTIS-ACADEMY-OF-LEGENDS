@@ -1,7 +1,9 @@
 -- M3-B (Task 2): Kampfsitzungen, Teilnehmer, Aktionen, Ereignisse, Belohnungen, Goldjournal, Zauber und Meilensteine.
 -- Sperrreihenfolge überall: character_combat_state → character_positions → combat_sessions →
--- combat_participants/combat_actions/combat_events/Belohnungstabellen (combat_rewards, character_wallets,
--- character_wallet_ledger, character_spells, character_milestones, character_flags).
+-- combat_participants/combat_actions/combat_events → characters (UPDATE der eigenen Figur in CombatGate::finish)
+-- → character_spawn_cooldowns → Belohnungstabellen (combat_rewards, character_wallets, character_wallet_ledger,
+-- character_spells, character_milestones, character_flags); anti_cheat_events per INSERT … SELECT FROM characters
+-- (gemeinsame Sperre der Charakterzeile). Nie characters vor character_combat_state sperren (COMBAT_SYSTEM.md §15.2).
 -- Alle Zeitstempel DATETIME(3) in UTC. Alle character_id-Fremdschlüssel ON DELETE CASCADE, außer
 -- combat_participants (SET NULL: die Sitzung bleibt bis zum Abbruch durch cron:run lesbar).
 

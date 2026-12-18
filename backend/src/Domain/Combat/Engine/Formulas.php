@@ -40,14 +40,14 @@ final class Formulas
         return intdiv($base * (100 + $bonus), 100);
     }
 
-    /** Wurf 1–100 ≤ Genauigkeit (Karte + Stat), gekappt auf 5–100. Verbraucht immer genau eine Ziehung. */
+    /** Wurf 1–100 ≤ Genauigkeit (Karte + Stat), gekappt auf 5–100. Zieht immer genau einmal (Rng::chance: in aller Regel ein Wort, selten mehr). */
     public static function hitRoll(Rng $rng, int $accuracy, int $accuracyStat): bool
     {
         $eff = max(self::HIT_MIN, min(self::HIT_MAX, $accuracy + $accuracyStat));
         return $rng->chance($eff);
     }
 
-    /** Wurf 1–100 ≤ min(50, Krit) − Block. Verbraucht immer genau eine Ziehung. */
+    /** Wurf 1–100 ≤ min(50, Krit) − Block. Zieht immer genau einmal (Rng::chance: in aller Regel ein Wort, selten mehr). */
     public static function critRoll(Rng $rng, int $critChance, int $block): bool
     {
         $eff = max(0, min(self::CRIT_CAP, max(0, $critChance)) - max(0, $block));

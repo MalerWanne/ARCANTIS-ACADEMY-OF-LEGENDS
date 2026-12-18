@@ -59,7 +59,12 @@ final class Rng
         return $min + $word % $range;
     }
 
-    /** Wurf 1–100 ≤ pct; verbraucht immer genau eine Ziehung (auch bei 0 oder 100), damit die Folge stabil bleibt. */
+    /**
+     * Wurf 1–100 ≤ pct; zieht immer (auch bei 0 oder 100), damit die Folge stabil bleibt. Eine Ziehung = ein Aufruf von
+     * int(1, 100); sie verbraucht in aller Regel genau ein 32-Bit-Wort, beim Verwerfen im Rejection Sampling
+     * (Wahrscheinlichkeit ≈ 2·10⁻⁸ je Wort) mehr. Die Determinismus-Garantie gilt trotzdem: gleicher Seed und Cursor →
+     * gleiche Folge.
+     */
     public function chance(int $pct): bool
     {
         return $this->int(1, 100) <= $pct;

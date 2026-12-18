@@ -253,12 +253,16 @@ final class CombatRepository
         return json_encode($state->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
-    /** Legt fehlende Teilnehmerzeilen an (Start, Beschwörungen); vorhandene bleiben. */
+    /**
+     * Legt fehlende Teilnehmerzeilen an (Start, Beschwörungen); vorhandene bleiben unverändert (ODKU statt INSERT IGNORE:
+     * Fremdschlüssel-/CHECK-Fehler einer NEUEN Zeile werfen, statt still verworfen zu werden – I-4).
+     */
     private function syncParticipants(int $id, BattleState $state): void
     {
         foreach ($state->participants as $p) {
             $this->db->run(
-                'INSERT IGNORE INTO combat_participants (combat_id, slot, team, kind, character_id, enemy_key) VALUES (?, ?, ?, ?, ?, ?)',
+                'INSERT INTO combat_participants (combat_id, slot, team, kind, character_id, enemy_key) VALUES (?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE combat_id = combat_id',
                 [
                     $id, $p->slot, $p->team === 'player' ? 'players' : 'enemies',
                     match ($p->kind) { 'player' => 'character', 'summon' => 'summon', default => 'enemy' },

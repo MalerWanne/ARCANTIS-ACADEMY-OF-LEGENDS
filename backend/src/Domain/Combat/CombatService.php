@@ -7,7 +7,6 @@ namespace Arcantis\Domain\Combat;
 use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\Engine\BattleState;
 use Arcantis\Domain\Combat\Engine\CombatEngine;
-use Arcantis\Domain\Combat\Engine\CorruptStateException;
 use Arcantis\Domain\Combat\Engine\DeckBuilder;
 use Arcantis\Domain\Combat\Engine\Phase;
 use Arcantis\Domain\Combat\Engine\RuleViolation;
@@ -37,9 +36,15 @@ use Arcantis\Kernel\HttpException;
  * Ruling 24 (Task 11): Vor jedem schreibenden Kampfaufruf läuft CombatRecovery::checkCharacter in einer eigenen kurzen
  * Transaktion (verwaiste/beendete/beschädigte/seit 24 h pausierte Kämpfe werden freigegeben).
  *
- * Beschädigter Zustand (CorruptStateException beim Laden oder in der Engine, RuleViolation event_budget o. ä.) →
- * CombatRecovery::abortInvalid: Sitzung `aborted`, anti_cheat_events `combat_invalid` (Engine-Fehler TypeError/ValueError zusätzlich als `engineError`),
- * Charakter frei ohne Belohnung; Antwort 409 not_in_combat mit {inCombat: false, status: aborted} – nie ein 500.
+ * Beschädigter Zustand (CorruptStateException beim Laden oder in der Engine, RuleViolation event_budget o. ä.) und jede
+ * andere unerwartete Ausnahme aus Laden, Nachholen oder Engine (Fix-Welle I-1, z. B. LogicException, RuntimeException,
+ * DivisionByZeroError) → CombatRecovery::abortInvalid: Sitzung `aborted`, anti_cheat_events `combat_invalid`
+ * (Engine-/Programmfehler und Engine-Grenzen zusätzlich als `engineError` mit Klasse/Meldung/Fundstelle und Logzeile
+ * `combat_engine_error`), Charakter frei ohne Belohnung; Antwort 409 not_in_combat mit {inCombat: false, status: aborted}.
+ * Ausgenommen (CombatRecovery::mustPropagate): \PDOException (Deadlock 1213/1205 → Wiederholung in Database::transaction,
+ * andere Datenbankfehler → 500), HttpException und der Sperrfolge-Wächter LogicException('lock_order'). Speichern und
+ * Kampfende (save, finishIfDecided) laufen nach diesem Schutz: ein Infrastrukturfehler dort bleibt ein 500 mit Rollback
+ * (M-7) – die Engine-Arbeit selbst führt also nie zu einem 500.
  *
  * GET state() schreibt nichts und holt nichts nach (abgelaufene Frist nur als deadlinePassed).
  *
@@ -310,11 +315,15 @@ final class CombatService
         }
         try {
             $state = $this->repo->loadState($row);
-        } catch (CorruptStateException) {
-            // Lesen repariert nichts: der nächste schreibende Aufruf (oder cron:run) bricht die Sitzung ab.
+            return CombatView::for($state, (int) $row['viewer_slot'], $row, $this->repo->events((int) $row['id'], $sinceSeq), $this->nowMs());
+        } catch (\Throwable $e) {
+            // Lesen repariert nichts: der nächste schreibende Aufruf (oder cron:run) bricht die Sitzung ab. Gilt auch für
+            // unerwartete Ausnahmen beim Aufbau der Sicht (Fix-Welle I-1); Datenbankfehler bleiben Fehler.
+            if (CombatRecovery::mustPropagate($e)) {
+                throw $e;
+            }
             return ['inCombat' => true, 'combatRef' => (string) $row['ref'], 'status' => (string) $row['status'], 'invalid' => true];
         }
-        return CombatView::for($state, (int) $row['viewer_slot'], $row, $this->repo->events((int) $row['id'], $sinceSeq), $this->nowMs());
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -449,7 +458,14 @@ final class CombatService
                 }
                 $error = ['status' => self::VIOLATIONS[$e->reason][0], 'code' => $e->reason, 'message' => self::VIOLATIONS[$e->reason][1]];
             }
-        } catch (CorruptStateException | RuleViolation $e) {
+        } catch (\Throwable $e) {
+            // I-1 (Fix-Welle M3-B): JEDE Ausnahme aus Laden, Nachholen und Engine beendet den Kampf als beschädigt (409,
+            // Bericht combat_invalid, bei Engine-/Programmfehlern mit engineError und Logzeile) – außer Datenbank-, HTTP-
+            // und Sperrfolgefehlern (CombatRecovery::mustPropagate: ein Deadlock muss die Wiederholung erreichen).
+            // Der Abbruch wird ZURÜCKGEGEBEN, nicht geworfen, und committet deshalb mit dieser Transaktion.
+            if (CombatRecovery::mustPropagate($e)) {
+                throw $e;
+            }
             $this->recovery->abortInvalid($characterId, $row, $e);
             return self::reject(409, 'not_in_combat', 'Dieser Kampf war fehlerhaft und wurde ohne Folgen beendet.', CombatView::ended((string) $row['ref'], 'aborted'));
         }

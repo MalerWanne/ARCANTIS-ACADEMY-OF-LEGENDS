@@ -526,6 +526,49 @@ final class CombatServiceTest extends DbTestCase
         self::assertSame('idle', $this->combatRow()['status']);
     }
 
+    /**
+     * I-1: Die Auffang-Regel in CombatService::run verschluckt keine \PDOException. Ein Trigger simuliert beim Melden
+     * combat_card_not_in_hand (innerhalb des abgesicherten Engine-Schritts) einen Deadlock 1213, solange @arc_fail > 0.
+     * Einmal: Database::transaction wiederholt, die zweite Runde gelingt → normale 400 invalid_card, KEIN Abbruch.
+     * Dauerhaft: die PDOException verlässt den Dienst nach 3 Versuchen, die Sitzung bleibt unverändert aktiv.
+     */
+    public function testPdoExceptionIsNotSwallowedAndDeadlockReachesRetry(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $db = self::connection();
+        $db->pdo->exec('DROP TRIGGER IF EXISTS trg_test_simulated_deadlock');
+        $db->pdo->exec("CREATE TRIGGER trg_test_simulated_deadlock BEFORE INSERT ON anti_cheat_events FOR EACH ROW
+            BEGIN
+              IF NEW.kind = 'combat_card_not_in_hand' AND COALESCE(@arc_fail, 0) > 0 THEN
+                SET @arc_fail = @arc_fail - 1;
+                SIGNAL SQLSTATE '40001' SET MYSQL_ERRNO = 1213, MESSAGE_TEXT = 'simulated deadlock';
+              END IF;
+            END");
+        try {
+            $bogus = ['action' => 'cast', 'cardInstance' => 'c999', 'targetSlot' => 1];
+            $db->pdo->exec('SET @arc_fail = 1');
+            $res = $this->service()->action($this->accountId, (string) $view['combatRef'], (int) $view['round'], (int) $view['stateVersion'], $bogus, self::key());
+            self::assertSame([400, 'invalid_card'], [$res['status'], $res['body']['error']['code']]);
+            self::assertSame(0, (int) $db->scalar('SELECT @arc_fail'));
+            self::assertSame(1, $this->rows('anti_cheat_events', "kind = 'combat_card_not_in_hand'"));
+
+            $db->pdo->exec('SET @arc_fail = 10');
+            try {
+                $this->service()->action($this->accountId, (string) $view['combatRef'], (int) $view['round'], (int) $view['stateVersion'], $bogus, self::key());
+                self::fail('PDOException erwartet');
+            } catch (\PDOException $e) {
+                self::assertSame(1213, (int) ($e->errorInfo[1] ?? 0));
+            }
+            self::assertSame(7, (int) $db->scalar('SELECT @arc_fail')); // genau 3 Versuche
+            self::assertSame(0, $this->rows('anti_cheat_events', "kind = 'combat_invalid'"));
+            self::assertSame(['active', 'in_combat'], [$this->session()['status'], $this->combatRow()['status']]);
+        } finally {
+            $db->pdo->exec('DROP TRIGGER IF EXISTS trg_test_simulated_deadlock');
+            $db->pdo->exec('SET @arc_fail = NULL');
+        }
+    }
+
     public function testContentChangeMidFightUsesSnapshot(): void
     {
         $this->player();

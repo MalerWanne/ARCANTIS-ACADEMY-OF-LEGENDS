@@ -15,14 +15,19 @@ use Arcantis\Infra\Clock;
 use Arcantis\Infra\Crypto;
 use Arcantis\Infra\Database;
 use Arcantis\Infra\Logger;
+use Arcantis\Kernel\HttpException;
 
 /**
  * Kampf-Recovery ohne Dauerprozess (M3-B Task 11, Spec 14.5): Abwesenheit ist kein Abbruch.
  *
  * - sweep() (cron:run, höchstens $limit Kämpfe je Lauf, je Kampf eine eigene kurze Transaktion): abgelaufene Frist →
  *   höchstens combat.catchUpRoundsMax (2) Runden CombatEngine::timeout (2 Fristen in Folge → die Engine pausiert);
- *   pausiert ≥ combat.abortPausedHours (24 h) → aborted (Ereignis result {reason: inactive}); beschädigter Zustand →
- *   aborted + anti_cheat_events combat_invalid; Figur gelöscht (Teilnehmer-character_id NULL durch ON DELETE SET NULL
+ *   pausiert ≥ combat.abortPausedHours (24 h) → aborted (Ereignis result {reason: inactive}); beschädigter Zustand oder
+ *   jede andere unerwartete Ausnahme beim Nachholen (außer mustPropagate) → aborted + anti_cheat_events combat_invalid;
+ *   ausgewählt, aber nichts zu tun (pausiert mit eingefrorener abortPausedHours > 24, noch nicht fällig) → updated_at
+ *   angehoben (ans Ende der Reihenfolge); scheitert ein Kampf trotzdem (Datenbankfehler) → Transaktion zurückgerollt,
+ *   Logzeile combat_sweep_failed und updated_at in einer eigenen kleinen Transaktion angehoben – kein Kampf kann das
+ *   Fenster des Laufs dauerhaft belegen (Fix-Welle I-2); Figur gelöscht (Teilnehmer-character_id NULL durch ON DELETE SET NULL
  *   oder characters.deleted_at gesetzt) → aborted {reason: character_deleted} ohne Meldung; danach mit dem Restbudget
  *   in_combat-Zeilen ohne laufende Sitzung → freigeben.
  * - checkCharacter() (ERSTER Schritt jedes schreibenden Kampfaufrufs in CombatService und jeder schreibenden
@@ -33,7 +38,7 @@ use Arcantis\Infra\Logger;
  * - release() (combat:release): Betreiber-Abbruch {reason: operator_release}, keine Meldung; Audit schreibt der Aufrufer.
  *
  * Sperrreihenfolge wie überall: character_combat_state (CombatLock::acquire) → character_positions → combat_sessions →
- * Teilnehmer/Aktionen/Ereignisse. Ein Kampf einer hart gelöschten Figur hat keine Kampfzeile; dann wird nur die Sitzung
+ * Teilnehmer/Aktionen/Ereignisse → characters (CombatGate::finish) → character_spawn_cooldowns. Ein Kampf einer hart gelöschten Figur hat keine Kampfzeile; dann wird nur die Sitzung
  * gesperrt.
  *
  * Recovery schreibt NIE Belohnungen (Ruling 22): ein beim Nachholen erreichter Sieg wird als Ergebnis gespeichert und die
@@ -46,6 +51,9 @@ final class CombatRecovery
     /** Vorgabe, falls der Kampf-Snapshot keinen Wert trägt (shared/data/combat.json abortPausedHours). */
     public const ABORT_PAUSED_HOURS = 24;
     public const CATCH_UP_ROUNDS = 2;
+
+    /** RuleViolation-Gründe, die Engine-/Inhaltsgrenzen melden (keine Spielereingabe): im Bericht als engineError. */
+    private const ENGINE_LIMIT_REASONS = ['event_budget', 'unknown_event_type'];
 
     private const NONE = 'none';
     private const RELEASED = 'released';
@@ -95,6 +103,10 @@ final class CombatRecovery
         foreach ($ids as $id) {
             $this->isolated('combat_sweep_failed', ['combatId' => $id], function () use ($id, &$counts): void {
                 $this->sweepSession($id, $counts);
+            }, function () use ($id): void {
+                // I-2: Ein Kampf, der trotz der Fehlerpolitik scheitert (Datenbankfehler), rückt in einer eigenen kleinen
+                // Transaktion ans Ende der Reihenfolge – sonst stünde er in jedem Lauf wieder vorn.
+                $this->db->transaction(fn () => $this->rotate($id));
             });
         }
         $remaining = $limit - count($ids);
@@ -163,16 +175,54 @@ final class CombatRecovery
     {
         $ref = (string) $row['ref'];
         $details = ['combatRef' => $ref, 'reason' => $e instanceof RuleViolation ? $e->reason : $e->getMessage()];
-        $previous = $e->getPrevious();
-        if ($previous instanceof \TypeError || $previous instanceof \ValueError) {
-            // Engine-Fehler (kein manipulierter Zustand): getrennt erkennbar im Bericht und im Fehlerprotokoll.
-            $details['engineError'] = $previous::class . ': ' . $previous->getMessage() . ' @ ' . basename($previous->getFile()) . ':' . $previous->getLine();
-            $this->logger?->error('combat_engine_error', ['combatRef' => $ref, 'type' => $previous::class, 'msg' => $previous->getMessage(),
-                'at' => $previous->getFile() . ':' . $previous->getLine()]);
+        $fault = self::engineFault($e);
+        if ($fault instanceof \Throwable) {
+            // Engine-/Programmfehler (kein manipulierter Zustand): getrennt erkennbar im Bericht und im Fehlerprotokoll,
+            // mit Klasse, Meldung und Fundstelle der ursprünglichen Ausnahme – nie verschluckt.
+            $details['engineError'] = $fault::class . ': ' . $fault->getMessage() . ' @ ' . basename($fault->getFile()) . ':' . $fault->getLine();
+            $this->logger?->error('combat_engine_error', ['combatRef' => $ref, 'type' => $fault::class, 'msg' => $fault->getMessage(),
+                'at' => $fault->getFile() . ':' . $fault->getLine()]);
+        } elseif ($fault !== null) {
+            // Engine-/Inhaltsgrenze (Ereignisbudget, unbekannte Ereignisart) – keine Spielereingabe, kein Betrugsverdacht.
+            $details['engineError'] = $fault;
+            $this->logger?->error('combat_engine_error', ['combatRef' => $ref, 'type' => RuleViolation::class, 'msg' => $fault]);
         }
         $this->repo->abort((int) $row['id'], 'invalid');
         $this->repo->report($characterId, 'combat_invalid', $details);
         return $this->releaseIfCurrent($characterId, $ref);
+    }
+
+    /**
+     * Gemeinsame Fehlerpolitik von CombatService::run und sweepSession (Fix-Welle M3-B, I-1/I-2): Diese Ausnahmen
+     * dürfen NICHT in einen Abbruch `combat_invalid` umgewandelt werden, sondern müssen die Transaktion verlassen:
+     * HttpException (fachliche Antwort), \PDOException (Datenbankfehler; ein Deadlock 1213/Sperr-Timeout 1205 hat die
+     * Transaktion bereits zurückgerollt und muss die Wiederholung in Database::transaction erreichen) und der
+     * Sperrreihenfolge-Wächter \LogicException('lock_order') (Programmierfehler der Sperrfolge, nie still beenden).
+     * Alles andere (Engine-/Programmfehler wie TypeError, LogicException, RuntimeException, DivisionByZeroError,
+     * JsonException) beendet den Kampf als beschädigt – der Spieler bleibt nie in einem Kampf hängen.
+     */
+    public static function mustPropagate(\Throwable $e): bool
+    {
+        return $e instanceof HttpException
+            || $e instanceof \PDOException
+            || ($e instanceof \LogicException && $e->getMessage() === 'lock_order');
+    }
+
+    /**
+     * Ursache eines Abbruchs, die kein manipulierter Zustand ist: die Throwable selbst (unerwartete Ausnahme), die
+     * verpackte TypeError/ValueError einer CorruptStateException (CombatEngine::atomic) oder der Grund einer
+     * RuleViolation, die eine Engine-/Inhaltsgrenze meldet. null = beschädigter Zustand im engeren Sinn.
+     */
+    private static function engineFault(\Throwable $e): \Throwable|string|null
+    {
+        if ($e instanceof RuleViolation) {
+            return in_array($e->reason, self::ENGINE_LIMIT_REASONS, true) ? 'RuleViolation: ' . $e->reason : null;
+        }
+        if ($e instanceof CorruptStateException) {
+            $previous = $e->getPrevious();
+            return $previous instanceof \TypeError || $previous instanceof \ValueError ? $previous : null;
+        }
+        return $e;
     }
 
     /**
@@ -242,6 +292,10 @@ final class CombatRecovery
             if ($state->phase === Phase::PAUSED) {
                 if ($this->pauseExpired($row, $state)) {
                     $this->countAbort($counts, $this->abortInactive($characterId, $row));
+                } else {
+                    // Ruling 36: ausgewählt (fester 24-h-Schnitt), aber nach der eingefrorenen abortPausedHours (> 24) noch
+                    // nicht fällig → ans Ende der Reihenfolge, damit der Kampf das Fenster des Laufs nicht dauerhaft belegt.
+                    $this->rotate($id);
                 }
                 return;
             }
@@ -250,11 +304,17 @@ final class CombatRecovery
             $actions = [];
             try {
                 $rounds = self::catchUp($state, (int) $participant['slot'], $this->nowMs(), $events, $actions);
-            } catch (CorruptStateException | RuleViolation $e) {
+            } catch (\Throwable $e) {
+                // Fehlerpolitik wie CombatService::run (I-2): nur Datenbank-, HTTP- und Sperrfolgefehler verlassen die
+                // Transaktion (isolated() rotiert den Kampf dann), alles andere bricht den Kampf als beschädigt ab.
+                if (self::mustPropagate($e)) {
+                    throw $e;
+                }
                 $this->countAbort($counts, $this->abortInvalid($characterId, $row, $e));
                 return;
             }
             if ($rounds === 0) {
+                $this->rotate($id); // ausgewählt, aber nichts nachzuholen (z. B. eingefrorenes catchUpRoundsMax 0): nicht vorn stehen bleiben
                 return;
             }
             /** @var list<array{seq: int, round: int, type: string, payload: array<string, mixed>}> $events */
@@ -367,16 +427,36 @@ final class CombatRecovery
     }
 
     /**
-     * Ein Kampf darf den Durchgang nicht anhalten: Fehler (z. B. eine gleichzeitig hart gelöschte Figur) werden
-     * protokolliert, die Transaktion dieses Kampfes ist zurückgerollt, der nächste Lauf versucht es erneut. Ohne Logger
-     * (Tests, direkte Aufrufe) wird der Fehler weitergeworfen, damit er sichtbar bleibt.
+     * Sweep-Reihenfolge (ORDER BY updated_at, id): updated_at auf jetzt setzen, sonst nichts. Nur für laufende oder
+     * pausierte Sitzungen; ändert weder Zustand noch Version (kein Ereignis, Clients sehen keinen Unterschied).
+     */
+    private function rotate(int $id): void
+    {
+        $this->db->run(
+            "UPDATE combat_sessions SET updated_at = ? WHERE id = ? AND status IN ('active', 'paused')",
+            [$this->clock->sql(), $id],
+        );
+    }
+
+    /**
+     * Ein Kampf darf den Durchgang nicht anhalten: Fehler (z. B. ein Datenbankfehler) werden protokolliert, die
+     * Transaktion dieses Kampfes ist zurückgerollt, $afterFailure (falls gesetzt) läuft danach in einer eigenen
+     * Transaktion (Rotation ans Ende der Reihenfolge), der nächste Lauf versucht es erneut. Ohne Logger (Tests, direkte
+     * Aufrufe) wird der Fehler nach $afterFailure weitergeworfen, damit er sichtbar bleibt.
      * @param array<string, mixed> $context
      */
-    private function isolated(string $message, array $context, callable $fn): void
+    private function isolated(string $message, array $context, callable $fn, ?callable $afterFailure = null): void
     {
         try {
             $fn();
         } catch (\Throwable $e) {
+            if ($afterFailure !== null) {
+                try {
+                    $afterFailure();
+                } catch (\Throwable $rotateError) {
+                    $this->logger?->error($message . '_rotate', $context + ['type' => $rotateError::class, 'msg' => $rotateError->getMessage()]);
+                }
+            }
             if ($this->logger === null) {
                 throw $e;
             }

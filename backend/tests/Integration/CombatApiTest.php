@@ -545,6 +545,46 @@ final class CombatApiTest extends DbTestCase
         self::assertStringContainsString($view['combatRef'], $written);
     }
 
+    /**
+     * I-1 (Fix-Welle): Eine Ausnahme, die NICHT über CombatEngine::atomic verpackt ist, beim Nachholen. Testaufbau:
+     * roundOpenedAtMs am Maximum → CombatEngine::deadlineMs (direkt in CombatRecovery::catchUp, außerhalb der atomaren
+     * Engine-Methoden) läuft über und wirft einen rohen TypeError. Vorher: jeder Kampf-POST (auch Flucht) 500 mit
+     * Rollback, die Figur hing fest. Jetzt: normale 409, Sitzung aborted, combat_invalid mit engineError, Logzeile.
+     */
+    public function testUnexpectedThrowableDuringCatchUpAbortsInsteadOf500(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->patchState(static function (array $s): array {
+            $s['roundOpenedAtMs'] = PHP_INT_MAX;
+            return $s;
+        });
+        // GET liest nur: kein 500, sondern {invalid: true}; der nächste schreibende Aufruf bricht ab.
+        $read = self::data($this->call('GET', 'state'));
+        self::assertSame(['inCombat' => true, 'combatRef' => $view['combatRef'], 'status' => 'active', 'invalid' => true], $read);
+        $log = ARCANTIS_ROOT . '/storage/logs/app-' . gmdate('Y-m-d') . '.log';
+        $sizeBefore = is_file($log) ? (int) filesize($log) : 0;
+        $this->clock->advance(1.0);
+        $res = $this->call('POST', 'flee', ['combatRef' => $view['combatRef'], 'expectedVersion' => $view['stateVersion']]);
+        self::assertSame(409, $res->status, $res->body);
+        $err = self::data($res, 409);
+        self::assertSame('not_in_combat', $err['code']);
+        self::assertSame(['inCombat' => false, 'combatRef' => $view['combatRef'], 'status' => 'aborted', 'result' => 'aborted'], $err['details']['state']);
+        self::assertSame('aborted', self::connection()->scalar('SELECT status FROM combat_sessions'));
+        self::assertSame('idle', self::connection()->scalar('SELECT status FROM character_combat_state WHERE character_id = ?', [$this->charId]));
+        $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_invalid'"), true);
+        self::assertSame($view['combatRef'], $details['combatRef']);
+        self::assertStringStartsWith('TypeError: ', $details['engineError']);
+        self::assertStringContainsString('CombatEngine.php', $details['engineError']);
+        self::assertSame(0, $this->rows('combat_rewards'));
+        clearstatcache();
+        $written = (string) file_get_contents($log, false, null, $sizeBefore);
+        self::assertStringContainsString('"msg":"combat_engine_error"', $written);
+        self::assertStringContainsString('"type":"TypeError"', $written);
+        // Die Figur ist frei: ein neuer Kampf beginnt sofort.
+        $this->start();
+    }
+
     public function testTutorialSkipAndStartOverHttp(): void
     {
         $this->player();

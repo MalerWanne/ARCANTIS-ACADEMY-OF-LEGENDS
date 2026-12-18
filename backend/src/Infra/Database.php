@@ -98,7 +98,12 @@ final class Database
 
     /**
      * Führt $fn atomar aus. Verschachtelte Aufrufe laufen in der äußeren Transaktion.
-     * Bei Deadlock/Lock-Timeout (1213/1205) wird bis zu 3-mal wiederholt.
+     * Bei Deadlock/Lock-Timeout (1213/1205) wird bis zu 3-mal wiederholt (insgesamt 3 Versuche).
+     *
+     * Wichtig für $fn: eine \PDOException (insbesondere 1213/1205) NIE innerhalb von $fn auffangen und weiterarbeiten.
+     * InnoDB hat die Transaktion bei einem Deadlock bereits zurückgerollt; nur wenn die Ausnahme diese Methode erreicht,
+     * wird sauber wiederholt. Auffang-Regeln für „alles andere“ (CombatService::run, CombatRecovery::sweepSession)
+     * nehmen \PDOException deshalb ausdrücklich aus (CombatRecovery::mustPropagate).
      *
      * @template T
      * @param callable(self): T $fn

@@ -42,7 +42,7 @@ Nur Meldungen in `anti_cheat_events`, **nie** automatische Sperren; die Antwort 
 | `combat_card_not_in_hand` | `action`/`exchange` nennt eine Karte, die nicht auf der Hand ist | Antwort `400 invalid_card` |
 | `combat_version_skew` | `expectedVersion` oder `round` liegt um **≥ 2 voraus** (Ruling 31) | **Zurückliegen wird nie gemeldet** (zweiter Tab, verpasste Antwort); Abweichung um genau 1 ebenfalls nicht; Wiederholungen derselben Anfrage ohne Doppelmeldung |
 | `combat_fast_actions` | Reaktionszeit < 150 ms in **3 Runden in Folge** | Bot-Verdacht, nur Meldung |
-| `combat_invalid` | beschädigter Kampfzustand beim Laden oder in der Recovery (Ruling 23) | Sitzung → `aborted` ohne Belohnung, `409 not_in_combat`; **nicht** bei `character_deleted` (Ruling 34) |
+| `combat_invalid` | beschädigter Kampfzustand beim Laden oder in der Recovery (Ruling 23); seit der Abschlussreview-Welle auch jede unerwartete Ausnahme aus Nachholen/Engine – dann mit `engineError` (Klasse, Meldung, Fundstelle bzw. `RuleViolation: event_budget`/`unknown_event_type`): **Programm-/Engine-Fehler, kein Betrugsverdacht** | Sitzung → `aborted` ohne Belohnung, `409 not_in_combat`; **nicht** bei `character_deleted` (Ruling 34) |
 
 Weitere Kampfsicherungen: Werte nur aus Serverinhalten, Zufall nur aus dem geheimen Seed, Belohnung genau einmal (`combat_rewards` UNIQUE, Goldjournal `ref` UNIQUE), Ratenbegrenzung 180/min schreibend und 240/min lesend je Konto, `X-Arcantis-Test-Seed` nur in Test/Entwicklung oder mit `combat.allowTestSeed`. Die Meldungen sind weiter nirgends sichtbar (Teamoberfläche M7, KNOWN_ISSUES Nr. 22). Die Schwellen (150 ms, 3 Runden) sind ungeprüfte Annahmen ohne echte Spielerdaten.
 

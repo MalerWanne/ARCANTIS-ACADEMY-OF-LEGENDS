@@ -9,7 +9,7 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **580 Tests, 64 075 Assertions, 1 absichtlich übersprungen** (Lauf vom 18.12.2026, Paketabschluss M3-B, 4:16 min; `unit` 322 + `integration` 249 + `http-race` 9; vorher M3-A-Fix-Welle: 203 Tests, 8310 Assertions, 1:24 min) |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **588 Tests, 63 699 Assertions, 1 absichtlich übersprungen** (Lauf vom 18.12.2026, Abschlussreview-Welle M3-B, 3:23 min; `unit` 322 + `integration` 257 + `http-race` 9; Paketabschluss davor: 580 Tests, 64 075 Assertions – die Assertionszahl schwankt mit den Wiederholungsschleifen der Wettlauftests; vorher M3-A-Fix-Welle: 203 Tests, 8310 Assertions, 1:24 min) |
 | PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler (Lauf vom 18.12.2026, Paketabschluss M3-B: „[OK] No errors“, 68 Dateien) |
 | TypeScript `tsc --noEmit` (strict) | 0 Fehler (Lauf vom 18.12.2026) |
 | ESLint | 0 Fehler (Lauf vom 18.12.2026) |
@@ -297,13 +297,23 @@ Ehrlich gelesen: Der **Serverteil** ist nachgewiesen; Bedingungen, die Oberfläc
 | 13 | Belohnungen ausschließlich serverseitig | **erfüllt (Server)** | `RewardServiceTest`, `CombatApiTest`: Belohnung nur im Übergang zu `victory` in derselben Transaktion, Recovery vergibt nie |
 | 14 | Keine doppelten Belohnungen | **erfüllt (Server)** | `combat_rewards` PK `(combat_id, character_id)`, Goldjournal `ref` UNIQUE; `HttpRaceTest` (u. a. Siegaktion gegen Flucht), `IdempotencyStoreTest` |
 | 15 | Wiederverbindungen funktionieren | **erfüllt (Server)** | `GET combat/state?since=<seq>`, `resume`, Nachholen verpasster Runden (`CombatApiTest`, `CombatRecoveryTest`); Client-Wiederverbinden offen (M3-C) |
-| 16 | Festhängende Kämpfe sicher aufgelöst | **erfüllt (Server), mit einem offenen Fehler** | `CombatRecovery` (Cron ≤ 50, `checkCharacter`, `combat:release`), `CombatRecoveryTest`; **offen:** Sweep kann bei einer unerwarteten Throwable hängen bleiben (KNOWN_ISSUES Nr. 48, priorisiert) |
+| 16 | Festhängende Kämpfe sicher aufgelöst | **erfüllt (Server)** | `CombatRecovery` (Cron ≤ 50, `checkCharacter`, `combat:release`), `CombatRecoveryTest`; Abschlussreview-Welle: jede unerwartete Ausnahme im Kampf-POST und im Sweep → `combat_invalid` statt `500`/Hängen, scheiternde Kämpfe rotieren ans Ende (KNOWN_ISSUES Nr. 48 behoben, Tests dort) |
 | 17 | Mobile Viewports getestet | **offen** | keine Oberfläche; M3-C (dann nur simuliert) |
-| 18 | Keine kritischen Sicherheitsprobleme | **nicht bewertet** | `SECURITY.md` (Kampf M3-B); kein unabhängiges Audit; Nr. 48 ist ein Verfügbarkeitsrisiko, keine Rechteausweitung |
-| 19 | Bisherige Tests bestehen | **erfüllt** | 220 Vitest, 47 Playwright, PHPUnit 580 (ursprünglich 203) – Läufe vom 18.12.2026 |
-| 20 | Alle neuen relevanten Tests bestehen | **erfüllt für M3-B** | PHPUnit 580 OK (1 absichtlich übersprungen) |
+| 18 | Keine kritischen Sicherheitsprobleme | **nicht bewertet** | `SECURITY.md` (Kampf M3-B); kein unabhängiges Audit; das Verfügbarkeitsrisiko Nr. 48 ist behoben |
+| 19 | Bisherige Tests bestehen | **erfüllt** | 220 Vitest, 47 Playwright (Paketabschluss; in der Abschlussreview-Welle nicht neu gelaufen, kein Clientcode geändert), PHPUnit 588 (Paketabschluss 580, ursprünglich 203) – Läufe vom 18.12.2026 |
+| 20 | Alle neuen relevanten Tests bestehen | **erfüllt für M3-B** | PHPUnit 588 OK (1 absichtlich übersprungen) |
 | 21 | Performance untersucht und dokumentiert | erfüllt für M3-A (nur headless), für M3-B nicht neu bewertet | `PERFORMANCE.md` |
 | 22 | Dokumentation vollständig aktualisiert | **für M3-B erfüllt**, M3 insgesamt offen | diese Aktualisierung (COMBAT_SYSTEM, API, DATABASE, SECURITY, ANTI_CHEAT, ARCHITECTURE, TESTING, BALANCING, KNOWN_ISSUES, CHANGELOG, PROGRESS) |
+
+### Abschlussreview-Welle M3-B (18.12.2026)
+
+Gesamtreview des Pakets: keine kritischen Befunde, vier wichtige, alle behoben (Details und Belege: KNOWN_ISSUES Nr. 48, 54; `COMBAT_SYSTEM.md` §15.1–15.3):
+- **I-1:** `CombatService::run` fängt jede Throwable aus Laden, Nachholen und Engine ab → Abbruch `combat_invalid` mit `engineError` und Logzeile statt eines dauerhaften `500` (die Figur hing vorher fest, auch Flucht scheiterte); `\PDOException` (Deadlock-Wiederholung), `HttpException` und `LogicException('lock_order')` werden weitergeworfen (`CombatRecovery::mustPropagate`). `GET combat/state` antwortet bei einer unerwarteten Ausnahme `{invalid: true}` statt `500`.
+- **I-2:** Sweep mit derselben Fehlerpolitik; scheiternde Kämpfe (Datenbankfehler) und ausgewählte, aber nach eingefrorener `abortPausedHours` > 24 noch nicht fällige pausierte Kämpfe rücken per `updated_at` ans Ende – kein Kampf belegt das 50er-Fenster dauerhaft (Nr. 48 geschlossen).
+- **I-3 (Ruling 49):** Doku berichtigt – `status_resist`/`announce_cancel` gibt es noch nicht, die Wirkungen fallen still weg; Arbeit für M3-C (Nr. 54).
+- **I-4 (Ruling 50):** Genau-einmal-Tore mit `INSERT … ON DUPLICATE KEY UPDATE` + `rowCount` statt `INSERT IGNORE` (Fremdschlüssel-/CHECK-Fehler werfen); `rowCount`-Semantik getestet; Sperrposition von `characters` dokumentiert (§15.2, Migration 0007 Kopfkommentar, `CombatLock`), `characters` wird bewusst nicht vor der Kampfzeile gesperrt.
+- Kleinigkeiten: Kommentar zur Deadlock-Wiederholung in `Database::transaction`, Wortlaut „genau eine Ziehung“ in `Rng`/`Formulas`, `testRecoveryNeverWritesRewards` mit Gegenprobe (Boss-Sieg beim Nachholen: Journal, Geldbörse, Meilensteine, Flags, Zauber und EP unverändert; derselbe Aufbau im eigenen POST belohnt), Engine-Grenzen (`event_budget`, `unknown_event_type`) im Bericht als `engineError`.
+- Läufe: PHPUnit 588 / 63 699 Assertions OK (1 übersprungen), PHPStan Level 8 ohne Fehler, Vitest 220, `typecheck` und `lint` sauber. Playwright nicht neu gelaufen (kein Client- oder Weltcode geändert).
 
 ### Übergabe an M3-C
 
@@ -314,9 +324,9 @@ Nicht Teil von M3-B und ausdrücklich offen:
 4. **Echter Messpfad der Grafik-Automatik** Ende-zu-Ende (KNOWN_ISSUES Nr. 44 Punkt 6, Nr. 39) vor dem iPhone-Staging-Paket.
 5. **Offene Lade-Kleinigkeiten aus M3-A:** KNOWN_ISSUES Nr. 32, 34, 36 (`?loadTimeout` in Produktion, Platzhalterfiguren außerhalb des 60-s-Fensters, Fehlerseite 844×390 mit Details), außerdem Nr. 38 (Kontextverlust-Wiederherstellung ungetestet) und Nr. 41/43.
 6. **Hinweistext „Essenz ansparen“** (Ruling 27): Wer aussetzt, behält seine Essenz – die Oberfläche muss das erklären.
-7. **Ereignisse `status_resist`** (Betäubung gegen Immunität, durch Tiefenschutz verworfene Wirkung) und **`announce_cancel`** (angekündigter Bossschlag verfällt) darstellen (Nr. 54).
+7. **Ereignisse `status_resist`** (Betäubung gegen Immunität, durch Tiefenschutz verworfene Wirkung) und **`announce_cancel`** (angekündigter Bossschlag verfällt) **erst in der Engine umsetzen und dann darstellen**: Sie werden heute **nicht** erzeugt (nicht in `EventLog::TYPES`), die betroffenen Wirkungen fallen still weg (Nr. 54, Ruling 49).
 8. **Audio:** ForgeGUI-Serie Abschnitt 1 (3 Musikstücke, 16 Soundeffekte) ist erzeugt, aber **nicht angehört und nicht eingebunden**; der prozedurale WebAudio-Rückfall ist zwingend; Teil 2 der Serie ab 14.01.2027 (Nr. 51, `ASSET_LICENSES.md`).
-9. Server-Restpunkte, die M3-C nicht blockieren, aber vor dem Abschluss von M3 zu klären sind: Nr. 48 (Sweep), 49 (`paths.content`), 52, Entscheidungen zu Nr. 45–47.
+9. Server-Restpunkte, die M3-C nicht blockieren, aber vor dem Abschluss von M3 zu klären sind: 49 (`paths.content`), 52, Entscheidungen zu Nr. 45–47.
 10. Messung auf echten Geräten und auf Hetzner (Nr. 1, 2, 37) steht weiter aus.
 
 ## M3–M11

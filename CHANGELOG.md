@@ -20,9 +20,15 @@ Serverseitiges Solo-PvE-Kampfsystem. Die Version bleibt 0.3.0-m2q. **Nur Servers
 ### Geändert
 - Regeln gegenüber dem Entwurf: Essenz statt Arkane Energie, Hand 5 statt 6, Karte tauschen statt verwerfen, Inhalts-Snapshot im Kampfzustand statt Versionstabelle, Arena-Konstellationen verschoben (`COMBAT_SYSTEM.md` §15)
 
+### Behoben (Abschlussreview-Welle)
+- Eine unerwartete Ausnahme beim Nachholen oder in der Engine führte zu einem dauerhaften `500` (auch bei Flucht) und ließ die Figur im Kampf hängen; jetzt Abbruch `combat_invalid` mit `engineError` (Datenbankfehler und Deadlocks ausgenommen)
+- Recovery-Sweep konnte dauerhaft hängen bleiben (KNOWN_ISSUES Nr. 48): gleiche Fehlerpolitik, scheiternde und noch nicht fällige Kämpfe rücken ans Ende der Reihenfolge
+- Genau-einmal-Tore der Belohnung ohne `INSERT IGNORE` (Fremdschlüsselfehler werden sichtbar); Sperrposition von `characters` dokumentiert
+- Doku: `status_resist`/`announce_cancel` werden noch nicht erzeugt (Arbeit für M3-C, Nr. 54)
+
 ### Bekannte Probleme
-- Recovery-Sweep kann bei einer unerwarteten Throwable hängen bleiben (KNOWN_ISSUES Nr. 48, priorisiert); weitere Nr. 49–55; Balancing beruht auf einer einfachen Simulationspolitik (Nr. 45–47)
-- Tests: PHPUnit 580 (1 absichtlich übersprungen), Vitest 220, Playwright 47, PHPStan Level 8 sauber – ohne Client des Kampfs und ohne echte Geräte
+- Nr. 49–55; Balancing beruht auf einer einfachen Simulationspolitik (Nr. 45–47)
+- Tests: PHPUnit 588 (1 absichtlich übersprungen), Vitest 220, Playwright 47 (Paketabschluss), PHPStan Level 8 sauber – ohne Client des Kampfs und ohne echte Geräte
 
 ## Unveröffentlicht – M3-A (Stabilisierung und Performance, 17.12.2026)
 

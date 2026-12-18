@@ -15,6 +15,18 @@ use Arcantis\Infra\Database;
  * Siegbelohnung genau einmal (Spec 14.5/14.8). Nur CombatService hält eine Referenz (Test per Quelltextsuche); die
  * Recovery (Task 11) beendet Kämpfe ohne diesen Dienst.
  *
+ * Genau-einmal-Tore (Fix-Welle M3-B, I-4 / Ruling 50): `INSERT … ON DUPLICATE KEY UPDATE <pk> = <pk>` und rowCount()
+ * – 1 = neu eingefügt, 0 = schon vorhanden (MariaDB meldet ohne CLIENT_FOUND_ROWS für eine unveränderte Zeile 0;
+ * Database::connect setzt PDO::MYSQL_ATTR_FOUND_ROWS nicht, geprüft in RewardServiceTest). Anders als INSERT IGNORE
+ * werden Fremdschlüssel-, CHECK- und Längenfehler NICHT zu Warnungen herabgestuft: ein echter Fehler (z. B. eine hart
+ * gelöschte Figur) wirft und rollt das Kampfende zurück, statt still als „schon erledigt“ zu gelten.
+ *
+ * Sperrposition von `characters`: Beim Sieg hat CombatGate::finish (über CombatGate::conclude, vor diesem Dienst) die
+ * Charakterzeile bereits per `UPDATE characters` exklusiv gesperrt; das `SELECT … FOR UPDATE` in addXp liest also eine
+ * schon gehaltene Sperre (keine späte S→X-Aufwertung). Reihenfolge: character_combat_state → character_positions →
+ * combat_sessions → Teilnehmer/Aktionen/Ereignisse → characters → character_spawn_cooldowns → Belohnungstabellen
+ * (COMBAT_SYSTEM.md §15.2). skipTutorial sperrt characters nicht (nur gemeinsame Fremdschlüssel-Sperren).
+ *
  * Läuft in der Transaktion des Kampfendes, nach der Sitzungssperre (Belohnungstabellen zuletzt):
  *  1. combat_rewards (combat_id, character_id) zuerst – PRIMARY KEY schützt: zweiter Aufruf → {alreadyDone: true}, nichts weiter;
  *  2. Gold nur mit Journalzeile character_wallet_ledger (ref = "combat:<ref>", UNIQUE) und danach character_wallets;
@@ -25,7 +37,7 @@ use Arcantis\Infra\Database;
  * Trainingspuppe: höchstens DUMMY_MAX_XP EP, nie Gold.
  *
  * Kampftutorial (Task 8, Spec 9.3/14.3/14.8): grantTutorial() (Sieg) und skipTutorial() (Überspringen) laufen über
- * denselben Meilenstein tutorial.combat (UNIQUE-Paar) als Tor: ZUERST INSERT IGNORE des Meilensteins – ein zweiter
+ * denselben Meilenstein tutorial.combat (UNIQUE-Paar) als Tor: ZUERST das Einfügen des Meilensteins (ODKU, rowCount) – ein zweiter
  * Versuch (Wiederholung, Überspringen nach Sieg, paralleler Sieg) scheitert dort und schreibt nichts, auch keine
  * combat_rewards-Zeile. Erstabschluss: Flag tutorial.combat_done und Freischaltung Kristallschild, Lebensfunke und
  * Grundzauber der Partnerschule (Partner aus content/reactions.json); nur der Sieg gibt zusätzlich EP/Gold
@@ -66,7 +78,8 @@ final class RewardService
         }
         $now = $this->clock->sql();
         $inserted = $this->db->run(
-            "INSERT IGNORE INTO combat_rewards (combat_id, character_id, xp, gold, unlocks, created_at) VALUES (?, ?, ?, ?, '[]', ?)",
+            "INSERT INTO combat_rewards (combat_id, character_id, xp, gold, unlocks, created_at) VALUES (?, ?, ?, ?, '[]', ?)
+             ON DUPLICATE KEY UPDATE combat_id = combat_id",
             [$combatId, $characterId, $xp, $gold, $now],
         )->rowCount() === 1;
         if (!$inserted) {
@@ -79,7 +92,7 @@ final class RewardService
         $milestones = [];
         if ($kind === 'boss' && $this->milestone($characterId, self::BOSS_MILESTONE, 'victory')) {
             $milestones[] = self::BOSS_MILESTONE;
-            $this->db->run('INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, ?)', [$characterId, self::BOSS_FLAG, $now]);
+            $this->flag($characterId, self::BOSS_FLAG);
         }
 
         $this->db->run(
@@ -159,7 +172,7 @@ final class RewardService
                 $unlocks[] = $key;
             }
         }
-        $this->db->run('INSERT IGNORE INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, ?)', [$characterId, self::TUTORIAL_FLAG, $this->clock->sql()]);
+        $this->flag($characterId, self::TUTORIAL_FLAG);
         return $unlocks;
     }
 
@@ -222,15 +235,27 @@ final class RewardService
     private function unlock(int $characterId, string $spellKey, string $source): bool
     {
         return $this->db->run(
-            'INSERT IGNORE INTO character_spells (character_id, spell_key, source, unlocked_at) VALUES (?, ?, ?, ?)',
+            'INSERT INTO character_spells (character_id, spell_key, source, unlocked_at) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE character_id = character_id',
             [$characterId, $spellKey, $source, $this->clock->sql()],
         )->rowCount() === 1;
+    }
+
+    /** Flag setzen; ein vorhandenes Flag bleibt unverändert (ODKU statt INSERT IGNORE, Fehler bleiben sichtbar). */
+    private function flag(int $characterId, string $flag): void
+    {
+        $this->db->run(
+            'INSERT INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE character_id = character_id',
+            [$characterId, $flag, $this->clock->sql()],
+        );
     }
 
     private function milestone(int $characterId, string $key, string $source): bool
     {
         return $this->db->run(
-            'INSERT IGNORE INTO character_milestones (character_id, milestone_key, source, created_at) VALUES (?, ?, ?, ?)',
+            'INSERT INTO character_milestones (character_id, milestone_key, source, created_at) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE character_id = character_id',
             [$characterId, $key, $source, $this->clock->sql()],
         )->rowCount() === 1;
     }

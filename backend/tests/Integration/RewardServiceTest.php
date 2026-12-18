@@ -148,6 +148,45 @@ final class RewardServiceTest extends DbTestCase
         self::assertSame([], $this->grant(self::enemy('rune_golem'))['milestones']);
     }
 
+    /**
+     * I-4 / Ruling 50: Die Genau-einmal-Tore nutzen ODKU + rowCount. Nachweis der rowCount-Semantik in genau dieser
+     * PDO-Konfiguration (Database::connect, ohne MYSQL_ATTR_FOUND_ROWS): neu = 1, vorhanden und unverändert = 0.
+     * Mit CLIENT_FOUND_ROWS wäre der zweite Wert 1 und jedes Tor ließe doppelte Belohnungen durch.
+     */
+    public function testOnDuplicateKeyRowCountSemantics(): void
+    {
+        $this->character();
+        $sql = 'INSERT INTO character_flags (character_id, flag_key, set_at) VALUES (?, ?, UTC_TIMESTAMP(3))
+                ON DUPLICATE KEY UPDATE character_id = character_id';
+        self::assertSame(1, self::connection()->run($sql, [$this->charId, 'odku.probe'])->rowCount());
+        self::assertSame(0, self::connection()->run($sql, [$this->charId, 'odku.probe'])->rowCount());
+    }
+
+    /**
+     * I-4: Anders als INSERT IGNORE stuft ODKU Fremdschlüsselfehler nicht zu Warnungen herab – ein Sieg für eine Figur,
+     * die es nicht (mehr) gibt, wirft und schreibt nichts, statt still als „schon erledigt“ zu gelten.
+     */
+    public function testForeignKeyFailureSurfacesInsteadOfAlreadyDone(): void
+    {
+        $this->character();
+        $svc = new RewardService(self::connection(), new Clock(), EngineFixture::content());
+        [$id, $ref] = $this->session();
+        foreach ([
+            'grantVictory' => fn (): mixed => $svc->grantVictory(999999, $id, $ref, self::enemy('enchanted_broom'), 'pve'),
+            'grantTutorial' => fn (): mixed => $svc->grantTutorial(999999, $id, $ref, self::enemy(RewardService::DUMMY_KEY)),
+            'skipTutorial' => fn (): mixed => $svc->skipTutorial(999999),
+        ] as $name => $call) {
+            try {
+                self::connection()->transaction($call);
+                self::fail($name . ': Fremdschlüsselfehler erwartet');
+            } catch (\PDOException $e) {
+                self::assertSame(1452, (int) ($e->errorInfo[1] ?? 0), $name . ': ' . $e->getMessage());
+            }
+        }
+        self::assertSame(0, (int) self::connection()->scalar('SELECT COUNT(*) FROM combat_rewards'));
+        self::assertSame(0, (int) self::connection()->scalar('SELECT COUNT(*) FROM character_milestones'));
+    }
+
     public function testRewardServiceOnlyReferencedByCombatService(): void
     {
         $src = ARCANTIS_ROOT . '/backend/src';
