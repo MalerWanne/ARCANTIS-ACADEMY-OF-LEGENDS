@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError } from '../net/api';
+import { useCombat } from './combatStore';
+import type { CardDef, CombatEvent, CombatView } from './types';
+
+const REF = '0b8f4f0e-6a57-4b43-9a53-1f0a8c1f7a11';
+const ev = (seq: number, type: CombatEvent['type'] = 'damage'): CombatEvent => ({ seq, round: 1, type, payload: {} });
+const mk = (events: CombatEvent[], extra: Partial<CombatView> = {}): CombatView => ({
+  inCombat: true, combatRef: REF, status: 'active', round: 1, stateVersion: 1, events, lastSeq: events.at(-1)?.seq ?? 0,
+  you: { slot: 0, hp: 50, hpMax: 50, mana: 10, manaMax: 10, essence: 2, hand: [{ id: 'c-1', spell: 'a' }], deckCount: 3, discardCount: 0, exchangesLeft: 1 },
+  ...extra,
+});
+const card: CardDef = { key: 'a', name: 'A', school: 'frost', rarity: 'common', essence: 1, mana: 0, accuracy: 100, target: 'enemy', speed: 'normal', value: { kind: 'damage', amount: 5 }, effects: [], text: '' };
+
+describe('useCombat', () => {
+  beforeEach(() => useCombat.getState().reset());
+
+  it('erste Antwort: Ereignisse eingereiht, ui entering', () => {
+    useCombat.getState().applyResponse(mk([ev(1), ev(2)]));
+    const s = useCombat.getState();
+    expect(s.queue.map((e) => e.seq)).toEqual([1, 2]);
+    expect(s.lastSeq).toBe(2);
+    expect(s.ui).toBe('entering');
+  });
+
+  it('verwirft Ereignisse mit bekannter seq (doppelte Antwort nach Wiederholung)', () => {
+    const { applyResponse } = useCombat.getState();
+    applyResponse(mk([ev(1), ev(2)]));
+    applyResponse(mk([ev(1), ev(2), ev(3)]));
+    applyResponse(mk([ev(2), ev(3)]));
+    expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([1, 2, 3]);
+  });
+
+  it('bereits abgespielte (dequeued) Ereignisse kommen nicht zurück', () => {
+    const { applyResponse, dequeue } = useCombat.getState();
+    applyResponse(mk([ev(1), ev(2)]));
+    dequeue(2);
+    applyResponse(mk([ev(1), ev(2), ev(3)]));
+    expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([3]);
+  });
+
+  it('ui: Bestätigung -> confirming, erst die Antwort -> resolving', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1)]));
+    st.setUi('choosing');
+    st.selectCard('c-1');
+    st.selectTarget(1);
+    st.confirm();
+    expect(useCombat.getState().ui).toBe('confirming');
+    useCombat.getState().applyResponse(mk([ev(1), ev(2)], { stateVersion: 2 }));
+    expect(useCombat.getState().ui).toBe('resolving');
+  });
+
+  it('confirm ohne gewählte Karte tut nichts', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([]));
+    st.setUi('choosing');
+    st.confirm();
+    expect(useCombat.getState().ui).toBe('choosing');
+  });
+
+  it('409 stale_state: Zustand übernommen, nur neue Ereignisse eingereiht, zurück zur Auswahl', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1), ev(2)]));
+    st.dequeue(2);
+    st.setUi('choosing');
+    st.selectCard('c-1');
+    st.confirm();
+    const fresh = mk([ev(2), ev(3), ev(4)], { stateVersion: 5, round: 2 });
+    const handled = useCombat.getState().applyError(new ApiError(409, 'stale_state', 'alt', { state: fresh }));
+    const s = useCombat.getState();
+    expect(handled).toBe(true);
+    expect(s.view?.stateVersion).toBe(5);
+    expect(s.queue.map((e) => e.seq)).toEqual([3, 4]);
+    expect(s.ui).toBe('resolving');
+  });
+
+  it('409 ohne neue Ereignisse: zurück zu choosing, Auswahl bleibt nicht stehen wenn ressourcenlos', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1)]));
+    st.dequeue(1);
+    st.setUi('choosing');
+    st.selectCard('c-1');
+    st.confirm();
+    useCombat.getState().applyError(new ApiError(409, 'insufficient_essence', 'x', { state: mk([ev(1)]) }));
+    expect(useCombat.getState().ui).toBe('choosing');
+  });
+
+  it('applyError ohne state meldet false und ändert nichts', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1)]));
+    expect(useCombat.getState().applyError(new ApiError(404, 'not_in_combat', 'x'))).toBe(false);
+    expect(useCombat.getState().applyError(new Error('x'))).toBe(false);
+    expect(useCombat.getState().lastSeq).toBe(1);
+  });
+
+  it('Delta ohne cards behält die Kartendefinitionen', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1)], { cards: { a: { ...card } } }));
+    useCombat.getState().applyResponse(mk([ev(2)]));
+    expect(useCombat.getState().view?.cards?.a?.name).toBe('A');
+  });
+
+  it('anderer Kampf setzt die Folge zurück', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1), ev(2), ev(3)]));
+    useCombat.getState().applyResponse({ ...mk([ev(1)]), combatRef: '1b8f4f0e-6a57-4b43-9a53-1f0a8c1f7a22' });
+    expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([1]);
+  });
+
+  it('Store hat keine Setter für hp/essence; Werte stammen unverändert aus der Sicht', () => {
+    const keys = Object.keys(useCombat.getState());
+    expect(keys.filter((k) => /hp|essence|mana|damage/i.test(k))).toEqual([]);
+    const v = mk([ev(1)]);
+    useCombat.getState().applyResponse(v);
+    expect(useCombat.getState().view?.you?.hp).toBe(50);
+    expect(useCombat.getState().view?.you?.essence).toBe(2);
+  });
+});

@@ -48,7 +48,7 @@ function notify(online: boolean) {
   listeners.forEach((fn) => fn(online));
 }
 
-export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown, timeoutMs = 12000): Promise<T> {
+export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown, timeoutMs = 12000, extraHeaders: Record<string, string> = {}): Promise<T> {
   if (method !== 'GET') await ensureCsrf();
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
@@ -59,6 +59,7 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknow
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
+        ...extraHeaders,
         ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': readCookie('arc_csrf') } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
