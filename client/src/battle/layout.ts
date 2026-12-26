@@ -40,3 +40,73 @@ export function slotPosition(team: 0 | 1, index: number, count: number, w: numbe
     scale: s * (1 + depth * DEPTH),
   };
 }
+
+/** Unterkante der oberen Kampfleiste in CSS-Pixeln (Teilnehmerschilder und Rundentimer 58 px, 6 px Abstand, Rand). */
+export const HUD_TOP = 72;
+
+/**
+ * Untere Kante der oberen Kampfleiste in CSS-Pixeln (ui/battle.css): erste Schildreihe samt Timer, darunter je
+ * weiterem Gegner eine Schildreihe in der rechten Spalte. Ohne Statuszeilen (die können sie noch verlängern).
+ */
+export function hudBand(w: number, h: number, foes = 1): { top: number; band: number } {
+  const large = h >= 700 && w >= 1100;
+  const top = large ? 84 : HUD_TOP;
+  const row = large ? 66 : h <= 430 ? 40 : 46;
+  return { top, band: top + Math.max(0, Math.floor(foes) - 1) * row };
+}
+
+/** Höhe des zweizeiligen Namensschilds (Name, LP) in CSS-Pixeln beim Maßstab s (Schrift max(12, 15·s), Zeilenhöhe ≈ 1,25, Kontur). */
+export function plateHeight(s: number): number {
+  return 2 * 1.25 * Math.max(12, 15 * s) + 4;
+}
+
+/** Eingepasste Figur: Höhe in Entwurfspixeln (bei Maßstab 1) und Lagen in CSS-Pixeln. */
+export interface FigureFit {
+  height: number;
+  /** Oberkante der Figur. */
+  headY: number;
+  /** Unterkante des Namensschilds. */
+  plateY: number;
+  /** Anker für Zahlen und Zielmarker über der Figur. */
+  anchorY: number;
+}
+
+/**
+ * Passt eine Figur (natürliche Höhe in Entwurfspixeln) auf ihren Platz (CSS-Pixel): Der Kopf bleibt unter der
+ * Kampfleiste `top` (hohe Gegner werden gleichmäßig verkleinert), Namensschild und Anker der Zahlen bleiben
+ * vollständig unter `plateTop` (Leiste samt weiterer Gegnerschilder) – notfalls überlappt das Schild den Kopf
+ * einer großen Figur, statt unter der Leiste zu verschwinden.
+ */
+export function fitFigure(natural: number, slot: SlotPos, top = HUD_TOP, plateTop = top): FigureFit {
+  const s = slot.scale > 0 ? slot.scale : 1;
+  const maxH = Math.max(0, (slot.y - top - 4) / s);
+  const height = Math.max(0, Math.min(natural, maxH));
+  const headY = slot.y - height * s;
+  const minPlate = Math.max(top, plateTop) + plateHeight(s);
+  return { height, headY, plateY: Math.max(headY - 14 * s, minPlate), anchorY: Math.max(headY, minPlate) };
+}
+
+/** Namensschild: Mitte x, Unterkante y, Breite, Höhe (beliebige, aber gleiche Einheit). */
+export interface PlateBox { x: number; y: number; w: number; h: number }
+
+/**
+ * Schilder, die sich überdecken (z. B. auf die Leistenkante gedeckelte Schilder benachbarter Gegner), werden
+ * untereinander gestapelt: von oben nach unten rückt jedes Schild unter das letzte, mit dem es sich schneidet.
+ * Liefert die neuen Unterkanten in der Eingabereihenfolge.
+ */
+export function unstackPlates(boxes: readonly PlateBox[]): number[] {
+  const order = boxes.map((b, i) => i).sort((a, b) => boxes[a]!.y - boxes[b]!.y || a - b);
+  const ys = boxes.map((b) => b.y);
+  const placed: number[] = [];
+  for (const i of order) {
+    const b = boxes[i]!;
+    for (const j of placed) {
+      const o = boxes[j]!;
+      const overlapX = Math.abs(b.x - o.x) < (b.w + o.w) / 2;
+      const overlapY = ys[i]! - b.h < ys[j]! && ys[j]! - o.h < ys[i]!;
+      if (overlapX && overlapY) ys[i] = ys[j]! + b.h;
+    }
+    placed.push(i);
+  }
+  return ys;
+}

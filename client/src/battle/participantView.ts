@@ -5,7 +5,7 @@ import type Phaser from 'phaser';
 import type { SchoolKey } from '@shared/data';
 import { RigActor } from '../game/rig/animator';
 import { ACTOR_BOX } from './layout';
-import { RIG_UNITS, createEnemyRig, rigTop, type EnemyRig } from './enemyRig';
+import { RIG_UNITS, createEnemyRig, rigTop, type EnemyRig, type EnemyRigDef } from './enemyRig';
 import { enemyRigDef } from './enemyManifest';
 import { playPlayerAnim, type RigAnim } from './playerBattleAnim';
 import type { CombatParticipant } from './types';
@@ -17,8 +17,10 @@ export interface FigureOptions {
   scale: number;
   playerSchool: SchoolKey;
   reducedMotion: boolean;
-  /** Profil Niedrig oder Energiesparen: weniger Funken, keine Zierteile. */
+  /** Profil Niedrig (Energiesparen erzwingt es, effectiveProfile): weniger Funken, keine Zierteile. */
   quality: 'low' | 'high';
+  /** Deckelt die natürliche Höhe (Entwurfspixel bei Maßstab 1) auf den Platz in der Arena (layout.ts fitFigure). */
+  fitHeight?: (natural: number) => number;
   /** „Kurze Animationen“: Einmal-Animationen doppelt so schnell. */
   short: boolean;
 }
@@ -40,8 +42,7 @@ export interface FighterFigure {
 const PLAYER_RIG_UNITS = 67;
 
 class PlayerFigure implements FighterFigure {
-  readonly height = ACTOR_BOX.h;
-  constructor(private readonly rig: RigActor) {}
+  constructor(private readonly rig: RigActor, readonly height: number) {}
   get root() { return this.rig.container; }
   play(anim: RigAnim): void { playPlayerAnim(this.rig, anim); }
   status(): void { /* Spielerfigur: Zustände zeigen HUD und Statussymbole, keine Tönung des Vektor-Rigs. */ }
@@ -77,16 +78,24 @@ export function createFighterFigure(scene: Phaser.Scene, p: CombatParticipant, o
     const rig = new RigActor(scene, 'player', { school: o.playerSchool, motion: !o.reducedMotion, sparks: false, quality: o.quality });
     rig.setDir('se');
     rig.play('battle_idle');
-    rig.container.setScale((ACTOR_BOX.h * o.scale) / PLAYER_RIG_UNITS);
-    return new PlayerFigure(rig);
+    const height = o.fitHeight ? o.fitHeight(ACTOR_BOX.h) : ACTOR_BOX.h;
+    rig.container.setScale((height * o.scale) / PLAYER_RIG_UNITS);
+    return new PlayerFigure(rig, height);
   }
   const def = enemyRigDef(p.enemyKey ?? `unknown_${p.slot}`);
   const rig = createEnemyRig(scene, def, { reducedMotion: o.reducedMotion, quality: o.quality });
   if (rig.container.length === 0) { rig.destroy(); return null; }
-  const size = def.scale ?? 1;
-  rig.container.setScale((ACTOR_BOX.h * o.scale * size) / RIG_UNITS);
-  const height = (ACTOR_BOX.h * size * rigTop(def, o.quality)) / RIG_UNITS;
+  const natural = enemyNaturalHeight(def, o.quality);
+  const height = o.fitHeight ? Math.min(natural, o.fitHeight(natural)) : natural;
+  // Eingepasst (hoher Gegner auf kleinem Bildschirm): die ganze Figur gleichmäßig verkleinern.
+  const k = natural > 0 ? height / natural : 1;
+  rig.container.setScale((ACTOR_BOX.h * o.scale * (def.scale ?? 1) * k) / RIG_UNITS);
   const figure = new EnemyFigure(rig, height, o.short ? 2 : 1);
   figure.settle(p);
   return figure;
+}
+
+/** Natürliche Höhe eines Gegners über dem Fußpunkt in Entwurfspixeln bei Maßstab 1 (ACTOR_BOX.h = Spielfigur). */
+export function enemyNaturalHeight(def: EnemyRigDef, quality: 'low' | 'high' = 'high'): number {
+  return (ACTOR_BOX.h * (def.scale ?? 1) * rigTop(def, quality)) / RIG_UNITS;
 }

@@ -90,7 +90,7 @@ describe('StepRunner', () => {
   });
 
   it('Choreografieeffekte (info = false) und Szenen ohne Rig lösen keine Animation aus', async () => {
-    const { h, calls } = host();
+    const { h } = host();
     const cues: RigCue[] = [];
     h.rigCue = (c) => cues.push(c);
     const r = new StepRunner(h, { cameraShake: true });
@@ -100,6 +100,6 @@ describe('StepRunner', () => {
     const plain = host();
     plain.h.rigCue = undefined;
     await expect(new StepRunner(plain.h, { cameraShake: true }).run(item('banner', { slot: 0, text: 'x' }, 1))).resolves.toBeUndefined();
-    expect(calls.length).toBeGreaterThan(0);
+    expect(plain.calls).toEqual(['banner x', 'wait 300']);
   });
 });

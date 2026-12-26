@@ -183,7 +183,7 @@ export const ENEMY_RIGS: Record<string, EnemyRigDef> = {
 
   // Boss „The Forgotten Guardian“: Archivhüter in Robe mit goldenem Kragen, Helm mit glühenden Augen,
   // Grimoire in der einen, Stab mit Kristall in der anderen Hand, goldener Reif.
-  forgotten_guardian: rig('forgotten_guardian', 'neutral', 1.75, [
+  forgotten_guardian: rig('forgotten_guardian', 'neutral', 1.55, [
     { id: 'crest', pivot: [0.5, 0.5], parent: 'head', z: 0, at: [0, -14], size: [52, 52], shape: 'ring', color: GOLD, minProfile: 'high', deco: ['glow'] },
     { id: 'robe', pivot: [0.5, 1], z: 1, at: [0, 0], size: [60, 64], shape: 'drape', color: ROYAL, deco: ['runes'] },
     { id: 'staff', pivot: [0.5, 0.7], parent: 'armR', z: 1, at: [0, 32], size: [6, 90], shape: 'capsule', color: '#6b4a1c' },

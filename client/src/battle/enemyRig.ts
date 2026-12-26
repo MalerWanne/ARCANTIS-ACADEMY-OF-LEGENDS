@@ -217,6 +217,8 @@ export class EnemyRig {
   private flashMs = 0;
   private flashColor = 0;
   private shown = true;
+  /** Zuletzt gesetzte Tönung (undefined = noch nie gesetzt). */
+  private appliedTint: number | null | undefined = undefined;
   private destroyed = false;
   private readonly local = new Map<string, PartPose>();
   private world = new Map<string, PartPose>();
@@ -338,6 +340,9 @@ export class EnemyRig {
   private applyTint(): void {
     const status = statusTintColor(this.tintKeys[this.tintKeys.length - 1] ?? null);
     const color = this.flashMs > 0 ? this.flashColor : status;
+    // Nur bei Wechsel der Farbe (nicht pro Bild) an die Bilder geben.
+    if (color === this.appliedTint) return;
+    this.appliedTint = color;
     for (const { img } of this.images) {
       if (color === null) img.clearTint();
       else img.setTint(color);
@@ -351,14 +356,15 @@ export function createEnemyRig(scene: Phaser.Scene, def: EnemyRigDef, opts: Enem
 
 /**
  * Höhe der Figur in Rig-Einheiten über dem Fußpunkt in der Ruhepose (oberster Teilrand, Drehung vernachlässigt) –
- * für Namensschild und Zielmarker über dem Kopf.
+ * für Namensschild und Zielmarker über dem Kopf. Ohne Lichtschein und Zierteile, daher in beiden Profilen gleich.
  */
 export function rigTop(def: EnemyRigDef, quality: 'low' | 'high' = 'high'): number {
   const world = composeRig(def, sampleAnim(def, 'idle', 0, { reducedMotion: true }), { quality });
   let top = 0;
   for (const part of def.parts) {
     const w = world.get(part.id);
-    if (!w || part.deco?.includes('aura')) continue;
+    // Lichtschein und Zierteile (Reif, Heiligenschein) zählen nicht: das Namensschild darf sie überdecken.
+    if (!w || part.deco?.includes('aura') || part.minProfile === 'high') continue;
     const h = (part.size?.[1] ?? 0) * Math.abs(w.sy);
     top = Math.max(top, -(w.y - part.pivot[1] * h));
   }

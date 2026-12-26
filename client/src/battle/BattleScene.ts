@@ -6,7 +6,7 @@ import type { SchoolKey } from '@shared/data';
 import type { GraphicsProfile, ProfileParams } from '../state/graphicsProfile';
 import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { loadBattleAssets, type TextureSource } from './assets';
-import { ACTOR_BOX, slotPosition, type SlotPos } from './layout';
+import { ACTOR_BOX, fitFigure, hudBand, slotPosition, unstackPlates, type SlotPos } from './layout';
 import { transitionDuration, transitionTimeline, type TransitionItem } from './transition';
 import { StepRunner, castsOf, eventTypesOf, type Point, type StepHost, type Tone } from './stepRunner';
 import { createFighterFigure, type FighterFigure } from './participantView';
@@ -50,8 +50,10 @@ interface Fighter {
   body: Phaser.GameObjects.Container;
   /** Rig-Figur (participantView.ts); null = schlichte Ersatzform. */
   figure: FighterFigure | null;
-  /** Figurhöhe in Entwurfspixeln bei Maßstab 1 (Namensschild, Zahlen, Zielmarker). */
-  h: number;
+  /** Anker über der Figur (Zahlen, Zielmarker) relativ zum Fußpunkt in Leinwandpixeln, unter der Kampfleiste (layout.ts fitFigure). */
+  anchor: number;
+  /** Namensschild relativ zum Fußpunkt (Leinwandpixel); das Schild liegt über allen Figuren (nicht im node). */
+  plateDy: number;
   shadow: Phaser.GameObjects.Ellipse;
   cast: Phaser.GameObjects.Ellipse | null;
   plate: Phaser.GameObjects.Text;
@@ -139,7 +141,11 @@ export class BattleScene extends Phaser.Scene implements StepHost {
   }
 
   override update(_t: number, delta: number): void {
-    for (const f of this.fighters) f.figure?.update(delta);
+    for (const f of this.fighters) {
+      f.figure?.update(delta);
+      // Schilder folgen ihrer Figur (Gleiten, Einblenden), liegen aber über allen Figuren – kein Verdecken durch große Gegner.
+      f.plate.setPosition(f.node.x, f.node.y + f.plateDy).setAlpha(f.node.alpha).setVisible(f.node.visible);
+    }
   }
 
   /* ------------------------------------------------------------ Texturen */
@@ -219,6 +225,10 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       ordered.forEach((p, i) => this.fighters.push(this.makeFighter(p, t as 0 | 1, i, ordered.length)));
     });
     this.fighters.sort((a, b) => a.slot.y - b.slot.y).forEach((f) => this.stage.add(f.node));
+    // Gedeckelte Schilder benachbarter Figuren nicht übereinander, sondern untereinander.
+    const ys = unstackPlates(this.fighters.map((f) => ({ x: f.slot.x, y: f.slot.y + f.plateDy, w: f.plate.width, h: f.plate.height })));
+    this.fighters.forEach((f, i) => { f.plateDy = ys[i]! - f.slot.y; });
+    for (const f of this.fighters) this.stage.add(f.plate.setPosition(f.node.x, f.node.y + f.plateDy));
   }
 
   private buildCrystals(w: number, h: number, s: number): void {
@@ -263,20 +273,25 @@ export class BattleScene extends Phaser.Scene implements StepHost {
         .setAngle(away * -8);
     }
     node.add(cast ? [cast, shadow, body] : [shadow, body]);
+    const d = this.dpr, css = { x: slot.x / d, y: slot.y / d, scale: slot.scale / d };
+    const foes = (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
+    const hud = hudBand(this.scale.width / d, this.scale.height / d, foes);
     const figure = createFighterFigure(this, p, {
       you: p.slot === this.cfg.view.you?.slot, scale: slot.scale, playerSchool: this.cfg.playerSchool, reducedMotion: this.cfg.reducedMotion,
-      quality: this.cfg.profile === 'low' ? 'low' : 'high', short: this.cfg.short,
+      quality: this.cfg.profile === 'low' ? 'low' : 'high', short: this.cfg.short, fitHeight: (n) => fitFigure(n, css, hud.top).height,
     });
     if (figure) body.add(figure.root);
     // Ohne jede Grafik: schlichte Gestalt in der Arenafarbe (die Information steht im Namensschild).
     else body.add(this.add.ellipse(0, -ACTOR_BOX.h * 0.45 * slot.scale, ACTOR_BOX.w * 0.7 * slot.scale, ACTOR_BOX.h * 0.8 * slot.scale, hex(this.def.colors.accent), 0.8));
-    const h = figure?.height ?? ACTOR_BOX.h;
-    const plate = this.add.text(0, -(h + 14) * slot.scale, this.plateText(p), {
+    // Namensschild und Zahlenanker immer unter der Kampfleiste (große Gegner auf kleinen Bildschirmen).
+    const fit = fitFigure(figure?.height ?? ACTOR_BOX.h, css, hud.top, team === 1 ? hud.band : hud.top);
+    const anchor = (fit.anchorY - css.y) * d;
+    const plateDy = (fit.plateY - css.y) * d;
+    const plate = this.add.text(slot.x, slot.y + plateDy, this.plateText(p), {
       fontFamily: FONT_BODY, fontSize: `${Math.round(Math.max(12 * this.dpr, 15 * slot.scale))}px`, color: '#fff1cf', align: 'center',
       stroke: '#0a0a16', strokeThickness: Math.max(2, Math.round(4 * slot.scale)),
     }).setOrigin(0.5, 1);
-    node.add(plate);
-    return { p, team, index, count, node, body, figure, h, shadow, cast, plate, slot };
+    return { p, team, index, count, node, body, figure, anchor, plateDy, shadow, cast, plate, slot };
   }
 
   /** Namensschild: Name und Lebenspunkte aus CombatView (profilunabhängige Information). */
@@ -503,7 +518,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     const k = this.scale.width > 0 ? rect.width / this.scale.width : 1;
     return {
       x: rect.left + f.slot.x * k,
-      head: rect.top + (f.slot.y - f.h * f.slot.scale) * k,
+      head: rect.top + (f.slot.y + f.anchor) * k,
       foot: rect.top + f.slot.y * k,
     };
   }
@@ -518,7 +533,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
 
   slotPoint(slot: number): Point | null {
     const f = this.fighters.find((x) => x.p.slot === slot);
-    return f ? { x: f.node.x, y: f.node.y - f.h * f.slot.scale } : null;
+    return f ? { x: f.node.x, y: f.node.y + f.anchor } : null;
   }
 
   floatText(at: Point, text: string, tone: Tone, dur: number): void {
