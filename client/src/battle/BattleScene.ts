@@ -49,6 +49,8 @@ export interface BattleProbe {
   arena: ArenaKey; arenaName: string; ready: boolean; participants: { slot: number; team: string; name: string; x: number; y: number; visible: boolean }[]; missing: string[];
   /** Plätze mit sichtbarer Schildblase; laufende Beschwörungen (Choreografie). */
   shields: number[]; summons: number;
+  /** Beginn der abgespielten Zauber (performance.now(), höchstens die letzten 20) – Zeitbezug für Aufnahmen im Gate-Test. */
+  casts: { seq: number; spell: string; t: number }[];
 }
 
 interface Fighter {
@@ -100,6 +102,7 @@ export class BattleScene extends Phaser.Scene {
   private cues = new Map<number, CueKey[]>();
   /** Spielt gerade Ereignisse ab (Startantwort oder Antwort auf eine Aktion). */
   private playing = false;
+  private castLog: { seq: number; spell: string; t: number }[] = [];
   private unsubscribe: (() => void) | null = null;
   /**
    * Plätze mit Schild laut Server: Start aus dem angezeigten Stand, während der Wiedergabe aus den Ereignissen
@@ -166,7 +169,7 @@ export class BattleScene extends Phaser.Scene {
   probe(): BattleProbe {
     return {
       arena: this.def.key, arenaName: this.def.name, ready: this.ready, missing: [...this.missing],
-      shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0,
+      shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0, casts: [...this.castLog],
       participants: this.fighters.map((f) => ({ slot: f.p.slot, team: f.p.team, name: f.p.name, x: f.node.x, y: f.node.y, visible: f.node.visible && f.node.alpha > 0.5 && this.stage.alpha > 0.5 })),
     };
   }
@@ -546,15 +549,17 @@ export class BattleScene extends Phaser.Scene {
     for (const it of plan) {
       this.later(it.at, () => {
         if (it.info && !heard.has(it.seq)) { heard.add(it.seq); for (const key of cues.get(it.seq) ?? []) combatAudio.playCue(key); }
+        const ev = bySeq.get(it.seq);
+        if (ev?.type === 'cast' && !this.castLog.some((c) => c.seq === it.seq)) {
+          this.castLog = [...this.castLog.slice(-19), { seq: it.seq, spell: String(ev.payload?.spell ?? ''), t: performance.now() }];
+        }
         void this.runner.run(it);
         if (it.info && it.seq === lastDraw) useCombat.getState().revealHand();
         // LP im Namensschild folgen dem Wert aus der Payload (damage/heal tragen `hp`), keiner eigenen Rechnung.
         const slot = it.params.slot, hp = it.params.hp;
-        if (it.info && typeof slot === 'number' && typeof hp === 'number') {
-          this.setPlateHp(slot, hp);
-          // HUD-Leiste gleichzeitig mit dem Namensschild: der Store übernimmt den LP-Stand aus demselben Ereignis.
-          useCombat.getState().markPlayed(it.seq);
-        }
+        if (it.info && typeof slot === 'number' && typeof hp === 'number') this.setPlateHp(slot, hp);
+        // HUD gleichzeitig mit der Arena: der Store übernimmt LP-Stand und Statuschips aus demselben Ereignis.
+        if (it.info) useCombat.getState().markPlayed(it.seq);
         // Schildblase folgt den Schild-Ereignissen (an, gebrochen, abgelaufen).
         const shield = shieldChangeOf(it);
         if (shield) this.setShield(shield.slot, shield.on, shield.how);

@@ -171,3 +171,33 @@ export class FeedbackMirror {
     this.el.remove();
   }
 }
+
+/**
+ * Seitlicher Versatz einer Rückmeldung (−1 links, +1 rechts der Figur). Normal zur Arenamitte hin (Spieler rechts,
+ * Gegner links), damit die Zahl nicht mitten auf dem Körper steht. Steht eine Beschwörung im Feld (z. B. der Feuerwyrm
+ * zwischen Wirker und Ziel), weicht sie von der nächsten Beschwörung weg aus – sonst läge sie auf deren Atem bzw. Kopf.
+ */
+export function feedbackSide(team: 0 | 1, ownerX: number, summonXs: readonly number[]): 1 | -1 {
+  const inward: 1 | -1 = team === 0 ? 1 : -1;
+  if (summonXs.length === 0) return inward;
+  const nearest = summonXs.reduce((a, b) => (Math.abs(b - ownerX) < Math.abs(a - ownerX) ? b : a));
+  if (nearest === ownerX) return inward;
+  return ownerX > nearest ? 1 : -1;
+}
+
+/** Hält die Mitte einer Rückmeldung der Breite `width` mit Rand `margin` auf der Leinwand (Breite `canvas`). */
+export function clampLabelX(x: number, width: number, canvas: number, margin: number): number {
+  const lo = width / 2 + margin, hi = canvas - width / 2 - margin;
+  return lo > hi ? canvas / 2 : Math.min(hi, Math.max(lo, x));
+}
+
+/**
+ * Waagerechte Lage eines Banners ohne Figur (Leinwandbreite `w`): die Mitte, außer dort steht eine Beschwörung oder ein
+ * Banner mit Figur („Besiegt“) näher als 15 % der Breite – dann das Viertel (links/rechts), das am weitesten von allen
+ * `avoid`-Lagen entfernt ist (z. B. „Sieg“ neben statt auf dem Kopf des sich auflösenden Feuerwyrms).
+ */
+export function bannerX(w: number, avoid: readonly number[]): number {
+  const gap = (x: number) => Math.min(...avoid.map((a) => Math.abs(a - x)));
+  if (avoid.length === 0 || gap(w / 2) >= w * 0.15) return w / 2;
+  return gap(w * 0.25) >= gap(w * 0.75) ? w * 0.25 : w * 0.75;
+}

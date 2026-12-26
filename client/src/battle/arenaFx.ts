@@ -5,7 +5,7 @@
 // stehengebliebenen Zahlen oder eine verschobene Kamera übrig bleiben. Gezeichnet wird nur, was der Schritt sagt.
 import Phaser from 'phaser';
 import { SCHOOLS } from '@shared/data';
-import { labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
+import { bannerX, clampLabelX, feedbackSide, labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
 import { iconTextureKey, STATUS_ICON_URLS } from './icons';
 import type { Anchor, FxStyle, Point, StepHost, SummonSpec } from './stepRunner';
 import type { RigCue } from './playerBattleAnim';
@@ -73,6 +73,8 @@ const MOUTH: Record<string, [number, number]> = { feuerwyrm: [13, -10] };
 export class ArenaFx implements StepHost {
   private readonly live = new Set<Phaser.GameObjects.GameObject>();
   private readonly summons = new Map<number, LiveSummon>();
+  /** Zuletzt gezeigte Banner mit Figur („Besiegt“): Leinwand-x und Ende der Sichtbarkeit (performance.now). */
+  private anchoredBanners: { x: number; until: number }[] = [];
   private readonly bubbles = new Map<number, Bubble>();
   private readonly lanes = new Map<number, { item: ColumnItem; until: number }[]>();
   private iconsRequested = false;
@@ -166,8 +168,10 @@ export class ArenaFx implements StepHost {
     const px = this.d.cssPx?.() ?? 1;
     const size = labelSize(fb, s, px);
     // Neben die Figur zur Arenamitte hin versetzt, nicht mitten auf den (getönten) Körper: lesbar vor Figur und Effekt.
+    // Steht eine Beschwörung im Feld, weicht die Rückmeldung von ihr weg aus (nicht auf Atem oder Kopf des Wyrms).
     const owner = fb.slot === null ? null : this.d.fighter(fb.slot);
-    const side = owner ? (owner.team === 0 ? 1 : -1) * ACTOR_BOX.w * 0.42 * owner.scale : 0;
+    const summonXs = [...this.summons.values()].map((m) => m.holder.x);
+    const side = owner ? feedbackSide(owner.team, owner.x, summonXs) * ACTOR_BOX.w * 0.42 * owner.scale : 0;
     const container = this.d.scene.add.container(at.x + side, at.y);
     const label = this.d.scene.add.text(0, 0, fb.text, {
       fontFamily: FONT_DISPLAY, fontSize: `${size.font}px`, color: TONE_COLOR[fb.tone], stroke: '#0a0a16', strokeThickness: size.stroke,
@@ -186,6 +190,8 @@ export class ArenaFx implements StepHost {
       container.x += iconSize * 0.3;
       height = Math.max(height, iconSize);
     }
+    // Ganz auf der Leinwand (nach außen versetzte Rückmeldungen am Rand kleiner Bildschirme).
+    container.x = clampLabelX(container.x, label.width + (fb.icon !== null ? label.height * 1.4 : 0), this.d.scene.scale.width, Math.round(6 * px));
     // Gleichzeitig stehende Rückmeldungen über derselben Figur bilden eine Spalte: jede unter der vorigen, nach
     // gemessener Höhe; die Spalte als Ganzes bleibt unter der Kampfleiste.
     const column = this.column(fb.slot ?? -1);
@@ -211,7 +217,7 @@ export class ArenaFx implements StepHost {
     return list;
   }
 
-  banner(text: string, dur: number): void {
+  banner(text: string, dur: number, x: number | null = null): void {
     const { width: w, height: h } = this.d.scene.scale;
     const s = this.d.unit();
     // Unter der oberen Kampfleiste der Oberfläche.
@@ -219,6 +225,12 @@ export class ArenaFx implements StepHost {
     const t = this.d.scene.add.text(w / 2, y, text, {
       fontFamily: FONT_DISPLAY, fontSize: `${Math.round(22 * s)}px`, color: '#f3d891', stroke: '#0a0a16', strokeThickness: Math.round(5 * s),
     }).setOrigin(0.5);
+    // Banner mit Figur über deren Spalte; sonst die Mitte, außer dort steht eine Beschwörung oder ein solches Banner.
+    const now = performance.now();
+    this.anchoredBanners = this.anchoredBanners.filter((b) => b.until > now);
+    const cx = x ?? bannerX(w, [...[...this.summons.values()].map((m) => m.holder.x), ...this.anchoredBanners.map((b) => b.x)]);
+    t.setX(clampLabelX(cx, t.width, w, Math.round(6 * (this.d.cssPx?.() ?? 1))));
+    if (x !== null) this.anchoredBanners.push({ x: t.x, until: now + Math.max(400, dur) + Math.max(0, dur - 300) });
     this.track(t, this.d.overlay);
     this.d.scene.tweens.add({ targets: t, alpha: { from: 1, to: 0 }, duration: Math.max(400, dur), delay: Math.max(0, dur - 300), onComplete: () => t.destroy() });
   }
@@ -256,9 +268,9 @@ export class ArenaFx implements StepHost {
     const scene = this.d.scene;
     const t = Math.max(80, dur);
     const lift = this.d.motion ? Math.min(60 * s, Math.abs(to.x - from.x) * 0.18) : 0;
-    const halo = scene.add.circle(from.x, from.y, 30 * s, color, 0.35).setBlendMode(Phaser.BlendModes.ADD);
+    const halo = scene.add.circle(from.x, from.y, 36 * s, color, 0.4).setBlendMode(Phaser.BlendModes.ADD);
     const core = scene.add.image(from.x, from.y, tex).setBlendMode(Phaser.BlendModes.ADD);
-    core.setScale((52 * s) / Math.max(core.width, core.height, 1));
+    core.setScale((62 * s) / Math.max(core.width, core.height, 1));
     this.track(halo, this.d.overlay);
     this.track(core, this.d.overlay);
     const trail = this.d.quality !== 'low' && this.d.motion;
@@ -677,6 +689,9 @@ export class ArenaFx implements StepHost {
     // Nur ein Stück zum Ziel hin, mit leichtem Heranzoomen: so bleibt der Bildausschnitt innerhalb der Arena (ohne Zoom
     // würde jede Verschiebung den leeren Rand neben dem Hintergrund zeigen).
     const z = Math.max(cam.zoom, 1.1);
+    // Kameragrenzen = Bühne: während Zoom und Schwenk gleichzeitig laufen, hielte die Klemmung unten allein den
+    // Ausschnitt nicht in der Arena (Gate-Aufnahme 1920×1080: dunkler Streifen rechts neben dem Hintergrund).
+    cam.setBounds(0, 0, w, h);
     const hw = w / (2 * z), hh = h / (2 * z);
     const tx = Math.min(w - hw, Math.max(hw, w / 2 + (at.x - w / 2) * 0.25));
     const ty = Math.min(h - hh, Math.max(hh, h / 2 + (at.y - h / 2) * 0.25));
@@ -684,6 +699,8 @@ export class ArenaFx implements StepHost {
     cam.zoomTo(z, t, 'Sine.easeInOut', true);
     cam.pan(tx, ty, t, 'Sine.easeInOut', true);
     this.d.later(Math.max(t, dur - t), () => { cam.pan(w / 2, h / 2, t, 'Sine.easeInOut', true); cam.zoomTo(1, t, 'Sine.easeInOut', true); });
+    // Grenzen nach der Rückkehr wieder lösen (eine spätere Größenänderung soll keine alten Grenzen erben).
+    this.d.later(Math.max(t, dur - t) + t + 20, () => cam.removeBounds());
   }
 
   cameraZoom(dur: number, factor: number): void {

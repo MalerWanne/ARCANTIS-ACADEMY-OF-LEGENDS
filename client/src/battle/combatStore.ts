@@ -51,7 +51,9 @@ interface CombatStore {
   /**
    * Die Wiedergabe hat das Ereignis `seq` (aus `queue`) erreicht: trägt es einen LP-Stand (damage, heal, status_tick
    * mit `target` und `hp`), zeigt `shown` ihn sofort – HUD-Leiste und Namensschild der Arena laufen gleich. Der Wert
-   * stammt unverändert aus der Payload des Serverereignisses; der Client rechnet nichts.
+   * stammt unverändert aus der Payload des Serverereignisses; der Client rechnet nichts. Ebenso die Statuschips:
+   * `status_add` setzt den Status mit `turns`/`stacks` aus der Payload, `shield_break` und `status_expire` nehmen ihn weg
+   * (sonst stünde z. B. „Schild“ nach dem Bruch noch bis zum Ende der Wiedergabe im HUD).
    */
   markPlayed: (seq: number) => void;
   clearError: () => void;
@@ -68,6 +70,9 @@ const asNames = (v: unknown): Record<string, string> => {
   if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, n] of Object.entries(v)) if (typeof n === 'string') out[k] = n;
   return out;
 };
+
+/** Ereignisse, die einen Statuschip setzen (status_add) oder wegnehmen. */
+const STATUS_EVENTS: ReadonlySet<string> = new Set(['status_add', 'shield_break', 'status_expire']);
 
 const inHand = (v: CombatView | null, id: string | null) => id !== null && (v?.you?.hand ?? []).some((c) => c.id === id);
 
@@ -148,6 +153,22 @@ export const useCombat = create<CombatStore>((set, get) => ({
     set((s) => {
       const e = s.queue.find((x) => x.seq === seq);
       const slot = e?.payload?.target, value = e?.payload?.hp;
+      if (s.shown && e && typeof slot === 'number' && STATUS_EVENTS.has(e.type)) {
+        const key = e.payload?.key;
+        if (typeof key !== 'string' || key === '') return {};
+        const turns = e.payload?.turns, stacks = e.payload?.stacks;
+        const add = e.type === 'status_add';
+        if (add && (typeof turns !== 'number' || typeof stacks !== 'number')) return {};
+        const participants = (s.shown.participants ?? []).map((p) => {
+          if (p.slot !== slot) return p;
+          const rest = p.statuses.filter((x) => x.key !== key);
+          const at = p.statuses.findIndex((x) => x.key === key);
+          if (!add) return at < 0 ? p : { ...p, statuses: rest };
+          const next = { key, turns: turns as number, stacks: stacks as number };
+          return { ...p, statuses: at < 0 ? [...p.statuses, next] : p.statuses.map((x) => (x.key === key ? next : x)) };
+        });
+        return { shown: { ...s.shown, participants } };
+      }
       if (!s.shown || !e || !['damage', 'heal', 'status_tick'].includes(e.type)) return {};
       if (typeof slot !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) return {};
       const participants = (s.shown.participants ?? []).map((p) => (p.slot === slot ? { ...p, hp: value } : p));

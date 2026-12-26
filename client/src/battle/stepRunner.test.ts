@@ -134,6 +134,17 @@ describe('StepRunner', () => {
     expect(calls).toEqual(['sfx spell.frost.cast 7', 'wait 0', 'wait 0']);
   });
 
+  it('„Besiegt“ (anchored) steht über der Spalte der Figur, andere Banner in der Mitte', async () => {
+    const { h } = host();
+    const xs: (number | null | undefined)[] = [];
+    h.banner = (_t, _d, x) => { xs.push(x); };
+    const r = new StepRunner(h, { cameraShake: true });
+    await r.run(item('banner', { slot: 2, text: 'Besiegt', anchored: true }));
+    await r.run(item('banner', { slot: 2, text: 'Glutfunke' }));
+    await r.run({ ...item('banner', { slot: 2, text: 'Besiegt', anchored: true }), info: false });
+    expect(xs).toEqual([200, null, null]);
+  });
+
   it('informationstragende Schritte landen im DOM-Spiegel (data-feedback)', async () => {
     const { h } = host();
     const mirror = new FeedbackMirror(document.body);

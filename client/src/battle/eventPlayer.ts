@@ -191,7 +191,7 @@ function infoFor(e: CombatEvent, names: Readonly<Record<string, string>>, youSlo
       return one('banner', { slot: num(p.actor), spell: str(p.spell), inRounds: num(p.inRounds), text: `Ankündigung${name === null ? '' : `: ${name}`}` });
     }
     case 'announce_cancel': return one('banner', { slot: num(p.source), text: own(CANCEL_REASONS, str(p.reason)) ?? 'Angriff abgebrochen' });
-    case 'defeat': return one('banner', { slot, text: 'Besiegt' });
+    case 'defeat': return one('banner', { slot, text: 'Besiegt', anchored: true });
     case 'flee': return one('banner', { slot, text: 'Flucht' });
     case 'pause': return one('banner', { text: 'Kampf pausiert' });
     case 'resume': return one('banner', { text: 'Kampf fortgesetzt' });

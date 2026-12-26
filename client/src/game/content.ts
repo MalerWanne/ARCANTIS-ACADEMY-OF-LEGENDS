@@ -120,7 +120,16 @@ export function routeTarget(currentMap: string, target: { map: string; npc?: str
   return null;
 }
 
-/** Anzeigenamen der Gegner-Startpunkte (enemyKey aus den Karten, enemy_spawn). In M2 gibt es nur Übungspuppen. */
+/**
+ * Anzeigenamen der Gegner-Startpunkte (enemyKey aus den Karten, enemy_spawn). Die Puppe heißt in der Welt seit M2
+ * „Übungspuppe“; die übrigen Standardgegner wie in content/enemies.json (Platzierung in der Welt folgt, Entscheidung E3).
+ */
 export const ENEMY_NAMES: Record<string, string> = {
   training_dummy: 'Übungspuppe',
+  enchanted_broom: 'Verzauberter Besen',
+  runaway_fire_spirit: 'Entlaufener Feuergeist',
+  book_wyrm: 'Magischer Bücherwurm',
+  shadow_spirit: 'Schattengeist',
+  frostling: 'Frostling',
+  crystal_warden: 'Kristallwächter',
 };

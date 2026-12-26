@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import statusesJson from '@content/statuses.json';
-import { FEEDBACK_KINDS, FeedbackMirror, feedbackOf, floatPath, labelHeight, labelSize, placeInColumn, type ColumnItem, type Feedback } from './feedback';
+import { FEEDBACK_KINDS, FeedbackMirror, bannerX, clampLabelX, feedbackOf, feedbackSide, floatPath, labelHeight, labelSize, placeInColumn, type ColumnItem, type Feedback } from './feedback';
 import { fitFigure, hudBand, slotPosition } from './layout';
 import { ENEMY_RIGS } from './enemyManifest';
 import { enemyNaturalHeight } from './participantView';
@@ -219,5 +219,38 @@ describe('DOM-Spiegel', () => {
     expect(m.el.textContent).toBe('−2 −3 −4 ');
     m.destroy();
     expect(document.body.contains(m.el)).toBe(false);
+  });
+});
+
+describe('feedbackSide / clampLabelX', () => {
+  it('ohne Beschwörung zur Arenamitte, mit Beschwörung von ihr weg', () => {
+    expect(feedbackSide(0, 200, [])).toBe(1);
+    expect(feedbackSide(1, 800, [])).toBe(-1);
+    // Feuerwyrm zwischen Wirker (200) und Ziel (800): Zahlen am Ziel nach außen, am Wirker ebenfalls nach außen.
+    expect(feedbackSide(1, 800, [520])).toBe(1);
+    expect(feedbackSide(0, 200, [520])).toBe(-1);
+    expect(feedbackSide(1, 800, [100, 700])).toBe(1);
+    expect(feedbackSide(1, 500, [500])).toBe(-1);
+  });
+
+  it('hält das Schild auf der Leinwand', () => {
+    expect(clampLabelX(830, 60, 844, 6)).toBe(844 - 30 - 6);
+    expect(clampLabelX(10, 60, 844, 6)).toBe(36);
+    expect(clampLabelX(400, 60, 844, 6)).toBe(400);
+    expect(clampLabelX(400, 900, 844, 6)).toBe(422);
+  });
+});
+
+describe('bannerX', () => {
+  it('Mitte ohne Hindernis oder mit Hindernis weit genug weg', () => {
+    expect(bannerX(1000, [])).toBe(500);
+    expect(bannerX(1000, [200, 800])).toBe(500);
+  });
+  it('weicht einer Beschwörung in der Mitte ins fernere Viertel aus', () => {
+    expect(bannerX(1000, [480])).toBe(750);
+    expect(bannerX(1000, [560])).toBe(250);
+  });
+  it('berücksichtigt Beschwörung und „Besiegt“ zugleich', () => {
+    expect(bannerX(1000, [520, 760])).toBe(250);
   });
 });

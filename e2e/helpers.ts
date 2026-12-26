@@ -26,12 +26,12 @@ export async function registerViaUi(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Account erstellen' }).click();
 }
 
-/** API-Sitzung wie ein Browser: CSRF-Cookie holen und als Header spiegeln. */
-export async function apiSession(request: APIRequestContext) {
+/** API-Sitzung wie ein Browser: CSRF-Cookie holen und als Header spiegeln. `origin`: Herkunft des Clients (Gate: 5174). */
+export async function apiSession(request: APIRequestContext, origin = 'http://127.0.0.1:5173') {
   await request.get('/api/v1/auth/csrf');
   const state = await request.storageState();
   const token = state.cookies.find((c) => c.name === 'arc_csrf')?.value ?? '';
-  const headers = { 'X-CSRF-Token': token, Origin: 'http://127.0.0.1:5173', 'Content-Type': 'application/json' };
+  const headers = { 'X-CSRF-Token': token, Origin: origin, 'Content-Type': 'application/json' };
   return {
     post: (url: string, data: unknown = {}) => request.post(url, { headers, data }),
     get: (url: string) => request.get(url),

@@ -205,6 +205,37 @@ describe('useCombat', () => {
     expect(useCombat.getState().shown?.you?.hp).toBe(45);
   });
 
+  it('markPlayed: Statuschips folgen status_add / shield_break / status_expire aus der Payload', () => {
+    const shield = { key: 'shield', turns: 2, stacks: 1 };
+    const parts = [
+      { slot: 0, team: 'player' as const, kind: 'player', name: 'Du', school: 'inferno', level: 3, hp: 50, hpMax: 50, defeated: false, statuses: [shield] },
+      { slot: 1, team: 'enemy' as const, kind: 'pve', name: 'Geist', school: 'inferno', level: 1, hp: 65, hpMax: 105, defeated: false, statuses: [] },
+    ];
+    const { applyResponse, applyActionResponse, confirm, selectCard, markPlayed } = useCombat.getState();
+    applyResponse(mk([], { participants: parts }));
+    useCombat.getState().playbackDone(0);
+    selectCard('c-1');
+    confirm('cast');
+    const brk: CombatEvent = { seq: 2, round: 1, type: 'shield_break', payload: { target: 0, key: 'shield' } };
+    const burn: CombatEvent = { seq: 3, round: 1, type: 'status_add', payload: { target: 1, key: 'burn', turns: 2, stacks: 1, value: 6 } };
+    const again: CombatEvent = { seq: 4, round: 1, type: 'status_add', payload: { target: 1, key: 'burn', turns: 3, stacks: 2, value: 6 } };
+    const gone: CombatEvent = { seq: 5, round: 1, type: 'status_expire', payload: { target: 1, key: 'burn' } };
+    const bad: CombatEvent = { seq: 6, round: 1, type: 'status_add', payload: { target: 1, key: 'stun' } };
+    applyActionResponse(mk([brk, burn, again, gone, bad], { participants: [{ ...parts[0]!, statuses: [] }, parts[1]!] }));
+    const st = (slot: number) => useCombat.getState().shown?.participants?.find((p) => p.slot === slot)?.statuses;
+    expect(st(0)).toEqual([shield]);
+    markPlayed(2);
+    expect(st(0)).toEqual([]);
+    markPlayed(3);
+    expect(st(1)).toEqual([{ key: 'burn', turns: 2, stacks: 1 }]);
+    markPlayed(4);
+    expect(st(1)).toEqual([{ key: 'burn', turns: 3, stacks: 2 }]);
+    markPlayed(6); // ohne turns/stacks: nichts erfinden
+    expect(st(1)).toEqual([{ key: 'burn', turns: 3, stacks: 2 }]);
+    markPlayed(5);
+    expect(st(1)).toEqual([]);
+  });
+
   it('Zaubernamen aus Ereignissen sammeln sich über Antworten (auch Deltas), ein neuer Kampf beginnt leer', () => {
     const { applyResponse } = useCombat.getState();
     applyResponse(mk([ev(1)], { spellNames: { 'enemy.a': 'Stoß' } }));

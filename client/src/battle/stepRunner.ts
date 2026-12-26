@@ -44,7 +44,8 @@ export interface StepHost {
   center(): Point;
   /** Treffer-Rückmeldung über einer Figur (at) oder, ohne Platz, als Banner. */
   feedback(fb: Feedback, at: Point | null, dur: number): void;
-  banner(text: string, dur: number): void;
+  /** Banner unter der Kampfleiste; `x` (Leinwandpixel) = über dieser Spalte statt in der Mitte. */
+  banner(text: string, dur: number, x?: number | null): void;
   ring(at: Point, dur: number, scale: number, style: FxStyle): void;
   projectile(from: Point, to: Point, dur: number, style: FxStyle): void;
   beam(from: Point, to: Point, dur: number, width: number, style: FxStyle): void;
@@ -152,7 +153,12 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
   status_icon: (c) => feedback(c),
   banner: (c) => {
     // Ein Banner aus einer Choreografie (info: false) trägt nur seinen eigenen Text; Banner aus Ereignissen ebenso.
-    if (typeof c.p.text === 'string' && c.p.text !== '') c.host.banner(c.p.text, c.item.dur);
+    // „Besiegt“ (anchored) steht über der besiegten Figur statt in der Mitte – dort läge es z. B. auf dem Kopf des
+    // sich auflösenden Feuerwyrms.
+    if (typeof c.p.text !== 'string' || c.p.text === '') return;
+    const slot = c.item.info && c.p.anchored === true ? num(c.p.slot) : null;
+    const at = slot === null ? null : c.host.slotPoint(slot, 'foot');
+    c.host.banner(c.p.text, c.item.dur, at ? at.x : null);
   },
 };
 

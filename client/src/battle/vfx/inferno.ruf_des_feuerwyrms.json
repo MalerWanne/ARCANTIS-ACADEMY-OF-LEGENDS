@@ -16,7 +16,7 @@
     { "kind": "camera_zoom", "at": 1800, "dur": 800, "params": { "zoom": 1.14 } },
     { "kind": "summon_anim", "at": 2750, "dur": 700, "params": { "anim": "attack" } },
     { "kind": "sfx", "at": 2800, "dur": 0, "params": { "sound": "summon.feuerwyrm.breath" } },
-    { "kind": "breath", "at": 2850, "dur": 1150, "params": { "from": "summon", "to": "target", "width": 30, "texture": "flame_tongue", "color": "#ff7a2a" } },
+    { "kind": "breath", "at": 2850, "dur": 800, "params": { "from": "summon", "to": "target", "width": 30, "texture": "flame_tongue", "color": "#ff7a2a" } },
     { "kind": "camera_focus", "at": 2850, "dur": 1300, "params": { "on": "target" } },
     { "kind": "wait_for_event", "at": 3500, "dur": 0, "params": { "event": "damage" } },
     { "kind": "flash", "at": 3500, "dur": 220, "params": { "alpha": 0.3, "color": "#ffcf7a" }, "minProfile": "high" },
