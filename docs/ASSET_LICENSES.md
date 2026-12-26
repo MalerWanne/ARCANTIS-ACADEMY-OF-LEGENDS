@@ -199,16 +199,17 @@ Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt ni
 
 ## Audio
 
-Musik und Klicklaute werden zur Laufzeit per WebAudio synthetisiert (`client/src/audio/engine.ts`). Es gibt keine Audiodateien im Repository.
+Titel-, Welt- und UI-Klänge werden zur Laufzeit per WebAudio synthetisiert (`client/src/audio/engine.ts`, `ambient.ts`). Seit M3-C Task 11 (26.12.2026) liegen geprüfte und gewandelte ForgeGUI-Klänge für den Kampf in `client/public/audio/` (Abschnitt „KI-generierter Klang (ForgeGUI)“ unten); jeder Kampf-Cue hat zusätzlich einen prozeduralen Rückfall (`client/src/audio/cues.ts`).
 
 | Klang | Quelle | Herkunft |
 |---|---|---|
 | Titelmusik, UI-Klicks | `client/src/audio/engine.ts` | prozedural, kein Fremdmaterial (eigener Code, Oszillatoren + synthetischer Hall) |
+| Prozeduraler Rückfall aller Kampf-Cues (Zauber, Gegner, Oberfläche, Reaktionen, Kampf-/Boss-/Tutorialmusik, Sieg, Niederlage, Stufenaufstieg, Übergang), 26.12.2026 | `client/src/audio/cues.ts`, `client/src/audio/combatAudio.ts` | prozedural, kein Fremdmaterial (eigener Code: Oszillatoren, selbst erzeugtes Rauschen, Hüllkurven). Nicht mit dem Ohr geprüft. |
 | Gebietsmusik je Karte (Akkordthemen `hall`, `library`, `plaza`, `market`, `arena`) und Umgebungsklang (Rezepte `indoor`, `plaza`, `library`, `market`, `arena`, `hall`: gefiltertes Rauschen, Tropfen/Wasser, Wind, Glocken, Feuerknistern, fernes Stimmen-Pad), 14.12.2026 | `client/src/audio/ambient.ts` | prozedural, kein Fremdmaterial – zur Laufzeit per WebAudio aus Oszillatoren und selbst erzeugtem Rauschen synthetisiert; kein KI-Werkzeug, keine Samples, keine Aufnahmen. Nicht mit dem Ohr geprüft. |
 
 ## KI-generierter Klang (ForgeGUI) – Nutzungsrechte und Probe-Generierungen, 17.12.2026
 
-**Status: nichts davon ist im Repository eingebunden.** Es gibt weiterhin keine Audiodateien im Repository; alle Klänge entstehen prozedural per WebAudio (siehe Abschnitt „Audio“). Dieser Abschnitt hält fest, was für eine spätere Nutzung von ForgeGUI-Ausgaben geklärt und was offen ist (Spec `2026-12-16-m3-first-duel-design.md` §13 und §14.9).
+**Status (26.12.2026, M3-C Task 11): 23 Klänge eingebunden** – 18 Soundeffekte und 5 Musikstücke aus Probe und Serie Abschnitt 1, technisch geprüft, pegelangepasst und als Opus/AAC in `client/public/audio/` (Tabelle „Eingebunden“ unten, Messbericht `docs/AUDIO_AUDIT.md`). **Nicht nach Gehör geprüft.** Nicht eingebunden: Inferno-Wirkvarianten b und c sowie die Probe „Soundeffekt Feuerzauber“. Alle übrigen Kampfklänge bleiben prozedural. Dieser Abschnitt hält außerdem fest, was zur Nutzung von ForgeGUI-Ausgaben geklärt und was offen ist (Spec `2026-12-16-m3-first-duel-design.md` §13 und §14.9).
 
 ### Tarif und Nutzungsrechte (Stand 17.12.2026, vom Projektinhaber geprüft)
 
@@ -224,7 +225,7 @@ Folgerung: Die kommerzielle Lizenz stützt sich auf Tarifseite und FAQ, nicht au
 
 ### Probe-Generierungen vom 17.12.2026
 
-Status aller vier: **Probe, nicht eingebunden** (nicht im Repository, nicht im Spiel, nicht mit dem Ohr geprüft).
+Status (26.12.2026): Kampfmusik, Boss-Thema (als Entwurf), Frost „Eissplitter“ und Inferno-Wirkklang **Variante a** sind eingebunden (Tabelle „Eingebunden“); Soundeffekt Feuerzauber und Inferno-Varianten b/c sind **nicht** eingebunden. Keine dieser Dateien ist mit dem Ohr geprüft.
 
 | Probe | Dauer | Job-ID |
 |---|---|---|
@@ -236,7 +237,7 @@ Status aller vier: **Probe, nicht eingebunden** (nicht im Repository, nicht im S
 
 ### Serie Abschnitt 1 (freigegeben, erzeugt 17.12.2026)
 
-Status aller Einträge: **erzeugt, nicht angehört, nicht eingebunden.** Prompts stehen im Ledger der Generierung bei ForgeGUI (Job-ID); alle Prompts beschreiben eigenständige Klänge ohne Bezug auf fremde Werke.
+Status (26.12.2026): **alle Einträge eingebunden** (Tabelle „Eingebunden“), **nicht angehört.** Prompts stehen im Ledger der Generierung bei ForgeGUI (Job-ID); alle Prompts beschreiben eigenständige Klänge ohne Bezug auf fremde Werke.
 
 | Klang | Dauer | Job-ID |
 |---|---|---|
@@ -252,6 +253,56 @@ Status aller Einträge: **erzeugt, nicht angehört, nicht eingebunden.** Prompts
 | Astral Wirken / Treffer | 1,5 s | `a07ff073-01d1-4eaa-93ff-d3a8d994c04d` / `ced46eae-0415-46a4-8641-6de95b2ec6ec` |
 | Chronos Wirken / Treffer | 1,5 s | `7c0b9854-7c77-4b44-8199-902bafa50425` / `0aadf690-2aba-4954-b35b-65ca0e535b12` |
 | Reaktion Wildfeuer | 2,5 s | `76879120-797f-42c9-854a-52be231de97d` |
+
+### Eingebunden (M3-C Task 11, 26.12.2026)
+
+Abgerufen über die vorhandenen Aufträge (**keine neue Generierung, keine Credits**), technisch geprüft mit `tools/audio/audit.mjs`, gewandelt mit `tools/audio/convert.mjs` (Zwei-Pass-`loudnorm` linear, Ziel −16 LUFS SFX / −18 LUFS Musik, True Peak ≤ −1 dBTP; Opus 64/80 kbit/s, AAC 128/112 kbit/s). Werkzeug der Erzeugung: ForgeGUI (Creator-Tarif, Stand 17.12.2026), Erzeugungsdatum 17.12.2026, Prompts im Ledger der Generierung (Job-ID). **Nicht nach Gehör geprüft** – Urteile nur nach Messwerten (`docs/AUDIO_AUDIT.md`).
+
+Prüfwerte: Quelle (MP3, wie geliefert) LUFS / dBTP → Ausgabe Opus LUFS / dBTP · AAC LUFS / dBTP.
+
+| Datei (`client/public/audio/`) | Quelle | Job-ID | Quelle LUFS / dBTP | Opus · AAC | Nachbearbeitung | Cue |
+|---|---|---|---|---|---|---|
+| `sfx/inferno-cast.ogg/.m4a` | `inferno-cast-a.mp3` | `c301ffb4-59cb-4ecd-97cc-c481fc8d4803` | −16,52 / −1,93 | −16,53 / −1,86 · −16,54 / −1,31 | Pegel linear, Anfangsstille abgeschnitten | `spell.inferno.*.cast` (alle 3 Zauber) |
+| `sfx/inferno-hit.ogg/.m4a` | `inferno-hit.mp3` | `516ee9f9-04c9-44bc-b252-8324d4215a37` | −13,99 / −1,43 | −16,04 / −3,07 · −16,09 / −3,4 | Pegel linear, Anfangsstille abgeschnitten | `spell.inferno.*.hit` (alle 3 Zauber) |
+| `sfx/frost-cast.ogg/.m4a` | `frost-cast.mp3` | `5552e24f-8c79-4f66-8f4b-25602e801de7` | −15,17 / −0,72 | −16,07 / −1,46 · −16,25 / −1,68 | Pegel linear, Anfangsstille abgeschnitten | `spell.frost.*.cast` (Kristallschild, Zorn des Frosttitans) |
+| `sfx/frost-hit.ogg/.m4a` | `frost-hit.mp3` | `a2c25c25-d1f8-4205-b246-28866d1d4351` | −15,64 / −0,79 | −15,99 / −2,03 · −16,14 / −1,88 | Pegel linear, Anfangsstille abgeschnitten; Limiter −3 dBFS | `spell.frost.*.hit` (alle 3 Zauber) |
+| `sfx/frost-eissplitter-cast.ogg/.m4a` | `probe-frost-eissplitter.mp3` | `5a73779b-2d11-4a9c-bde1-ae08e3e7c3b0` | −18,15 / −0,98 | −16,37 / −1,07 · −16,78 / −1,17 | Pegel linear, Anfangsstille abgeschnitten; Limiter −5 dBFS; Kodierer-Korrektur 0,35/0,61 dB | `spell.frost.eissplitter.cast` |
+| `sfx/tempest-cast.ogg/.m4a` | `tempest-cast.mp3` | `3a7f6ed5-6a4d-4172-b7b8-4590fffb8f51` | −8,55 / +0,57 | −15,97 / −6,24 · −16,24 / −6,66 | Pegel linear, Anfangsstille abgeschnitten | `spell.tempest.*.cast` (alle 3 Zauber) |
+| `sfx/tempest-hit.ogg/.m4a` | `tempest-hit.mp3` | `ba7175d6-698f-4578-ab15-042613d71d95` | −11,09 / −0,06 | −15,99 / −3,3 · −16,25 / −3,01 | Pegel linear, Anfangsstille abgeschnitten | `spell.tempest.*.hit` (alle 3 Zauber) |
+| `sfx/nature-cast.ogg/.m4a` | `nature-cast.mp3` | `b4dae15d-d6be-4c7f-8119-a5b952805c95` | −20,47 / −1,11 | −18,48 / −1,1 · −17,9 / −1,11 | Pegel linear, Anfangsstille abgeschnitten; Limiter −9 dBFS; Kodierer-Korrektur 1,61/0,75 dB | `spell.nature.*.cast` (alle 3 Zauber) |
+| `sfx/nature-hit.ogg/.m4a` | `nature-hit.mp3` | `39f25822-e56a-487e-8763-3d1cacef38d6` | −25,56 / −1,32 | −21,36 / −1,13 · −21,65 / −1,04 | Pegel linear, Anfangsstille abgeschnitten; Limiter −9 dBFS; Kodierer-Korrektur 0,54/0,76 dB | `spell.nature.*.hit` (alle 3 Zauber) |
+| `sfx/umbra-cast.ogg/.m4a` | `umbra-cast.mp3` | `3d9f2a00-3c64-473f-8f20-d54088898275` | −12,59 / −1,51 | −16,08 / −5,1 · −16 / −5,33 | Pegel linear, Anfangsstille abgeschnitten | `spell.umbra.*.cast` (alle 3 Zauber) |
+| `sfx/umbra-hit.ogg/.m4a` | `umbra-hit.mp3` | `0540a949-1126-4cff-8988-3cdf1c3184bc` | −14,67 / −1,48 | −15,96 / −2,09 · −16,13 / −2,08 | Pegel linear, Anfangsstille abgeschnitten | `spell.umbra.*.hit` (alle 3 Zauber) |
+| `sfx/celestial-cast.ogg/.m4a` | `celestial-cast.mp3` | `4b08cda2-cc8f-432b-a714-30186aece584` | −15,3 / −4,31 | −16,01 / −5,46 · −16,23 / −5,38 | Pegel linear, Anfangsstille abgeschnitten | `spell.celestial.*.cast` (alle 3 Zauber) |
+| `sfx/celestial-hit.ogg/.m4a` | `celestial-hit.mp3` | `388449c0-dcda-485c-9452-2408856fd486` | −19,76 / −7,61 | −15,98 / −4,15 · −17,55 / −3,37 | Pegel linear, Anfangsstille abgeschnitten; Kodierer-Korrektur 0/0,66 dB | `spell.celestial.*.hit` (alle 3 Zauber) |
+| `sfx/astral-cast.ogg/.m4a` | `astral-cast.mp3` | `a07ff073-01d1-4eaa-93ff-d3a8d994c04d` | −14,95 / −4,48 | −15,99 / −4,69 · −16,25 / −5,41 | Pegel linear, Anfangsstille abgeschnitten | `spell.astral.*.cast` (alle 3 Zauber) |
+| `sfx/astral-hit.ogg/.m4a` | `astral-hit.mp3` | `ced46eae-0415-46a4-8641-6de95b2ec6ec` | −23,66 / −3,91 | −15,91 / −1,39 · −16,76 / −1,35 | Pegel linear, Anfangsstille abgeschnitten; Limiter −5 dBFS; Kodierer-Korrektur 0/0,6 dB | `spell.astral.*.hit` (alle 3 Zauber) |
+| `sfx/chronos-cast.ogg/.m4a` | `chronos-cast.mp3` | `7c0b9854-7c77-4b44-8199-902bafa50425` | −10,5 / −1,37 | −15,99 / −6,15 · −16,2 / −6,18 | Pegel linear, Anfangsstille abgeschnitten | `spell.chronos.*.cast` (alle 3 Zauber) |
+| `sfx/chronos-hit.ogg/.m4a` | `chronos-hit.mp3` | `0aadf690-2aba-4954-b35b-65ca0e535b12` | −8,68 / −0,01 | −15,97 / −6,54 · −16,06 / −6,93 | Pegel linear, Anfangsstille abgeschnitten | `spell.chronos.*.hit` (alle 3 Zauber) |
+| `sfx/reaction-wildfire.ogg/.m4a` | `reaction-wildfire.mp3` | `76879120-797f-42c9-854a-52be231de97d` | −9,53 / −1,13 | −16,01 / −6,16 · −15,99 / −7,39 | Pegel linear, Anfangsstille abgeschnitten | `reaction.wildfire` |
+| `music/battle.ogg/.m4a` | `music-battle.mp3` | `03373a95-363a-49b6-b0e1-f02581af4660` | −12,98 / −0,74 | −18 / −5,18 · −18,08 / −5,07 | Pegel linear, Stille Anfang/Ende abgeschnitten | `music.battle` |
+| `music/boss-draft.ogg/.m4a` | `music-boss-draft.mp3` | `996aeeda-145a-4077-ac3d-cd2cea80f86b` | −13,93 / −0,5 | −17,99 / −3,97 · −18,09 / −3,98 | Pegel linear, Stille Anfang/Ende abgeschnitten | `music.boss` (Entwurf) |
+| `music/tutorial.ogg/.m4a` | `music-tutorial.mp3` | `494df23a-851f-449e-902a-b9a64597db31` | −20 / −3,69 | −18 / −2,08 · −18,04 / −1,8 | Pegel linear, Stille Anfang/Ende abgeschnitten | `music.tutorial` |
+| `music/victory.ogg/.m4a` | `music-victory.mp3` | `2afc0bad-962f-4281-bf7d-276a1a196ec6` | −12,53 / −0,28 | −17,98 / −5,51 · −18,14 / −5,67 | Pegel linear, Stille Anfang/Ende abgeschnitten | `music.victory` |
+| `music/defeat.ogg/.m4a` | `music-defeat.mp3` | `ed2aec24-9ce0-405e-86cc-57c3e2d0c91f` | −24,13 / −7,38 | −18 / −2,82 · −18,01 / −2,84 | Pegel linear, Stille Anfang/Ende abgeschnitten; Limiter −3 dBFS | `music.defeat` |
+
+Zuordnung „Datei → Job-ID“ über Klangname und Dauer der Tabellen oben. Annahme: die Probe „Frost Eissplitter“ ist der **Wirkklang** von Eissplitter (nicht gehört). Inferno-Wirkklang: Variante a wegen der kleinsten nötigen Pegeländerung gewählt (`AUDIO_AUDIT.md`). Gesamtgröße der ausgelieferten Dateien: 5.636.730 Bytes (46 Dateien; der Browser lädt je Klang nur ein Format, erst bei Kampfbeginn).
+
+### Noch zu ersetzen bzw. zu ergänzen
+
+Prozedurale Platzhalter sind bis zum 14.01.2027 zulässig (Direktive 09). ForgeGUI Teil 2 braucht eine **erneute Freigabe** des Nutzers; bis dahin bleiben alle Cues ohne Datei prozedural.
+
+| Cue | Stand | Was fehlt |
+|---|---|---|
+| `enemy.<alle 10 Gegner>.attack/hit/defeat` | prozedural | eigene Gegnerklänge (30) |
+| `ui.draw`, `ui.select`, `ui.confirm`, `ui.essence_gain`, `ui.essence_spend`, `ui.exchange` | prozedural | Oberflächenklänge |
+| `reaction.crystal_discharge`, `reaction.arcane_eclipse`, `reaction.spacetime_rift` | prozedural | Reaktionsklänge |
+| `result.levelup`, `transition.enter` | prozedural | Stufenaufstieg, Übergang Welt→Arena |
+| `music.boss` | Datei ist der **Entwurf** (Probe) | endgültiges Boss-Thema |
+| `spell.<Signaturzauber>.*` und alle übrigen Zauber | Schuldatei (ein Wirk- und ein Trefferklang je Schule) | eigene Klänge je Zauber, vor allem für die 8 Signaturzauber |
+| `spell.nature.*.cast/hit` | Datei, aber 2,5 bzw. 5,4 LU unter dem Ziel | ersetzen oder von Hand nachbearbeiten (hoher Spitzenfaktor) |
+| `music.battle`, `music.tutorial`, `music.boss` | Datei, keine nahtlose Schleife (Ausblendung am Ende) | Schleifenpunkte schneiden; bis dahin 3-s-Überblendung |
+| alle eingebundenen Dateien | nicht gehört | Hörprüfung durch einen Menschen |
 
 ### Kosten
 

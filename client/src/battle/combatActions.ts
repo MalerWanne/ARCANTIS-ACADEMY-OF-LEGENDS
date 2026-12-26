@@ -2,6 +2,7 @@
 // Wiederholung), Antwort bzw. Fehlerzustand übernehmen. Der Client schickt nur Referenz, Runde, Version, Karte und
 // Ziel – Kosten, Werte und Zufall entscheidet der Server.
 import { ApiError } from '../net/api';
+import { playCue } from '../audio/combatAudio';
 import { combatApi } from './combatApi';
 import { useCombat, type PendingAction } from './combatStore';
 import type { CombatView } from './types';
@@ -12,6 +13,8 @@ async function run(kind: PendingAction, send: (v: CombatView) => Promise<CombatV
   const store = useCombat.getState();
   const view = store.view;
   if (!view || !store.confirm(kind)) return false;
+  playCue('ui.confirm');
+  if (kind === 'cast') playCue('ui.essence_spend');
   try {
     const res = await send(view);
     useCombat.getState().applyActionResponse(res);

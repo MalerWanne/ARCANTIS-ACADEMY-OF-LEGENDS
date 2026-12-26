@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import { ResourceBar } from '../../ui/components';
+import { playCue } from '../../audio/combatAudio';
 import { combatActions } from '../combatActions';
 import { useCombat } from '../combatStore';
 import { statusLabel } from '../labels';
@@ -259,7 +260,7 @@ export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
       <CardHand
         you={you} cards={cards} selectedId={selectedCard} visible={handVisible} interactive={choosing && !paused}
         reducedMotion={reducedMotion} shimmer={shimmer}
-        onSelect={(id) => useCombat.getState().selectCard(id)} onDetail={setDetail}
+        onSelect={(id) => { if (id !== null) playCue('ui.select'); useCombat.getState().selectCard(id); }} onDetail={setDetail}
       />
 
       {error && <p className="bt-toast" role="alert">{error}</p>}

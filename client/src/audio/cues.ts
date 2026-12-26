@@ -1,0 +1,170 @@
+// Klang-Hinweise (Cues) des Kampfes: je Schlüssel optional eine Datei (ForgeGUI, geprüft und gewandelt, siehe
+// docs/AUDIO_AUDIT.md) und immer ein prozeduraler WebAudio-Rückfall. Reine Daten, keine WebAudio-Aufrufe.
+// Dateien liegen unter client/public/audio/<file>.ogg (Opus) und .m4a (AAC, Safari); `file` ist ohne Endung.
+// Schlüssel der Zauber, Gegner und Reaktionen wie in content/spells, content/enemies.json, content/reactions.json
+// (cues.test.ts prüft die Vollständigkeit gegen den Content).
+
+export type SchoolCue = 'inferno' | 'frost' | 'tempest' | 'nature' | 'umbra' | 'celestial' | 'astral' | 'chronos';
+export type UiCue = 'draw' | 'select' | 'confirm' | 'essence_gain' | 'essence_spend' | 'exchange';
+export type MusicCue = 'battle' | 'boss' | 'victory' | 'defeat' | 'tutorial';
+
+export type CueKey =
+  | `spell.${string}.cast` | `spell.${string}.hit`
+  | `enemy.${string}.attack` | `enemy.${string}.hit` | `enemy.${string}.defeat`
+  | `ui.${UiCue}`
+  | `reaction.${string}`
+  | `music.${MusicCue}`
+  | 'result.levelup'
+  | 'transition.enter';
+
+/**
+ * Prozeduraler Klang: Oszillator (oder Rauschen) mit Tonhöhenverlauf, Tiefpass und Hüllkurve; `notes` spielt
+ * mehrere Töne nacheinander (Halbtöne relativ zu `freq`, Abstand `step` s). Musik: `chords` (Halbtöne relativ zu
+ * `freq`) je `step` s, bei `loop` endlos.
+ */
+export interface ProceduralSpec {
+  wave: OscillatorType | 'noise';
+  /** Grundfrequenz in Hz. */
+  freq: number;
+  /** Endfrequenz (gleitend), ohne Angabe gleichbleibend. */
+  freqEnd?: number;
+  /** Dauer eines Tons in s. */
+  dur: number;
+  /** Spitzenpegel (linear, ≤ 0,5). */
+  gain: number;
+  /** Tiefpass-Grenzfrequenz in Hz. */
+  filter?: number;
+  notes?: number[];
+  chords?: number[][];
+  step?: number;
+  loop?: boolean;
+}
+
+export interface CueDef {
+  file?: string;
+  procedural: ProceduralSpec;
+  bus: 'sfx' | 'music';
+}
+
+/** Zauberschlüssel je Schule (content/spells/<schule>.json). */
+export const SPELLS: Record<SchoolCue, readonly string[]> = {
+  inferno: ['inferno.glutfunke', 'inferno.flammensturm', 'inferno.ruf_des_feuerwyrms'],
+  frost: ['frost.eissplitter', 'frost.kristallschild', 'frost.zorn_des_frosttitans'],
+  tempest: ['tempest.blitzschlag', 'tempest.donnerkette', 'tempest.auge_des_sturms'],
+  nature: ['nature.lebensfunke', 'nature.heilende_wurzeln', 'nature.waechter_des_weltenbaums'],
+  umbra: ['umbra.schattenklinge', 'umbra.seelenraub', 'umbra.fluch_der_finsternis'],
+  celestial: ['celestial.lichtstrahl', 'celestial.himmlischer_segen', 'celestial.ruf_des_sonnenphoenix'],
+  astral: ['astral.sternenfunke', 'astral.kosmische_verzerrung', 'astral.sternenkatastrophe'],
+  chronos: ['chronos.zeitimpuls', 'chronos.zeitgefaengnis', 'chronos.zerbrochene_ewigkeit'],
+};
+
+/** Gegnerschlüssel (content/enemies.json). */
+export const ENEMIES = [
+  'training_dummy', 'enchanted_broom', 'runaway_fire_spirit', 'book_wyrm', 'shadow_spirit', 'frostling',
+  'crystal_warden', 'rune_golem', 'forgotten_guardian', 'arcane_crystal',
+] as const;
+
+/** Reaktionsschlüssel (content/reactions.json). */
+export const REACTIONS = ['wildfire', 'crystal_discharge', 'arcane_eclipse', 'spacetime_rift'] as const;
+
+/** Klangfarbe je Schule für den prozeduralen Rückfall. */
+const SCHOOL_TONE: Record<SchoolCue, { wave: OscillatorType | 'noise'; freq: number; filter: number }> = {
+  inferno: { wave: 'sawtooth', freq: 180, filter: 1800 },
+  frost: { wave: 'triangle', freq: 1320, filter: 6000 },
+  tempest: { wave: 'square', freq: 440, filter: 3200 },
+  nature: { wave: 'triangle', freq: 392, filter: 2400 },
+  umbra: { wave: 'sawtooth', freq: 110, filter: 900 },
+  celestial: { wave: 'sine', freq: 880, filter: 8000 },
+  astral: { wave: 'sine', freq: 660, filter: 5000 },
+  chronos: { wave: 'triangle', freq: 523, filter: 4000 },
+};
+
+/** Vorhandene, geprüfte Dateien je Schule (Wirken/Treffer), siehe docs/AUDIO_AUDIT.md. */
+const SCHOOL_FILES: Record<SchoolCue, { cast: string; hit: string }> = Object.fromEntries(
+  (Object.keys(SPELLS) as SchoolCue[]).map((s) => [s, { cast: `sfx/${s}-cast`, hit: `sfx/${s}-hit` }]),
+) as Record<SchoolCue, { cast: string; hit: string }>;
+
+/** Einzelne Zauber mit eigener Datei statt der Schuldatei. */
+const SPELL_FILE_OVERRIDES: Partial<Record<CueKey, string>> = {
+  'spell.frost.eissplitter.cast': 'sfx/frost-eissplitter-cast',
+};
+
+const REACTION_FILES: Partial<Record<(typeof REACTIONS)[number], string>> = { wildfire: 'sfx/reaction-wildfire' };
+
+const MUSIC_FILES: Record<MusicCue, string> = {
+  battle: 'music/battle', boss: 'music/boss-draft', tutorial: 'music/tutorial', victory: 'music/victory', defeat: 'music/defeat',
+};
+
+// Akkordfolgen des prozeduralen Musikrückfalls (Halbtöne über dem Grundton).
+const MUSIC_PROC: Record<MusicCue, ProceduralSpec> = {
+  battle: { wave: 'sawtooth', freq: 110, dur: 4, gain: 0.05, filter: 900, chords: [[0, 7, 12, 15], [-4, 3, 8, 12], [-2, 5, 10, 14], [-5, 2, 7, 10]], step: 4, loop: true },
+  boss: { wave: 'sawtooth', freq: 73.4, dur: 4, gain: 0.06, filter: 700, chords: [[0, 6, 12, 15], [1, 7, 13, 16], [-1, 6, 11, 14], [0, 3, 6, 12]], step: 4, loop: true },
+  tutorial: { wave: 'triangle', freq: 146.8, dur: 4, gain: 0.05, filter: 1600, chords: [[0, 7, 12, 16], [5, 9, 12, 17], [7, 11, 14, 19], [0, 4, 7, 12]], step: 4, loop: true },
+  victory: { wave: 'triangle', freq: 261.6, dur: 0.6, gain: 0.12, filter: 4000, notes: [0, 4, 7, 12, 16], step: 0.18 },
+  defeat: { wave: 'sine', freq: 220, dur: 1.2, gain: 0.1, filter: 1200, notes: [7, 3, 0, -5], step: 0.5 },
+};
+
+const UI_PROC: Record<UiCue, ProceduralSpec> = {
+  draw: { wave: 'noise', freq: 2400, dur: 0.12, gain: 0.08, filter: 5000 },
+  select: { wave: 'sine', freq: 1046.5, dur: 0.12, gain: 0.07 },
+  confirm: { wave: 'sine', freq: 880, dur: 0.25, gain: 0.08, notes: [0, 7], step: 0.07 },
+  essence_gain: { wave: 'sine', freq: 1318.5, freqEnd: 1760, dur: 0.3, gain: 0.06 },
+  essence_spend: { wave: 'triangle', freq: 990, freqEnd: 660, dur: 0.25, gain: 0.06 },
+  exchange: { wave: 'noise', freq: 1800, dur: 0.25, gain: 0.08, filter: 3500, notes: [0, 5], step: 0.1 },
+};
+
+/** Gegnerklänge: alle prozedural (noch keine Dateien, siehe ASSET_LICENSES „noch zu ersetzen“). */
+const ENEMY_BASE: Record<(typeof ENEMIES)[number], number> = {
+  training_dummy: 140, enchanted_broom: 330, runaway_fire_spirit: 200, book_wyrm: 120, shadow_spirit: 95,
+  frostling: 700, crystal_warden: 520, rune_golem: 70, forgotten_guardian: 55, arcane_crystal: 880,
+};
+
+function build(): Record<CueKey, CueDef> {
+  const out: Partial<Record<CueKey, CueDef>> = {};
+  for (const school of Object.keys(SPELLS) as SchoolCue[]) {
+    const tone = SCHOOL_TONE[school];
+    for (const spell of SPELLS[school]) {
+      const cast: CueKey = `spell.${spell}.cast`;
+      const hit: CueKey = `spell.${spell}.hit`;
+      out[cast] = {
+        file: SPELL_FILE_OVERRIDES[cast] ?? SCHOOL_FILES[school].cast, bus: 'sfx',
+        procedural: { wave: tone.wave, freq: tone.freq, freqEnd: tone.freq * 2, dur: 0.6, gain: 0.12, filter: tone.filter },
+      };
+      out[hit] = {
+        file: SPELL_FILE_OVERRIDES[hit] ?? SCHOOL_FILES[school].hit, bus: 'sfx',
+        procedural: { wave: 'noise', freq: tone.freq, dur: 0.35, gain: 0.16, filter: tone.filter },
+      };
+    }
+  }
+  for (const enemy of ENEMIES) {
+    const f = ENEMY_BASE[enemy];
+    out[`enemy.${enemy}.attack`] = { bus: 'sfx', procedural: { wave: 'sawtooth', freq: f, freqEnd: f * 1.5, dur: 0.4, gain: 0.1, filter: 1400 } };
+    out[`enemy.${enemy}.hit`] = { bus: 'sfx', procedural: { wave: 'noise', freq: f, dur: 0.25, gain: 0.12, filter: 1200 } };
+    out[`enemy.${enemy}.defeat`] = { bus: 'sfx', procedural: { wave: 'triangle', freq: f * 2, freqEnd: f / 2, dur: 0.9, gain: 0.12, filter: 2000 } };
+  }
+  for (const r of REACTIONS) {
+    out[`reaction.${r}`] = { file: REACTION_FILES[r], bus: 'sfx', procedural: { wave: 'sawtooth', freq: 220, dur: 0.5, gain: 0.12, filter: 2600, notes: [0, 7, 12], step: 0.12 } };
+  }
+  for (const u of Object.keys(UI_PROC) as UiCue[]) out[`ui.${u}`] = { bus: 'sfx', procedural: UI_PROC[u] };
+  for (const m of Object.keys(MUSIC_PROC) as MusicCue[]) out[`music.${m}`] = { file: MUSIC_FILES[m], bus: 'music', procedural: MUSIC_PROC[m] };
+  out['result.levelup'] = { bus: 'sfx', procedural: { wave: 'sine', freq: 523.3, dur: 0.5, gain: 0.1, notes: [0, 4, 7, 12, 16, 19], step: 0.1 } };
+  out['transition.enter'] = { bus: 'sfx', procedural: { wave: 'noise', freq: 600, dur: 1.4, gain: 0.08, filter: 2200 } };
+  for (const def of Object.values(out)) if (def && def.file === undefined) delete def.file;
+  return out as Record<CueKey, CueDef>;
+}
+
+export const CUES: Record<CueKey, CueDef> = build();
+
+export const isCueKey = (key: string): key is CueKey => Object.prototype.hasOwnProperty.call(CUES, key);
+
+/** Musik-Cues, die als Schleife laufen (Sieg und Niederlage spielen einmal). */
+export const LOOPING_MUSIC: ReadonlySet<MusicCue> = new Set<MusicCue>(['battle', 'boss', 'tutorial']);
+
+/**
+ * Überblendung der Musikschleife in s (Ende des Durchlaufs überlappt den Anfang des nächsten). Die ForgeGUI-Stücke
+ * sind keine nahtlosen Schleifen: sie blenden in den letzten ≈ 3 s aus (docs/AUDIO_AUDIT.md, Hüllkurve), daher 3 s.
+ */
+export const MUSIC_CROSSFADE_S = 3;
+
+/** Ausblendung der laufenden Musik beim Wechsel (z. B. Kampf → Sieg) in s. */
+export const MUSIC_SWITCH_FADE_S = 1.5;

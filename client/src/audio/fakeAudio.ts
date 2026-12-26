@@ -39,7 +39,9 @@ export class FakeNode {
     if (target === undefined) this.outputs.clear(); else this.outputs.delete(target as FakeNode);
     this.disconnected = this.outputs.size === 0;
   }
-  start() { this.started = true; }
+  /** Geplanter Start (AudioContext-Uhr). */
+  startAt: number | null = null;
+  start(when?: number) { this.started = true; this.startAt = when ?? this.ctx.currentTime; }
   /** Wie WebAudio: stop(when) in der Zukunft endet erst, wenn die Uhr dort ist (siehe FakeAudioContext.advance). */
   stop(when?: number) {
     if (this.stopped) return;
@@ -70,7 +72,16 @@ export class FakeAudioContext {
   createStereoPanner() { const n = new FakeNode(this, 'panner'); (n as unknown as { pan: FakeParam }).pan = new FakeParam(0); return n; }
   createBuffer(channels: number, length: number) {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
-    return { length, numberOfChannels: channels, getChannelData: (c: number) => data[c]! };
+    return { length, numberOfChannels: channels, sampleRate: this.sampleRate, duration: length / this.sampleRate, getChannelData: (c: number) => data[c]! };
+  }
+  /**
+   * Dekodieren wie WebAudio (Promise-Form): Länge in s steht als erstes Float64 im Puffer (Testkonvention);
+   * leere oder zu kurze Puffer schlagen fehl wie eine unlesbare Datei.
+   */
+  decodeAudioData(data: ArrayBuffer) {
+    if (data.byteLength < 8) return Promise.reject(new Error('EncodingError'));
+    const seconds = new Float64Array(data.slice(0, 8))[0]!;
+    return Promise.resolve(this.createBuffer(2, Math.max(1, Math.round(seconds * this.sampleRate))));
   }
   /** Uhr vorstellen und Quellen beenden, deren geplante Endzeit erreicht ist (löst onended aus). */
   advance(seconds: number) {

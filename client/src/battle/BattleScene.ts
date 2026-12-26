@@ -13,6 +13,7 @@ import { StepRunner, castsOf, type Point, type StepHost, type Tone } from './ste
 import { planDuration, planPlayback } from './eventPlayer';
 import { loadChoreographies } from './vfx/choreography';
 import { useCombat } from './combatStore';
+import { combatAudio, cuesForEvents, enterBattleAudio, leaveBattleAudio, resultAudio } from '../audio/combatAudio';
 import type { CombatEvent, CombatParticipant, CombatView } from './types';
 
 export const BATTLE_SCENE_KEY = 'battle';
@@ -112,7 +113,10 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
     // Antworten auf Aktionen (ui resolving) abspielen, sobald sie im Store ankommen.
     this.unsubscribe = useCombat.subscribe(() => this.maybePlay());
+    // Kampfklang: Weltklang aus, Übergangsklang, Dateien erst jetzt laden, Musik nach Kampfart (combatAudio.ts).
+    enterBattleAudio(this.cfg.view, { resume: !!this.cfg.resume });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      leaveBattleAudio();
       this.unsubscribe?.();
       this.unsubscribe = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.relayout, this);
@@ -446,6 +450,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       this.playing = false;
       this.ready = true;
       useCombat.getState().playbackDone(queue.length);
+      if (useCombat.getState().ui === 'result') resultAudio(useCombat.getState().view);
       this.refreshFighters();
       // Während des Abspielens eingetroffene Ereignisse (z. B. verpasste Runden) folgen direkt.
       const after = useCombat.getState();
@@ -464,8 +469,12 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       return !(announcedRound !== null && it.info && e?.type === 'round_start' && (typeof e.payload?.round === 'number' ? e.payload.round : e.round) === announcedRound);
     });
     this.runner.setCasts(castsOf(queue));
+    // Klang je Ereignis: erklingt mit seinem informationstragenden Element (Wirken am Gruppenbeginn, Treffer im
+    // Treffermoment). Die Choreografieschritte `sfx` bleiben bis Task 13 stumm, damit nichts doppelt klingt.
+    const cues = cuesForEvents(queue, store.view);
     for (const it of plan) {
       this.later(it.at, () => {
+        if (it.info) for (const key of cues.get(it.seq) ?? []) combatAudio.playCue(key);
         void this.runner.run(it);
         // LP im Namensschild folgen dem Wert aus der Payload (damage/heal tragen `hp`), keiner eigenen Rechnung.
         const slot = it.params.slot, hp = it.params.hp;

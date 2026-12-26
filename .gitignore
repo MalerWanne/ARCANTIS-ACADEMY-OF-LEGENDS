@@ -10,6 +10,7 @@ dist/
 /public/icons/
 /public/world/
 /public/battle/
+/public/audio/
 /config/config.php
 /storage/**
 !/storage/**/.gitkeep

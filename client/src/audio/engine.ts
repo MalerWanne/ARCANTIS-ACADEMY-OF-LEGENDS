@@ -2,6 +2,7 @@
  * Eigene, prozedural erzeugte Klangkulisse (WebAudio) – keine fremden Audiodateien.
  * Titelmusik: langsame modale Akkordflächen (D-Dorisch) mit Glockenmotiv und Hall.
  * Welt: Gebietsmusik und Umgebungsklang je Karte (`ambient.ts`), Überblendung beim Kartenwechsel.
+ * Kampf: Klang-Hinweise (`cues.ts`, `combatAudio.ts`) über dieselben Busse – sie folgen Musik- und Effektlautstärke.
  * Startet erst nach einer Nutzerinteraktion (Autoplay-Regeln der Browser).
  */
 
@@ -33,6 +34,8 @@ export class AudioEngine {
   private step = 0;
   private musicVol = 0.6;
   private sfxVol = 0.7;
+  /** Kampf läuft: der Weltklang schweigt und wird beim Verlassen wiederhergestellt. */
+  private inBattle = false;
 
   private ensure(): Ctx | null {
     if (this.ctx) return this.ctx;
@@ -217,6 +220,8 @@ export class AudioEngine {
       this.stopMusic();
       const same = this.wanted && this.wanted.music === music && this.wanted.ambient === ambient;
       this.wanted = { music, ambient };
+      // Im Kampf nur merken: der Weltklang kehrt mit leaveBattle zurück.
+      if (this.inBattle) return;
       if (same && this.world && this.playingQuality === this.worldQuality) return;
       this.fadeOutWorld();
       if (!recipeKeyFor(music, ambient)) return;
@@ -244,9 +249,46 @@ export class AudioEngine {
     return { music: w?.music ?? null, ambient: w?.ambient ?? null, recipe: w ? recipeKeyFor(w.music, w.ambient) : null, playing: !!this.world };
   }
 
+  /**
+   * Kampfbeginn: Weltklang ausblenden (gewünschte Karte bleibt gemerkt). Die Kampfmusik spielt combatAudio über den
+   * Musikbus. Wirft nie.
+   */
+  enterBattle(): void {
+    this.inBattle = true;
+    try { this.fadeOutWorld(); } catch { /* nie werfen */ }
+  }
+
+  /** Kampfende: Weltklang der gemerkten Karte wieder einblenden. Wirft nie. */
+  leaveBattle(): void {
+    if (!this.inBattle) return;
+    this.inBattle = false;
+    try {
+      if (this.wanted && !this.world && this.ctx) this.buildWorld();
+    } catch { /* nie werfen */ }
+  }
+
+  battleActive(): boolean {
+    return this.inBattle;
+  }
+
+  /**
+   * Ausgänge für die Kampfklänge: Kontext und Bus (Musik oder Effekte) samt aktueller Lautstärke (0–1).
+   * null, solange kein laufender Kontext existiert (vor der ersten Geste, ohne WebAudio, im Hintergrund).
+   */
+  output(): { ctx: BaseAudioContext; bus: (kind: 'sfx' | 'music') => AudioNode; volume: (kind: 'sfx' | 'music') => number } | null {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.sfx || !this.music) return null;
+    const sfx = this.sfx, music = this.music;
+    return {
+      ctx,
+      bus: (kind) => (kind === 'music' ? music : sfx),
+      volume: (kind) => (kind === 'music' ? this.musicVol : this.sfxVol),
+    };
+  }
+
   private buildWorld() {
     const ctx = this.ctx;
-    if (!ctx || !this.wanted || !this.music || !this.ambient) return;
+    if (!ctx || !this.wanted || !this.music || !this.ambient || this.inBattle) return;
     this.world = startWorldSound(ctx, { music: this.music, ambient: this.ambient }, this.wanted.music, this.wanted.ambient, { quality: this.worldQuality });
     this.playingQuality = this.worldQuality;
   }
