@@ -131,8 +131,10 @@ mehr als ≈ 15° Relativdrehung erzeugen (`SEAM_ROT_LIMIT`, geprüft in `battle
 Ab Teil D (Task 18) liest sie Einträge mit `"raw": "series"` aus `.superpowers/series-assets/raw/` und kennt für
 Vordergründe zusätzlich `protect` (Polygone, in denen magentanahe Motivteile nur bei fast reiner Schlüsselfarbe
 ausgestanzt werden), `warmHalo` (warmen Lichtschein auf Magenta über den Grünkanal entmischen statt rosa Saum),
-`unmixPink` als Polygonliste (Rosa-Entmischung nur dort) und `bleed` (Farbe in die transparente Fläche ausdehnen,
-gegen Säume durch die halb aufgelöste WebP-Farbe).
+`unmixPink` als Polygonliste (Rosa-Entmischung nur dort), `openKey` (Polygone, in denen eingeschlossene Magentataschen
+weich ausgestanzt werden, plus stark magentastichige Pixel) und `bleed` (Farbe in die transparente Fläche ausdehnen,
+gegen Säume durch die halb aufgelöste WebP-Farbe; schwache und grünstichige Kantenpixel nehmen die Farbe des
+deckendsten Nachbarn).
 
 **Geplant (noch nicht implementiert):** AVIF-Varianten, Hash-Dateinamen, Atlas-Packing für Tiles
 und Props, Asset-Manifest für Lazy Loading je Gebiet, automatische Herkunftseinträge.

@@ -10,6 +10,7 @@ import { enemyPartTextures, enemyRigDef } from './enemyManifest';
 import { summonPartTextures, summonRigDef } from './summonManifest';
 import { paintEnemyPart } from './enemyPaint';
 import { paintLibraryCircle } from './arenaThemes/library';
+import { paintCourtyardCircle } from './arenaThemes/courtyard';
 
 export const BATTLE_BASE = '/battle/';
 export const BATTLE_MANIFEST_URL = `${BATTLE_BASE}manifest.json`;
@@ -252,6 +253,7 @@ function paintFloor(def: ArenaDef): HTMLCanvasElement | null {
 /** Eigene Kampfkreise der Arenen aus Teil D (arenaThemes/<key>.ts); die Trainingsarena behält den Gate-Kreis. */
 const ARENA_CIRCLES: Partial<Record<ArenaKey, () => HTMLCanvasElement | null>> = {
   library: paintLibraryCircle,
+  courtyard: paintCourtyardCircle,
 };
 
 /** Kampfkreis 512×512 (weiß auf transparent, im Spiel in der Runenfarbe getönt): Ringe und eigene Runenzeichen. */

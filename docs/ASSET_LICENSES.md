@@ -313,13 +313,15 @@ Gemalte Ebenen der übrigen drei Kampfarenen, Stil „Arkane Buchmalerei“ wie 
 - **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3) nach der Gate-Freigabe, ein Versuch je Bild (Figma-AI-Credits, keine ForgeGUI-Credits). Angefragt 2048×1152, geliefert 1536×864.
 - **Datum:** 26.12.2026
 - **Rohbilder:** `.superpowers/series-assets/raw/` (gitignored); Versuchsprotokoll und Prompts daneben (`attempts.md`, `prompts.json`).
-- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge mit `"raw": "series"` in `tools/assets/battle/battle.config.json`). Hintergründe: nur WebP q86 (1536×864, deckend). Vordergründe: Freistellen wie im Gate-Set (Toleranz-Key 60–120, randverbundener Hintergrund, Despill, Kantenaufweichung, Inseln < 200 px entfernt), dazu je nach Bild: **Schutzfläche** (`protect`, Polygon: magentanahe Motivteile, die über einen Lichthof mit dem Rand verbunden sind, werden nur bei fast reiner Schlüsselfarbe ausgestanzt – violetter Kristall der Leselampe), **Lichthof-Entmischung** (`warmHalo`, Polygon: warmer Kerzen- bzw. Laternenschein auf Magenta über den Grünkanal entmischt, a = (G − 2)/203 – statt eines rosa Saums ein warmer, auslaufender Schein) und **Farbausdehnung** (`bleed`: Farbe sichtbarer Nachbarn in die transparente Fläche, schwache Kantenpixel unter 35 % Alpha in der Farbe ihres deckendsten Nachbarn – gegen Säume aus der halb aufgelösten WebP-Farbe). Keine Retusche, kein Übermalen.
+- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge mit `"raw": "series"` in `tools/assets/battle/battle.config.json`). Hintergründe: nur WebP q86 (1536×864, deckend). Vordergründe: Freistellen wie im Gate-Set (Toleranz-Key 60–120, randverbundener Hintergrund, Despill, Kantenaufweichung, Inseln < 200 px entfernt, beim Innenhof < 800 px – erstarrte, frei schwebende Blütenblätter fallen weg, die Szene lässt Blätter als Partikel fallen), dazu je nach Bild: **Schutzfläche** (`protect`, Polygon: magentanahe Motivteile, die über einen Lichthof mit dem Rand verbunden sind, werden nur bei fast reiner Schlüsselfarbe ausgestanzt – violetter Kristall der Leselampe), **Lichthof-Entmischung** (`warmHalo`, Polygon: warmer Kerzen- bzw. Laternenschein auf Magenta über den Grünkanal entmischt, a = (G − 2)/203 – statt eines rosa Saums ein warmer, auslaufender Schein) und **Farbausdehnung** (`bleed`: Farbe sichtbarer Nachbarn in die transparente Fläche, schwache Kantenpixel unter 35 % Alpha sowie Kantenpixel mit Grünstich in der Farbe ihres deckendsten Nachbarn – gegen Säume aus der halb aufgelösten WebP-Farbe) und **offene Taschen** (`openKey`, Polygon: eingeschlossene Magentataschen hinter Efeu und zwischen Blüten werden mit der weichen Toleranz ausgestanzt, dazu stark magentastichige Pixel mit min(R, B) − G über 60 – blasse Blütenrosa bleibt, da ihr Grünanteil hoch ist). Keine Retusche, kein Übermalen.
 - **Prompt-Aufbau:** Stilblock (wörtlich wie im Abschnitt „Kampf-Gate-Assets“; beim Innenhof nach „warm candlelight (#FFF1CF)“ um „, with pale frost blue and soft blossom pink accents“ ergänzt) + Motiv; vollständige Prompts unten wörtlich.
 
 | Ausgabe (`client/public/battle/`) | Rohbild | Figma-Knoten | Versuche | Verarbeitung |
 |---|---|---|---|---|
 | `library/backdrop.webp` | arena_library_back.png | 2:2 | 1 | 1536×864, deckend, WebP q86 |
 | `library/foreground.webp` | arena_library_front.png | 2:3 | 1 | 1536×864, Magenta freigestellt (Toleranz-Key, Despill, Schutzfläche Lampenkristall, Lichthof-Entmischung Kerze, Farbausdehnung), WebP q82/α90 |
+| `courtyard/backdrop.webp` | arena_courtyard_back.png | 2:4 | 1 | 1536×864, deckend, WebP q86 |
+| `courtyard/foreground.webp` | arena_courtyard_front.png | 2:6 | 1 | 1536×864, Magenta freigestellt (Toleranz-Key, Despill, Inseln < 800 px, offene Taschen linker Rand/Laternenbügel/Blütenzweig, Lichthof-Entmischung Laterne, Farbausdehnung), WebP q82/α90 |
 
 **Prompts (wörtlich, vollständig):**
 
@@ -337,6 +339,20 @@ Painterly digital fantasy illustration, soft visible brushwork, warm storybook a
 
 Prüfung Bibliothek (26.12.2026): aufgeschlagenes Buch am Lesepult leer (keine Schrift, keine schriftähnlichen Zeichen); Banner im Hintergrund nur mit Sternornament. Kanten des freigestellten Vordergrunds ohne sichtbare Magenta- oder Grünsäume (verbleibende Pixel mit Magentastich liegen im violetten Lampenkristall selbst).
 
+*arena_courtyard_back* – Innenhof, Hintergrund
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork, warm storybook atmosphere, night scene. Palette: deep midnight blue (#0B1020), royal violet (#33245E), glowing arcane violet (#8056CC), burnished gold accents (#DDB66B), warm candlelight (#FFF1CF), with pale frost blue and soft blossom pink accents. Light from the upper left, soft rim light, painted outlines (not hard vector lines). Original design. No text, no letters, no numbers, no writing, no runes that look like script, no logo, no watermark, no signature, no frame, no border, no UI. Not in the style of any existing game, film or artist. No gore, no blood. Background for a battle screen, 16:9 wide. An empty enchanted inner courtyard of a fantasy academy at night, seen from a slightly elevated front view. Back half: low stone cloister arches with gold trim covered in climbing ivy, a frosted stone fountain in the far back center with glittering ice, two blossoming magical trees with pale pink petals and faint frost on the branches, lantern light, starry sky, thin cold mist. Front half: wide, smooth, plain flagstone floor with a light dusting of frost, flat and evenly lit, empty, no circle markings, calm so game figures can stand on it. Bottom 30% calm and dark.
+```
+
+*arena_courtyard_front* – Innenhof, Vordergrund
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork, warm storybook atmosphere, night scene. Palette: deep midnight blue (#0B1020), royal violet (#33245E), glowing arcane violet (#8056CC), burnished gold accents (#DDB66B), warm candlelight (#FFF1CF), with pale frost blue and soft blossom pink accents. Light from the upper left, soft rim light, painted outlines (not hard vector lines). Original design. No text, no letters, no numbers, no writing, no runes that look like script, no logo, no watermark, no signature, no frame, no border, no UI. Not in the style of any existing game, film or artist. No gore, no blood. Foreground framing elements for a battle screen, 16:9 wide: on the far left edge a frosted stone cloister column wrapped in ivy with a hanging gold lantern, on the far right edge a blossoming branch with pale pink petals and frost hanging in from the top plus a low stone planter with frosted flowers; everything between them is plain flat #FF00FF magenta background, no ground, no shadow.
+```
+
+Prüfung Innenhof (26.12.2026): blassrosa Blüten und Eiszapfen des Vordergrundzweigs bleiben beim Freistellen vollständig erhalten (Sichtprüfung auf dunklem und hellem Grund, 3-fach vergrößert); Laternenglas mit warmem, durchscheinendem Schein statt rosa Fläche. Kanten ohne sichtbare Magenta- oder Grünsäume (Zählung: 25 Kantenpixel mit Magentastich, alle in hellen Blütenblatträndern am oberen Bildrand, 98 halbtransparente mit Grünstich, davon 86 unter 30 % Alpha – nur als Hauch sichtbar, in 3-facher Vergrößerung kein Saum erkennbar).
+
 ## Eigene Grafiken (im Code erstellt)
 
 | Asset | Datei | Lizenz |
@@ -352,7 +368,7 @@ Prüfung Bibliothek (26.12.2026): aufgeschlagenes Buch am Lesepult leer (keine S
 | App-Icon | `client/public/icons/icon.svg` (+ gerenderte PNGs) | wie Code |
 | Statussymbole des Kampfes (20 SVG-Strichzeichnungen: ein Symbol je Status aus `content/statuses.json`, Runenschild, allgemeiner Effekt; von Hand als Pfade geschrieben, kein KI-Werkzeug, 26.12.2026); Fluchtsymbol (Torbogen mit Pfeil) | `client/src/battle/icons/*.svg`, `client/src/battle/ui/SpellCard.tsx` | wie Code |
 | Ersatztexturen der Kampfgrafik (Arena-Hintergrund, Boden, Kampfkreis, Kristall, Flammenzunge; Gegner- und Beschwörungsteile als Silhouetten) – gezeichnet, wenn ein Bild fehlt oder nicht lädt | `client/src/battle/assets.ts`, `client/src/battle/enemyPaint.ts` | wie Code |
-| Arenathemen Teil D (Kampfkreise je Arena mit eigenen Runen aus Bögen, Ringen und Punkten; schwebendes Buch der Bibliothek; Canvas, von Hand programmiert, kein KI-Werkzeug, 26.12.2026) | `client/src/battle/arenaThemes/*.ts` | wie Code |
+| Arenathemen Teil D (Kampfkreise je Arena mit eigenen Runen aus Bögen, Ringen und Punkten; schwebendes Buch der Bibliothek; Blütenblatt des Innenhofs; Canvas, von Hand programmiert, kein KI-Werkzeug, 26.12.2026) | `client/src/battle/arenaThemes/*.ts` | wie Code |
 | Kampfeffekte der Choreografie-Engine (Runenkreis, Geschoss, Strahl, Fläche, Portal, Beschwörungssäule, Bodeneffekt, Blitz; Phaser-Grafikprimitive) | `client/src/battle/arenaFx.ts` | wie Code |
 
 ## Audio

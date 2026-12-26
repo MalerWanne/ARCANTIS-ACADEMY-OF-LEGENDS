@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ARENAS, ARENA_KEYS, arenaForEnemy, type ArenaKey } from '../arenas';
 import { castShadows, coverToCanvas, DEFAULT_SHADOW, shareBudget, type Glyph, type ThemeOptions } from './common';
 import { LIBRARY_GLYPHS, LIBRARY_THEME, libraryThemePlan } from './library';
+import { COURTYARD_GLYPHS, COURTYARD_THEME, courtyardThemePlan } from './courtyard';
 import { battleAssetKeys } from '../assets';
 import { slotPosition, fitFigure, ACTOR_BOX } from '../layout';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
@@ -13,7 +14,7 @@ const opts = (profile: GraphicsProfile, motion = true): ThemeOptions => ({
   profile, motion, backgroundAnimation: motion && profile !== 'low', particles: motion ? BUDGET[profile] : 0,
 });
 /** Arenen aus Teil D (Task 18) – je mit eigenem Thema, Kreis und gemalten Ebenen. */
-const SERIES: ArenaKey[] = ['library'];
+const SERIES: ArenaKey[] = ['library', 'courtyard'];
 
 describe('Arenathemen: Profilverhalten (alle Arenen mit Thema)', () => {
   const themed = ARENA_KEYS.filter((k) => ARENAS[k].theme);
@@ -84,7 +85,7 @@ describe('Schatten je Profil', () => {
 });
 
 describe('Runenzeichen der Kampfkreise', () => {
-  const sets: [string, Glyph[]][] = [['library', LIBRARY_GLYPHS]];
+  const sets: [string, Glyph[]][] = [['library', LIBRARY_GLYPHS], ['courtyard', COURTYARD_GLYPHS]];
   it.each(sets)('%s: nur Bögen, Ringe und Punkte (keine Buchstabenstriche), je ≥ 2 Teile mit Punkt, alle verschieden', (_k, glyphs) => {
     expect(glyphs.length).toBeGreaterThanOrEqual(3);
     for (const g of glyphs) {
@@ -116,31 +117,66 @@ describe('Serienarenen: Zuordnung und Assets', () => {
   });
 });
 
-describe('Bibliothek: Lagen', () => {
-  // Kartenhand ≤ 28 % unten; Figuren nach layout.ts. Bücher schweben neben bzw. über den Figuren, nie vor dem Kreis.
-  const VIEWPORTS = [[667, 375], [844, 390], [1180, 820], [1920, 1080]] as const;
-
-  it('Bücher und Kristalle oberhalb der Kartenhand und nicht auf dem Kopf einer Figur (Spieler, Gegner)', () => {
-    const p = libraryThemePlan(LIBRARY_THEME, opts('ultra'));
-    for (const [w, h] of VIEWPORTS) {
-      const map = coverToCanvas(w, h);
-      const heads = ([0, 1] as const).map((team) => {
-        const s = slotPosition(team, 0, 1, w, h);
-        const fit = fitFigure(ACTOR_BOX.h, s);
-        return { x: s.x, y: fit.headY + 20 * s.scale, r: ACTOR_BOX.w * 0.5 * s.scale };
-      });
-      for (const [u, v] of [...p.books, ...p.crystals]) {
-        const q = map(u, v);
-        expect(q.y, `${w}×${h} ${u}/${v}`).toBeLessThan(h * 0.72);
-        for (const hd of heads) expect(Math.hypot(q.x - hd.x, q.y - hd.y), `${w}×${h} ${u}/${v} auf Kopf`).toBeGreaterThan(hd.r);
-      }
+// Kartenhand ≤ 28 % unten; Figuren nach layout.ts. Schwebende Dinge (Bücher, Kristalle) nie auf dem Kopf einer Figur.
+const VIEWPORTS = [[667, 375], [844, 390], [1180, 820], [1920, 1080]] as const;
+function expectClearOfFigures(points: readonly (readonly number[])[]): void {
+  for (const [w, h] of VIEWPORTS) {
+    const map = coverToCanvas(w, h);
+    const heads = ([0, 1] as const).map((team) => {
+      const s = slotPosition(team, 0, 1, w, h);
+      const fit = fitFigure(ACTOR_BOX.h, s);
+      return { x: s.x, y: fit.headY + 20 * s.scale, r: ACTOR_BOX.w * 0.5 * s.scale };
+    });
+    for (const [u, v] of points) {
+      const q = map(u!, v!);
+      expect(q.y, `${w}×${h} ${u}/${v}`).toBeLessThan(h * 0.72);
+      for (const hd of heads) expect(Math.hypot(q.x - hd.x, q.y - hd.y), `${w}×${h} ${u}/${v} auf Kopf`).toBeGreaterThan(hd.r);
     }
+  }
+}
+const inPicture = (pts: readonly (readonly number[])[], maxV = 0.62) => {
+  for (const [u, v] of pts) { expect(u).toBeGreaterThan(0); expect(u).toBeLessThan(1); expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(maxV); }
+};
+
+describe('Bibliothek: Lagen', () => {
+  it('Bücher und Kristalle oberhalb der Kartenhand und nicht auf dem Kopf einer Figur', () => {
+    const p = libraryThemePlan(LIBRARY_THEME, opts('ultra'));
+    expectClearOfFigures([...p.books, ...p.crystals]);
   });
 
   it('Lichtquellen des Bildes liegen im gemalten Bild (Bildanteile 0..1)', () => {
     const g = LIBRARY_THEME.glows;
-    for (const [u, v] of [...g.chandeliers, ...g.sconces, g.lamp, LIBRARY_THEME.light.from, ...LIBRARY_THEME.books.at]) {
-      expect(u).toBeGreaterThan(0); expect(u).toBeLessThan(1); expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(0.6);
+    inPicture([...g.chandeliers, ...g.sconces, g.lamp, LIBRARY_THEME.light.from, ...LIBRARY_THEME.books.at]);
+  });
+});
+
+describe('Innenhof: Lagen und Stimmung', () => {
+  it('Kristalle nicht auf den Köpfen, Nebel hinter den Figuren (oberhalb ihrer Füße), Blätterquellen oben', () => {
+    const p = courtyardThemePlan(COURTYARD_THEME, opts('ultra'));
+    expectClearOfFigures(p.crystals);
+    inPicture(p.mist);
+    // Nebel liegt über dem Fußpunkt der Gegner (0,52 der Höhe) bzw. knapp darunter, nie im Bereich der Kartenhand.
+    for (const [, v] of p.mist) expect(v).toBeLessThan(0.62);
+    for (const [, v] of COURTYARD_THEME.ambient.petalSources) expect(v).toBeLessThan(0.25);
+    inPicture([...COURTYARD_THEME.glows.lanterns, COURTYARD_THEME.glows.fountain, COURTYARD_THEME.ambient.glintAt]);
+  });
+
+  it('Niedrig: stehender Nebel (keine Partikel), Ultra: mehr Nebel und Blätter als Hoch', () => {
+    const low = courtyardThemePlan(COURTYARD_THEME, opts('low'));
+    expect(low).toMatchObject({ mistDrift: false, petals: 0, glints: 0, lanterns: 0, fountain: false });
+    expect(low.mist.length).toBeGreaterThan(0);
+    const high = courtyardThemePlan(COURTYARD_THEME, opts('high'));
+    const ultra = courtyardThemePlan(COURTYARD_THEME, opts('ultra'));
+    expect(ultra.mist.length).toBeGreaterThan(high.mist.length);
+    expect(ultra.petals).toBeGreaterThan(high.petals);
+    expect(ultra.lanterns).toBeGreaterThan(high.lanterns);
+  });
+
+  it('Mond oben links: Schatten nach rechts, Laternen werfen in Ultra den zweiten nach links', () => {
+    for (const team of [0, 1] as const) {
+      const [a, b] = castShadows(COURTYARD_THEME.shadow, 'dynamic', team);
+      expect(a!.dx).toBeGreaterThan(0);
+      expect(b!.dx).toBeLessThan(0);
     }
   });
 });

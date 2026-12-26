@@ -52,6 +52,7 @@ async function keyed(def) {
   if (def.warmHalo) img.raw = Uint8Array.from(img.data);
   const alpha = chromaKey(img, def.keyTol ?? [60, 120], def.despill);
   if (def.protect) protect(img, alpha, def.protect);
+  if (def.openKey) openKey(img, alpha, def.openKey, def.keyTol ?? [60, 120]);
   dropIslands(alpha, img.w, img.h, def.minIsland ?? 60);
   const soft = softenEdges(alpha, img.w, img.h);
   despill(img, soft);
@@ -82,6 +83,32 @@ function protect(img, alpha, polys) {
     }
   }
   console.log(`schutz  ${n} Pixel zurückgeholt`);
+}
+
+/**
+ * Offene Taschen (Polygone im Rohbild): Zwischen Blättern eingeschlossene Magenta-Flächen, die der Generator mit
+ * dunklerem oder aufgehelltem Magenta schattiert hat – die strenge Taschenregel ließe sie als violetten Fleck stehen.
+ * Darin gilt die weiche Toleranz des randverbundenen Hintergrunds, zusätzlich blendet ein starker Magentastich
+ * (min(R, B) − G > 60, bis 120 ganz) aus.
+ */
+function openKey(img, alpha, polys, [lo, hi]) {
+  const { data, w } = img;
+  let n = 0;
+  for (const poly of polys) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    for (let y = Math.max(0, Math.min(...ys)); y <= Math.min(img.h - 1, Math.max(...ys)); y++) {
+      for (let x = Math.max(0, Math.min(...xs)); x <= Math.min(w - 1, Math.max(...xs)); x++) {
+        if (!inPoly(x + 0.5, y + 0.5, poly)) continue;
+        const i = y * w + x;
+        const d = Math.hypot(data[i * 4] - KEY[0], data[i * 4 + 1] - KEY[1], data[i * 4 + 2] - KEY[2]);
+        // Aufgehelltes Magenta (Lila, d > hi) fängt der Magentastich: min(R, B) − G über 60 blendet aus.
+        const m = Math.min(data[i * 4], data[i * 4 + 2]) - data[i * 4 + 1];
+        const a = Math.min(clamp((d - lo) / (hi - lo), 0, 1), clamp(1 - (m - 60) / 60, 0, 1));
+        if (a < alpha[i]) { alpha[i] = a; n++; }
+      }
+    }
+  }
+  console.log(`taschen ${n} Pixel ausgestanzt`);
 }
 
 /**
@@ -152,18 +179,21 @@ async function buildBackdrop(def) {
 /**
  * Farbe in die transparente Fläche ausdehnen (bleed): WebP speichert Farbe mit halber Auflösung (4:2:0), sonst färbt
  * das unsichtbare Magenta/Grün der freigestellten Fläche die Kantenpixel (Saum). Transparente Pixel übernehmen in
- * `steps` Durchgängen den Mittelwert ihrer sichtbaren Nachbarn; Kanten mit Alpha < 0,35 bekommen die Farbe ihres
- * deckendsten Nachbarn (die Entmischung nach Abstand verfälscht dort die Farbe am stärksten).
+ * `steps` Durchgängen den Mittelwert ihrer sichtbaren Nachbarn; Kanten mit Alpha < 0,35 oder Grünstich bekommen die
+ * Farbe ihres deckendsten Nachbarn (die Entmischung nach Abstand verfälscht dort die Farbe am stärksten).
  */
 function bleed(img, alpha, steps = 6) {
   const { data, w, h } = img;
   const weak = new Uint8Array(w * h);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const i = y * w + x;
-    if (alpha[i] <= 0 || alpha[i] >= 0.35) continue;
+    if (alpha[i] <= 0 || alpha[i] >= 1) continue;
+    // Schwache Kante oder Grünstich aus dem Entmischen (die Paletten der Arenen haben an Kanten kein reines Grün).
+    const green = data[i * 4 + 1] - Math.max(data[i * 4], data[i * 4 + 2]) > 40;
+    if (alpha[i] >= 0.35 && !green) continue;
     let best = -1, ba = alpha[i];
     for (const q of [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1]) if (alpha[q] > ba) { ba = alpha[q]; best = q; }
-    if (best >= 0 && ba >= 0.6) { weak[i] = 1; for (let c = 0; c < 3; c++) data[i * 4 + c] = data[best * 4 + c]; }
+    if (best >= 0 && ba >= 0.5) { weak[i] = 1; for (let c = 0; c < 3; c++) data[i * 4 + c] = data[best * 4 + c]; }
   }
   let known = Uint8Array.from(alpha, (a) => (a > 0 ? 1 : 0));
   for (let s = 0; s < steps; s++) {

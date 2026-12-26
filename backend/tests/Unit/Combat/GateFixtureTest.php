@@ -25,6 +25,7 @@ final class GateFixtureTest extends TestCase
     /** Testspawns der Arenen (Task 18): Name im Testinhalt → [Spawn in content/, Gegner]. */
     private const ARENA_SPAWNS = [
         'gate_book_wyrm' => ['dummy_ne', 'book_wyrm'],
+        'gate_frostling' => ['dummy_sw', 'frostling'],
     ];
     /** Wie SEED in e2e/battle-gate.spec.ts: sha256("gate:14"). */
     private const SEED = '2690414cdfd7b7e57eae6af1a7066b2a5955102e86577e6ec5df20953675e7c8';

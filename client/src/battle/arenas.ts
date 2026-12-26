@@ -5,6 +5,7 @@
 import type { ArenaTheme } from './arenaThemes/common';
 import { TRAINING_ARENA } from './arenaThemes/training';
 import { LIBRARY_ARENA } from './arenaThemes/library';
+import { COURTYARD_ARENA } from './arenaThemes/courtyard';
 
 export type ArenaKey = 'training' | 'library' | 'courtyard' | 'archive';
 
@@ -31,7 +32,7 @@ export const ARENAS: Record<ArenaKey, ArenaDef> = {
     colors: { skyTop: '#0e1028', skyBottom: '#2a2050', floor: '#3a2e44', floorEdge: '#1c1626', rune: '#9ab8ff', glow: '#7a8aff', accent: '#c8b0ff' },
   },
   courtyard: {
-    key: 'courtyard', name: 'Verzauberter Innenhof', backdrop: 'arches', crystals: 6,
+    key: 'courtyard', name: 'Verzauberter Innenhof', backdrop: 'arches', crystals: 6, theme: COURTYARD_ARENA,
     colors: { skyTop: '#0c1e34', skyBottom: '#2e5a6e', floor: '#4a5a5e', floorEdge: '#22302f', rune: '#a8f0ff', glow: '#6ad8e8', accent: '#e0fbff' },
   },
   archive: {

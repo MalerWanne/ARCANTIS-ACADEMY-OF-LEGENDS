@@ -20,6 +20,7 @@ const VIEWPORTS = [[667, 375], [844, 390], [1180, 820], [1920, 1080]] as const;
 interface ArenaCase { key: 'library' | 'courtyard' | 'archive'; name: string; foe: string; spawn: [number, number]; stand: [number, number] }
 const CASES: ArenaCase[] = [
   { key: 'library', name: 'Bibliothek der Geheimnisse', foe: 'Magischer Bücherwurm', spawn: [17.5, 6.5], stand: [16.5, 6.5] },
+  { key: 'courtyard', name: 'Verzauberter Innenhof', foe: 'Frostling', spawn: [6.5, 11.5], stand: [7.5, 11.5] },
 ];
 
 type Probe = { arena: string; arenaName: string; ready: boolean; missing: string[]; participants: { team: string; name: string; x: number; y: number; visible: boolean }[] };

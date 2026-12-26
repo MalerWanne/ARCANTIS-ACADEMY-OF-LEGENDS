@@ -1343,7 +1343,7 @@
     },
     {
      "id": 20,
-     "name": "dummy_sw",
+     "name": "gate_frostling",
      "type": "enemy_spawn",
      "x": 208,
      "y": 368,
@@ -1355,7 +1355,7 @@
       {
        "name": "enemyKey",
        "type": "string",
-       "value": "training_dummy"
+       "value": "frostling"
       },
       {
        "name": "zoneKey",

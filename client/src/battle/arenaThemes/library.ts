@@ -240,8 +240,8 @@ export function buildLibraryTheme(ctx: ThemeContext, plan: LibraryPlan, t: Libra
     stage.add(scene.add.particles(0, 0, mote, {
       emitZone: { type: 'random', source: zone },
       lifespan: { min: 1600, max: 2800 }, speedY: { min: 8 * s, max: 26 * s }, speedX: { min: -6 * s, max: 6 * s },
-      scale: { start: 0.36 * s, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: hex(t.ambient.sparkleColor), blendMode: 'ADD',
-      frequency: 2400 / plan.sparkles, maxAliveParticles: plan.sparkles,
+      scale: { start: 0.6 * s, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: hex(t.ambient.sparkleColor), blendMode: 'ADD',
+      frequency: 2400 / plan.sparkles, maxAliveParticles: plan.sparkles, advance: 3000,
     }));
   }
   if (mote && plan.dust > 0) {
@@ -249,7 +249,7 @@ export function buildLibraryTheme(ctx: ThemeContext, plan: LibraryPlan, t: Libra
       x: { min: w * 0.05, max: w * 0.95 }, y: { min: h * 0.4, max: h * 0.78 },
       lifespan: { min: 2800, max: 4600 }, speedY: { min: -22, max: -8 }, speedX: { min: -6, max: 6 },
       scale: { start: 0.45 * s, end: 0 }, alpha: { start: 0.65, end: 0 }, tint: hex(t.ambient.dustColor),
-      blendMode: 'ADD', frequency: 4000 / plan.dust, maxAliveParticles: plan.dust,
+      blendMode: 'ADD', frequency: 4000 / plan.dust, maxAliveParticles: plan.dust, advance: 4000,
     }));
   }
 }
