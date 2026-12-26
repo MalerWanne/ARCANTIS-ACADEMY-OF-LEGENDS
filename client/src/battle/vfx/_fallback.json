@@ -1,0 +1,19 @@
+{
+  "key": "_fallback",
+  "signature": false,
+  "full": [
+    { "kind": "sfx", "at": 0, "dur": 0, "params": { "sound": "cast_generic" } },
+    { "kind": "rune_circle", "at": 0, "dur": 500, "params": { "scale": 1 }, "minProfile": "high" },
+    { "kind": "projectile", "at": 300, "dur": 500, "params": { "from": "actor", "to": "target" } },
+    { "kind": "particles", "at": 700, "dur": 500, "params": { "burst": 12 }, "minProfile": "high" },
+    { "kind": "wait_for_event", "at": 800, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "flash", "at": 800, "dur": 120, "params": { "alpha": 0.35 }, "minProfile": "high" },
+    { "kind": "shake", "at": 800, "dur": 250, "params": { "intensity": 0.004 }, "minProfile": "high" },
+    { "kind": "hit_react", "at": 800, "dur": 400, "params": {} }
+  ],
+  "short": [
+    { "kind": "projectile", "at": 0, "dur": 250, "params": { "from": "actor", "to": "target" } },
+    { "kind": "wait_for_event", "at": 250, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 250, "dur": 250, "params": {} }
+  ]
+}

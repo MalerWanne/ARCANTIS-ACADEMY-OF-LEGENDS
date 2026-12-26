@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ARCANTIS Zauber-Choreografie",
+  "description": "Eine Datei je Zauber (vfx/<zauberschlüssel>.json), Schlüssel wie in content/spells, z. B. inferno.glutfunke. Ohne eigene Datei gilt _fallback.json. Reine Daten, kein Code. Validiert wird zur Laufzeit von parseChoreography (choreography.ts); diese Datei dokumentiert das Format. Dauergrenzen (Ende = at + dur): normale Zauber voll 2000 ms / kurz 1000 ms, Signaturzauber voll 6000 ms / kurz 2500 ms; kein Schritt länger als 6000 ms.",
+  "type": "object",
+  "required": ["key", "full", "short"],
+  "additionalProperties": false,
+  "properties": {
+    "key": { "type": "string", "minLength": 1, "description": "Zauberschlüssel oder _fallback" },
+    "signature": { "type": "boolean", "default": false, "description": "Signaturzauber dürfen länger dauern" },
+    "full": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Volle Variante" },
+    "short": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Kurze Variante (Einstellung „Kurze Animationen“, Geschwindigkeit „Kurz“)" }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "required": ["kind", "at", "dur"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner"]
+        },
+        "at": { "type": "number", "minimum": 0, "description": "Start in ms ab Choreografiebeginn" },
+        "dur": { "type": "number", "minimum": 0, "maximum": 6000, "description": "Dauer in ms" },
+        "params": { "type": "object", "description": "Schrittspezifische Werte, nur JSON-Daten" },
+        "minProfile": { "enum": ["low", "high", "ultra"], "description": "Kleinste Grafikstufe, ab der der Schritt läuft" }
+      }
+    }
+  }
+}
