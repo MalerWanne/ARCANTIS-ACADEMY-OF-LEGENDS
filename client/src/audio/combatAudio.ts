@@ -255,6 +255,10 @@ export class CombatAudio {
   private failed = new Set<string>();
   private music: { key: CueKey; playing: Playing | null; token: number } | null = null;
   private token = 0;
+  /** Gewünschte Musik (auch wenn sie mangels Ausgang noch nicht läuft); null nach stopMusic. */
+  private wantedMusic: CueKey | null = null;
+  /** Vorzuladende Cues, die mangels Ausgang noch warten. */
+  private pendingPreload = new Set<CueKey>();
   private lastPlayed = new Map<CueKey, number>();
 
   constructor(deps: CombatAudioDeps) {
@@ -306,6 +310,11 @@ export class CombatAudio {
 
   /** Dateien der genannten Cues im Hintergrund laden (Kampfbeginn). Wirft nie. */
   preload(keys: Iterable<CueKey>): Promise<void> {
+    if (!this.deps.output()) {
+      // Noch kein laufender Kontext (z. B. Wiedereinstieg ohne Geste): bei outputAvailable nachholen.
+      for (const k of keys) this.pendingPreload.add(k);
+      return Promise.resolve();
+    }
     const files = new Set<string>();
     for (const k of keys) { const f = CUES[k]?.file; if (f) files.add(f); }
     return Promise.all([...files].map((f) => this.load(f).catch(() => null))).then(() => undefined);
@@ -343,6 +352,8 @@ export class CombatAudio {
       if (!def || def.bus !== 'music') return;
       if (this.music?.key === key) return;
       this.stopMusic(MUSIC_SWITCH_FADE_S);
+      this.wantedMusic = key;
+      if (!this.deps.output()) return; // startet mit outputAvailable()
       const token = ++this.token;
       const entry: { key: CueKey; playing: Playing | null; token: number } = { key, playing: null, token };
       this.music = entry;
@@ -350,6 +361,7 @@ export class CombatAudio {
       const begin = (buf: AudioBuffer | null) => {
         if (this.music !== entry) return;
         const out = this.deps.output();
+        // Ausgang inzwischen weg (Hintergrund): Wunsch bleibt, outputAvailable startet neu.
         if (!out) { this.music = null; return; }
         const bus = out.bus('music');
         entry.playing = buf
@@ -365,7 +377,31 @@ export class CombatAudio {
     }
   }
 
+  /**
+   * Der Audioausgang läuft jetzt (erste Geste, Rückkehr in den Vordergrund): gewünschte Musik starten und
+   * wartendes Vorladen nachholen. Mehrfaches Melden startet nichts doppelt. Wirft nie.
+   */
+  outputAvailable(): void {
+    try {
+      if (!this.deps.output()) return;
+      if (this.pendingPreload.size > 0) {
+        const keys = [...this.pendingPreload];
+        this.pendingPreload.clear();
+        void this.preload(keys);
+      }
+      const want = this.wantedMusic;
+      if (want !== null && this.music?.key !== want) this.startMusic(want);
+    } catch { /* nie werfen */ }
+  }
+
+  /** Kampf verlassen: Musik aus, nichts mehr nachholen. */
+  leave(fadeS = 1): void {
+    this.pendingPreload.clear();
+    this.stopMusic(fadeS);
+  }
+
   stopMusic(fadeS = 1): void {
+    this.wantedMusic = null;
     const m = this.music;
     this.music = null;
     try { m?.playing?.stop(fadeS); } catch { /* nie werfen */ }
@@ -464,8 +500,9 @@ export function preloadKeysFor(view: CombatView): CueKey[] {
   return [...keys];
 }
 
-/** Gemeinsame Instanz über der Audio-Engine. */
+/** Gemeinsame Instanz über der Audio-Engine; holt Musik und Vorladen nach, sobald der Kontext läuft. */
 export const combatAudio = new CombatAudio({ output: () => audio.output() });
+audio.onRunning(() => combatAudio.outputAvailable());
 
 export function playCue(key: CueKey): void {
   combatAudio.playCue(key);
@@ -484,7 +521,7 @@ export function enterBattleAudio(view: CombatView, opts: { resume: boolean }): v
 /** Kampfende (Szene beendet): Musik ausblenden, Weltklang zurück. Wirft nie. */
 export function leaveBattleAudio(): void {
   try {
-    combatAudio.stopMusic(1);
+    combatAudio.leave(1);
     audio.leaveBattle();
   } catch { /* nie werfen */ }
 }

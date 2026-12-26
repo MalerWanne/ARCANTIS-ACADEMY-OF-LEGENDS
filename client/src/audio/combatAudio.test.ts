@@ -115,6 +115,68 @@ describe('Rückfall bei fehlender oder kaputter Datei', () => {
   });
 });
 
+describe('Audiofreigabe erst nach Kampfbeginn', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('ohne laufenden Ausgang beim Start: Musik und Vorladen holen nach, sobald der Ausgang da ist', async () => {
+    const { ctx, out } = fakeOut();
+    let available: AudioOutput | null = null;
+    const load = vi.fn(() => Promise.resolve(fileOf(20)));
+    const ca = new CombatAudio({ output: () => available, load, canPlayType: () => 'probably', report: () => undefined });
+    void ca.preload(['spell.frost.eissplitter.cast']);
+    ca.startMusic('music.battle');
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    expect(ctx.nodes.filter((n) => n.kind === 'buffer')).toHaveLength(0);
+    // Erste Geste: der Kontext läuft.
+    available = out;
+    ca.outputAvailable();
+    await flush();
+    expect(load.mock.calls.map((c) => (c as unknown[])[0])).toEqual(expect.arrayContaining(['/audio/music/battle.ogg', '/audio/sfx/frost-eissplitter-cast.ogg']));
+    expect(ca.currentMusic()).toBe('music.battle');
+    expect(ctx.runningSources().filter((n) => n.kind === 'buffer')).toHaveLength(1);
+    // Erneute Meldung startet nicht doppelt.
+    ca.outputAvailable();
+    await flush();
+    expect(ctx.runningSources().filter((n) => n.kind === 'buffer')).toHaveLength(1);
+  });
+
+  it('nach dem Verlassen des Kampfs startet die Freigabe weder Musik noch Vorladen', async () => {
+    const { ctx, out } = fakeOut();
+    let available: AudioOutput | null = null;
+    const load = vi.fn(() => Promise.resolve(fileOf(20)));
+    const ca = new CombatAudio({ output: () => available, load, canPlayType: () => 'probably', report: () => undefined });
+    void ca.preload(['spell.frost.eissplitter.cast']);
+    ca.startMusic('music.battle');
+    ca.leave();
+    available = out;
+    ca.outputAvailable();
+    await flush();
+    expect(load).not.toHaveBeenCalled();
+    expect(ctx.nodes.filter((n) => n.kind === 'buffer')).toHaveLength(0);
+    expect(ca.currentMusic()).toBeNull();
+  });
+
+  it('die Engine meldet den laufenden Kontext nach der Geste (unlock)', async () => {
+    const g = globalThis as unknown as { AudioContext?: unknown };
+    const saved = g.AudioContext;
+    g.AudioContext = FakeAudioContext;
+    try {
+      const engine = new AudioEngine();
+      const seen = vi.fn();
+      const off = engine.onRunning(seen);
+      await engine.unlock();
+      expect(seen).toHaveBeenCalledTimes(1);
+      off();
+      await engine.unlock();
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      g.AudioContext = saved;
+    }
+  });
+});
+
 describe('Lautstärke folgt den Einstellungen', () => {
   const g = globalThis as unknown as { AudioContext?: unknown };
   let saved: unknown;

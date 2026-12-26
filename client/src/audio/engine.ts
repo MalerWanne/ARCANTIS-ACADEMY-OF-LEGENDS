@@ -36,6 +36,8 @@ export class AudioEngine {
   private sfxVol = 0.7;
   /** Kampf läuft: der Weltklang schweigt und wird beim Verlassen wiederhergestellt. */
   private inBattle = false;
+  /** Wer erfahren will, dass der Kontext (wieder) läuft (combatAudio: Musik nachstarten). */
+  private runningListeners = new Set<() => void>();
 
   private ensure(): Ctx | null {
     if (this.ctx) return this.ctx;
@@ -132,6 +134,7 @@ export class AudioEngine {
       // Vor der ersten Geste gewünschter Weltklang startet jetzt; ein pausierter läuft weiter.
       if (ctx && this.wanted && !this.world) this.buildWorld();
       else this.world?.resume();
+      if (ctx && ctx.state === 'running') for (const cb of [...this.runningListeners]) { try { cb(); } catch { /* nie werfen */ } }
     } catch {
       /* Audio ist Zierde: niemals das Spiel stören */
     }
@@ -265,6 +268,12 @@ export class AudioEngine {
     try {
       if (this.wanted && !this.world && this.ctx) this.buildWorld();
     } catch { /* nie werfen */ }
+  }
+
+  /** Meldung nach jedem unlock mit laufendem Kontext (erste Geste, Rückkehr aus dem Hintergrund). */
+  onRunning(cb: () => void): () => void {
+    this.runningListeners.add(cb);
+    return () => { this.runningListeners.delete(cb); };
   }
 
   battleActive(): boolean {
