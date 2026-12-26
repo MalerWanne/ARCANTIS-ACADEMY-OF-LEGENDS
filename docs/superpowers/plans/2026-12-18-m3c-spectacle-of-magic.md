@@ -283,6 +283,15 @@
 
 Jede Aufgabe folgt dem Muster der Gate-Aufgaben (Assets → Choreografie/Rig → Test → Screenshot-Review) und dem im Gate bestätigten Stil. Details, die das Gate ändert, kommen als Plan-Ergänzung vor Task 18.
 
+### Ergänzung nach Gate-Freigabe (26.12.2026)
+
+- Gate freigegeben: Stil „Arkane Buchmalerei“ wie in `docs/reviews/2026-12-M3C-gate.md` gezeigt gilt für Teil D unverändert.
+- Kristallschild bleibt bei 125 % des Kartenbudgets (Ruling 9 durch den Nutzer bestätigt).
+- Spielfigur bleibt in Teil D im bisherigen Stil; der hochwertigere Figurenstil folgt später.
+- Asset-Säume der Gate-Assets werden kostenfrei über die Pipeline (Farbkorrektur) behoben, keine Neugenerierung.
+- Keine ForgeGUI-Generierung (Teil 2 braucht erneute Freigabe); neue Klänge bleiben prozedurale Platzhalter.
+- Bilder für Teil D erzeugt der Controller über Figma (Ruling 3); Rohdaten unter `.superpowers/series-assets/` (gitignored), Prompts wörtlich in `ASSET_LICENSES.md`.
+
 ### Task 18: Arenen Bibliothek der Geheimnisse, Verzauberter Innenhof, Stilles Archiv
 - Je Arena: Hintergrund mit Tiefenebenen, eigener Kampfkreis und Runen, Lichtstimmung, Umgebungsanimation (Bibliothek: schwebende Bücher; Innenhof: Eisnebel, Blütenblätter; Archiv: Staub im Lichtschacht, Siegel), schwebende Kristalle, Schatten je Profil. Test: Positionen, Profilverhalten, Screenshots je Arena × 3 Viewports. Commit je Arena.
 
