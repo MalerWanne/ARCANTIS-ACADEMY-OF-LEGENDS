@@ -101,6 +101,29 @@ final class FormulasTest extends TestCase
         self::assertSame(0, Formulas::circle('neutral', 'frost', self::CIRCLE));
     }
 
+    /**
+     * M3-C Task 6 (hebt Ruling 48 auf): Der Kreis zählt je Paarung Charakter ↔ Gegner genau einmal – auf den Schaden
+     * des Charakters. Ein elementarer Gegnerangriff trägt seine Schule (Resistenz, Resonanz), aber keinen Kreis.
+     * Vorher: Inferno-Charakter gegen Frostling +15 auf den eigenen Schaden und −15 auf den Frostangriff = doppelt.
+     */
+    public function testCircleModifierAppliedOnce(): void
+    {
+        // Charakter greift an: ±15 wie bisher
+        self::assertSame(15, Formulas::circleOnce('inferno', 'frost', false, self::CIRCLE));
+        self::assertSame(-15, Formulas::circleOnce('frost', 'inferno', false, self::CIRCLE));
+        // Gegner greift elementar an: kein zweiter Kreis in Gegenrichtung
+        self::assertSame(0, Formulas::circleOnce('frost', 'inferno', true, self::CIRCLE));
+        self::assertSame(0, Formulas::circleOnce('inferno', 'frost', true, self::CIRCLE));
+        // Je Paarung (beide Richtungen zusammen) genau einmal ±15
+        foreach (self::CIRCLE['ring'] as $player) {
+            foreach (self::CIRCLE['ring'] as $enemy) {
+                $total = abs(Formulas::circleOnce($player, $enemy, false, self::CIRCLE))
+                    + abs(Formulas::circleOnce($enemy, $player, true, self::CIRCLE));
+                self::assertSame(abs(Formulas::circle($player, $enemy, self::CIRCLE)), $total, "$player ↔ $enemy");
+            }
+        }
+    }
+
     public function testCircleUsesRealConfig(): void
     {
         $cfg = json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/shared/data/combat.json'), true, 16, JSON_THROW_ON_ERROR);

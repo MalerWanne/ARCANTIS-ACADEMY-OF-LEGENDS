@@ -146,7 +146,7 @@ schaden = basis
         × (100 − min(60, max(0, resistenz − durchdringung))) / 100
 ```
 
-- `kreis`: Schulen-Kreis-Modifikator (Vorschlag ±15, BALANCING.md §3).
+- `kreis`: Schulen-Kreis-Modifikator (±15, BALANCING.md §3); je Paarung genau einmal – nur auf Schaden von Charakteren, Gegnerschaden ohne Kreis (M3-C Task 6, §11).
 - **Resistenz** effektiv ≤ **60 %**.
 - **Kritisch:** Wurf 1–100 ≤ `min(50, critChance) − blockChance` → Schaden × 150 / 100.
   Krit-Chance ≤ **50 %**.
@@ -306,7 +306,7 @@ Serverseitig implementiert in `backend/src/Domain/Combat/` (Engine `Engine/*` re
 - **Zeitschranken:** Entscheidung 30 s plus Abspielzugabe (`animationGraceMs`, aus den Ereignissen geschätzt, max. 12 000 ms); Frist verpasst = `pass`; zwei Fristen in Folge ohne Aktion → `paused`; 24 h pausiert → `aborted` ohne Belohnung; höchstens 2 nachgeholte Runden je Anfrage.
 - **Karte tauschen:** vor der Aktion, 1× je Runde, 3× je Kampf, verbraucht keine Aktion, ressourcenneutral (Karte unter den Stapel, oberste ziehen). `mercy_draw`: Hat die Hand zu Rundenbeginn keine spielbare Karte, wird eine Karte mit Kosten ≤ verfügbarer Essenz aus dem Stapel nachgezogen, falls vorhanden.
 - **Boss „Vergessener Wächter“ (The Forgotten Guardian):** drei Phasen (Versiegelt 100–70 % mit Runenschild 75 %, Erwacht 70–35 % mit zwei Kristallen, Zorn des Archivs < 35 % mit Urteil der Ewigkeit alle 2 Runden, eine Runde vorher angekündigt); Schaden endet an der Schwelle, Überschuss verfällt, jeder Übergang genau einmal (+3 Essenz); `CHECK_RESULT` prüft zuerst die Spielerseite. **Beide Seiten fallen in derselben Runde = `defeat`**, keine Belohnung. Voraussetzung Stufe ≥ 3 und Meilenstein `tutorial.combat`.
-- **Boss-Normalangriffe treffen mit 60 %** (M3-C Task 5, ersetzt Ruling 47; weniger Schaden je Treffer, Urteil 96 @ 75 %, BALANCING §10); **Elementargegner greifen schulneutral an** (der Kreis zählt sonst doppelt); die Elementarresistenz des Kristallschilds hat deshalb in M3 kein Ziel.
+- **Boss-Normalangriffe treffen mit 60 %** (M3-C Task 5, ersetzt Ruling 47; weniger Schaden je Treffer, Urteil 96 @ 75 %, BALANCING §10); **Kreis genau einmal je Paarung** (M3-C Task 6, hebt Ruling 48 auf): Kreisschaden nur für Schaden von Charakteren, nicht für Gegner und Beschwörungen (`Formulas::circleOnce`); Feuergeist, Bücherwurm, Schattengeist und Frostling greifen elementar an, Resistenzen gegen ihre Schule wirken (BALANCING §11). `elemental_resist` mit Schule `all` gilt für jede Schadensschule einschließlich `neutral`, nicht für Schaden ohne Schule.
 
 ### 15.5 Ereignisse `status_resist` und `announce_cancel` (M3-C)
 

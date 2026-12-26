@@ -12,7 +12,7 @@ use Arcantis\Domain\Combat\Content\SpellValidator;
  * Werte (LP, Status, Schule, Essenz), nie Hand, Ziehstapel oder Ablage des Spielers.
  *
  * Bewertung je Option (Karte × Ziel) aus drei Teilen, gewichtet nach dem ersten Profil (`snapshot.enemies[key].profile`):
- * - Schaden: erwarteter Schaden (Kreis, Verstärkung, Verwundbarkeit, Resistenz, Schadensreduktion, Trefferchance),
+ * - Schaden: erwarteter Schaden (Kreis wie EffectEngine::circleBonus, Verstärkung, Verwundbarkeit, Resistenz, Schadensreduktion, Trefferchance),
  *   höchstens die Rest-LP des Ziels, +30 bei erwartetem Todesstoß.
  * - Überleben: Heilung (nur fehlende LP; Ziel unter 50 % doppelt +20), Schild (je dringender, desto mehr), Reinigung,
  *   Lebensentzug, Schutzstatus.
@@ -309,9 +309,8 @@ final class EnemyAi
     /** Erwarteter Zauberschaden ohne Krit (wie EffectEngine, inkl. Schadensreduktion des Ziels, ohne Schild). */
     private static function expectedDamage(BattleState $s, Participant $me, Participant $t, int $base, string $school): int
     {
-        $circle = $s->snapshot['combat']['circle'] ?? null;
         $bonus = StatusEngine::modifier($s, $me, 'damage_dealt_pct')
-            + (is_array($circle) ? Formulas::circle($school, $t->school, $circle) : 0)
+            + EffectEngine::circleBonus($s, $me, $school, $t)
             + StatusEngine::modifier($s, $t, 'school_damage_taken_pct', $school);
         $amount = Formulas::damage($base, $bonus, StatusEngine::modifier($s, $t, 'resistance', $school), 0);
         $reduction = min(100, max(0, StatusEngine::modifier($s, $t, 'damage_taken_pct')));

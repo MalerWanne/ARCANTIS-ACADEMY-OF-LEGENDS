@@ -87,4 +87,21 @@ final class Formulas
         }
         return 0;
     }
+
+    /**
+     * Kreis genau einmal je Paarung (M3-C Task 6, hebt Ruling 48 auf): Der Modifikator gilt für Schaden, den ein
+     * Charakter verursacht (±bonus wie circle()); Schaden eines Gegners aus content/enemies.json (Gegner, Beschwörung)
+     * bekommt keinen Kreis. Ohne diese Regel zählte die Paarung Charakter ↔ Elementargegner doppelt: ein Inferno-
+     * Charakter verursachte gegen den Frostling +15 und erlitt von dessen Frostangriff zusätzlich −15. Elementare
+     * Gegnerangriffe behalten ihre Schule für Resistenz, Resonanz und Reaktionen.
+     * PvP (zwei Charaktere) wendet den Kreis weiter in beiden Richtungen an (BALANCING.md §3/§5, ab M9).
+     *
+     * @param bool $creatureAttacker Wirker ist ein Gegner (Participant::$enemyKey gesetzt) oder unbekannt
+     * @param array<string, mixed> $config shared/data/combat.json → "circle"
+     */
+    public static function circleOnce(string $attackSchool, string $targetSchool, bool $creatureAttacker, array $config): int
+    {
+        $value = self::circle($attackSchool, $targetSchool, $config); // validiert die Konfiguration immer
+        return $creatureAttacker ? 0 : $value;
+    }
 }

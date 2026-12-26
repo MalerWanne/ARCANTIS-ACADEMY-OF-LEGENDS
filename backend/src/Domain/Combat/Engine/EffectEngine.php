@@ -189,7 +189,7 @@ final class EffectEngine
     }
 
     /**
-     * Schaden einer Schule ohne Wirkerboni (Ablaufschaden der Zeitrunen): Kreis, Verwundbarkeit, Resistenz.
+     * Schaden einer Schule ohne Wirkerboni (Ablaufschaden der Zeitrunen): Kreis (nur mit Charakter als Quelle), Verwundbarkeit, Resistenz.
      * Ohne Schule (null) bleibt der Grundwert unverändert.
      */
     public static function schoolDamage(BattleState $s, ?int $sourceSlot, int $targetSlot, int $base, ?string $school): int
@@ -198,9 +198,20 @@ final class EffectEngine
             return max(0, $base);
         }
         $t = StatusEngine::participant($s, $targetSlot);
-        $bonus = Formulas::circle($school, $t->school, self::circleConfig($s))
+        $source = $sourceSlot !== null ? ($s->participants[$sourceSlot] ?? null) : null;
+        $bonus = self::circleBonus($s, $source, $school, $t)
             + StatusEngine::modifier($s, $t, 'school_damage_taken_pct', $school);
         return Formulas::damage($base, $bonus, StatusEngine::modifier($s, $t, 'resistance', $school), 0);
+    }
+
+    /**
+     * Kreis-Modifikator eines Treffers, genau einmal je Paarung (Formulas::circleOnce): nur Schaden eines Charakters
+     * bekommt ±Kreis; Gegner, Beschwörungen und Schaden ohne bekannten Wirker (null) nicht.
+     */
+    public static function circleBonus(BattleState $s, ?Participant $attacker, string $school, Participant $target): int
+    {
+        $creature = $attacker === null || $attacker->enemyKey !== null;
+        return Formulas::circleOnce($school, $target->school, $creature, self::circleConfig($s));
     }
 
     /** Zieht bis zu $count Karten (Hand höchstens handSize); leerer Ziehstapel → gemischte Ablage (Seed). */
@@ -323,7 +334,7 @@ final class EffectEngine
         $bonus = $resonancePct
             + StatusEngine::modifier($s, $actor, 'damage_dealt_pct')
             + BossRules::damageDealtPct($s, $actor->slot)
-            + Formulas::circle($school, $t->school, self::circleConfig($s))
+            + self::circleBonus($s, $actor, $school, $t)
             + StatusEngine::modifier($s, $t, 'school_damage_taken_pct', $school);
         $amount = Formulas::damage($base, $bonus, StatusEngine::modifier($s, $t, 'resistance', $school), 0);
         $crit = Formulas::critRoll($rng, StatusEngine::modifier($s, $actor, 'crit_pct'), 0);

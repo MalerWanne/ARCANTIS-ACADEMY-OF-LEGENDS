@@ -72,6 +72,10 @@ Regeln:
 - Der Modifikator gilt nur für Schaden, nicht für Heilung oder Schilde.
 - Die Gesamtsumme additiver Boni bleibt auf +150 begrenzt (COMBAT_SYSTEM.md §8).
 - Gegner haben eine Schule (oder „neutral“ ohne Kreis-Modifikator).
+- **Genau einmal je Paarung (M3-C Task 6, §11):** Der Modifikator gilt für Schaden, den ein Charakter verursacht.
+  Schaden von Gegnern und Beschwörungen (`content/enemies.json`) bekommt keinen Kreis, auch wenn er elementar ist
+  (`Formulas::circleOnce`); sonst wirkte ein Kreisvorteil doppelt (mehr Schaden geben, weniger erleiden).
+  Charakter gegen Charakter (PvP, ab M9) wendet den Kreis weiter in beiden Richtungen an.
 - Ziel: ein Kreisvorteil soll ein Duell auf gleichem Level spürbar verschieben (Zielquote
   55–60 %), aber nicht entscheiden.
 
@@ -446,7 +450,7 @@ der Boss und das Kampftutorial (`tutorial`).
 
 ### 9.2 Ergebnis (2000 Läufe je Paarung, Seed 1)
 
-`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe; Boss-Zeilen nach M3-C Task 5 neu gemessen, §10 – die übrigen Zeilen ergab der Neulauf vom 26.12.2026 unverändert):
+`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe; Boss-Zeilen nach M3-C Task 5 neu gemessen, §10 – die übrigen Zeilen ergab der Neulauf vom 26.12.2026 unverändert; Frostling-Zeile nach M3-C Task 6 neu gemessen, §11 – Vollauf vom 26.12.2026, 2 min 24 s, alle anderen Zeilen identisch):
 
 | Gegner (Stufe) | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Spanne | Ø Runden | Ø Reaktionen | Karteneinsatz |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -455,7 +459,7 @@ der Boss und das Kampftutorial (`tutorial`).
 | runaway_fire_spirit (1) | 79.9 % | 88.7 % | 84.5 % | 80.5 % | 82.7 % | 85.4 % | 86.6 % | 84.0 % | 8.8 | 3.8 (3.5–4.1) | 1.34 | 95 % |
 | book_wyrm (2) | 80.9 % | 93.5 % | 82.6 % | 94.1 % | 82.5 % | 92.1 % | 85.1 % | 90.8 % | 13.2 | 5.1 (4.4–5.6) | 0.72 | 87 % |
 | shadow_spirit (2) | 85.3 % | 83.6 % | 92.8 % | 80.6 % | 93.0 % | 94.0 % | 87.1 % | 79.6 % | 14.4 | 3.3 (1.8–4.3) | 0.67 | 95 % |
-| frostling (2) | 94.1 % | 89.1 % | 91.0 % | 87.2 % | 85.5 % | 84.7 % | 86.7 % | 84.4 % | 9.7 | 5.5 (3.9–6.9) | 1.02 | 99 % |
+| frostling (2) | 94.0 % | 88.9 % | 91.9 % | 88.1 % | 85.2 % | 85.4 % | 85.9 % | 84.6 % | 9.4 | 5.6 (3.9–7.0) | 1.03 | 99 % |
 | crystal_warden (2) | 91.2 % | 79.7 % | 89.1 % | 84.1 % | 79.6 % | 78.7 % | 89.6 % | 83.6 % | 12.5 | 6.4 (4.2–8.7) | 1.15 | 98 % |
 | rune_golem (3) | 83.3 % | 89.8 % | 88.0 % | 84.8 % | 83.4 % | 84.2 % | 91.0 % | 91.0 % | 7.7 | 5.8 (4.1–8.2) | 0.67 | 90 % |
 | forgotten_guardian (3) | 62.6 % | 49.6 % | 61.5 % | 60.6 % | 62.8 % | 50.6 % | 57.2 % | 55.6 % | 13.2 | 11.3 (8.7–14.8) | 0.83 | 78 % |
@@ -470,7 +474,7 @@ Boss je Schule (Phase 3 erreicht / Kämpfe mit mindestens einem Urteil / Ø Urte
 | Ø Urteile | 0.74 | 1.06 | 0.51 | 0.76 | 0.49 | 0.94 | 0.69 | 0.90 | 0.76 |
 
 **Abgleich mit den Zielwerten (vollständig geprüft):** Alle Paarungen liegen im Referenzlauf in den Zielwerten.
-Standardgegner 78,7 % (Besen/Tempest) bis 94,1 % (Bücherwurm/Nature, Frostling/Inferno); größte Spanne 14,4
+Standardgegner 78,7 % (Besen/Tempest) bis 94,1 % (Bücherwurm/Nature; Frostling/Inferno seit M3-C Task 6 94,0 %); größte Spanne 14,4
 (Schattengeist), knapp unter 15 auch Besen 13,8 und Bücherwurm 13,2; Ø Runden je Gegner 3,3–6,4 (Plausibilitäts-
 grenze je Paarung: Tempest gegen den Schattengeist 1,8, Nature gegen den Kristallwächter 8,7); Boss 49,6–62,8 %,
 Spanne 13,2, Ø 11,3 Runden (M3-C, §10; vorher 47,3–59,5 %, Spanne 12,2, Ø 10,6 bei 40–43 % Trefferchance); Tutorial 100 % in höchstens 11,0 Runden (Nature); kein Abbruch. Knapp sind
@@ -501,7 +505,7 @@ Budgetkorridor stehen mit Begründung in 8.2 (`budgetNote`).
 
 **Lebenspunkte der Schulen:** siehe §1 (Spanne der Stufe-1-LP 90–120 → 94–112).
 
-**Gegner** (`content/enemies.json`, Stand Fix-Runde 1, Boss Stand M3-C Task 5 (§10); `EnemyBalanceTest` prüft, dass diese Tabelle genau der
+**Gegner** (`content/enemies.json`, Stand Fix-Runde 1, Boss Stand M3-C Task 5 (§10), elementare Angriffe und Frostling Stand M3-C Task 6 (§11); `EnemyBalanceTest` prüft, dass diese Tabelle genau der
 JSON-Datei entspricht). „E“ = Essenzkosten, „R“ = Runden; eine Schule hinter den Kosten steht dort, wo die Fähigkeit
 eine andere Schule als der Gegner hat:
 
@@ -509,10 +513,10 @@ eine andere Schule als der Gegner hat:
 |---|---|---|---|---|
 | Arkane Trainingspuppe (`training_dummy`) | 115 | 2 | neutral | Polsterstoß (1 E): Schaden 5 @ 90 %; Schutzpolster (1 E): Schild 15 @ 100 %; Wuchtschlag (3 E): Schaden 30 @ 100 % |
 | Verzauberter Besen (`enchanted_broom`) | 110 | 30 | neutral | Borstenhieb (1 E): Schaden 22 @ 60 %; Wirbelfeger (2 E): Schaden 33 @ 60 % |
-| Entlaufener Feuergeist (`runaway_fire_spirit`) | 105 | 12 | inferno | Glutzunge (1 E, neutral): Schaden 20 + `burn` 4 × 2 R @ 60 %; Flammenstoß (2 E, neutral): Schaden 43 @ 60 % |
-| Magischer Bücherwurm (`book_wyrm`) | 131 | 28 | astral | Seitenbiss (1 E, neutral): Schaden 33 @ 60 %; Kleisterfaden (1 E, neutral): Schaden 19 + `slow` 4 × 2 R @ 60 %; Tintensog (2 E, neutral): Schaden 24 + Essenz -1 @ 60 % |
-| Schattengeist (`shadow_spirit`) | 83 | 14 | umbra | Schattenberührung (1 E, neutral): Entzug 42 @ 60 %; Bannfluch (2 E, neutral): Schaden 20 + `curse` 5 × 3 R @ 60 %; Seelenkälte (1 E, neutral): Schaden 31 + `weaken` 15 × 2 R @ 60 % |
-| Frostling (`frostling`) | 140 | 6 | frost | Frosthauch (1 E, neutral): Schaden 32 @ 60 %; Eispanzer (2 E): Schild 24 @ 100 %; Hagelschauer (2 E, neutral): Schaden 53 @ 60 % |
+| Entlaufener Feuergeist (`runaway_fire_spirit`) | 105 | 12 | inferno | Glutzunge (1 E): Schaden 20 + `burn` 4 × 2 R @ 60 %; Flammenstoß (2 E): Schaden 43 @ 60 % |
+| Magischer Bücherwurm (`book_wyrm`) | 131 | 28 | astral | Seitenbiss (1 E): Schaden 33 @ 60 %; Kleisterfaden (1 E): Schaden 19 + `slow` 4 × 2 R @ 60 %; Tintensog (2 E): Schaden 24 + Essenz -1 @ 60 % |
+| Schattengeist (`shadow_spirit`) | 83 | 14 | umbra | Schattenberührung (1 E): Entzug 42 @ 60 %; Bannfluch (2 E): Schaden 20 + `curse` 5 × 3 R @ 60 %; Seelenkälte (1 E): Schaden 31 + `weaken` 15 × 2 R @ 60 % |
+| Frostling (`frostling`) | 140 | 6 | frost | Frosthauch (1 E): Schaden 31 @ 60 %; Eispanzer (2 E): Schild 24 @ 100 %; Hagelschauer (2 E): Schaden 51 @ 60 % |
 | Kristallwächter (`crystal_warden`) | 140 | 5 | celestial | Kristallsplitter (1 E, neutral): Schaden 45 @ 60 %; Heilkristall (2 E): Heilung 20 @ 100 %; Kristallwall (2 E): Schild 22 @ 100 % |
 | Runengolem (`rune_golem`) | 125 | 2 | neutral | Steinfaust (1 E): Schaden 32 @ 60 %; Runenhammer (3 E): Schaden 95 @ 60 %; Runenpanzer (1 E): `damage_reduction` 20 × 2 R @ 100 % |
 | The Forgotten Guardian (`forgotten_guardian`) | 135 | 10 | neutral | Archivschlag (1 E): Schaden 13 @ 60 %; Siegelbann (2 E): Schaden 9 + `weaken` 10 × 2 R @ 60 %; Arkane Flut (2 E): Schaden 16 @ 60 %; Zornseiten (3 E): Schaden 18 + `curse` 4 × 2 R @ 60 %; Urteil der Ewigkeit (0 E): Schaden 96 @ 75 % |
@@ -540,7 +544,10 @@ Kristallwächter behalten ihre Schule (Kreis ±15 auf den Schaden, den sie erlei
 Angriffe sind aber `neutral`. Bei 60 % Trefferchance zählte der Kreis sonst doppelt (mehr Schaden für die eine, weniger
 erlittener Schaden für dieselbe Schule): Inferno gewann gegen den Frostling bei jeder Schwierigkeit ≈ 98 %, die
 anderen Schulen fielen bei gleichem Mittel auf 75 %. Folge: Kristallschild-Elementarresistenz wirkt gegen diese
-Angriffe nicht mehr; Schutz gibt dort nur der Schild.
+Angriffe nicht mehr; Schutz gibt dort nur der Schild. **Überholt durch M3-C Task 6 (§11):** Der Kreis zählt jetzt je
+Paarung genau einmal (nur auf den Schaden des Charakters), Feuergeist, Bücherwurm, Schattengeist und Frostling greifen
+wieder in ihrer Schule an. (Die Aussage zum Kristallschild war schon damals ungenau: seine Resistenz mit Schule `all`
+wirkte auch gegen `neutral`, §11.3.)
 
 **Runengolem:** der angekündigte Runenhammer trägt mehr, die Steinfaust weniger Schaden (Schild auf Ankündigung
 lohnt sich); ohne diese Verschiebung lag Astral (Raumzeitbruch am Zeitrunen-Marker) bei jeder LP/Schaden-Kombination
@@ -589,7 +596,7 @@ Boss aber schwach war.
   Schleier bis zu 19 % der Treffer weg, bei 60 % sind es ≈ 8 %. Er bleibt vor allem als Marker für Arkane
   Finsternis wichtig; die Umbra-Werte (82,5–93,0 % gegen Standardgegner) brauchen keinen Ausgleich.
 - **Resonanz für „neutral“:** Gegner, deren Angriffe alle neutral sind (seit Fix-Runde 1 alle Standardgegner und
-  der Boss), haben nach drei Zügen dauerhaft +24 % Resonanz, weil die Engine Resonanz für jede Schule zählt.
+  der Boss; seit M3-C Task 6 resonieren Feuergeist, Bücherwurm, Schattengeist und Frostling in ihrer Schule, §11), haben nach drei Zügen dauerhaft +24 % Resonanz, weil die Engine Resonanz für jede Schule zählt.
   Geprüft (Ruling 46): Die Spezifikation spricht von „aufeinanderfolgenden Zaubern derselben Schule“ und schließt
   `neutral` nicht ausdrücklich aus; einschulige Elementargegner würden ebenso resonieren. Kein eindeutiger Fehler,
   daher nicht geändert; die Werte oben sind mit dieser Regel abgestimmt (offener Punkt in `KNOWN_ISSUES.md`).
@@ -609,7 +616,7 @@ Trainingspuppe 150 → 115 LP: Nature brauchte im Tutorial Ø 26 Runden; jetzt g
 Lauf in Ø 4–11 Runden (Nature 11,0). Der geskriptete Tutorialpfad (8 Schulen × 5 Seeds, `CombatTutorialTest`)
 bleibt abschließbar.
 
-> **Querverweis (Paketabschluss M3-B, 18.12.2026):** Die Rulings 47/48 (Boss-Normalangriffe 40–43 % Trefferchance, Elementargegner greifen schulneutral an, die Elementarresistenz des Kristallschilds hat in M3 kein Ziel) und die offenen Balancing-Punkte stehen in `KNOWN_ISSUES.md` Nr. 45–47; Regelauslegungen der Engine in `COMBAT_SYSTEM.md` §15. §9 wurde mit dem Paketabschluss nicht verändert.
+> **Querverweis (Paketabschluss M3-B, 18.12.2026):** Die Rulings 47/48 (Boss-Normalangriffe 40–43 % Trefferchance, Elementargegner greifen schulneutral an, die Elementarresistenz des Kristallschilds hat in M3 kein Ziel) und die offenen Balancing-Punkte stehen in `KNOWN_ISSUES.md` Nr. 45–47; Regelauslegungen der Engine in `COMBAT_SYSTEM.md` §15. §9 wurde mit dem Paketabschluss nicht verändert. Nachtrag M3-C: Ruling 47 ist durch §10 ersetzt, Ruling 48 durch §11 aufgehoben.
 
 ## 10 · Boss-Balancing M3-C
 
@@ -733,3 +740,88 @@ Urteil mit 96 Schaden nimmt einem Stufe-3-Charakter (115–132 LP) 73–83 % sei
 Runde vorher gibt die Antwort vor. Ob sich das mit echten Spielern fair anfühlt, ist offen (`KNOWN_ISSUES.md` Nr. 46).
 `EnemyBalanceTest::testBossAttacksMeetHitFloor` prüft die Untergrenzen jetzt für alle schadenden Angriffe des Bosses
 und seiner Beschwörungen.
+
+## 11 · Elementare Gegnerangriffe
+
+**Auftrag (M3-C-Direktive 02, Task 6):** Elementarresistenzen sollen einen spielerischen Nutzen haben; dafür müssen
+Elementargegner elementar angreifen. Seit M3-B Fix-Runde 1 (Ruling 48, `KNOWN_ISSUES.md` Nr. 46) griffen sie
+schulneutral an, weil der Kreis sonst doppelt zählte. Zielwerte unverändert (Standardgegner 75–95 %, 3–7 Runden,
+Spanne ≤ 15; Boss 35–65 %). Dieser Abschnitt hebt Ruling 48 auf.
+
+### 11.1 Ursache der Doppelzählung und Regel
+
+Die Engine wandte den Kreis in jedem einzelnen Treffer genau einmal an (`EffectEngine::spellDamage`,
+`EffectEngine::schoolDamage`, gespiegelt in `EnemyAi::expectedDamage`). Doppelt zählte er **je Paarung**: Ein
+Inferno-Charakter verursachte am Frostling +15 % (Inferno → Frost) und erlitt von dessen Frostangriff zusätzlich −15 %
+(Frost → Inferno, der Angreifer ist die Folgeschule des Ziels). Derselbe Kreisvorteil wirkte also in beide Richtungen –
+mehr Schaden geben **und** weniger Schaden nehmen.
+
+**Regel jetzt** (`Formulas::circleOnce`, `EffectEngine::circleBonus`): Der Kreis gilt nur für Schaden, den ein Charakter
+verursacht. Schaden von Gegnern und Beschwörungen (Teilnehmer mit `enemyKey`) und Schaden ohne bekannten Wirker bekommt
+keinen Kreis. Elementare Gegnerangriffe behalten ihre Schule für Resistenz, Resonanz, Reaktionen und Anzeige.
+Charakter gegen Charakter (PvP ab M9, `sim:combat --mirror`) behält den Kreis in beiden Richtungen (§3, §5). Für die
+Kämpfe gegen Gegner ist das Ergebnis identisch mit dem bisherigen Stand, solange die Gegnerangriffe neutral waren –
+deshalb verschiebt die Formeländerung allein keine Zahl, auch nicht beim Boss.
+
+### 11.2 Messung (2000 Läufe je Paarung, Seed 1, `sim:combat --enemy=<key> --runs=2000 --seed=1`)
+
+Siegquote je Schule in % (Inf/Fro/Tem/Nat/Umb/Cel/Ast/Chr), Spanne in Prozentpunkten:
+
+| Variante | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Spanne | Urteil |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Feuergeist neutral (vorher) | 79.9 | 88.7 | 84.5 | 80.5 | 82.7 | 85.4 | 86.6 | 84.0 | 8.8 | – |
+| Feuergeist Inferno, Kreis doppelt (alte Formel) | 79.9 | 83.8 | 84.5 | 80.5 | 82.7 | **99.3** | 86.6 | 84.0 | **19.4** | verworfen |
+| **Feuergeist Inferno, Kreis einmal** | 79.9 | 88.7 | 84.5 | 80.5 | 82.7 | 85.4 | 86.6 | 84.0 | 8.8 | **übernommen** |
+| Bücherwurm neutral (vorher) | 80.9 | 93.5 | 82.6 | 94.1 | 82.5 | 92.1 | 85.1 | 90.8 | 13.2 | – |
+| Bücherwurm Astral, Kreis doppelt | 80.9 | 93.5 | 82.6 | 94.1 | 89.6 | 92.1 | 85.1 | 80.7 | 13.4 | verworfen |
+| **Bücherwurm Astral, Kreis einmal** | 80.9 | 93.5 | 82.6 | 94.1 | 82.5 | 92.1 | 85.1 | 90.8 | 13.2 | **übernommen** |
+| Schattengeist neutral (vorher) | 85.3 | 83.6 | 92.8 | 80.6 | 93.0 | 94.0 | 87.1 | 79.6 | 14.4 | – |
+| Schattengeist Umbra, Kreis doppelt | 85.3 | 83.6 | 92.8 | 89.6 | 93.0 | 94.0 | **74.8** | 79.6 | **19.2** | verworfen |
+| **Schattengeist Umbra, Kreis einmal** | 85.3 | 83.6 | 92.8 | 80.6 | 93.0 | 94.0 | 87.1 | 79.6 | 14.4 | **übernommen** |
+| Frostling neutral 32/53 (vorher) | 94.1 | 89.1 | 91.0 | 87.2 | 85.5 | 84.7 | 86.7 | 84.4 | 9.7 | – |
+| Frostling Frost 32/53, Kreis einmal | 92.7 | 86.1 | 90.7 | 84.5 | 75.2 | 81.0 | 85.5 | 82.7 | **17.5** | verworfen |
+| Frostling Frost 32/51, Kreis einmal | 93.2 | 88.4 | 91.8 | 86.3 | 83.0 | 82.5 | 85.0 | 85.3 | 10.7 | möglich |
+| Frostling Frost 31/51, Kreis doppelt | **97.8** | 88.9 | 88.6 | 88.1 | 85.2 | 85.4 | 85.9 | 84.6 | 13.2 | verworfen (> 95) |
+| **Frostling Frost 31/51, Kreis einmal** | 94.0 | 88.9 | 91.9 | 88.1 | 85.2 | 85.4 | 85.9 | 84.6 | 9.4 | **übernommen** |
+| Kristallwächter: Kristallsplitter Celestial, Kreis einmal | 78.1 | 69.7 | 86.0 | 72.7 | 72.0 | 68.4 | 83.9 | 70.8 | 17.6 | verworfen |
+
+Werte „32/53“ usw. = Frosthauch/Hagelschauer. Die Zeilen „Kreis doppelt“ sind mit der alten Formel (Kreis auch auf
+Gegnerschaden) gemessen und belegen Ruling 48: Die Ausreißer treffen genau die Schulen mit Kreisbeziehung zum Gegner
+(Celestial ist stark gegen Inferno, Astral schwach gegen Umbra, Inferno stark gegen Frost).
+
+**Warum Feuergeist, Bücherwurm und Schattengeist unverändert bleiben:** Ohne Kreis auf Gegnerschaden ändert die Schule
+eines Gegnerangriffs nur Resistenz, Resonanz und Reaktionen. Die einzige Elementarresistenz der Decks ist der
+Kristallschild (Frost-Deck, 3 Karten); seine Resistenz mit Schule `all` griff schon vorher gegen die neutralen Angriffe
+(§11.3), die Schule ändert dort also nichts. Alle Angriffe eines
+Gegners haben weiter dieselbe Schule (gleiche Resonanzkette wie vorher mit `neutral`), und keine der Gegnerschulen ist
+der auslösende Partner einer Reaktion auf Spielerstatus. Beim **Frostling** dagegen ist der Eispanzer schon immer
+Frost: vorher unterbrach er die neutrale Resonanzkette der Angriffe, jetzt setzt er sie fort. Mehr Resonanz → mehr
+Schaden (Umbra 85,5 → 75,2 %); Frosthauch 32 → 31 und Hagelschauer 53 → 51 gleichen das aus. Der Wert reagiert
+empfindlich (Umbra 75,2 % bei 32/53, 83,0 % bei 32/51): die Schwelle, ab der zwei Treffer mit Resonanz einen
+Stufe-2-Umbra-Charakter besiegen, liegt in diesem Bereich.
+
+**Kristallwächter bleibt neutral:** Mit Celestial-Angriff setzt sich auch hier die Resonanzkette über Heilkristall und
+Kristallwall fort; vier Schulen fallen unter 75 % (Spanne 17,6). Ein Ausgleich bräuchte eine eigene Abstimmungsrunde
+und ist nicht Teil des Auftrags (Plan: Feuergeist, Frostling, Schattengeist, nach Messung Bücherwurm).
+
+### 11.3 Nutzen der Resistenzen
+
+- **Kristallschild** (Schild 50 + `elemental_resist` 10 % Schule `all`, 2 Runden): senkt jeden Treffer der vier
+  Elementargegner um 10 % zusätzlich zum Schild (`ElementalResistanceTest::testKristallschildReducesElementalAttack`,
+  z. B. Hagelschauer 51 → 45, Schattenberührung 42 → 37). **Befund:** Die Schule `all` passte schon vor Task 6 auch
+  auf `neutral` (`StatusEngine::modifier` vergleicht nur mit der Schadensschule; nur Schaden ohne Schule, z. B.
+  Reaktionsschaden und Verbrennung, bleibt unberührt). Die Aussage aus M3-B, die Elementarresistenz des
+  Kristallschilds schütze gegen die Elementargegner nicht, war deshalb ungenau – sie wirkte auch gegen neutrale
+  Angriffe einschließlich des Urteils. Bewusst unverändert: Kristallschild ist als Antwort auf das angekündigte
+  (neutrale) Urteil gedacht (`purpose`), und ein Ausschluss von `neutral` hätte die knappen Boss-Werte (§10) verschoben.
+- **Schulgebundene Resistenz** (`elemental_resist` mit einer Schule, z. B. ein Bannkreis gegen Frost): wirkt jetzt
+  gegen den Frostling, aber nicht gegen den Feuergeist (`testSchoolBoundResistanceOnlyAgainstItsSchool`). Vorher war
+  sie gegen jeden Standardgegner wirkungslos, weil alle Angriffe `neutral` waren. In M3 vergibt noch kein Zauber eine
+  schulgebundene Resistenz; die Regel ist für spätere Zauber und Ausrüstung vorbereitet.
+
+### 11.4 Ergebnis
+
+Vollauf `php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (26.12.2026, 2 min 24 s): Nur die Frostling-Zeile
+ändert sich (84,6–94,0 %, Spanne 9,4, Ø 5,6 Runden, §9.2); alle anderen Zeilen einschließlich Boss (49,6–62,8 %,
+Spanne 13,2, Inferno 62,6 %) und Tutorial sind identisch mit dem Stand nach Task 5. Alle Zielwerte erfüllt. Knapp:
+Frostling/Inferno 94,0 % (1,0 Punkte unter 95, vorher 94,1); Schattengeist-Spanne unverändert 14,4.
