@@ -12,7 +12,8 @@ use PHPUnit\Framework\TestCase;
  * - die Gegnertabelle in docs/BALANCING.md §9.4 entspricht genau content/enemies.json (wie SpellContentTest für
  *   die Zaubertabellen);
  * - Trefferuntergrenzen (Ruling 43, Spec 14.7 Spielgefühl): jeder schadende Angriff eines Standardgegners trifft mit
- *   mindestens 60 %, das angekündigte „Urteil der Ewigkeit“ des Bosses mit mindestens 75 %.
+ *   mindestens 60 %, das angekündigte „Urteil der Ewigkeit“ des Bosses mit mindestens 75 %; seit M3-C Task 5 gilt die
+ *   60-%-Untergrenze auch für die Normalangriffe des Bosses und seiner Beschwörungen (BALANCING.md §10).
  */
 final class EnemyBalanceTest extends TestCase
 {
@@ -63,6 +64,31 @@ final class EnemyBalanceTest extends TestCase
             }
         }
         self::assertTrue($found);
+    }
+
+    /**
+     * M3-C Task 5 (BALANCING.md §10, ersetzt Ruling 47): auch der Boss fordert durch Taktik statt Fehlschläge – jeder
+     * schadende Angriff des Bosses und seiner Beschwörungen trifft mit mindestens 60 %, das Urteil mit mindestens 75 %.
+     */
+    public function testBossAttacksMeetHitFloor(): void
+    {
+        $enemies = F::content()->enemies();
+        $checked = 0;
+        foreach ($enemies as $enemy) {
+            if (!in_array($enemy['kind'] ?? null, ['boss', 'summon'], true)) {
+                continue;
+            }
+            $judgement = $enemy['boss']['judgement']['ability'] ?? null;
+            foreach ($enemy['abilities'] as $a) {
+                if (!self::damages($a)) {
+                    continue;
+                }
+                $floor = $a['key'] === $judgement ? self::JUDGEMENT_MIN_ACCURACY : self::STANDARD_ATTACK_MIN_ACCURACY;
+                self::assertGreaterThanOrEqual($floor, $a['accuracy'], $a['key']);
+                $checked++;
+            }
+        }
+        self::assertGreaterThanOrEqual(6, $checked, 'Boss (4 Angriffe + Urteil) und Kristallpuls');
     }
 
     /**

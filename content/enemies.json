@@ -1031,7 +1031,7 @@
       "name": "The Forgotten Guardian",
       "school": "neutral",
       "level": 3,
-      "hp": 130,
+      "hp": 135,
       "mana": 0,
       "initiative": 10,
       "profile": [
@@ -1056,14 +1056,14 @@
             "essence": 1,
             "mana": 0
           },
-          "accuracy": 43,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 25
+              "base": 13
             }
           ],
           "tags": [
@@ -1085,14 +1085,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 43,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 18
+              "base": 9
             },
             {
               "type": "status",
@@ -1122,14 +1122,14 @@
             "essence": 2,
             "mana": 0
           },
-          "accuracy": 40,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 34
+              "base": 16
             }
           ],
           "tags": [
@@ -1151,14 +1151,14 @@
             "essence": 3,
             "mana": 0
           },
-          "accuracy": 40,
+          "accuracy": 60,
           "speed": "normal",
           "target": "enemy",
           "effects": [
             {
               "type": "damage",
               "target": "enemy",
-              "base": 39
+              "base": 18
             },
             {
               "type": "status",
@@ -1195,7 +1195,7 @@
             {
               "type": "damage",
               "target": "enemy",
-              "base": 72
+              "base": 96
             }
           ],
           "tags": [

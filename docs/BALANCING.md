@@ -436,8 +436,8 @@ der Boss und das Kampftutorial (`tutorial`).
   6–16), weil Tempest Kämpfe in 2–4 Runden beendet und Nature mit Heilung und Schutz 6–10 Runden braucht – das ist
   gewolltes Schulprofil (§8.7), keine Fehlfunktion.
 - **Boss-Mechanik** (`BalanceTargetsTest`, Spec §14.6): je Schule erreichen ≥ 75 % der Kämpfe Phase 3 und ≥ 20 %
-  sehen mindestens ein Urteil, im Mittel über die Schulen ≥ 35 %. Begründung: Im Referenzlauf erreichen 84–95 %
-  Phase 3 und 26–70 % ein Urteil (Mittel 46 %); das Urteil kommt erst in Phase 3 und alle zwei Runden mit einer
+  sehen mindestens ein Urteil, im Mittel über die Schulen ≥ 35 %. Begründung: Im Referenzlauf (Fix-Runde 1) erreichten 84–95 %
+  Phase 3 und 26–70 % ein Urteil (Mittel 46 %), nach M3-C Task 5 (§10) 99–100 % und 48–74 % (Mittel 59 %); das Urteil kommt erst in Phase 3 und alle zwei Runden mit einer
   Runde Ankündigung, schnelle Schulen (Tempest, Umbra) beenden Phase 3 oft vorher. Die Schwellen liegen mit
   ≈ 6–10 Punkten Abstand unter den gemessenen Werten und schlagen an, wenn Phase 3 übersprungen oder das Urteil
   zur Ausnahme wird.
@@ -446,7 +446,7 @@ der Boss und das Kampftutorial (`tutorial`).
 
 ### 9.2 Ergebnis (2000 Läufe je Paarung, Seed 1)
 
-`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe):
+`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe; Boss-Zeilen nach M3-C Task 5 neu gemessen, §10 – die übrigen Zeilen ergab der Neulauf vom 26.12.2026 unverändert):
 
 | Gegner (Stufe) | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Spanne | Ø Runden | Ø Reaktionen | Karteneinsatz |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -458,22 +458,22 @@ der Boss und das Kampftutorial (`tutorial`).
 | frostling (2) | 94.1 % | 89.1 % | 91.0 % | 87.2 % | 85.5 % | 84.7 % | 86.7 % | 84.4 % | 9.7 | 5.5 (3.9–6.9) | 1.02 | 99 % |
 | crystal_warden (2) | 91.2 % | 79.7 % | 89.1 % | 84.1 % | 79.6 % | 78.7 % | 89.6 % | 83.6 % | 12.5 | 6.4 (4.2–8.7) | 1.15 | 98 % |
 | rune_golem (3) | 83.3 % | 89.8 % | 88.0 % | 84.8 % | 83.4 % | 84.2 % | 91.0 % | 91.0 % | 7.7 | 5.8 (4.1–8.2) | 0.67 | 90 % |
-| forgotten_guardian (3) | 59.5 % | 47.3 % | 50.0 % | 56.6 % | 56.9 % | 48.8 % | 49.9 % | 52.7 % | 12.2 | 10.6 (8.4–13.8) | 0.77 | 80 % |
+| forgotten_guardian (3) | 62.6 % | 49.6 % | 61.5 % | 60.6 % | 62.8 % | 50.6 % | 57.2 % | 55.6 % | 13.2 | 11.3 (8.7–14.8) | 0.83 | 78 % |
 | tutorial (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 7.0 (4.0–11.0) | 0.00 | 64 % |
 
 Boss je Schule (Phase 3 erreicht / Kämpfe mit mindestens einem Urteil / Ø Urteile je Kampf):
 
 | Boss | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Mittel |
 |---|---|---|---|---|---|---|---|---|---|
-| Phase 3 | 94.9 % | 93.0 % | 84.1 % | 86.3 % | 87.0 % | 92.4 % | 87.6 % | 87.4 % | 89.1 % |
-| Kämpfe mit Urteil | 40.2 % | 70.1 % | 33.5 % | 43.1 % | 26.4 % | 62.9 % | 41.8 % | 49.4 % | 45.9 % |
-| Ø Urteile | 0.64 | 1.02 | 0.35 | 0.63 | 0.28 | 0.82 | 0.53 | 0.65 | 0.61 |
+| Phase 3 | 100.0 % | 99.9 % | 99.7 % | 100.0 % | 99.4 % | 100.0 % | 99.9 % | 100.0 % | 99.9 % |
+| Kämpfe mit Urteil | 48.6 % | 74.1 % | 49.5 % | 54.2 % | 48.2 % | 73.4 % | 57.5 % | 68.0 % | 59.2 % |
+| Ø Urteile | 0.74 | 1.06 | 0.51 | 0.76 | 0.49 | 0.94 | 0.69 | 0.90 | 0.76 |
 
 **Abgleich mit den Zielwerten (vollständig geprüft):** Alle Paarungen liegen im Referenzlauf in den Zielwerten.
 Standardgegner 78,7 % (Besen/Tempest) bis 94,1 % (Bücherwurm/Nature, Frostling/Inferno); größte Spanne 14,4
 (Schattengeist), knapp unter 15 auch Besen 13,8 und Bücherwurm 13,2; Ø Runden je Gegner 3,3–6,4 (Plausibilitäts-
-grenze je Paarung: Tempest gegen den Schattengeist 1,8, Nature gegen den Kristallwächter 8,7); Boss 47,3–59,5 %,
-Spanne 12,2, Ø 10,6 Runden; Tutorial 100 % in höchstens 11,0 Runden (Nature); kein Abbruch. Knapp sind
+grenze je Paarung: Tempest gegen den Schattengeist 1,8, Nature gegen den Kristallwächter 8,7); Boss 49,6–62,8 %,
+Spanne 13,2, Ø 11,3 Runden (M3-C, §10; vorher 47,3–59,5 %, Spanne 12,2, Ø 10,6 bei 40–43 % Trefferchance); Tutorial 100 % in höchstens 11,0 Runden (Nature); kein Abbruch. Knapp sind
 Tempest gegen den Besen (3,7 Punkte über der Untergrenze) und Celestial gegen den Kristallwächter (78,7 %).
 Der frühere Ausreißer Kristallwächter (Chronos 96,0 %, Spanne 17,4 in Task 13) ist behoben (Chronos 83,6 %,
 Spanne 12,5). Mit 500 Läufen (Testlauf) gelten dieselben Grenzen; dort ist die Spanne beim Besen mit 13,4
@@ -501,7 +501,7 @@ Budgetkorridor stehen mit Begründung in 8.2 (`budgetNote`).
 
 **Lebenspunkte der Schulen:** siehe §1 (Spanne der Stufe-1-LP 90–120 → 94–112).
 
-**Gegner** (`content/enemies.json`, Stand Fix-Runde 1; `EnemyBalanceTest` prüft, dass diese Tabelle genau der
+**Gegner** (`content/enemies.json`, Stand Fix-Runde 1, Boss Stand M3-C Task 5 (§10); `EnemyBalanceTest` prüft, dass diese Tabelle genau der
 JSON-Datei entspricht). „E“ = Essenzkosten, „R“ = Runden; eine Schule hinter den Kosten steht dort, wo die Fähigkeit
 eine andere Schule als der Gegner hat:
 
@@ -515,12 +515,12 @@ eine andere Schule als der Gegner hat:
 | Frostling (`frostling`) | 140 | 6 | frost | Frosthauch (1 E, neutral): Schaden 32 @ 60 %; Eispanzer (2 E): Schild 24 @ 100 %; Hagelschauer (2 E, neutral): Schaden 53 @ 60 % |
 | Kristallwächter (`crystal_warden`) | 140 | 5 | celestial | Kristallsplitter (1 E, neutral): Schaden 45 @ 60 %; Heilkristall (2 E): Heilung 20 @ 100 %; Kristallwall (2 E): Schild 22 @ 100 % |
 | Runengolem (`rune_golem`) | 125 | 2 | neutral | Steinfaust (1 E): Schaden 32 @ 60 %; Runenhammer (3 E): Schaden 95 @ 60 %; Runenpanzer (1 E): `damage_reduction` 20 × 2 R @ 100 % |
-| The Forgotten Guardian (`forgotten_guardian`) | 130 | 10 | neutral | Archivschlag (1 E): Schaden 25 @ 43 %; Siegelbann (2 E): Schaden 18 + `weaken` 10 × 2 R @ 43 %; Arkane Flut (2 E): Schaden 34 @ 40 %; Zornseiten (3 E): Schaden 39 + `curse` 4 × 2 R @ 40 %; Urteil der Ewigkeit (0 E): Schaden 72 @ 75 % |
+| The Forgotten Guardian (`forgotten_guardian`) | 135 | 10 | neutral | Archivschlag (1 E): Schaden 13 @ 60 %; Siegelbann (2 E): Schaden 9 + `weaken` 10 × 2 R @ 60 %; Arkane Flut (2 E): Schaden 16 @ 60 %; Zornseiten (3 E): Schaden 18 + `curse` 4 × 2 R @ 60 %; Urteil der Ewigkeit (0 E): Schaden 96 @ 75 % |
 | Arkaner Kristall (`arcane_crystal`) | 20 | 0 | neutral | Kristallpuls (1 E): Schaden 3 @ 95 %; Splitterschutz (2 E): Schild 12 @ 100 % |
 
 Lebenspunkte im Verlauf (Task 12 → Task 13 → Fix-Runde 1): Trainingspuppe 150 → 115 → 115, Besen 105 → 110 → 110,
 Feuergeist 115 → 105 → 105, Bücherwurm 130 → 142 → 131, Schattengeist 125 → 90 → 83, Frostling 140 → 130 → 140,
-Kristallwächter 130 → 140 → 140, Runengolem 185 → 140 → 125, Boss 400 → 110 → 130, Arkaner Kristall 45 → 35 → 20.
+Kristallwächter 130 → 140 → 140, Runengolem 185 → 140 → 125, Boss 400 → 110 → 130 (→ 135 in M3-C, §10), Arkaner Kristall 45 → 35 → 20.
 
 **Trefferchancen (Fix-Runde 1, Ruling 43):** Task 13 hatte die Gegner „seltener, aber härter“ treffen lassen
 (26–57 %), um die Siegkurven flacher zu machen. Damit entschieden zwei Treffer einen Kampf – Münzwurf statt
@@ -531,7 +531,9 @@ Gegner neu abgestimmt. Selbst- und Verbündeten-Fähigkeiten (Schild, Heilung, R
 **Ausnahme Boss:** Archivschlag, Siegelbann, Arkane Flut und Zornseiten behalten 40–43 %. Mit 60 % lag die Spanne
 der Schulen beim Boss in einer Zufallssuche über LP, Schaden, Kristall-LP, Regeneration und Urteilsschaden
 (40 Varianten, je 300 Läufe) nie unter ≈ 20 Punkten; die Ruling-Untergrenzen betreffen Standardgegner und das Urteil.
-Das steht als offene Entscheidung in `KNOWN_ISSUES.md`.
+Das steht als offene Entscheidung in `KNOWN_ISSUES.md`. **Überholt durch M3-C Task 5 (§10):** Die vier Normalangriffe
+des Bosses treffen jetzt mit 60 % (weniger Schaden je Treffer, Urteil 96 statt 72), Spanne 13,2 Punkte; `EnemyBalanceTest`
+prüft die Untergrenze auch für den Boss.
 
 **Angriffe der Elementargegner schulneutral (Fix-Runde 1):** Feuergeist, Bücherwurm, Schattengeist, Frostling und
 Kristallwächter behalten ihre Schule (Kreis ±15 auf den Schaden, den sie erleiden, und ihre Statusschule), ihre
@@ -544,7 +546,7 @@ Angriffe nicht mehr; Schutz gibt dort nur der Schild.
 lohnt sich); ohne diese Verschiebung lag Astral (Raumzeitbruch am Zeitrunen-Marker) bei jeder LP/Schaden-Kombination
 über 95 %.
 
-**Boss und Kristalle (Fix-Runde 1):** 130 LP, Urteil 72 @ 75 %, Kristalle 20 LP, Regeneration des Wächters 2 je
+**Boss und Kristalle (Fix-Runde 1):** 130 LP, Urteil 72 @ 75 % (M3-C: 135 LP, Urteil 96 @ 75 %, §10), Kristalle 20 LP, Regeneration des Wächters 2 je
 Runde, solange ein Kristall steht (+25 % Schaden und 2 Kristalle wie in der Spezifikation). Kleinere Kristalle
 verringern den Vorteil der Flächenschulen in Phase 2.
 
@@ -608,3 +610,126 @@ Lauf in Ø 4–11 Runden (Nature 11,0). Der geskriptete Tutorialpfad (8 Schulen 
 bleibt abschließbar.
 
 > **Querverweis (Paketabschluss M3-B, 18.12.2026):** Die Rulings 47/48 (Boss-Normalangriffe 40–43 % Trefferchance, Elementargegner greifen schulneutral an, die Elementarresistenz des Kristallschilds hat in M3 kein Ziel) und die offenen Balancing-Punkte stehen in `KNOWN_ISSUES.md` Nr. 45–47; Regelauslegungen der Engine in `COMBAT_SYSTEM.md` §15. §9 wurde mit dem Paketabschluss nicht verändert.
+
+## 10 · Boss-Balancing M3-C
+
+**Auftrag (M3-C-Direktive, Task 5):** Der Wächter (`forgotten_guardian`) soll nicht durch ständig verfehlende
+Normalangriffe fordern (bisher 40–43 %, Ruling 47, `KNOWN_ISSUES.md` Nr. 46), sondern durch Taktik. Zielwerte
+unverändert: Boss 35–65 % je Schule, Ø 8–14 Runden, Spanne beste–schlechteste Schule ≤ 15 Punkte, normale Angriffe
+≥ 60 %, Urteil ≥ 75 %. Dieser Abschnitt ersetzt Ruling 47; §9 bleibt die Aufzeichnung von M3-B.
+
+### 10.1 Methode
+
+Dieselbe Simulation wie §9.1 (echte Engine, `SimplePlayerPolicy`, Seed 1, Kampf-Seed je Lauf
+`sha256("sim:1:<schule>:forgotten_guardian:<lauf>")`). Die Varianten wurden mit einem Hilfsskript außerhalb des
+Repositorys gemessen, das `content/enemies.json` in eine temporäre Inhaltswurzel kopiert, die Bosswerte ändert und
+`Simulator::pairing` aufruft – dieselben Seeds wie `sim:combat`. Ein Lauf über 8 Schulen × 2000 Kämpfe dauert ≈ 10 s,
+deshalb sind (fast) alle Varianten mit **2000 Läufen je Paarung** gemessen; Abweichungen stehen in der Spalte „Läufe“.
+Für die Varianten (b), (e) und (f) wurden die Engine-Erweiterungen dafür vorübergehend eingebaut (angeborene
+Schulresistenz `resistances`, Schadensdeckel `boss.hitCapPct`, KI-Option `boss.ai.respectShields`); keine davon wurde
+übernommen, der Code ist wieder entfernt. Die Trefferquote „gemessen“ zählt `hit`/`miss`-Ereignisse der Bossangriffe
+(Wurf, ohne Fehlversuche mangels Ziel).
+
+Schreibweise der Varianten: „60 % ×1,0“ = alle vier Normalangriffe auf 60 % Trefferchance, Schaden so umgerechnet, dass
+der erwartete Schaden gleich bleibt (Wert × alte Chance / neue Chance), dann mit dem Faktor multipliziert. „U“ =
+Schaden des Urteils (vorher 72), „LP“ = Boss-LP (vorher 130). Nicht genannte Werte wie in §9.4 (Fix-Runde 1).
+
+### 10.2 Varianten (Siegquote je Schule in %)
+
+| Variante | Läufe | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Spanne | Ø Runden | Phase 3 min | Urteil min |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ausgangslage M3-B (40–43 %, U 72, LP 130) | 2000 | 59.5 | 47.3 | 50.0 | 56.6 | 56.9 | 48.8 | 49.9 | 52.7 | 12.2 | 10.6 | 84 % | 26 % |
+| (a) 60 % ×1,0 | 2000 | 62.8 | 48.0 | 51.8 | 63.6 | 62.1 | 51.5 | 50.0 | 57.8 | 15.6 | 11.0 | 92 % | 32 % |
+| (a) 60 % ×0,9 | 2000 | 66.3 | 56.1 | 60.6 | 68.7 | 70.1 | 60.9 | 57.4 | 64.4 | 14.0 | 11.3 | 97 % | 38 % |
+| (a) 60 % ×0,8 | 2000 | 69.3 | 60.5 | 66.4 | 71.6 | 72.5 | 63.3 | 62.4 | 68.1 | 12.0 | 11.3 | 99 % | 39 % |
+| (a) 70 % ×1,0 | 2000 | 61.7 | 48.2 | 54.1 | 67.9 | 66.4 | 54.2 | 52.5 | 58.3 | 19.7 | 11.2 | 95 % | 37 % |
+| (a) 75 % ×1,0 | 2000 | 61.4 | 46.9 | 54.5 | 68.1 | 67.4 | 53.3 | 54.0 | 58.0 | 21.2 | 11.2 | 96 % | 38 % |
+| (a) 60 % ×1,0, U 50 | 2000 | 73.8 | 64.9 | 56.6 | 76.0 | 66.2 | 65.9 | 59.0 | 70.5 | 19.4 | 11.2 | 92 % | 32 % |
+| (a) Stufen 65 %: 12/8/15/17, U 72, LP 125, Kristall-Bonus 10 %, Cel-Resistenz 10 | 2000 | 72.7 | 70.2 | 71.0 | 73.3 | 71.4 | 67.8 | 70.2 | 75.6 | 7.8 | 11.3 | 100 % | 47 % |
+| (a) Stufen 70 %: 11/7/14/16, U 84, LP 135 | 2000 | 65.3 | 56.6 | 64.2 | 65.4 | 66.1 | 59.3 | 60.4 | 60.5 | 9.5 | 11.5 | 100 % | 48 % |
+| (a) Stufen 70 %: 12/8/15/17, U 92, LP 135 | 2000 | 62.1 | 49.4 | 61.6 | 61.7 | 62.7 | 50.8 | 56.1 | 53.7 | 13.3 | 11.4 | 100 % | 48 % |
+| (a) Stufen 65 %: 12/8/15/17, U 96, LP 135 | 2000 | 62.6 | 49.7 | 63.1 | 60.9 | 62.8 | 51.0 | 58.0 | 54.5 | 13.4 | 11.3 | 100 % | 48 % |
+| (a) Stufen 60 %: 13/9/16/18, U 90, LP 135 | 2000 | 64.2 | 53.3 | 62.8 | 63.2 | 64.3 | 54.8 | 58.7 | 58.9 | 11.0 | 11.4 | 99 % | 48 % |
+| **(a)+(c) Stufen 60 %: 13/9/16/18, U 96, LP 135 (gewählt)** | 2000 | **62.6** | **49.6** | **61.5** | **60.6** | **62.8** | **50.6** | **57.2** | **55.6** | **13.2** | **11.3** | **99 %** | **48 %** |
+| dieselbe (Testumfang) | 500 | 64.2 | 51.0 | 61.0 | 63.4 | 61.4 | 52.8 | 58.8 | 56.4 | 13.2 | 11.4 | 99 % | 48 % |
+| (b) 60 % ×1,0 + Resistenz Inf/Nat/Umb 10, Chr 5 | 2000 | 61.3 | 45.6 | 50.3 | 61.4 | 58.0 | 52.1 | 49.8 | 55.0 | 15.8 | 11.3 | 91 % | 37 % |
+| (b) wie oben + Fro −10, Tem/Ast −5 | 2000 | 61.3 | 46.8 | 51.9 | 61.4 | 58.0 | 52.1 | 49.6 | 54.9 | 14.6 | 11.2 | 91 % | 38 % |
+| (b) 60 % ×1,0 + Inf/Nat/Umb 20, Chr 10, Cel 5 | 2000 | 63.5 | 44.5 | 50.2 | 58.7 | 56.7 | 48.3 | 48.1 | 53.5 | 19.0 | 11.5 | 91 % | 37 % |
+| (b) Stufen 70 % U 90 + Fro/Cel −15 | 2000 | 62.6 | 50.2 | 62.5 | 62.9 | 70.1 | 53.4 | 56.9 | 54.8 | 19.9 | 11.4 | 100 % | 40 % |
+| (b) Stufen 70 % U 90 + Inf/Nat/Umb 5 | 2000 | 64.4 | 49.3 | 60.7 | 62.5 | 62.7 | 51.7 | 56.4 | 54.3 | 15.1 | 11.5 | 100 % | 48 % |
+| (b) 60 % ×1,0 + Inf/Nat 50 (nur 2 Schulen) | 1000 | 58.1 | – | – | 49.6 | – | – | – | – | – | – | – | – |
+| (c) 60 % ×0,9, LP 140 | 2000 | 65.8 | 49.0 | 51.9 | 67.9 | 64.6 | 61.1 | 53.3 | 60.5 | 18.9 | 11.6 | 96 % | 46 % |
+| (c) 60 % ×0,9, LP 150 | 2000 | 63.0 | 40.9 | 43.9 | 60.1 | 63.7 | 59.4 | 47.5 | 55.1 | 22.8 | 11.9 | 96 % | 46 % |
+| (c) 60 % ×0,9, LP 160 | 2000 | 65.3 | 38.6 | 43.6 | 59.9 | 61.1 | 53.6 | 44.7 | 53.5 | 26.7 | 12.2 | 96 % | 47 % |
+| (c) 60 % ×1,0, U 50, LP 120 | 2000 | 76.9 | 72.4 | 58.7 | 79.2 | 73.4 | 70.5 | 60.0 | 72.9 | 20.5 | 10.9 | 94 % | 23 % |
+| (d) 60 % ×0,9 + Runenschild öfter Inf/Nat/Umb (Rotation ×2) | 2000 | 66.6 | 57.2 | 59.9 | 68.9 | 69.5 | 60.2 | 57.5 | 64.5 | 12.3 | 11.3 | 96 % | 38 % |
+| (d) wie oben, Rotation ×3 | 2000 | 67.1 | 57.5 | 60.6 | 69.6 | 71.2 | 59.6 | 57.9 | 65.4 | 13.7 | 11.3 | 96 % | 36 % |
+| (d) Rotation ×3, Absorption 90 % | 2000 | 67.2 | 57.2 | 60.4 | 69.3 | 71.4 | 60.1 | 57.9 | 65.4 | 14.2 | 11.3 | 96 % | 36 % |
+| (e) Stufen 70 % U 90 + Deckel 30 % der Spieler-LP je Treffer | 2000 | 98.3 | 88.8 | 85.7 | 98.8 | 91.4 | 97.3 | 89.5 | 95.2 | 13.1 | 12.2 | 100 % | 48 % |
+| (f) Stufen 70 % U 90 + KI rechnet Schild ab (wartet bei Schild) | 2000 | 62.9 | 49.9 | 62.1 | 62.6 | 63.6 | 53.6 | 56.5 | 54.7 | 13.7 | 11.4 | 100 % | 48 % |
+| Vergleich ohne Option: Stufen 70 %: 12/8/15/17, U 90, LP 135 | 2000 | 62.6 | 50.0 | 61.8 | 62.9 | 62.9 | 51.8 | 56.9 | 54.8 | 12.9 | 11.4 | 100 % | 48 % |
+| Kristall 15 LP (Stufen 70 % U 90) | 2000 | 76.4 | 49.8 | 61.3 | 64.2 | 63.3 | 52.5 | 57.1 | 54.9 | 26.6 | 11.1 | 100 % | 30 % |
+| Kristall 25 LP (Stufen 70 % U 90) | 2000 | 63.6 | 44.3 | 64.2 | 63.5 | 54.4 | 51.4 | 52.6 | 54.3 | 19.9 | 12.3 | 99 % | 44 % |
+| Urteil alle 3 statt 2 Runden, 60 % 13/9/16/18, U 100 | 2000 | 72.6 | 69.4 | 85.0 | 75.0 | 88.5 | 72.5 | 73.1 | 74.7 | 19.1 | 11.7 | 99 % | 11 % |
+| Kristall-Regeneration 0 (65 % 12/8/15/17, U 93) | 500 | 67.4 | 55.0 | 62.6 | 65.6 | 62.2 | 50.0 | 60.8 | 54.0 | 17.4 | 11.0 | 100 % | 48 % |
+| Kristall-Regeneration 4 (wie oben) | 500 | 67.6 | 52.0 | 61.6 | 62.4 | 61.2 | 56.4 | 61.4 | 58.2 | 15.6 | 11.7 | 99 % | 46 % |
+
+Zusätzlich lief eine Zufallssuche über Trefferchance (60/65/70), Schaden, Urteil 60–90, LP 120–140, Kristall-LP 15–30,
+Absorption 50/75/90, Kristall-Bonus 0/10/25 %, Regeneration 0/2/4 und bei 60 % der Varianten zufällige Resistenzen
+(−10 … +10): 43 von 60 Varianten vollständig mit 2000 Läufen gemessen (der Rest abgebrochen, um Rechenzeit für gezielte
+Raster zu nutzen). Kleinste Spanne bei einem Mittel ≤ 60 %: 14,6 (48,8–63,4 %); alle Varianten mit Spanne < 10 lagen
+bei einem Mittel von 69–72 % (zu leicht).
+
+### 10.3 Beobachtungen
+
+- **Mehr Treffer vergrößern die Spanne:** Bei gleichem erwartetem Schaden wächst die Spanne von 12,2 (40–43 %) über
+  15,6 (60 %) auf 21,2 (75 %). Seltene, harte Treffer machen den Ausgang zufälliger und gleichen damit die Schulen an –
+  genau das „Glück statt Taktik“, das die Direktive abstellen will. Der Ausgleich muss deshalb aus der Mechanik kommen.
+- **Schwer wird ungleich schwer:** Jede Erhöhung über LP, Normalschaden oder Urteil trifft die langsamen Schulen Frost
+  und Celestial (Phase 3 dauert länger → mehr Urteile) überproportional; LP ist der schlechteste Hebel (LP 140 → 160:
+  Spanne 18,9 → 26,7).
+- **Schulresistenzen (b) wirken kaum gezielt:** Die Stufe-3-Decks teilen sich Partnerzauber (Frost wirkt Eissplitter und
+  Blitzschlag wie Tempest, Umbra wirkt Lichtstrahl wie Celestial), eine Resistenz trifft also immer mehrere Schulen.
+  Gegen Inferno hilft selbst 50 % Feuerresistenz wenig (62,8 → 58,1 %), weil die Phasenschwellen den Überschuss ohnehin
+  verfallen lassen und Ruf des Feuerwyrms auch halbiert Phase 3 in einem Treffer beendet.
+- **Schild (d):** Ein Runenschild, der öfter die starken Schulen trifft, bewegt kaum etwas (Phase 1 ist kurz, die
+  Strategie weicht auf andere Karten aus).
+- **Schadensdeckel (e):** 30 % der Spieler-LP (≈ 35–40) deckelt praktisch nur das Urteil und macht den Boss trivial
+  (86–99 %). Um das auszugleichen, müssten die Normalangriffe wieder die Hauptlast tragen – das Gegenteil des Auftrags.
+- **KI (f):** Ein Wächter, der den Schild des Spielers einrechnet und bei vollem Schild wartet, ändert die Zahlen nicht
+  messbar (Spanne 13,7 statt 12,9, je Schule ≤ 1,8 Punkte Unterschied ≈ Rauschen). Gezieltes Rufen von Kristallen wurde nicht
+  gemessen: die Beschwörung ist in der Spezifikation an den Übergang zu Phase 2 gebunden (zwei Kristalle), und die
+  Kristall-LP zeigen, wie stark Kristalle die Flächenschulen bevorzugen (15 LP: Inferno 76 %, 25 LP: Umbra 54 %).
+- **Was funktioniert:** Normalangriffe mit 60 % und wenig Schaden je Treffer (gestufte Stärken 9–18), das angekündigte
+  Urteil als die eine große Gefahr (96 @ 75 %, eine Runde vorher angekündigt, Antwort: Schild oder Heilung). Damit
+  entscheidet die Reaktion auf die Ankündigung, nicht ein Glückswurf. Die Spanne bleibt mit 13,2 unter 15.
+
+### 10.4 Entscheidung (übernommen)
+
+Variante **(a)+(c)** – nur Inhalte (`content/enemies.json`), keine Engine-Änderung:
+
+| Wert | vorher (Fix-Runde 1) | jetzt |
+|---|---|---|
+| LP des Wächters | 130 | 135 |
+| Archivschlag | 25 @ 43 % | 13 @ 60 % |
+| Siegelbann | 18 + `weaken` 10 × 2 R @ 43 % | 9 + `weaken` 10 × 2 R @ 60 % |
+| Arkane Flut | 34 @ 40 % | 16 @ 60 % |
+| Zornseiten | 39 + `curse` 4 × 2 R @ 40 % | 18 + `curse` 4 × 2 R @ 60 % |
+| Urteil der Ewigkeit | 72 @ 75 % | 96 @ 75 % |
+
+Kristalle (20 LP, +25 % Schaden, Regeneration 2), Runenschild (75 %), Phasen und Urteilstakt bleiben unverändert.
+
+**Ergebnis** (`php backend/bin/arcantis sim:combat --enemy=forgotten_guardian --runs=2000 --seed=1`, 34 s):
+Siegquote 49,6 % (Frost) bis 62,8 % (Umbra), Spanne 13,2, Ø 11,3 Runden (je Paarung 8,7–14,8), Phase 3 in 99,4–100 %
+der Kämpfe, mindestens ein Urteil in 48,2–74,1 % (Mittel 59,2 %). Mit 500 Läufen (Testumfang `BalanceTargetsTest`):
+51,0–64,2 %, Spanne 13,2. **Gemessene Trefferquote** der Normalangriffe über alle Schulen (2000 Läufe je Schule,
+151 065 Würfe): 59,7 % (Archivschlag 59,6, Siegelbann 59,4, Arkane Flut 60,4, Zornseiten 59,3; Umbra-Schleier −5 senkt
+den Wert leicht unter 60), Urteil 74,3 % (12 184 Würfe). Erlittener Schaden je Kampf im Mittel: Normalangriffe ≈ 85,
+Urteil ≈ 35, Kristallpuls ≈ 4 – die Normalangriffe bleiben spürbar, entscheiden aber nicht allein.
+
+**Grenzen:** Alle Zielwerte sind erfüllt, der Abstand ist aber knapp: Umbra/Inferno liegen im Testumfang (500 Läufe)
+0,8 Punkte unter 65 %, die Spanne 1,8 Punkte unter 15. Das Mittel (57 %) liegt über der Mitte des Korridors. Ein
+Urteil mit 96 Schaden nimmt einem Stufe-3-Charakter (115–132 LP) 73–83 % seiner LP – bewusst: die Ankündigung eine
+Runde vorher gibt die Antwort vor. Ob sich das mit echten Spielern fair anfühlt, ist offen (`KNOWN_ISSUES.md` Nr. 46).
+`EnemyBalanceTest::testBossAttacksMeetHitFloor` prüft die Untergrenzen jetzt für alle schadenden Angriffe des Bosses
+und seiner Beschwörungen.
