@@ -331,4 +331,4 @@ Nicht Teil von M3-B und ausdrücklich offen:
 
 ## M3–M11
 
-Geplant, siehe `ROADMAP.md`. M3-A (Fundament) und M3-B (Kampf-Engine, nur Server) sind abgeschlossen, **M3-C/M3-D (Kampfoberfläche, Arena, Gegner in den Karten) nicht begonnen**: kein spielbarer Kampf im Client (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.
+Geplant, siehe `ROADMAP.md`. M3-A (Fundament) und M3-B (Kampf-Engine, nur Server) sind abgeschlossen, **M3-C in Arbeit** (Stand 26.12.2026, Task 10: ein Kampf gegen die Übungspuppe ist im Browser spielbar – Herausfordern, Arena, Kartenhand, Zielwahl, Wirken, Aussetzen, Tausch, Flucht, schlichtes Kampfende; Choreografien, Ergebnis-Bildschirme und weitere Gegner folgen), **M3-D nicht begonnen** (Fundament und Schnittstellen siehe `COMBAT_SYSTEM.md` Abschnitt 14 und oben), Inventar, Quests, Mehrspieler, Teamwerkzeuge, Control Center, Deployment-Paket, native Apps.

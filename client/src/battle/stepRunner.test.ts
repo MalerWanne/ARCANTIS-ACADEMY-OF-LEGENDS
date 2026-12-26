@@ -28,6 +28,12 @@ describe('StepRunner', () => {
     expect(calls).toEqual(['float 100 −12 damage', 'wait 300']);
   });
 
+  it('Statussymbol zeigt den deutschen Namen', async () => {
+    const { h, calls } = host();
+    await new StepRunner(h, { cameraShake: true }).run(item('status_icon', { slot: 1, key: 'burn', label: 'Verbrennung', change: 'add' }));
+    expect(calls[0]).toBe('float 100 + Verbrennung status');
+  });
+
   it('Zahl ohne bekannten Platz geht nicht verloren: sie erscheint als Banner', async () => {
     const { h, calls } = host();
     await new StepRunner(h, { cameraShake: true }).run(item('number', { slot: 9, text: 'Verfehlt', tone: 'miss' }));

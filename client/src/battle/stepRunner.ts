@@ -71,7 +71,8 @@ export class StepRunner {
       case 'status_icon': {
         const at = this.point(p.slot);
         const change = p.change === 'tick' || p.change === 'expire' ? p.change : 'add';
-        const label = `${STATUS_TEXT[change]} ${typeof p.key === 'string' ? p.key : 'Status'}`;
+        const name = typeof p.label === 'string' && p.label !== '' ? p.label : 'Status';
+        const label = `${STATUS_TEXT[change]} ${name}`;
         if (at) this.host.floatText(at, label, 'status', item.dur);
         break;
       }

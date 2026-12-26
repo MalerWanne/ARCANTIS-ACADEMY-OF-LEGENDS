@@ -18,7 +18,13 @@ export interface NearEnemy { name: string; enemyKey: string; label: string; x: n
  * Server hat den Kampf begonnen (POST combat/start bzw. laufender Kampf nach Neuladen): Übergang in die Arena.
  * resume = Wiedereinstieg ohne Kamerafahrt (nur Blende), bereits erlebte Ereignisse werden nicht erneut abgespielt.
  */
-export interface BattleEnter { view: CombatView; arena: ArenaKey; resume?: boolean }
+export interface BattleEnter {
+  view: CombatView;
+  arena: ArenaKey;
+  resume?: boolean;
+  /** Arena konnte nicht starten (Spiel noch nicht bereit/abgebaut): der Bildschirm darf nicht eingefroren bleiben. */
+  onFail?: () => void;
+}
 
 export interface BusEvents {
   /** Szene → HUD */

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Api, type DiscoverResult } from '../net/api';
+import { Api, type DiscoverResult, type WorldState } from '../net/api';
+import { combatApi } from '../battle/combatApi';
+import { useCombat } from '../battle/combatStore';
 import { useWorld } from '../state/world';
 import { WorldController } from './WorldController';
 import type { SceneHandle } from './WorldScene';
@@ -37,5 +39,46 @@ describe('WorldController: nie zwei Modale übereinander', () => {
     await ctrl.discover('plaza_fountain', { x: 14.5, y: 6.5 });
     expect(discover).not.toHaveBeenCalled();
     expect(useWorld.getState().reading).toBeNull();
+  });
+});
+
+describe('WorldController: Kampf', () => {
+  afterEach(() => { useWorld.getState().reset(); useCombat.getState().reset(); vi.restoreAllMocks(); });
+  const enemy = { name: 'dummy_nw', key: 'training_dummy', x: 6.5, y: 6.5 } as never;
+  const sceneWith = (map = 'arcantis.arena') => ({
+    ...sceneStub(), position: vi.fn(() => ({ map, x: 7.5, y: 6.5, dir: 's' })), snap: vi.fn(),
+  }) as unknown as SceneHandle & { snap: ReturnType<typeof vi.fn> };
+
+  it('zweite Herausforderung (Doppelklick) startet keinen zweiten Kampf', async () => {
+    const view = { inCombat: true, combatRef: '0b8f4f0e-6a57-4b43-9a53-1f0a8c1f7a11', status: 'active', events: [] };
+    const start = vi.spyOn(combatApi, 'start').mockResolvedValue(view as never);
+    const scene = sceneWith();
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    const enter = vi.fn((v) => useCombat.getState().applyResponse(v));
+    await Promise.all([ctrl.challenge(enemy, enter), ctrl.challenge(enemy, enter)]);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  it('afterBattle übernimmt den Weltzustand und setzt die Figur auf die Serverposition', async () => {
+    const state = { position: { map: 'arcantis.arena', x: 3, y: 4, dir: 'n' }, flags: [], tutorial: {} } as unknown as WorldState;
+    vi.spyOn(Api, 'worldState').mockResolvedValue(state);
+    const scene = sceneWith();
+    const changeMap = vi.fn();
+    const ctrl = new WorldController({ scene: () => scene, changeMap, lost: vi.fn() });
+    await ctrl.afterBattle();
+    expect(useWorld.getState().state).toBe(state);
+    expect(scene.snap).toHaveBeenCalledWith(state.position);
+    expect(changeMap).not.toHaveBeenCalled();
+  });
+
+  it('afterBattle auf einer anderen Karte (Niederlage → Spawn) wechselt die Karte', async () => {
+    const state = { position: { map: 'arcantis.plaza', x: 3, y: 4, dir: 'n' }, flags: [], tutorial: {} } as unknown as WorldState;
+    vi.spyOn(Api, 'worldState').mockResolvedValue(state);
+    const scene = sceneWith();
+    const changeMap = vi.fn();
+    const ctrl = new WorldController({ scene: () => scene, changeMap, lost: vi.fn() });
+    await ctrl.afterBattle();
+    expect(changeMap).toHaveBeenCalledWith(state);
   });
 });

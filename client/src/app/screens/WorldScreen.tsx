@@ -33,6 +33,7 @@ import { combatApi } from '../../battle/combatApi';
 import { arenaForParticipants } from '../../battle/arenas';
 import type { CombatView } from '../../battle/types';
 import { DiscoveryReader } from '../hud/discovery';
+import { BattleHud } from '../../battle/ui/BattleHud';
 import '../hud/hud.css';
 
 const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -110,7 +111,16 @@ export function WorldScreen() {
   const enterBattle = useCallback((view: CombatView, resume = false) => {
     useCombat.getState().applyResponse(view);
     setInBattle(true);
-    bus.emit('battleEnter', { view, arena: arenaForParticipants(view.participants), resume });
+    bus.emit('battleEnter', {
+      view, arena: arenaForParticipants(view.participants), resume,
+      // Spiel nicht bereit: nicht in einer eingefrorenen Welt ohne Arena hängen bleiben.
+      onFail: () => {
+        useCombat.getState().reset();
+        setInBattle(false);
+        gameRef.current?.scene()?.setFrozen(false);
+        useWorld.getState().showToast('Die Arena konnte nicht geöffnet werden. Lade die Seite neu, um in den Kampf zurückzukehren.');
+      },
+    });
   }, [setInBattle]);
 
   /** Interaktionsknopf/Taste E: Gespräch beginnen, Entdeckung lesen/untersuchen oder in den Durchgang laufen (der Server entscheidet). */
@@ -540,6 +550,8 @@ export function WorldScreen() {
     setInBattle(false);
     bus.emit('battleLeave');
     useCombat.getState().reset();
+    // Position (Niederlage: Spawn), Gold/EP und Kampfstatus neu vom Server.
+    void ctrlRef.current?.afterBattle();
   }), [setInBattle]);
 
   // Profilwechsel wirkt sofort: Szene derselben Karte mit den neuen Werten neu aufbauen (Leinwandauflösung,
@@ -772,6 +784,8 @@ export function WorldScreen() {
           />
         </div>
       )}
+
+      {inBattle && <BattleHud locate={(slot) => gameRef.current?.battle()?.slotScreen(slot) ?? null} reducedMotion={settings.reducedMotion} profile={graphics.profile} />}
 
       {reading && <DiscoveryReader reading={reading} total={world.state?.discoveries.total ?? reading.count} onClose={closeReading} returnFocus={returnInteractFocus} />}
 

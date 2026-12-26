@@ -2,8 +2,16 @@ import { create } from 'zustand';
 import { ApiError } from '../net/api';
 import type { CardDef, CombatEvent, CombatUi, CombatView } from './types';
 
+/** Was der Spieler gerade an den Server geschickt hat. */
+export type PendingAction = 'cast' | 'pass' | 'flee' | 'exchange' | 'resume';
+
 interface CombatStore {
   view: CombatView | null;
+  /**
+   * Angezeigter Stand für HUD und Hand: folgt `view` erst, wenn die Ereignisse bis dorthin abgespielt sind
+   * (playbackDone). So springen LP-Leisten und Hand nicht vor der Choreografie auf den neuen Wert.
+   */
+  shown: CombatView | null;
   /** Noch nicht abgespielte Ereignisse, in Reihenfolge von `seq`. */
   queue: CombatEvent[];
   /** Höchste `seq`, die der Client je übernommen hat (Grundlage für `GET state?since=`). */
@@ -11,26 +19,51 @@ interface CombatStore {
   ui: CombatUi;
   selectedCard: string | null;
   selectedTarget: number | null;
+  pending: PendingAction | null;
+  /** Meldung der letzten gescheiterten Aktion (Servertext oder Netzfehler); nur Anzeige. */
+  error: string | null;
   setUi: (ui: CombatUi) => void;
   selectCard: (id: string | null) => void;
   selectTarget: (slot: number | null) => void;
-  /** Spieler bestätigt „Wirken“: wartet auf die Serverantwort. */
-  confirm: () => void;
+  /**
+   * Spieler bestätigt eine Aktion: nur aus `choosing`; Wirken und Tauschen brauchen eine gewählte Karte, Aussetzen,
+   * Flucht und Fortsetzen nicht. true = ui `confirming`, die Anfrage darf raus.
+   */
+  confirm: (kind?: PendingAction) => boolean;
+  /** Übernimmt einen Zustand (Start, Wiedereinstieg, `since`-Delta). Ändert `confirming` nicht. */
   applyResponse: (v: CombatView) => void;
+  /** Antwort auf die eigene Aktion: Zustand übernehmen, dann `resolving` (die Szene spielt die Ereignisse ab). */
+  applyActionResponse: (v: CombatView) => void;
   /** Übernimmt `error.details.state` einer abgelehnten Anfrage (409 stale_state u. a.). true, wenn ein Zustand vorlag. */
   applyError: (e: unknown) => boolean;
+  /** Aktion ohne Zustand gescheitert (Netz, 5xx): zurück zur Auswahl mit Meldung. */
+  failAction: (message: string) => void;
   dequeue: (n: number) => void;
+  /** Die Szene hat `n` Ereignisse abgespielt: anzeigen, was der Server sagt, und weiter zu Auswahl bzw. Ergebnis. */
+  playbackDone: (n: number) => void;
+  clearError: () => void;
   reset: () => void;
 }
 
-const initial = { view: null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, selectedCard: null, selectedTarget: null };
+const initial = {
+  view: null, shown: null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, selectedCard: null, selectedTarget: null,
+  pending: null as PendingAction | null, error: null as string | null,
+};
+
+const inHand = (v: CombatView | null, id: string | null) => id !== null && (v?.you?.hand ?? []).some((c) => c.id === id);
 
 export const useCombat = create<CombatStore>((set, get) => ({
   ...initial,
   setUi: (ui) => set({ ui }),
-  selectCard: (selectedCard) => set({ selectedCard }),
+  selectCard: (selectedCard) => set({ selectedCard, selectedTarget: null }),
   selectTarget: (selectedTarget) => set({ selectedTarget }),
-  confirm: () => set((s) => (s.ui === 'choosing' && s.selectedCard !== null ? { ui: 'confirming' } : {})),
+  confirm: (kind = 'cast') => {
+    const s = get();
+    if (s.ui !== 'choosing') return false;
+    if ((kind === 'cast' || kind === 'exchange') && s.selectedCard === null) return false;
+    set({ ui: 'confirming', pending: kind, error: null });
+    return true;
+  },
   applyResponse: (v) =>
     set((s) => {
       const sameCombat = s.view !== null && s.view.combatRef === v.combatRef;
@@ -40,19 +73,15 @@ export const useCombat = create<CombatStore>((set, get) => ({
       // Deltas (`since`) tragen keine Kartendefinitionen: die bekannten bleiben erhalten.
       const cards: Record<string, CardDef> | undefined = v.cards ?? (sameCombat ? s.view?.cards : undefined);
       const view: CombatView = cards ? { ...v, cards } : v;
-      let ui = s.ui;
-      if (!sameCombat) ui = 'entering';
-      else if (ui === 'confirming') ui = 'resolving';
-      const keepSelection = sameCombat && ui !== 'resolving';
-      return {
-        view,
-        queue: sameCombat ? [...s.queue, ...fresh] : fresh,
-        lastSeq: newest,
-        ui,
-        selectedCard: keepSelection ? s.selectedCard : null,
-        selectedTarget: keepSelection ? s.selectedTarget : null,
-      };
+      if (!sameCombat) {
+        return { ...initial, view, shown: view, queue: fresh, lastSeq: newest, ui: 'entering' as CombatUi };
+      }
+      return { view, queue: [...s.queue, ...fresh], lastSeq: newest };
     }),
+  applyActionResponse: (v) => {
+    get().applyResponse(v);
+    if (get().ui === 'confirming') set({ ui: 'resolving', pending: null, selectedCard: null, selectedTarget: null });
+  },
   applyError: (e) => {
     if (!(e instanceof ApiError)) return false;
     const state = e.details.state;
@@ -62,10 +91,32 @@ export const useCombat = create<CombatStore>((set, get) => ({
     const queued = before.queue.length;
     get().applyResponse(state as CombatView);
     const after = get();
+    if (!wasConfirming) return true;
     // Abgelehnte Aktion: ohne verpasste Ereignisse und ohne Ende zurück zur Auswahl, sonst erst abspielen.
-    if (wasConfirming && after.queue.length === queued && after.view?.result === undefined) set({ ui: 'choosing' });
+    if (after.queue.length === queued && after.view?.result === undefined) {
+      set({
+        ui: 'choosing', pending: null, error: e.message, shown: after.view,
+        selectedCard: inHand(after.view, after.selectedCard) ? after.selectedCard : null,
+      });
+    } else {
+      set({ ui: 'resolving', pending: null, error: e.message, selectedCard: null, selectedTarget: null });
+    }
     return true;
   },
+  failAction: (message) => set((s) => (s.ui === 'confirming' ? { ui: 'choosing', pending: null, error: message } : { error: message })),
   dequeue: (n) => set((s) => ({ queue: s.queue.slice(Math.max(0, n)) })),
+  playbackDone: (n) =>
+    set((s) => {
+      const queue = s.queue.slice(Math.max(0, n));
+      const ended = s.view?.result !== undefined;
+      let ui = s.ui;
+      if (ended) ui = 'result';
+      else if (queue.length === 0 && (ui === 'entering' || ui === 'resolving')) ui = 'choosing';
+      return {
+        queue, ui, shown: s.view,
+        selectedCard: inHand(s.view, s.selectedCard) ? s.selectedCard : null,
+      };
+    }),
+  clearError: () => set({ error: null }),
   reset: () => set({ ...initial }),
 }));

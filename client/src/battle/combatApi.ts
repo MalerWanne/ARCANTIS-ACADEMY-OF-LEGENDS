@@ -38,6 +38,8 @@ export const combatApi = {
   start: (spawnKey: string) => write<CombatView>('/combat/start', { spawnKey }),
   action: (a: ActionRequest) => write<CombatView>('/combat/action', a),
   exchange: (a: ExchangeRequest) => write<CombatView>('/combat/exchange', a),
+  /** Sofortige Flucht (eigener Endpunkt, ohne Rundenprüfung; Body laut API.md `{ combatRef, expectedVersion }`). */
+  flee: (a: { combatRef: string; expectedVersion: number }) => write<CombatView>('/combat/flee', a),
   resume: (combatRef: string) => write<CombatView>('/combat/resume', { combatRef }),
   abandon: (combatRef: string) => write<CombatView>('/combat/abandon', { combatRef }),
   /** Rein lesend; ohne Kampf `{ inCombat: false }`. */

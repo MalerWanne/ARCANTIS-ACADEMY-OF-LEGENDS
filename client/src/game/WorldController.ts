@@ -6,6 +6,7 @@ import { SYNC_INTERVAL_MS } from './movement';
 import type { SceneHandle } from './WorldScene';
 import { bus, type NearEnemy } from './bus';
 import { combatApi } from '../battle/combatApi';
+import { useCombat } from '../battle/combatStore';
 import type { CombatView } from '../battle/types';
 
 export interface ControllerHooks {
@@ -164,7 +165,9 @@ export class WorldController {
     return this.enqueue(async () => {
       const scene = this.hooks.scene();
       const store = useWorld.getState();
-      if (!scene || store.dialogue || store.reading) return;
+      // Doppelklick/Taste E während der ersten Herausforderung: die zweite läuft in der Warteschlange hinterher und
+      // fände sonst einen schon begonnenen Kampf vor (Server: 409 in_combat). Nur aus der Welt ohne laufenden Kampf.
+      if (!scene || store.dialogue || store.reading || store.busy || useCombat.getState().ui !== 'idle') return;
       bus.emit('challenge', enemy);
       scene.mark();
       const move = scene.takeMove();
@@ -181,6 +184,24 @@ export class WorldController {
         this.handle(e);
       } finally {
         useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  /**
+   * Nach dem Kampf: Weltzustand neu vom Server (Niederlage setzt die Figur auf den Spawn zurück, ein Sieg ändert
+   * Gold/EP/Stufe; Flucht lässt sie stehen). Andere Karte → Kartenwechsel, sonst nur die Position übernehmen.
+   */
+  afterBattle(): Promise<void> {
+    return this.enqueue(async () => {
+      try {
+        const state = await Api.worldState();
+        const scene = this.hooks.scene();
+        useWorld.getState().setState(state);
+        if (!scene || scene.position().map !== state.position.map) await this.hooks.changeMap(state);
+        else scene.snap(state.position);
+      } catch (e) {
+        this.handle(e);
       }
     }).then(() => undefined);
   }

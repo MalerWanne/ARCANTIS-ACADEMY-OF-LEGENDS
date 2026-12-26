@@ -90,6 +90,12 @@ describe('planPlayback', () => {
     expect(unknown).not.toHaveBeenCalled();
   });
 
+  it('Status und Reaktionen tragen deutsche Namen statt Rohschlüssel', () => {
+    const items = planPlayback([ev('status_add', { target: 1, key: 'burn' }), ev('reaction', { key: 'wildfire', target: 1 })], ctx());
+    expect(info(items).find((i) => i.kind === 'status_icon')?.params.label).toBe('Verbrennung');
+    expect(info(items).find((i) => i.kind === 'banner')?.params.text).toBe('Reaktion: Wildfeuer');
+  });
+
   it('low behält alle Zahlen und Symbole, lässt aber High-Effekte weg', () => {
     const events = round();
     const low = planPlayback(events, ctx({ profile: 'low' }));

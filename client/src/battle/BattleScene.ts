@@ -77,6 +77,9 @@ export class BattleScene extends Phaser.Scene implements StepHost {
   private bannerText: Phaser.GameObjects.Text | null = null;
   private timers = new Set<number>();
   private runner!: StepRunner;
+  /** Spielt gerade Ereignisse ab (Startantwort oder Antwort auf eine Aktion). */
+  private playing = false;
+  private unsubscribe: (() => void) | null = null;
 
   constructor() {
     super({ key: BATTLE_SCENE_KEY });
@@ -90,6 +93,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     this.ready = false;
     this.missing = [];
     this.bannerText = null;
+    this.playing = false;
   }
 
   create(): void {
@@ -106,7 +110,11 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       .catch(() => undefined)
       .then(() => { if (this.sys.isActive()) this.build(); });
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
+    // Antworten auf Aktionen (ui resolving) abspielen, sobald sie im Store ankommen.
+    this.unsubscribe = useCombat.subscribe(() => this.maybePlay());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.unsubscribe?.();
+      this.unsubscribe = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.relayout, this);
       for (const t of this.timers) window.clearTimeout(t);
       this.timers.clear();
@@ -194,7 +202,8 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     this.buildMotes(w, h);
 
     // Teilnehmer
-    const parts = [...(this.cfg.view.participants ?? [])].sort((a, b) => a.slot - b.slot);
+    // Nach einem Neuaufbau (Größenänderung) gilt der zuletzt angezeigte Stand, nicht der vom Kampfbeginn.
+    const parts = [...(useCombat.getState().shown?.participants ?? this.cfg.view.participants ?? [])].sort((a, b) => a.slot - b.slot);
     const teams: [CombatParticipant[], CombatParticipant[]] = [parts.filter((p) => p.team === 'player'), parts.filter((p) => p.team !== 'player')];
     teams.forEach((list, t) => {
       // Index 0 = hinterste Figur; die eigene Figur (erste des Spielerteams) steht vorn.
@@ -405,30 +414,97 @@ export class BattleScene extends Phaser.Scene implements StepHost {
 
   /** Ereignisse der Startantwort (round_start, essence_gain, draw …) abspielen, dann ist der Spieler am Zug. */
   private playStartEvents(): void {
+    if (this.cfg.resume) {
+      // Wiedereinstieg: alte Ereignisse nicht noch einmal abspielen.
+      useCombat.getState().playbackDone(useCombat.getState().queue.length);
+      this.ready = true;
+      this.refreshFighters();
+      return;
+    }
+    this.playQueue(this.cfg.view.round ?? 1);
+  }
+
+  /** Neue Ereignisse im Store (Antwort auf Wirken/Aussetzen/Tausch/Flucht) → abspielen. */
+  private maybePlay(): void {
+    if (!this.ready || this.playing || !this.sys.isActive()) return;
+    const s = useCombat.getState();
+    if (s.ui !== 'resolving') return;
+    if (s.queue.length === 0) { s.playbackDone(0); this.refreshFighters(); return; }
+    this.playQueue(null);
+  }
+
+  /**
+   * Spielt die eingereihten Ereignisse; danach übernimmt der Store den Serverstand (playbackDone → choosing/result).
+   * `announcedRound`: „Runde N“ zeigte schon das Übergangsbanner.
+   */
+  private playQueue(announcedRound: number | null): void {
     const store = useCombat.getState();
     const queue = store.queue;
+    this.playing = true;
     const finish = () => {
       if (!this.sys.isActive()) return;
-      useCombat.getState().dequeue(queue.length);
+      this.playing = false;
       this.ready = true;
-      if (useCombat.getState().ui === 'entering') useCombat.getState().setUi('choosing');
+      useCombat.getState().playbackDone(queue.length);
+      this.refreshFighters();
+      // Während des Abspielens eingetroffene Ereignisse (z. B. verpasste Runden) folgen direkt.
+      const after = useCombat.getState();
+      if (after.queue.length > 0 && after.ui === 'choosing') after.setUi('resolving');
+      this.maybePlay();
     };
-    if (this.cfg.resume || queue.length === 0) { finish(); return; }
+    if (queue.length === 0) { finish(); return; }
     const spellNames: Record<string, string> = {};
     for (const c of Object.values(store.view?.cards ?? {})) spellNames[c.key] = c.name;
     const bySeq = new Map<number, CombatEvent>(queue.map((e) => [e.seq, e]));
-    const announced = this.cfg.view.round ?? 1;
     const plan = planPlayback(queue, {
       speed: this.cfg.short ? 'short' : 1, profile: this.cfg.profile, reducedMotion: this.cfg.reducedMotion,
       choreos: loadChoreographies(), spellNames,
     }).filter((it) => {
-      // „Runde N“ zeigte schon das Übergangsbanner.
       const e = bySeq.get(it.seq);
-      return !(it.info && e?.type === 'round_start' && (typeof e.payload?.round === 'number' ? e.payload.round : e.round) === announced);
+      return !(announcedRound !== null && it.info && e?.type === 'round_start' && (typeof e.payload?.round === 'number' ? e.payload.round : e.round) === announcedRound);
     });
     this.runner.setCasts(castsOf(queue));
-    for (const it of plan) this.later(it.at, () => { void this.runner.run(it); });
+    for (const it of plan) {
+      this.later(it.at, () => {
+        void this.runner.run(it);
+        // LP im Namensschild folgen dem Wert aus der Payload (damage/heal tragen `hp`), keiner eigenen Rechnung.
+        const slot = it.params.slot, hp = it.params.hp;
+        if (it.info && typeof slot === 'number' && typeof hp === 'number') this.setPlateHp(slot, hp);
+      });
+    }
     this.later(planDuration(plan), finish);
+  }
+
+  /** Namensschilder und Besiegte nach dem Serverstand (CombatView). */
+  private refreshFighters(): void {
+    const parts = useCombat.getState().view?.participants ?? [];
+    for (const f of this.fighters) {
+      const p = parts.find((x) => x.slot === f.p.slot);
+      if (!p) continue;
+      f.p = p;
+      f.plate.setText(this.plateText(p));
+      f.body.setAlpha(p.defeated ? 0.35 : 1);
+    }
+  }
+
+  private setPlateHp(slot: number, hp: number): void {
+    const f = this.fighters.find((x) => x.p.slot === slot);
+    if (!f) return;
+    f.p = { ...f.p, hp };
+    f.plate.setText(this.plateText(f.p));
+  }
+
+  /** Bildschirmposition einer Figur in CSS-Pixeln der Seite (Zielmarker der Kampfoberfläche); null = unbekannt. */
+  slotScreen(slot: number): { x: number; head: number; foot: number } | null {
+    const f = this.fighters.find((x) => x.p.slot === slot);
+    if (!f || !this.built) return null;
+    const rect = this.game.canvas.getBoundingClientRect();
+    const k = this.scale.width > 0 ? rect.width / this.scale.width : 1;
+    return {
+      x: rect.left + f.slot.x * k,
+      head: rect.top + (f.slot.y - ACTOR_BOX.h * f.slot.scale) * k,
+      foot: rect.top + f.slot.y * k,
+    };
   }
 
   /** Echte Zeit (wie WorldScene.cutWait): auch bei pausierter Szene garantiert, beim Szenenende aufgeräumt. */
@@ -457,7 +533,8 @@ export class BattleScene extends Phaser.Scene implements StepHost {
   banner(text: string, dur: number): void {
     const { width: w, height: h } = this.scale;
     const s = this.slotFor(0, 0, 1).scale;
-    const t = this.add.text(w / 2, h * 0.12, text, {
+    // Unter der oberen Kampfleiste (Teilnehmer, Timer) der Oberfläche.
+    const t = this.add.text(w / 2, h * 0.26, text, {
       fontFamily: FONT_DISPLAY, fontSize: `${Math.round(22 * s)}px`, color: '#f3d891', stroke: '#0a0a16', strokeThickness: Math.round(5 * s),
     }).setOrigin(0.5);
     this.overlay.add(t);

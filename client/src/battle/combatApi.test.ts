@@ -92,4 +92,13 @@ describe('combatApi Wiederholung', () => {
     await combatApi.state();
     expect(arg(1, 1)).toBe('/combat/state');
   });
+
+  it('Flucht: eigener Endpunkt mit Referenz und Version, mit Schlüssel', async () => {
+    apiMock.mockResolvedValue(view);
+    await combatApi.flee({ combatRef: REF, expectedVersion: 4 });
+    expect(arg(0, 0)).toBe('POST');
+    expect(arg(0, 1)).toBe('/combat/flee');
+    expect(arg(0, 2)).toEqual({ combatRef: REF, expectedVersion: 4 });
+    expect(keyOf(apiMock.mock.calls[0])).toMatch(/^[0-9a-f-]{36}$/);
+  });
 });

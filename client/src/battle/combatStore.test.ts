@@ -45,17 +45,79 @@ describe('useCombat', () => {
     st.setUi('choosing');
     st.selectCard('c-1');
     st.selectTarget(1);
-    st.confirm();
+    expect(st.confirm()).toBe(true);
     expect(useCombat.getState().ui).toBe('confirming');
-    useCombat.getState().applyResponse(mk([ev(1), ev(2)], { stateVersion: 2 }));
+    expect(useCombat.getState().pending).toBe('cast');
+    useCombat.getState().applyActionResponse(mk([ev(1), ev(2)], { stateVersion: 2 }));
+    const s = useCombat.getState();
+    expect(s.ui).toBe('resolving');
+    expect(s.pending).toBeNull();
+    expect(s.selectedCard).toBeNull();
+  });
+
+  it('Delta (since) während confirming kippt nicht vorzeitig auf resolving', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1)]));
+    st.setUi('choosing');
+    st.selectCard('c-1');
+    st.confirm();
+    useCombat.getState().applyResponse(mk([ev(2)], { stateVersion: 2 }));
+    expect(useCombat.getState().ui).toBe('confirming');
+    expect(useCombat.getState().selectedCard).toBe('c-1');
+    useCombat.getState().applyActionResponse(mk([ev(3)], { stateVersion: 3 }));
     expect(useCombat.getState().ui).toBe('resolving');
+    expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([1, 2, 3]);
+  });
+
+  it('Aussetzen und Flucht brauchen keine Karte; Tausch braucht eine', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([]));
+    st.setUi('choosing');
+    expect(st.confirm('exchange')).toBe(false);
+    expect(useCombat.getState().ui).toBe('choosing');
+    expect(useCombat.getState().confirm('pass')).toBe(true);
+    expect(useCombat.getState().pending).toBe('pass');
+    useCombat.getState().failAction('Netz weg');
+    expect(useCombat.getState().ui).toBe('choosing');
+    expect(useCombat.getState().error).toBe('Netz weg');
+    expect(useCombat.getState().confirm('flee')).toBe(true);
+    expect(useCombat.getState().error).toBeNull();
+  });
+
+  it('confirm geht nur aus choosing (keine zweite Aktion während der Antwort)', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([]));
+    st.setUi('choosing');
+    expect(st.confirm('pass')).toBe(true);
+    expect(useCombat.getState().confirm('flee')).toBe(false);
+    expect(useCombat.getState().pending).toBe('pass');
+  });
+
+  it('shown folgt erst nach dem Abspielen; playbackDone wählt choosing oder result', () => {
+    const st = useCombat.getState();
+    st.applyResponse(mk([ev(1)], { you: { ...mk([]).you!, hp: 50 } }));
+    expect(useCombat.getState().shown?.you?.hp).toBe(50);
+    st.setUi('choosing');
+    st.confirm('pass');
+    useCombat.getState().applyActionResponse(mk([ev(1), ev(2)], { stateVersion: 2, you: { ...mk([]).you!, hp: 30 } }));
+    expect(useCombat.getState().shown?.you?.hp).toBe(50);
+    useCombat.getState().playbackDone(2);
+    let s = useCombat.getState();
+    expect(s.shown?.you?.hp).toBe(30);
+    expect(s.ui).toBe('choosing');
+    expect(s.queue).toEqual([]);
+    st.confirm('flee');
+    useCombat.getState().applyActionResponse(mk([ev(3, 'flee'), ev(4, 'result')], { stateVersion: 3, status: 'fled', result: 'fled' }));
+    useCombat.getState().playbackDone(2);
+    s = useCombat.getState();
+    expect(s.ui).toBe('result');
   });
 
   it('confirm ohne gewählte Karte tut nichts', () => {
     const st = useCombat.getState();
     st.applyResponse(mk([]));
     st.setUi('choosing');
-    st.confirm();
+    expect(st.confirm()).toBe(false);
     expect(useCombat.getState().ui).toBe('choosing');
   });
 

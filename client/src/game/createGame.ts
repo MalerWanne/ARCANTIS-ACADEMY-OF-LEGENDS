@@ -106,7 +106,7 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
    */
   const enterBattle = (e: BattleEnter) => {
     const opts = battleOptions();
-    if (destroyed || !ready || !opts) return;
+    if (destroyed || !ready || !opts) { e.onFail?.(); return; }
     const world = game.scene.getScene('world') as WorldScene | null;
     const worldActive = game.scene.isActive('world');
     const data: BattleInit = {
@@ -115,10 +115,14 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
       worldZoom: (factor, ms) => { if (game.scene.isActive('world')) world?.battleZoom(factor, ms); },
       onCovered: () => { if (game.scene.isActive('world')) game.scene.sleep('world'); },
     };
-    if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.stop(BATTLE_SCENE_KEY);
-    if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.start(BATTLE_SCENE_KEY, data);
-    else game.scene.add(BATTLE_SCENE_KEY, BattleScene, true, data);
-    game.scene.bringToTop(BATTLE_SCENE_KEY);
+    try {
+      if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.stop(BATTLE_SCENE_KEY);
+      if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.start(BATTLE_SCENE_KEY, data);
+      else game.scene.add(BATTLE_SCENE_KEY, BattleScene, true, data);
+      game.scene.bringToTop(BATTLE_SCENE_KEY);
+    } catch {
+      e.onFail?.();
+    }
   };
   /** Zurück in die Welt (bus battleLeave): Arena beenden, Welt wecken, Kamera wie vorher. */
   const leaveBattle = () => {

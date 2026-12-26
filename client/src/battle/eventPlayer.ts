@@ -6,6 +6,7 @@ import { reportClientError } from '../net/clientErrors';
 import type { GraphicsProfile } from '../state/graphicsProfile';
 import { FALLBACK_KEY, PROFILE_RANK, type Choreography, type Step, type StepKind } from './vfx/choreography';
 import type { CombatEvent } from './types';
+import { reactionLabel, statusLabel } from './labels';
 
 export type PlaybackSpeed = 1 | 2 | 'short';
 
@@ -92,11 +93,11 @@ function infoFor(e: CombatEvent, spellNames: Record<string, string>): Info | nul
     case 'heal': return { kind: 'number', params: { slot: target, text: signed(num(p.amount), '+'), amount: num(p.amount), hp: num(p.hp), tone: 'heal' } };
     case 'absorb': return { kind: 'number', params: { slot: target, text: `Absorbiert ${num(p.amount) ?? ''}`.trim(), amount: num(p.amount), key: str(p.key), tone: 'absorb' } };
     case 'shield_break': return { kind: 'number', params: { slot: target, text: 'Schild zerbrochen', key: str(p.key), tone: 'break' } };
-    case 'status_add': return { kind: 'status_icon', params: { slot: target, key: str(p.key), turns: num(p.turns), stacks: num(p.stacks), school, change: 'add' } };
-    case 'status_tick': return { kind: 'status_icon', params: { slot: target, key: str(p.key), effect: str(p.effect), delta: num(p.delta), change: 'tick' } };
-    case 'status_expire': return { kind: 'status_icon', params: { slot: target, key: str(p.key), reason: str(p.reason), change: 'expire' } };
+    case 'status_add': return { kind: 'status_icon', params: { slot: target, key: str(p.key), label: statusLabel(str(p.key)), turns: num(p.turns), stacks: num(p.stacks), school, change: 'add' } };
+    case 'status_tick': return { kind: 'status_icon', params: { slot: target, key: str(p.key), label: statusLabel(str(p.key)), effect: str(p.effect), delta: num(p.delta), change: 'tick' } };
+    case 'status_expire': return { kind: 'status_icon', params: { slot: target, key: str(p.key), label: statusLabel(str(p.key)), reason: str(p.reason), change: 'expire' } };
     case 'status_resist': return { kind: 'number', params: { slot: target, status: str(p.status), text: RESIST_REASONS[str(p.reason) ?? ''] ?? 'Wirkung verworfen', tone: 'resist' } };
-    case 'reaction': return { kind: 'banner', params: { slot: target, key: str(p.key), text: `Reaktion: ${str(p.key) ?? 'unbekannt'}` } };
+    case 'reaction': return { kind: 'banner', params: { slot: target, key: str(p.key), text: `Reaktion: ${reactionLabel(str(p.key))}` } };
     case 'summon': return { kind: 'banner', params: { slot, text: `${str(p.name) ?? 'Beschwörung'} erscheint` } };
     case 'phase_change': return { kind: 'banner', params: { slot, key: str(p.key), text: str(p.name) ?? `Phase ${num(p.to) ?? ''}`.trim() } };
     case 'announce': {
