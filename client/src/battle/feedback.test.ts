@@ -124,9 +124,9 @@ describe('Platzierung', () => {
   });
 
   it('Schrift nie kleiner als 15 (Zahlen) bzw. 12 CSS-Pixel (Hinweise), Kontur ≥ 3 CSS-Pixel', () => {
-    expect(labelSize({ kind: 'damage', strong: false }, 0.45, 1)).toEqual({ font: 15, stroke: 3 });
+    expect(labelSize({ kind: 'damage', strong: false }, 0.45, 1)).toEqual({ font: 15, stroke: 4 });
     expect(labelSize({ kind: 'hit', strong: false }, 0.45, 2)).toEqual({ font: 24, stroke: 6 });
-    expect(labelSize({ kind: 'damage', strong: true }, 1.5, 1)).toEqual({ font: 57, stroke: 11 });
+    expect(labelSize({ kind: 'damage', strong: true }, 1.5, 1)).toEqual({ font: 57, stroke: 12 });
     expect(labelSize({ kind: 'status_add', strong: false }, Number.NaN, 1).font).toBe(19);
   });
 

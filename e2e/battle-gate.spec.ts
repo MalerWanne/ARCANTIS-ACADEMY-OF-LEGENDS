@@ -13,14 +13,14 @@ import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLim
 //
 // Alle Viewports sind Browser-Emulation, keine echten Geräte. Aufnahmen (Video, Bilder, Messwerte) landen in
 // ARCANTIS_GATE_OUT (Standard test-results/battle-gate, nicht im Repository).
-// ARCANTIS_GATE_EVIDENCE=1 schaltet zusätzlich die Bildmatrix je Phase (667×375, 844×390, 1920×1080 bei
+// ARCANTIS_GATE_EVIDENCE=1 schaltet zusätzlich die Bildmatrix je Phase (667×375, 844×390, 1180×820, 1920×1080 bei
 // deviceScaleFactor 2, Profil Hoch und Niedrig) und die Leistungsmessung (4× CPU-Drosselung) ein – lange Läufe.
 
 /** sha256("gate:14") – mit CombatEngine für diesen Plan geprüft (Spielerfigur überlebt, der Wyrm entscheidet). */
 const SEED = '2690414cdfd7b7e57eae6af1a7066b2a5955102e86577e6ec5df20953675e7c8';
 const GLUT = 'Glutfunke', SHIELD = 'Kristallschild', WYRM = 'Ruf des Feuerwyrms';
 const SPELL_KEY: Record<string, string> = { [GLUT]: 'inferno.glutfunke', [SHIELD]: 'frost.kristallschild', [WYRM]: 'inferno.ruf_des_feuerwyrms' };
-/** Aktion je Runde: Glutfunke, sechsmal Aussetzen (Essenz sparen), Kristallschild, Ruf des Feuerwyrms. */
+/** Aktion je Runde: Glutfunke, fünfmal Aussetzen (Essenz sparen), Kristallschild, Ruf des Feuerwyrms. */
 const PLAN: (string | 'pass')[] = [GLUT, 'pass', 'pass', 'pass', 'pass', 'pass', SHIELD, WYRM];
 const OUT = process.env.ARCANTIS_GATE_OUT ?? 'test-results/battle-gate';
 const EVIDENCE = process.env.ARCANTIS_GATE_EVIDENCE === '1';
@@ -204,6 +204,14 @@ async function fight(browser: Browser, o: FightOptions): Promise<FightReport> {
   await page.waitForTimeout(900);
   lead = Math.round((await shot('2-hand')) / 2);
   report.leadMs = lead;
+  if (o.vp.touch) {
+    // Tippflächen des Kampf-HUDs (Flucht, Aussetzen, Tauschen, Wirken) ≥ 44×44 CSS-px; Karten prüft battle-cards.spec.
+    const sizes = await page.locator('.bt button:not(.bt-card):visible').evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect(); return { name: e.textContent?.trim() ?? '', w: r.width, h: r.height };
+    }));
+    expect(sizes.length).toBeGreaterThanOrEqual(4);
+    for (const b of sizes) expect(Math.min(b.w, b.h), `Tippfläche „${b.name}“`).toBeGreaterThanOrEqual(44);
+  }
   const cdp = o.throttle ? await ctx.newCDPSession(page) : null;
   if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate: o.throttle! });
 
@@ -320,7 +328,7 @@ test.describe('Gate-Ausschnitt', () => {
 
 test.describe('Gate-Aufnahmen (ARCANTIS_GATE_EVIDENCE=1)', () => {
   test.skip(!EVIDENCE, 'nur mit ARCANTIS_GATE_EVIDENCE=1 (Bildmatrix und Leistungsmessung)');
-  const VPS: Vp[] = [{ width: 667, height: 375, touch: true, dpr: 2 }, { width: 844, height: 390, touch: true, dpr: 2 }, { width: 1920, height: 1080, touch: false, dpr: 2 }];
+  const VPS: Vp[] = [{ width: 667, height: 375, touch: true, dpr: 2 }, { width: 844, height: 390, touch: true, dpr: 2 }, { width: 1180, height: 820, touch: true, dpr: 2 }, { width: 1920, height: 1080, touch: false, dpr: 2 }];
   for (const profile of ['high', 'low'] as const) {
     for (const vp of VPS) {
       test(`Phasenbilder ${vp.width}×${vp.height} @2x, Profil ${profile}`, async ({ browser }) => {

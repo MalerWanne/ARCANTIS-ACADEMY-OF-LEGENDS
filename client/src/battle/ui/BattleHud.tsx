@@ -189,6 +189,7 @@ export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
   let hint: string;
   if (paused) hint = 'Der Kampf ist pausiert – setze ihn fort oder fliehe.';
   else if (ui === 'resolving' || ui === 'entering') hint = 'Der Zug wird ausgespielt …';
+  else if (ui === 'result') hint = 'Der Kampf ist beendet.';
   else if (busy) hint = pending === 'flee' ? 'Flucht …' : pending === 'exchange' ? 'Karte wird getauscht …' : 'Der Zauber wird gewirkt …';
   else if (!selectedDef) hint = `Wähle eine Karte · ${PASS_HINT}`;
   else if (!ready.ok) hint = ready.reason;

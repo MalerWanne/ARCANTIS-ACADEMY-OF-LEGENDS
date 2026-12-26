@@ -11,7 +11,7 @@ import type { Anchor, FxStyle, Point, StepHost, SummonSpec } from './stepRunner'
 import type { RigCue } from './playerBattleAnim';
 import { RIG_UNITS, animDuration, createEnemyRig, rigTop, type EnemyAnim, type EnemyRig } from './enemyRig';
 import { summonRigDef } from './summonManifest';
-import { ACTOR_BOX } from './layout';
+import { ACTOR_BOX, smallFxBoost } from './layout';
 import { SUMMON_ANIMS } from './vfx/choreography';
 import { shaftTexture } from './softTextures';
 
@@ -72,12 +72,16 @@ const MOUTH: Record<string, [number, number]> = { feuerwyrm: [13, -10] };
 
 export class ArenaFx implements StepHost {
   private readonly live = new Set<Phaser.GameObjects.GameObject>();
+  /** Texte in der Überlagerung (Banner, Rückmeldungen), die über allen Effekten stehen. */
+  private readonly labels = new Set<Phaser.GameObjects.GameObject>();
   private readonly summons = new Map<number, LiveSummon>();
   /** Zuletzt gezeigte Banner mit Figur („Besiegt“): Leinwand-x und Ende der Sichtbarkeit (performance.now). */
   private anchoredBanners: { x: number; until: number }[] = [];
   private readonly bubbles = new Map<number, Bubble>();
   private readonly lanes = new Map<number, { item: ColumnItem; until: number }[]>();
   private iconsRequested = false;
+  /** Zähler der Kamerafokusse: nur der zuletzt begonnene löst am Ende die Kameragrenzen (überlappende Fokusse). */
+  private focusGen = 0;
 
   constructor(private readonly d: ArenaFxDeps) {}
 
@@ -104,6 +108,7 @@ export class ArenaFx implements StepHost {
     this.bubbles.clear();
     for (const o of this.live) o.destroy();
     this.live.clear();
+    this.labels.clear();
     this.lanes.clear();
     const cam = this.d.scene.cameras?.main;
     if (cam) {
@@ -135,11 +140,24 @@ export class ArenaFx implements StepHost {
     return this.live.size;
   }
 
-  private track<T extends Phaser.GameObjects.GameObject>(o: T, layer: Phaser.GameObjects.Container): T {
+  /**
+   * Hängt ein Effektobjekt an eine Ebene. Texte (Banner, Rückmeldungen; `label`) bleiben in der Überlagerung immer
+   * oben: ein später erscheinendes Effektobjekt (Beschwörung, Atem) schiebt sich nicht über den Zaubernamen
+   * (Gate-Review M3-C: Banner hinter dem Kopf des Feuerwyrms).
+   */
+  private track<T extends Phaser.GameObjects.GameObject>(o: T, layer: Phaser.GameObjects.Container, label = false): T {
     layer.add(o);
     this.live.add(o);
-    o.once(Phaser.GameObjects.Events.DESTROY, () => this.live.delete(o));
+    if (label) this.labels.add(o);
+    else if (layer === this.d.overlay) for (const l of this.labels) layer.bringToTop(l);
+    o.once(Phaser.GameObjects.Events.DESTROY, () => { this.live.delete(o); this.labels.delete(o); });
     return o;
+  }
+
+  /** Maßstab kleiner Zaubereffekte (Geschoss, Einschlag, Funken, Splitter): auf kleinen Querformaten größer, siehe smallFxBoost. */
+  private fxUnit(): number {
+    const px = this.d.cssPx?.() ?? 1;
+    return this.d.unit() * smallFxBoost(this.d.scene.scale.height / (px > 0 ? px : 1));
   }
 
   private color(style: FxStyle, fallback: string): number {
@@ -198,7 +216,7 @@ export class ArenaFx implements StepHost {
     const path = placeInColumn(column.map((c) => c.item), at.y, height, this.d.motion ? 40 * s : 0, this.d.hudBottom(), Math.round(4 * px));
     column.push({ item: { ...path, height }, until: performance.now() + Math.max(300, dur) });
     container.y = path.from;
-    this.track(container, this.d.overlay);
+    this.track(container, this.d.overlay, true);
     if (fb.strong && this.d.motion) {
       container.setScale(1.5);
       this.d.scene.tweens.add({ targets: container, scale: 1, duration: Math.min(220, dur / 3), ease: 'Back.easeOut' });
@@ -231,7 +249,7 @@ export class ArenaFx implements StepHost {
     const cx = x ?? bannerX(w, [...[...this.summons.values()].map((m) => m.holder.x), ...this.anchoredBanners.map((b) => b.x)]);
     t.setX(clampLabelX(cx, t.width, w, Math.round(6 * (this.d.cssPx?.() ?? 1))));
     if (x !== null) this.anchoredBanners.push({ x: t.x, until: now + Math.max(400, dur) + Math.max(0, dur - 300) });
-    this.track(t, this.d.overlay);
+    this.track(t, this.d.overlay, true);
     this.d.scene.tweens.add({ targets: t, alpha: { from: 1, to: 0 }, duration: Math.max(400, dur), delay: Math.max(0, dur - 300), onComplete: () => t.destroy() });
   }
 
@@ -251,7 +269,7 @@ export class ArenaFx implements StepHost {
   }
 
   projectile(from: Point, to: Point, dur: number, style: FxStyle): void {
-    const s = this.d.unit();
+    const s = this.fxUnit();
     const c = this.color(style, this.d.colors.accent);
     const tex = this.tex(style);
     if (tex) { this.texturedProjectile(from, to, dur, tex, c, s); return; }
@@ -315,7 +333,7 @@ export class ArenaFx implements StepHost {
   particles(at: Point, count: number, dur: number, style: FxStyle): void {
     const tex = this.tex(style);
     if (tex) {
-      const s = this.d.unit();
+      const s = this.fxUnit();
       const size = Math.max(1, ...[this.d.scene.textures.getFrame(tex)].map((f) => (f ? Math.max(f.width, f.height) : 1)));
       const k = (26 * s) / size;
       const em = this.d.scene.add.particles(at.x, at.y, tex, {
@@ -344,7 +362,7 @@ export class ArenaFx implements StepHost {
   }
 
   area(at: Point, radius: number, dur: number, style: FxStyle): void {
-    const s = this.d.unit();
+    const s = this.fxUnit();
     const c = this.color(style, this.d.colors.glow);
     const g = this.d.scene.add.ellipse(at.x, at.y, radius * 2 * s, radius * 0.7 * s, c, 0.45).setBlendMode(Phaser.BlendModes.ADD);
     g.setScale(this.d.motion ? 0.3 : 1).setAlpha(0.9);
@@ -540,7 +558,8 @@ export class ArenaFx implements StepHost {
     const tex = this.tex(style) ?? (scene.textures.exists('fx:ice_shard') ? 'fx:ice_shard' : null);
     const c = style.color ? hex(style.color) : ICE;
     const frame = tex ? scene.textures.getFrame(tex) : null;
-    const len = 40 * s;
+    // Splitterlänge nach dem Effektmaßstab (auf kleinen Querformaten größer), die Kuppel bleibt an der Figur.
+    const len = 40 * this.fxUnit();
     const k = frame ? len / Math.max(1, frame.width) : 1;
     const rx = radius * 0.78 * s, ry = radius * s;
     const t = Math.max(80, dur);
@@ -652,7 +671,7 @@ export class ArenaFx implements StepHost {
   }
 
   groundEffect(at: Point, radius: number, dur: number, style: FxStyle): void {
-    const s = this.d.unit();
+    const s = this.fxUnit();
     const c = this.color(style, this.d.colors.glow);
     const g = this.d.scene.add.ellipse(at.x, at.y, radius * 2 * s, radius * 0.6 * s, c, 0.55).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
     this.track(g, this.d.stage());
@@ -699,8 +718,10 @@ export class ArenaFx implements StepHost {
     cam.zoomTo(z, t, 'Sine.easeInOut', true);
     cam.pan(tx, ty, t, 'Sine.easeInOut', true);
     this.d.later(Math.max(t, dur - t), () => { cam.pan(w / 2, h / 2, t, 'Sine.easeInOut', true); cam.zoomTo(1, t, 'Sine.easeInOut', true); });
-    // Grenzen nach der Rückkehr wieder lösen (eine spätere Größenänderung soll keine alten Grenzen erben).
-    this.d.later(Math.max(t, dur - t) + t + 20, () => cam.removeBounds());
+    // Grenzen nach der Rückkehr wieder lösen (eine spätere Größenänderung soll keine alten Grenzen erben) – aber nur,
+    // wenn inzwischen kein weiterer Fokus begonnen hat; sonst liefe dessen Zoom ohne Grenzen weiter.
+    const gen = ++this.focusGen;
+    this.d.later(Math.max(t, dur - t) + t + 20, () => { if (gen === this.focusGen) cam.removeBounds(); });
   }
 
   cameraZoom(dur: number, factor: number): void {

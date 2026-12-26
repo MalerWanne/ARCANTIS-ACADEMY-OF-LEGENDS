@@ -14,6 +14,7 @@ class Obj {
   setOrigin() { return this; } setBlendMode() { return this; } setAlpha(a: number) { this.alpha = a; return this; }
   setScale() { return this; } setShadow() { return this; } setTint() { return this; } setDisplaySize() { return this; } setX(x: number) { this.x = x; return this; }
   add(o: Obj | Obj[]) { this.children.push(...(Array.isArray(o) ? o : [o])); return this; }
+  bringToTop(o: Obj) { const i = this.children.indexOf(o); if (i >= 0) { this.children.splice(i, 1); this.children.push(o); } return this; }
   once(_e: string, fn: () => void) { this.handlers.push(fn); return this; }
   destroy() { if (this.destroyed) return; this.destroyed = true; for (const h of this.handlers) h(); }
 }
@@ -24,7 +25,7 @@ function fakeScene() {
   const tweens: { configs: Record<string, unknown>[]; timeScale: number; add: (c: Record<string, unknown>) => void } = {
     configs: [], timeScale: 1, add(c) { this.configs.push(c); },
   };
-  const cam = { zoom: 1, cx: 0, cy: 0, resetFX: vi.fn(), setZoom(z: number) { this.zoom = z; return this; }, centerOn(x: number, y: number) { this.cx = x; this.cy = y; return this; }, zoomTo: vi.fn(), pan: vi.fn(), shake: vi.fn() };
+  const cam = { zoom: 1, cx: 0, cy: 0, resetFX: vi.fn(), setZoom(z: number) { this.zoom = z; return this; }, centerOn(x: number, y: number) { this.cx = x; this.cy = y; return this; }, zoomTo: vi.fn(), pan: vi.fn(), shake: vi.fn(), setBounds: vi.fn(), removeBounds: vi.fn() };
   const scene = {
     scale: { width: 1000, height: 600 },
     textures: { exists: () => false, addImage: vi.fn() },
@@ -142,5 +143,30 @@ describe('ArenaFx', () => {
     t.fx.feedback(fb(), { x: 700, y: 300 }, 900);
     expect(t.overlay.children.map((c) => c.y)).toEqual([300, 300]);
     now.mockRestore();
+  });
+
+  it('Banner und Zahlen bleiben über später erscheinenden Effekten (Zaubername nicht hinter dem Wyrm)', () => {
+    const t = fx();
+    t.fx.banner('Ruf des Feuerwyrms', 900);
+    const banner = t.overlay.children[0]!;
+    t.fx.feedback(fb(), { x: 700, y: 300 }, 900);
+    const number = t.overlay.children[1]!;
+    // Danach erscheinende Effekte in der Überlagerung (hier Geschoss) landen unter den Texten.
+    t.fx.projectile({ x: 0, y: 0 }, { x: 9, y: 9 }, 300, { color: null, school: null });
+    const kids = t.overlay.children;
+    expect(kids.slice(-2)).toEqual([banner, number]);
+    // Abgeräumte Texte werden nicht mehr nach oben geholt.
+    banner.destroy();
+    t.fx.area({ x: 0, y: 0 }, 40, 300, { color: null, school: null });
+    expect(t.overlay.children.at(-1)).toBe(number);
+  });
+
+  it('überlappende Kamerafokusse: nur der letzte löst die Kameragrenzen', () => {
+    const pending: { ms: number; fn: () => void }[] = [];
+    const t = fx({ later: (ms, fn) => { pending.push({ ms, fn }); } });
+    t.fx.cameraFocus({ x: 700, y: 300 }, 1000);
+    t.fx.cameraFocus({ x: 700, y: 300 }, 1000);
+    for (const p of pending) p.fn();
+    expect(t.cam.removeBounds).toHaveBeenCalledTimes(1);
   });
 });

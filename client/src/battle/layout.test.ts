@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR_BOX, slotPosition, type SlotPos } from './layout';
+import { ACTOR_BOX, slotPosition, smallFxBoost, type SlotPos } from './layout';
 import { ARENAS, arenaForEnemy, type ArenaKey } from './arenas';
 
 /** Geprüfte Viewports (Plan, Global Constraints) – simuliert, keine echten Geräte. */
@@ -70,5 +70,16 @@ describe('arenaForEnemy (Spec §8.1)', () => {
 
   it('vier Arenen mit den Namen aus der Direktive', () => {
     expect(Object.values(ARENAS).map((a) => a.name)).toEqual(['Akademie-Trainingsarena', 'Bibliothek der Geheimnisse', 'Verzauberter Innenhof', 'Stilles Archiv']);
+  });
+});
+
+describe('smallFxBoost (Gate-Review M3-C)', () => {
+  it('vergrößert kleine Effekte nur auf kleinen Querformaten', () => {
+    expect(smallFxBoost(375)).toBe(1.3);
+    expect(smallFxBoost(430)).toBe(1.3);
+    expect(smallFxBoost(820)).toBe(1);
+    expect(smallFxBoost(1080)).toBe(1);
+    expect(smallFxBoost(565)).toBeCloseTo(1.15, 5);
+    expect(smallFxBoost(Number.NaN)).toBe(1.3);
   });
 });

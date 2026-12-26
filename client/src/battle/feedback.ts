@@ -73,14 +73,16 @@ export interface LabelSize { font: number; stroke: number }
 
 /**
  * Größe einer Rückmeldung: Zahlen 30·s (betont 38·s), Hinweise 19·s, aber nie kleiner als 15 bzw. 12 CSS-Pixel
- * (`cssPx` = Leinwandpixel je CSS-Pixel), damit sie auf 667×375 lesbar bleiben; Kontur mindestens 3 CSS-Pixel.
+ * (`cssPx` = Leinwandpixel je CSS-Pixel), damit sie auf 667×375 lesbar bleiben; Kontur mindestens 3 CSS-Pixel (Zahlen 4).
  */
 export function labelSize(fb: Pick<Feedback, 'kind' | 'strong'>, unit: number, cssPx = 1): LabelSize {
   const s = Number.isFinite(unit) && unit > 0 ? unit : 1;
   const px = Number.isFinite(cssPx) && cssPx > 0 ? cssPx : 1;
   const big = fb.strong || fb.kind === 'damage' || fb.kind === 'heal' || fb.kind === 'crit';
   const font = Math.round(Math.max((fb.strong ? 38 : big ? 30 : 19) * s, (big ? 15 : 12) * px));
-  const stroke = Math.round(Math.max((fb.strong ? 7 : 5) * s, 3 * px));
+  // Zahlen (Schaden, Heilung, Kritisch) mit kräftigerer Kontur: rote Zahl vor orange-roter Flammenfigur blieb sonst
+  // schwach abgesetzt (Gate-Review M3-C).
+  const stroke = Math.round(Math.max((fb.strong ? 8 : big ? 6 : 5) * s, (big ? 4 : 3) * px));
   return { font, stroke };
 }
 

@@ -48,6 +48,8 @@
 .bt-plate-name > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .bt-plate-level { color: var(--c-gold); font-size: 0.72rem; flex: none; }
 .bt-plate-announce { margin: 0; font-size: 0.72rem; color: #ffcf8a; }
+/* Zeilenhöhe 1: sonst sitzt die Zahl in den flachen Kampfbalken zu tief und wird unten abgeschnitten (Gate-Review M3-C). */
+.bt .rbar-text { line-height: 1; padding-top: 1px; }
 .bt .rbar { height: 15px; }
 .bt .rbar--mana { height: 11px; }
 .bt .rbar--mana .rbar-text { font-size: 0.62rem; }
@@ -134,10 +136,15 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  transition: transform 320ms var(--ease-out), opacity 320ms;
+  transition: transform 320ms var(--ease-out);
 }
-.bt-bottom.is-away { transform: translateY(30%); opacity: 0.35; }
-.bt.is-still .bt-bottom { transition: opacity 200ms; }
+/* Während der Wiedergabe treten Essenz und Knöpfe zurück; der Hinweis („Der Zug wird ausgespielt …“) ist Statustext
+   und bleibt voll lesbar (Gate-Review M3-C: vorher mit 35 % Deckkraft unter WCAG AA). */
+.bt-bottom > * { transition: opacity 320ms; }
+.bt-bottom.is-away { transform: translateY(30%); }
+.bt-bottom.is-away > :not(.bt-hint) { opacity: 0.35; }
+.bt.is-still .bt-bottom { transition: none; }
+.bt.is-still .bt-bottom > * { transition: opacity 200ms; }
 .bt.is-still .bt-bottom.is-away { transform: none; }
 
 .bt-left { display: grid; gap: 6px; justify-items: start; pointer-events: auto; width: var(--bt-left); }
@@ -481,10 +488,10 @@
 @media (max-height: 430px) {
   .bt-plate { width: min(100%, 196px); padding: 3px 7px 4px; gap: 2px; }
   .bt-plate-name { font-size: 0.72rem; }
-  .bt .rbar { height: 12px; }
-  .bt .rbar-text { font-size: 0.62rem; }
-  .bt .rbar--mana { height: 9px; }
-  .bt .rbar--mana .rbar-text { font-size: 0.54rem; }
+  .bt .rbar { height: 13px; }
+  .bt .rbar-text { font-size: 0.66rem; }
+  .bt .rbar--mana { height: 11px; }
+  .bt .rbar--mana .rbar-text { font-size: 0.6rem; }
   .bt-status { font-size: 0.6rem; padding: 0 4px; }
   .bt-timer { width: 48px; height: 48px; }
   .bt-timer-num { font-size: 0.9rem; }

@@ -110,3 +110,14 @@ export function unstackPlates(boxes: readonly PlateBox[]): number[] {
   }
   return ys;
 }
+
+/**
+ * Vergrößerung kleiner Zaubereffekte (Geschoss, Einschlag, Funken, Eissplitter) auf kleinen Querformaten: Figuren und
+ * Effekte schrumpfen mit dem Grundmaßstab, auf 667×375 wirkte der Glutfunke daneben verloren (Gate-Review M3-C). Bis
+ * 430 CSS-px Höhe 1,3×, ab 700 px 1×, dazwischen linear. Beschwörungen, Kreise und Schildblasen bleiben unberührt.
+ */
+export function smallFxBoost(cssHeight: number): number {
+  if (!Number.isFinite(cssHeight) || cssHeight <= 430) return 1.3;
+  if (cssHeight >= 700) return 1;
+  return 1.3 - 0.3 * ((cssHeight - 430) / 270);
+}
