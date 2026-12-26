@@ -6,6 +6,7 @@ import type { ArenaTheme } from './arenaThemes/common';
 import { TRAINING_ARENA } from './arenaThemes/training';
 import { LIBRARY_ARENA } from './arenaThemes/library';
 import { COURTYARD_ARENA } from './arenaThemes/courtyard';
+import { ARCHIVE_ARENA } from './arenaThemes/archive';
 
 export type ArenaKey = 'training' | 'library' | 'courtyard' | 'archive';
 
@@ -36,7 +37,7 @@ export const ARENAS: Record<ArenaKey, ArenaDef> = {
     colors: { skyTop: '#0c1e34', skyBottom: '#2e5a6e', floor: '#4a5a5e', floorEdge: '#22302f', rune: '#a8f0ff', glow: '#6ad8e8', accent: '#e0fbff' },
   },
   archive: {
-    key: 'archive', name: 'Stilles Archiv', backdrop: 'vaults', crystals: 7,
+    key: 'archive', name: 'Stilles Archiv', backdrop: 'vaults', crystals: 7, theme: ARCHIVE_ARENA,
     colors: { skyTop: '#08080e', skyBottom: '#1e1a2a', floor: '#2e2a34', floorEdge: '#121016', rune: '#d0c2ff', glow: '#8a6aff', accent: '#f0e6ff' },
   },
 };

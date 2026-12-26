@@ -11,6 +11,7 @@ import { summonPartTextures, summonRigDef } from './summonManifest';
 import { paintEnemyPart } from './enemyPaint';
 import { paintLibraryCircle } from './arenaThemes/library';
 import { paintCourtyardCircle } from './arenaThemes/courtyard';
+import { paintArchiveCircle } from './arenaThemes/archive';
 
 export const BATTLE_BASE = '/battle/';
 export const BATTLE_MANIFEST_URL = `${BATTLE_BASE}manifest.json`;
@@ -254,6 +255,7 @@ function paintFloor(def: ArenaDef): HTMLCanvasElement | null {
 const ARENA_CIRCLES: Partial<Record<ArenaKey, () => HTMLCanvasElement | null>> = {
   library: paintLibraryCircle,
   courtyard: paintCourtyardCircle,
+  archive: paintArchiveCircle,
 };
 
 /** Kampfkreis 512×512 (weiß auf transparent, im Spiel in der Runenfarbe getönt): Ringe und eigene Runenzeichen. */

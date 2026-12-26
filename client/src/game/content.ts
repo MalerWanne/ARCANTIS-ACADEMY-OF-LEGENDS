@@ -132,4 +132,6 @@ export const ENEMY_NAMES: Record<string, string> = {
   shadow_spirit: 'Schattengeist',
   frostling: 'Frostling',
   crystal_warden: 'Kristallwächter',
+  rune_golem: 'Runengolem',
+  arcane_crystal: 'Arkaner Kristall',
 };

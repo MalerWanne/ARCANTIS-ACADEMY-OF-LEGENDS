@@ -3,7 +3,8 @@
  "backdrops": [
   { "key": "arena:training:backdrop", "src": "arena_back.png", "out": "training/backdrop.webp", "maxW": 1920, "quality": 86 },
   { "key": "arena:library:backdrop", "raw": "series", "src": "arena_library_back.png", "out": "library/backdrop.webp", "maxW": 1920, "quality": 86 },
-  { "key": "arena:courtyard:backdrop", "raw": "series", "src": "arena_courtyard_back.png", "out": "courtyard/backdrop.webp", "maxW": 1920, "quality": 86 }
+  { "key": "arena:courtyard:backdrop", "raw": "series", "src": "arena_courtyard_back.png", "out": "courtyard/backdrop.webp", "maxW": 1920, "quality": 86 },
+  { "key": "arena:archive:backdrop", "raw": "series", "src": "arena_archive_back.png", "out": "archive/backdrop.webp", "maxW": 1920, "quality": 86 }
  ],
  "overlays": [
   { "key": "arena:training:foreground", "src": "arena_front.png", "out": "training/foreground.webp", "keyTol": [60, 120], "minIsland": 200, "unmixPink": true, "quality": 82 },
@@ -11,7 +12,9 @@
     "warmHalo": [[[110, 150], [270, 150], [270, 300], [110, 300]]],
     "protect": [[[1452, 101], [1476, 141], [1484, 160], [1484, 236], [1426, 236], [1426, 160], [1431, 141]]], "quality": 82 },
   { "key": "arena:courtyard:foreground", "raw": "series", "src": "arena_courtyard_front.png", "out": "courtyard/foreground.webp", "keyTol": [60, 120], "minIsland": 800, "bleed": true,
-    "openKey": [[[0, 0], [64, 0], [64, 864], [0, 864]], [[160, 40], [212, 40], [212, 112], [160, 112]], [[1000, 0], [1536, 0], [1536, 560], [1000, 560]]], "warmHalo": [[[150, 170], [268, 170], [268, 320], [150, 320]]], "quality": 82 }
+    "openKey": [[[0, 0], [64, 0], [64, 864], [0, 864]], [[160, 40], [212, 40], [212, 112], [160, 112]], [[1000, 0], [1536, 0], [1536, 560], [1000, 560]]], "warmHalo": [[[150, 170], [268, 170], [268, 320], [150, 320]]], "quality": 82 },
+  { "key": "arena:archive:foreground", "raw": "series", "src": "arena_archive_front.png", "out": "archive/foreground.webp", "keyTol": [60, 120], "minIsland": 200, "bleed": true,
+    "openKey": [[[0, 320], [290, 320], [290, 864], [0, 864]]], "warmHalo": [[[140, 100], [250, 100], [250, 240], [140, 240]]], "haloTint": "#ffb060", "quality": 82 }
  ],
  "rigs": [
   {

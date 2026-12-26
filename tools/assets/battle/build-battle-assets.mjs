@@ -58,7 +58,7 @@ async function keyed(def) {
   despill(img, soft);
   // true: ganzes Bild; Liste von Polygonen: nur dort (Lichthöfe um Flammen, ohne violette Kristalle anzutasten).
   if (def.unmixPink) unmixPink(img, soft, Array.isArray(def.unmixPink) ? def.unmixPink : null);
-  if (def.warmHalo) warmHalo(img, soft, def.warmHalo);
+  if (def.warmHalo) warmHalo(img, soft, def.warmHalo, def.haloTint);
   return { img, alpha: soft };
 }
 
@@ -117,9 +117,10 @@ function openKey(img, alpha, polys, [lo, hi]) {
  * jeder nicht ganz deckende oder deutlich magentastichige Pixel (min(R, B) − G > 40) über den Grünkanal entmischt: Anteil a = (G − 2) / (205 − 2) (205 = Grün des Scheins),
  * Farbe = (Roh − (1 − a) · Schlüssel) / a, Alpha = min(Alpha, a). Flamme und Holz (kein Magentastich) bleiben unberührt.
  */
-function warmHalo(img, alpha, polys) {
+function warmHalo(img, alpha, polys, tint) {
   const { data, w } = img;
   const raw = img.raw;
+  const warm = tint ? [1, 3, 5].map((k) => parseInt(tint.slice(k, k + 2), 16)) : null;
   let n = 0;
   for (const poly of polys) {
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
@@ -135,6 +136,16 @@ function warmHalo(img, alpha, polys) {
         data[i * 4 + 1] = clamp(Math.round((g - (1 - a) * KEY[1]) / a), 0, 255);
         data[i * 4 + 2] = clamp(Math.round((b - (1 - a) * KEY[2]) / a), 0, 255);
         alpha[i] = Math.min(alpha[i], a);
+        // haloTint: ein weißlicher Schein (entmischt grau, wirkt als fahler Fleck) bekommt die Farbe des Kerzenlichts
+        // in seiner Helligkeit – nur entmischte, fast unbunte Pixel.
+        if (warm) {
+          const c = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]];
+          if (Math.max(...c) - Math.min(...c) < 60) {
+            const l = Math.max(...c) / 255;
+            for (let k = 0; k < 3; k++) data[i * 4 + k] = Math.round(warm[k] * l);
+            alpha[i] *= 0.6; // ein Schein, kein Fleck: halb so deckend auslaufen lassen
+          }
+        }
         n++;
       }
     }

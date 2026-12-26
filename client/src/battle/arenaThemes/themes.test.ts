@@ -3,6 +3,7 @@ import { ARENAS, ARENA_KEYS, arenaForEnemy, type ArenaKey } from '../arenas';
 import { castShadows, coverToCanvas, DEFAULT_SHADOW, shareBudget, type Glyph, type ThemeOptions } from './common';
 import { LIBRARY_GLYPHS, LIBRARY_THEME, libraryThemePlan } from './library';
 import { COURTYARD_GLYPHS, COURTYARD_THEME, courtyardThemePlan } from './courtyard';
+import { ARCHIVE_GLYPHS, ARCHIVE_THEME, archiveThemePlan } from './archive';
 import { battleAssetKeys } from '../assets';
 import { slotPosition, fitFigure, ACTOR_BOX } from '../layout';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
@@ -14,7 +15,7 @@ const opts = (profile: GraphicsProfile, motion = true): ThemeOptions => ({
   profile, motion, backgroundAnimation: motion && profile !== 'low', particles: motion ? BUDGET[profile] : 0,
 });
 /** Arenen aus Teil D (Task 18) – je mit eigenem Thema, Kreis und gemalten Ebenen. */
-const SERIES: ArenaKey[] = ['library', 'courtyard'];
+const SERIES: ArenaKey[] = ['library', 'courtyard', 'archive'];
 
 describe('Arenathemen: Profilverhalten (alle Arenen mit Thema)', () => {
   const themed = ARENA_KEYS.filter((k) => ARENAS[k].theme);
@@ -85,7 +86,7 @@ describe('Schatten je Profil', () => {
 });
 
 describe('Runenzeichen der Kampfkreise', () => {
-  const sets: [string, Glyph[]][] = [['library', LIBRARY_GLYPHS], ['courtyard', COURTYARD_GLYPHS]];
+  const sets: [string, Glyph[]][] = [['library', LIBRARY_GLYPHS], ['courtyard', COURTYARD_GLYPHS], ['archive', ARCHIVE_GLYPHS]];
   it.each(sets)('%s: nur Bögen, Ringe und Punkte (keine Buchstabenstriche), je ≥ 2 Teile mit Punkt, alle verschieden', (_k, glyphs) => {
     expect(glyphs.length).toBeGreaterThanOrEqual(3);
     for (const g of glyphs) {
@@ -178,6 +179,32 @@ describe('Innenhof: Lagen und Stimmung', () => {
       expect(a!.dx).toBeGreaterThan(0);
       expect(b!.dx).toBeLessThan(0);
     }
+  });
+});
+
+describe('Archiv: Lagen und Stimmung', () => {
+  it('Kristalle nicht auf den Köpfen, Siegel, Kerzen und Gitter liegen im gemalten Bild', () => {
+    const p = archiveThemePlan(ARCHIVE_THEME, opts('ultra'));
+    expectClearOfFigures(p.crystals);
+    inPicture([...ARCHIVE_THEME.seals.at, ...ARCHIVE_THEME.glows.candles, ARCHIVE_THEME.light.from]);
+  });
+
+  it('Lichtstrahl fällt vom Gitter nach rechts unten und endet über der Kartenhand', () => {
+    const t = ARCHIVE_THEME.light;
+    expect(t.tilt).toBeGreaterThan(0);
+    expect(t.from[1] + t.length * Math.cos(t.tilt)).toBeLessThan(0.72);
+  });
+
+  it('Niedrig: keine Siegel, Kerzen, Partikel; Ultra: mehr Siegel und Staub als Hoch', () => {
+    expect(archiveThemePlan(ARCHIVE_THEME, opts('low'))).toMatchObject({ seals: [], candles: 0, dust: 0, motes: 0, shafts: 0 });
+    const high = archiveThemePlan(ARCHIVE_THEME, opts('high'));
+    const ultra = archiveThemePlan(ARCHIVE_THEME, opts('ultra'));
+    expect(ultra.seals.length).toBeGreaterThan(high.seals.length);
+    expect(ultra.dust).toBeGreaterThan(high.dust);
+  });
+
+  it('Licht von oben links: Schatten nach rechts', () => {
+    for (const team of [0, 1] as const) expect(castShadows(ARCHIVE_THEME.shadow, 'soft', team)[0]!.dx).toBeGreaterThan(0);
   });
 });
 

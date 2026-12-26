@@ -1372,7 +1372,7 @@
     },
     {
      "id": 21,
-     "name": "dummy_se",
+     "name": "gate_rune_golem",
      "type": "enemy_spawn",
      "x": 560,
      "y": 368,
@@ -1384,7 +1384,7 @@
       {
        "name": "enemyKey",
        "type": "string",
-       "value": "training_dummy"
+       "value": "rune_golem"
       },
       {
        "name": "zoneKey",

@@ -2,6 +2,8 @@
  "version": 1,
  "generatedBy": "tools/assets/battle/build-battle-assets.mjs",
  "files": {
+  "arena:archive:backdrop": "archive/backdrop.webp",
+  "arena:archive:foreground": "archive/foreground.webp",
   "arena:courtyard:backdrop": "courtyard/backdrop.webp",
   "arena:courtyard:foreground": "courtyard/foreground.webp",
   "arena:library:backdrop": "library/backdrop.webp",
