@@ -1,8 +1,8 @@
 // Detailansicht einer Karte (Langdruck, Rechtsklick, Taste „i“): große Karte und alle Angaben in Worten, gebaut aus
 // den strukturierten Daten (Wert, Effekte samt Bedingungen); der Kartentext erscheint, sobald der Content ihn liefert.
 import { useEffect, useRef } from 'react';
-import { cardDetailLines, RARITY_LABELS, schoolLabel, speedLabel, targetLabel } from '../labels';
-import { SpellCardFace } from './SpellCard';
+import { cardDetailItems, RARITY_LABELS, schoolLabel, speedLabel, targetLabel } from '../labels';
+import { EffectGlyph, Glyph, SpellCardFace } from './SpellCard';
 import type { CardDef } from '../types';
 
 export function CardDetail({ card, blocked, shimmer, onClose }: { card: CardDef; blocked: string | null; shimmer: boolean; onClose: () => void }) {
@@ -14,7 +14,7 @@ export function CardDetail({ card, blocked, shimmer, onClose }: { card: CardDef;
     window.addEventListener('keydown', onKey, true);
     return () => { window.removeEventListener('keydown', onKey, true); back?.focus?.(); };
   }, [onClose]);
-  const lines = cardDetailLines(card);
+  const items = cardDetailItems(card);
   return (
     <div className="bt-detail-backdrop" onClick={onClose}>
       <section className="bt-detail" role="dialog" aria-modal="true" aria-labelledby="bt-detail-name" onClick={(e) => e.stopPropagation()}>
@@ -29,9 +29,7 @@ export function CardDetail({ card, blocked, shimmer, onClose }: { card: CardDef;
             <div><dt>Ziel</dt><dd>{targetLabel(card.target)}</dd></div>
             <div><dt>Tempo</dt><dd>{speedLabel(card.speed)}</dd></div>
           </dl>
-          <ul className="bt-detail-lines">
-            {lines.length > 0 ? lines.map((l, i) => <li key={i}>{l}</li>) : <li>Keine weitere Wirkung</li>}
-          </ul>
+          <CardDetailLines card={card} items={items} />
           {card.text !== '' && <p className="bt-detail-flavor">{card.text}</p>}
           {blocked && <p className="bt-detail-block" role="note">Gerade nicht wirkbar: {blocked}</p>}
           <button ref={closeRef} type="button" className="bt-seal bt-seal--small bt-detail-close" onClick={onClose}>
@@ -40,5 +38,24 @@ export function CardDetail({ card, blocked, shimmer, onClose }: { card: CardDef;
         </div>
       </section>
     </div>
+  );
+}
+
+/** Wirkungszeilen mit dem Symbol, das die Karte für denselben Effekt zeigt (Symbol und Text gehören sichtbar zusammen). */
+export function CardDetailLines({ card, items }: { card: CardDef; items: ReturnType<typeof cardDetailItems> }) {
+  if (items.length === 0) return <ul className="bt-detail-lines"><li>Keine weitere Wirkung</li></ul>;
+  return (
+    <ul className="bt-detail-lines bt-detail-lines--icons">
+      {items.map((it, i) => (
+        <li key={i}>
+          <span aria-hidden="true" className="bt-detail-icon">
+            {it.effect
+              ? <EffectGlyph effect={it.effect} />
+              : <span className={`sc-effect sc-effect--${card.value.kind}`}><Glyph name={card.value.kind} /></span>}
+          </span>
+          <span>{it.text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

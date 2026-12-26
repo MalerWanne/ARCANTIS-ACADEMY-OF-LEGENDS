@@ -102,7 +102,8 @@ oder exakte Wiederholbarkeit nötig ist.
 
 Heute umgesetzt ist davon: KI für Titel, Ladebilder, ein Porträt und eine Kartenillustration;
 eigene SVGs für Schulsiegel, Rangabzeichen, Rahmenecken und die Paperdoll; Musik und Klänge
-prozedural über WebAudio (`client/src/audio/engine.ts`).
+prozedural über WebAudio (`client/src/audio/engine.ts`). Seit M3-C Task 19 (26.12.2026) haben alle
+24 Zauberkarten eine gemalte Illustration (`client/public/battle/cards/`, Übersicht `client/cards.html`, nur Dev).
 
 ## 5 · Asset-Verarbeitung
 
@@ -179,7 +180,7 @@ erhalten, damit gespeicherte Aussehensdaten (`appearance`-JSON) gültig bleiben.
 | Lehrerporträts | 8 + Liora, Cassian, Wenna Quill | M2–M4 |
 | Weltpanoramen / Ladebilder | alle 9 Gebiete von Arcantis | M2/M5 |
 | Isometrische Tiles & Props | Akademie, Garten, Katakomben | M2 |
-| Kartenillustrationen | 16 (M3), 48 (M4) | M3/M4 |
+| Kartenillustrationen | 24 (M3, geliefert), 48 (M4) | M3/M4 |
 | Gegner- und Bossbilder | 25 Gegner, 6 Bosse | M5 |
 | Zaubereffekte | Partikel/Shader je Schule | M3/M4 |
 

@@ -134,11 +134,19 @@ export function effectIcon(e: CardEffect): string {
   }
 }
 
+/** Eine Zeile der Detailansicht: Text und der Effekt, zu dem sie gehört (null = Hauptwert der Karte). */
+export interface CardDetailItem { text: string; effect: CardEffect | null }
+
+/** Alle Zeilen der Detailansicht (ohne Kartentext) samt Effekt – für das Symbol vor der Zeile. */
+export function cardDetailItems(card: CardDef): CardDetailItem[] {
+  const items: CardDetailItem[] = [];
+  const v = valueText(card);
+  if (v) items.push({ text: card.target === 'self' || card.target === 'enemy' ? v : `${v}${onTarget(card.target, '')}`, effect: null });
+  for (const e of card.effects) items.push({ text: effectText(e, card.target), effect: e });
+  return items;
+}
+
 /** Alle Zeilen der Detailansicht (ohne Kartentext). */
 export function cardDetailLines(card: CardDef): string[] {
-  const lines: string[] = [];
-  const v = valueText(card);
-  if (v) lines.push(card.target === 'self' || card.target === 'enemy' ? v : `${v}${onTarget(card.target, '')}`);
-  for (const e of card.effects) lines.push(effectText(e, card.target));
-  return lines;
+  return cardDetailItems(card).map((i) => i.text);
 }

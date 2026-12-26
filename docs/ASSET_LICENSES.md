@@ -369,6 +369,169 @@ Painterly digital fantasy illustration, soft visible brushwork, warm storybook a
 
 Prüfung Archiv (26.12.2026): Siegel an den Schriftrollen zeigen nur Punkte und Bögen (keine Schrift); Kettenglieder innen sauber freigestellt; Kanten ohne sichtbare Magenta- oder Grünsäume (Zählung: 1 Kantenpixel mit Magentastich, 0 mit Grünstich).
 
+## Kampf-Serienassets Teil D – Kartenillustrationen (Figma, `generate_image`) – M3-C Task 19
+
+Die übrigen 21 Kartenillustrationen (zusammen mit den drei Gate-Karten aus Task 14 alle 24 Zauber aus `content/spells`), Stil „Arkane Buchmalerei“ wie das freigegebene Gate-Set. Ausgeliefert unter `client/public/battle/cards/<Zauberschlüssel>.webp`; die Liste der gelieferten Karten schreibt die Pipeline in `client/src/battle/battleArt.json` (gelesen von `client/src/battle/ui/cardArt.ts`). Ohne Bild oder wenn es nicht lädt, zeigt die Karte weiter das Schulsymbol (Code).
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3) nach der Gate-Freigabe, ein Versuch je Bild, 21 Aufrufe (Figma-AI-Credits, keine ForgeGUI-Credits, kein anderer Generator). Geliefert 1024×1024.
+- **Datum:** 26.12.2026
+- **Rohbilder:** `.superpowers/series-assets/raw/cards/<Zauberschlüssel>.png` (gitignored); Versuchsprotokoll und Prompts daneben (`attempts.md`, `prompts.json`, Schlüssel `card_<Zauberschlüssel>`).
+- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge in `cards` mit `"raw": "series"` in `tools/assets/battle/battle.config.json`): wie die Gate-Karten nur auf 512×512 verkleinert (Lanczos3), deckend, WebP q80. Keine Retusche, kein Übermalen, kein Beschnitt (den Ausschnitt ≈ 1,44 : 1 macht die Karte per CSS).
+- **Prompt-Aufbau:** Stilblock (wörtlich wie im Abschnitt „Kampf-Gate-Assets“) + Leerzeichen + Motiv; je Karte geprüft, dass der gespeicherte Prompt genau `Stilblock + " " + Motiv` ist.
+- **Prüfung (26.12.2026):** alle 21 Bilder als Kontaktbogen (256 px), die vier mit den feinsten Details (Zeitimpuls, Zeitgefängnis, Zerbrochene Ewigkeit, Fluch der Finsternis) in 512 px, dazu alle in der Kartenübersicht (`client/cards.html`, nur Dev) gesichtet: keine Schrift, keine Ziffern, keine schriftähnlichen Zeichen (Uhrzifferblatt in „Zerbrochene Ewigkeit“ nur mit Strichen, Bodenkreis in „Fluch der Finsternis“ nur mit Sternornamenten), kein Rahmen. „Auge des Sturms“ (Tempest) und „Kosmische Verzerrung“ (Astral) sind beide Spiralen in Violett; unterscheidbar über Farbe der Schule (Rahmenakzent, Schulsymbol), Name und Effektsymbole, die Bilder selbst sind sich ähnlich (siehe `docs/KNOWN_ISSUES.md`).
+
+| Ausgabe (`client/public/battle/`) | Rohbild (`.superpowers/series-assets/raw/`) | Figma-Knoten | Versuche | Prompt | Verarbeitung |
+|---|---|---|---|---|---|
+| `cards/inferno.flammensturm.webp` | cards/inferno.flammensturm.png | 3:13 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/frost.eissplitter.webp` | cards/frost.eissplitter.png | 3:11 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/frost.zorn_des_frosttitans.webp` | cards/frost.zorn_des_frosttitans.png | 3:12 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/tempest.blitzschlag.webp` | cards/tempest.blitzschlag.png | 3:17 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/tempest.donnerkette.webp` | cards/tempest.donnerkette.png | 3:18 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/tempest.auge_des_sturms.webp` | cards/tempest.auge_des_sturms.png | 3:19 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/nature.lebensfunke.webp` | cards/nature.lebensfunke.png | 3:14 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/nature.heilende_wurzeln.webp` | cards/nature.heilende_wurzeln.png | 3:15 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/nature.waechter_des_weltenbaums.webp` | cards/nature.waechter_des_weltenbaums.png | 3:16 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/umbra.schattenklinge.webp` | cards/umbra.schattenklinge.png | 3:20 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/umbra.seelenraub.webp` | cards/umbra.seelenraub.png | 3:21 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/umbra.fluch_der_finsternis.webp` | cards/umbra.fluch_der_finsternis.png | 3:22 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/celestial.lichtstrahl.webp` | cards/celestial.lichtstrahl.png | 3:5 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/celestial.himmlischer_segen.webp` | cards/celestial.himmlischer_segen.png | 3:6 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/celestial.ruf_des_sonnenphoenix.webp` | cards/celestial.ruf_des_sonnenphoenix.png | 3:7 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/astral.sternenfunke.webp` | cards/astral.sternenfunke.png | 3:2 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/astral.kosmische_verzerrung.webp` | cards/astral.kosmische_verzerrung.png | 3:3 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/astral.sternenkatastrophe.webp` | cards/astral.sternenkatastrophe.png | 3:4 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/chronos.zeitimpuls.webp` | cards/chronos.zeitimpuls.png | 3:8 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/chronos.zeitgefaengnis.webp` | cards/chronos.zeitgefaengnis.png | 3:9 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/chronos.zerbrochene_ewigkeit.webp` | cards/chronos.zerbrochene_ewigkeit.png | 3:10 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+
+**Motive (wörtlich, nach dem Stilblock):**
+
+*card_inferno.flammensturm* – Karte Flammensturm
+
+```text
+Card illustration, square. A wide swirling ring of orange fire sweeping across a stone courtyard floor like a whirlwind, sparks and embers rising into the night, orange and gold accents on deep violet night background, motif centered.
+```
+
+*card_frost.eissplitter* – Karte Eissplitter
+
+```text
+Card illustration, square. A burst of three sharp translucent ice shards flying diagonally through the air from a young mage's hand, frost mist and tiny snowflakes trailing behind, ice-blue and white accents on deep midnight blue background, motif centered.
+```
+
+*card_frost.zorn_des_frosttitans* – Karte Zorn des Frosttitans
+
+```text
+Card illustration, square. A towering frost titan made of rough glacial ice blocks with glowing pale blue eyes and a long frosty beard, raising one huge icy fist, snow swirling around it, majestic not frightening, ice-blue and white accents on deep midnight blue night sky, head in the upper center.
+```
+
+*card_tempest.blitzschlag* – Karte Blitzschlag
+
+```text
+Card illustration, square. A single bright jagged bolt of electric blue lightning striking down from a stormy cloud onto a rocky outcrop, crackling sparks at the impact point, electric blue and white accents on deep violet night background, motif centered.
+```
+
+*card_tempest.donnerkette* – Karte Donnerkette
+
+```text
+Card illustration, square. A forked chain of electric blue lightning arcing between three floating storm crystals in a dark sky, crackling sparks along each arc, electric blue and pale yellow accents on deep midnight blue background, motif centered.
+```
+
+*card_tempest.auge_des_sturms* – Karte Auge des Sturms
+
+```text
+Card illustration, square. A huge spiralling storm cloud seen from slightly below with a calm bright circular eye at its center, lightning flickering along the spiral arms, wind-swept rain streaks, electric blue and silver accents on deep violet night sky, motif centered.
+```
+
+*card_nature.lebensfunke* – Karte Lebensfunke
+
+```text
+Card illustration, square. A small glowing green seed of light hovering above cupped hands, tiny sprouting leaves unfurling from it, a gentle shower of green sparkles drifting down, emerald and soft gold accents on deep midnight blue background, motif centered.
+```
+
+*card_nature.heilende_wurzeln* – Karte Heilende Wurzeln
+
+```text
+Card illustration, square. Gentle glowing roots and fresh green vines spiralling up from mossy ground, small white flowers blooming along them, soft emerald light pulsing through the roots, emerald and soft gold accents on deep violet night background, motif centered.
+```
+
+*card_nature.waechter_des_weltenbaums* – Karte Wächter des Weltenbaums
+
+```text
+Card illustration, square. A gentle giant guardian made of living wood and moss, with a crown of leafy branches and kind glowing green eyes, standing protectively with roots spreading from its feet, fireflies around it, emerald and gold accents on deep midnight blue night sky, head in the upper center.
+```
+
+*card_umbra.schattenklinge* – Karte Schattenklinge
+
+```text
+Card illustration, square. A slender curved blade made of swirling violet-black shadow smoke, its edge glowing with a thin line of pale violet light, wisps of dark mist trailing behind, violet and silver accents on deep midnight blue background, motif centered.
+```
+
+*card_umbra.seelenraub* – Karte Seelenraub
+
+```text
+Card illustration, square. A ghostly ribbon of pale violet light being drawn from a dim floating orb toward an open shadowy hand, wisps of mist curling around, mysterious not scary, violet and pale cyan accents on deep midnight blue background, motif centered.
+```
+
+*card_umbra.fluch_der_finsternis* – Karte Fluch der Finsternis
+
+```text
+Card illustration, square. A dark violet sigil-free circle of creeping shadow tendrils spreading on a stone floor, a small cracked crystal at its center dimming, faint purple mist rising, eerie but age 12 friendly, violet and silver accents on deep midnight blue background, motif centered.
+```
+
+*card_celestial.lichtstrahl* – Karte Lichtstrahl
+
+```text
+Card illustration, square. A single clean beam of warm golden sunlight piercing down through dark clouds onto an open palm raised upward, sparkling motes of light around the beam, golden and pale cream accents on deep violet night background, motif centered.
+```
+
+*card_celestial.himmlischer_segen* – Karte Himmlischer Segen
+
+```text
+Card illustration, square. A young mage seen from behind with arms slightly raised, surrounded by a soft halo of warm golden light and gently descending glowing feathers of light, a faint protective glow around the figure, gold and pale cream accents on deep midnight blue background, motif centered.
+```
+
+*card_celestial.ruf_des_sonnenphoenix* – Karte Ruf des Sonnenphönix
+
+```text
+Card illustration, square. A radiant sun phoenix with wide outstretched wings of white-gold flame and long trailing tail feathers rising from a ring of soft golden light, gentle rays spreading behind it, golden and warm white accents on deep violet night sky, head in the upper center.
+```
+
+*card_astral.sternenfunke* – Karte Sternenfunke
+
+```text
+Card illustration, square. A single tiny silver-white star spark shooting from a young mage's fingertip toward the viewer, leaving a thin trail of stardust and faint concentric ripples in the air, pale silver and soft lavender accents on deep midnight blue background, motif centered.
+```
+
+*card_astral.kosmische_verzerrung* – Karte Kosmische Verzerrung
+
+```text
+Card illustration, square. A swirling lens of bent starlight and violet nebula clouds twisting space in a spiral, reflections of stars stretched into curved streaks, a small floating crystal at its center, lavender and silver accents on deep midnight blue background, motif centered.
+```
+
+*card_astral.sternenkatastrophe* – Karte Sternenkatastrophe
+
+```text
+Card illustration, square. A cascade of glowing falling stars streaking down from a cracked night sky toward a distant rocky plain, a bright silver impact flash on the horizon, dramatic but not violent, silver, lavender and gold accents on deep midnight blue background, motif centered.
+```
+
+*card_chronos.zeitimpuls* – Karte Zeitimpuls
+
+```text
+Card illustration, square. A floating brass hourglass with glowing teal sand, small rings of pale teal light pulsing outward around it like ripples in water, a few frozen sand grains hovering in the air, teal and gold accents on deep midnight blue background, motif centered.
+```
+
+*card_chronos.zeitgefaengnis* – Karte Zeitgefängnis
+
+```text
+Card illustration, square. A small crystal cage formed by interlocking translucent teal clockwork rings and gears, with a frozen mote of light suspended inside, delicate cogs orbiting slowly, teal and gold accents on deep midnight blue background, motif centered.
+```
+
+*card_chronos.zerbrochene_ewigkeit* – Karte Zerbrochene Ewigkeit
+
+```text
+Card illustration, square. A giant ornate clock face without numbers shattering into floating glowing teal fragments, gears and shards drifting apart in slow motion, bright light pouring through the cracks, teal and gold accents on deep violet night background, motif centered.
+```
+
 ## Eigene Grafiken (im Code erstellt)
 
 | Asset | Datei | Lizenz |

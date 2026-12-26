@@ -281,3 +281,33 @@ test.describe('844×390 Kampfende', () => {
     expect(errors()).toEqual([]);
   });
 });
+
+test.describe('667×375 alle Karten bebildert', () => {
+  test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
+
+  test('Hand einer Umbra-Schülerin: jede Karte zeigt ihre Illustration (geladen), Detail mit Effektsymbolen', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchConsole(page);
+    const api = await apiSession(page.request);
+    await newCharacter(api, 'umbra');
+    await toDummy(page);
+    await challenge(page);
+    const cards = page.locator('.bt-card');
+    const n = await cards.count();
+    expect(n).toBeGreaterThan(0);
+    const st = (await (await api.get('/api/v1/combat/state')).json()).data as { cards: Record<string, { effects: unknown[] }> };
+    for (let i = 0; i < n; i++) {
+      const card = cards.nth(i);
+      const spell = (await card.getAttribute('data-spell'))!;
+      expect(Object.keys(st.cards), spell).toContain(spell);
+      const img = card.locator('.sc-art img');
+      await expect(img, spell).toHaveAttribute('src', `/battle/cards/${spell}.webp`);
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth), { message: `${spell} geladen` }).toBe(512);
+    }
+    await openDetail(page, cards.first(), true);
+    const spell = (await cards.first().getAttribute('data-spell'))!;
+    // Je Effekt aus der Serverantwort eine Zeile mit Symbol (plus Hauptwert).
+    await expect(page.locator('.bt-detail-lines--icons li .sc-effect')).toHaveCount(st.cards[spell]!.effects.length + 1);
+    expect(errors()).toEqual([]);
+  });
+});

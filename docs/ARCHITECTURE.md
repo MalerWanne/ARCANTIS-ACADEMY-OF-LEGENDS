@@ -10,7 +10,7 @@ ARCANTIS besteht aus einem statisch ausgelieferten Browser-Client (React 19 + Ty
 
 | Ordner | Inhalt |
 |---|---|
-| `client/` | Vite-Root des Spielclients: `index.html`, `design.html` (Designsystem-Seite, zweiter Vite-Entry), `public/` (Icons, Manifest, Service Worker, Kunst als WebP), `src/` |
+| `client/` | Vite-Root des Spielclients: `index.html`, `design.html` (Designsystem-Seite, zweiter Vite-Entry), `cards.html` (Kartenübersicht aller 24 Zauber, nur Dev-Server, Daten aus `src/battle/dev/cardCatalog.json` = `CombatView::cardDef`, erzeugt von `tools/content/export-card-catalog.php`), `public/` (Icons, Manifest, Service Worker, Kunst als WebP), `src/` |
 | `client/src/app/` | React-Shell `App.tsx`, Screens (`screens/TitleScreen`, `LoadingScreen`, `AuthDialog`, `CharacterSelect`, `CharacterCreate`, `EnterScreen`, `MenuPanels`, `TitleBackdrop`), Texte (`content.ts`), Asset-Preload (`preload.ts`) |
 | `client/src/ui/` | Designsystem-Komponenten (`components.tsx`, `Modal.tsx`, `Paperdoll.tsx`, `glyphs.tsx`, `ui.css`) |
 | `client/src/net/` | Typisierter API-Client (`api.ts`), Backoff-Funktion (`reconnect.ts`) |

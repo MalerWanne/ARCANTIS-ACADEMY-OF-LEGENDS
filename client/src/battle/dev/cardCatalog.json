@@ -1,0 +1,733 @@
+{
+    "generatedBy": "tools/content/export-card-catalog.php",
+    "source": "CombatView::cardDef",
+    "cards": [
+        {
+            "key": "inferno.glutfunke",
+            "name": "Glutfunke",
+            "school": "inferno",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 28
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "burn",
+                    "turns": 2,
+                    "amount": 6
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "inferno.flammensturm",
+            "name": "Flammensturm",
+            "school": "inferno",
+            "rarity": "rare",
+            "essence": 3,
+            "mana": 0,
+            "accuracy": 90,
+            "target": "all_enemies",
+            "speed": "slow",
+            "value": {
+                "kind": "damage",
+                "amount": 45
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "all_enemies",
+                    "status": "burn",
+                    "turns": 2,
+                    "amount": 6
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "inferno.ruf_des_feuerwyrms",
+            "name": "Ruf des Feuerwyrms",
+            "school": "inferno",
+            "rarity": "signature",
+            "essence": 7,
+            "mana": 25,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "slow",
+            "value": {
+                "kind": "damage",
+                "amount": 205
+            },
+            "effects": [
+                {
+                    "kind": "damage",
+                    "target": "enemy",
+                    "amount": 40,
+                    "condition": {
+                        "target_has_status": "burn"
+                    }
+                },
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "burn",
+                    "stacks": 2,
+                    "turns": 3,
+                    "amount": 8
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "frost.eissplitter",
+            "name": "Eissplitter",
+            "school": "frost",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 24
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "chilled",
+                    "turns": 2,
+                    "amount": 3
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "frost.kristallschild",
+            "name": "Kristallschild",
+            "school": "frost",
+            "rarity": "rare",
+            "essence": 2,
+            "mana": 0,
+            "accuracy": 100,
+            "target": "self",
+            "speed": "fast",
+            "value": {
+                "kind": "shield",
+                "amount": 62
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "self",
+                    "status": "elemental_resist",
+                    "school": "elemental",
+                    "turns": 2,
+                    "amount": 25
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "frost.zorn_des_frosttitans",
+            "name": "Zorn des Frosttitans",
+            "school": "frost",
+            "rarity": "signature",
+            "essence": 7,
+            "mana": 20,
+            "accuracy": 90,
+            "target": "enemy",
+            "speed": "slow",
+            "value": {
+                "kind": "damage",
+                "amount": 140
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "stun",
+                    "turns": 1
+                },
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "chilled",
+                    "turns": 3,
+                    "amount": 3
+                },
+                {
+                    "kind": "shield",
+                    "target": "self",
+                    "turns": 2,
+                    "amount": 60
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "tempest.blitzschlag",
+            "name": "Blitzschlag",
+            "school": "tempest",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 85,
+            "target": "enemy",
+            "speed": "fast",
+            "value": {
+                "kind": "damage",
+                "amount": 36
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "self",
+                    "status": "crit_up",
+                    "turns": 2,
+                    "amount": 6
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "tempest.donnerkette",
+            "name": "Donnerkette",
+            "school": "tempest",
+            "rarity": "rare",
+            "essence": 3,
+            "mana": 0,
+            "accuracy": 90,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 46
+            },
+            "effects": [
+                {
+                    "kind": "damage",
+                    "target": "random_enemy",
+                    "amount": 26
+                },
+                {
+                    "kind": "damage",
+                    "target": "random_enemy",
+                    "amount": 26
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "tempest.auge_des_sturms",
+            "name": "Auge des Sturms",
+            "school": "tempest",
+            "rarity": "signature",
+            "essence": 6,
+            "mana": 25,
+            "accuracy": 95,
+            "target": "all_enemies",
+            "speed": "fast",
+            "value": {
+                "kind": "damage",
+                "amount": 105
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "self",
+                    "status": "crit_up",
+                    "turns": 2,
+                    "amount": 25
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "nature.lebensfunke",
+            "name": "Lebensfunke",
+            "school": "nature",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 100,
+            "target": "self",
+            "speed": "normal",
+            "value": {
+                "kind": "heal",
+                "amount": 13
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "self",
+                    "status": "regeneration",
+                    "turns": 2,
+                    "amount": 3
+                },
+                {
+                    "kind": "damage",
+                    "target": "all_enemies",
+                    "amount": 12
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "nature.heilende_wurzeln",
+            "name": "Heilende Wurzeln",
+            "school": "nature",
+            "rarity": "rare",
+            "essence": 3,
+            "mana": 0,
+            "accuracy": 100,
+            "target": "ally",
+            "speed": "normal",
+            "value": {
+                "kind": "heal",
+                "amount": 30
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "ally",
+                    "status": "regeneration",
+                    "turns": 3,
+                    "amount": 6
+                },
+                {
+                    "kind": "cleanse",
+                    "target": "ally",
+                    "amount": 1
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "nature.waechter_des_weltenbaums",
+            "name": "Wächter des Weltenbaums",
+            "school": "nature",
+            "rarity": "signature",
+            "essence": 6,
+            "mana": 25,
+            "accuracy": 100,
+            "target": "all_enemies",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 55
+            },
+            "effects": [
+                {
+                    "kind": "heal",
+                    "target": "self",
+                    "amount": 20
+                },
+                {
+                    "kind": "status",
+                    "target": "self",
+                    "status": "regeneration",
+                    "turns": 3,
+                    "amount": 4
+                },
+                {
+                    "kind": "status",
+                    "target": "self",
+                    "status": "damage_reduction",
+                    "turns": 2,
+                    "amount": 15
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "umbra.schattenklinge",
+            "name": "Schattenklinge",
+            "school": "umbra",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "fast",
+            "value": {
+                "kind": "damage",
+                "amount": 26
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "umbral_veil",
+                    "turns": 2,
+                    "amount": 5
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "umbra.seelenraub",
+            "name": "Seelenraub",
+            "school": "umbra",
+            "rarity": "rare",
+            "essence": 3,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 58
+            },
+            "effects": [
+                {
+                    "kind": "heal_pct",
+                    "target": "self",
+                    "amount": 15
+                },
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "weaken",
+                    "turns": 2,
+                    "amount": 5
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "umbra.fluch_der_finsternis",
+            "name": "Fluch der Finsternis",
+            "school": "umbra",
+            "rarity": "signature",
+            "essence": 6,
+            "mana": 25,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 40
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "curse",
+                    "turns": 4,
+                    "amount": 12
+                },
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "weaken",
+                    "turns": 3,
+                    "amount": 20
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "celestial.lichtstrahl",
+            "name": "Lichtstrahl",
+            "school": "celestial",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 30
+            },
+            "effects": [
+                {
+                    "kind": "cleanse",
+                    "target": "self",
+                    "amount": 1
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "celestial.himmlischer_segen",
+            "name": "Himmlischer Segen",
+            "school": "celestial",
+            "rarity": "rare",
+            "essence": 3,
+            "mana": 0,
+            "accuracy": 100,
+            "target": "ally",
+            "speed": "fast",
+            "value": {
+                "kind": "shield",
+                "amount": 30
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "ally",
+                    "status": "empower",
+                    "turns": 2,
+                    "amount": 15
+                },
+                {
+                    "kind": "cleanse",
+                    "target": "ally",
+                    "amount": 1
+                },
+                {
+                    "kind": "heal",
+                    "target": "ally",
+                    "amount": 20
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "celestial.ruf_des_sonnenphoenix",
+            "name": "Ruf des Sonnenphönix",
+            "school": "celestial",
+            "rarity": "signature",
+            "essence": 7,
+            "mana": 25,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 110
+            },
+            "effects": [
+                {
+                    "kind": "heal",
+                    "target": "self",
+                    "amount": 25
+                },
+                {
+                    "kind": "heal",
+                    "target": "self",
+                    "amount": 30,
+                    "condition": {
+                        "hp_below_pct": 35
+                    }
+                },
+                {
+                    "kind": "cleanse",
+                    "target": "self",
+                    "amount": 2
+                },
+                {
+                    "kind": "shield",
+                    "target": "self",
+                    "turns": 2,
+                    "amount": 40
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "astral.sternenfunke",
+            "name": "Sternenfunke",
+            "school": "astral",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 90,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 26
+            },
+            "effects": [
+                {
+                    "kind": "damage",
+                    "target": "enemy",
+                    "amount": 16,
+                    "condition": {
+                        "resonance_at_least": 1
+                    }
+                },
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "elemental_vulnerability",
+                    "school": "all",
+                    "turns": 2,
+                    "amount": 6
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "astral.kosmische_verzerrung",
+            "name": "Kosmische Verzerrung",
+            "school": "astral",
+            "rarity": "rare",
+            "essence": 3,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 44
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "elemental_vulnerability",
+                    "school": "all",
+                    "turns": 2,
+                    "amount": 15
+                },
+                {
+                    "kind": "draw",
+                    "target": "self",
+                    "amount": 1
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "astral.sternenkatastrophe",
+            "name": "Sternenkatastrophe",
+            "school": "astral",
+            "rarity": "signature",
+            "essence": 8,
+            "mana": 25,
+            "accuracy": 95,
+            "target": "all_enemies",
+            "speed": "slow",
+            "value": {
+                "kind": "damage",
+                "amount": 122
+            },
+            "effects": [
+                {
+                    "kind": "damage",
+                    "target": "all_enemies",
+                    "amount": 70,
+                    "condition": {
+                        "target_has_status": "elemental_vulnerability"
+                    }
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "chronos.zeitimpuls",
+            "name": "Zeitimpuls",
+            "school": "chronos",
+            "rarity": "common",
+            "essence": 1,
+            "mana": 0,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "fast",
+            "value": {
+                "kind": "damage",
+                "amount": 24
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "time_runes",
+                    "turns": 2,
+                    "amount": 20
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "chronos.zeitgefaengnis",
+            "name": "Zeitgefängnis",
+            "school": "chronos",
+            "rarity": "rare",
+            "essence": 4,
+            "mana": 0,
+            "accuracy": 90,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 45
+            },
+            "effects": [
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "stun",
+                    "turns": 1
+                },
+                {
+                    "kind": "status",
+                    "target": "enemy",
+                    "status": "slow",
+                    "turns": 2,
+                    "amount": 4
+                },
+                {
+                    "kind": "modify_duration",
+                    "target": "enemy",
+                    "side": "debuffs",
+                    "amount": 1
+                }
+            ],
+            "text": ""
+        },
+        {
+            "key": "chronos.zerbrochene_ewigkeit",
+            "name": "Zerbrochene Ewigkeit",
+            "school": "chronos",
+            "rarity": "signature",
+            "essence": 6,
+            "mana": 25,
+            "accuracy": 95,
+            "target": "enemy",
+            "speed": "normal",
+            "value": {
+                "kind": "damage",
+                "amount": 135
+            },
+            "effects": [
+                {
+                    "kind": "modify_duration",
+                    "target": "enemy",
+                    "side": "debuffs",
+                    "amount": 2
+                },
+                {
+                    "kind": "modify_duration",
+                    "target": "self",
+                    "side": "buffs",
+                    "amount": 1
+                },
+                {
+                    "kind": "essence",
+                    "target": "self",
+                    "amount": 2
+                },
+                {
+                    "kind": "draw",
+                    "target": "self",
+                    "amount": 1
+                }
+            ],
+            "text": ""
+        }
+    ]
+}

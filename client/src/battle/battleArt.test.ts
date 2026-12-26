@@ -166,15 +166,21 @@ describe('Ladeliste und Ersatz', () => {
 describe('Kartenillustrationen', () => {
   const spells = readdirSync(join(ROOT, 'content', 'spells')).flatMap((f) => (JSON.parse(readFileSync(join(ROOT, 'content', 'spells', f), 'utf8')) as { spells: { key: string }[] }).spells.map((s) => s.key));
 
-  it('Glutfunke, Kristallschild und Ruf des Feuerwyrms: Datei vorhanden, Schlüssel aus content/spells', async () => {
-    expect([...battleArt.cards].sort()).toEqual(['frost.kristallschild', 'inferno.glutfunke', 'inferno.ruf_des_feuerwyrms']);
+  it('alle 24 Zauber: Illustration vorhanden (512², WebP), Schlüssel aus content/spells, Eintrag in ASSET_LICENSES', async () => {
+    const licenses = readFileSync(join(ROOT, 'docs', 'ASSET_LICENSES.md'), 'utf8');
+    expect(spells).toHaveLength(24);
+    expect([...battleArt.cards].sort()).toEqual([...spells].sort());
     for (const key of battleArt.cards) {
       expect(spells, key).toContain(key);
       const url = cardArtUrl(key)!;
       expect(url).toBe(`/battle/cards/${key}.webp`);
       const m = await sharp(join(ROOT, 'client', 'public', url)).metadata();
-      expect([m.width, m.height]).toEqual([512, 512]);
+      expect([m.format, m.width, m.height], key).toEqual(['webp', 512, 512]);
+      expect(licenses, `${key} in ASSET_LICENSES`).toContain(`\`cards/${key}.webp\``);
     }
-    expect(cardArtUrl('inferno.flammensturm')).toBeNull();
+    // Keine verwaisten Kartendateien.
+    const delivered = readdirSync(join(PUBLIC, 'cards')).map((f) => f.replace(/\.webp$/, '')).sort();
+    expect(delivered).toEqual([...battleArt.cards].sort());
+    expect(cardArtUrl('test.ohne_bild')).toBeNull();
   });
 });

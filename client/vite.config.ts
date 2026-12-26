@@ -30,7 +30,7 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     rollupOptions: {
-      // design.html (Showcase) wird nur vom Dev-Server ausgeliefert, nicht gebaut.
+      // design.html (Showcase) und cards.html (Kartenübersicht) werden nur vom Dev-Server ausgeliefert, nicht gebaut.
       input: { main: r('./index.html') },
     },
   },

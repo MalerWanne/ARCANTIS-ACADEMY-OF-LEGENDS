@@ -1,0 +1,26 @@
+/* Entwickler-Übersicht aller Karten (client/cards.html). */
+html, body { overflow: auto; height: auto; }
+.cg { max-width: 1840px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); display: grid; gap: 28px; user-select: text; color: var(--c-ink); }
+.cg-head h1 { margin: 0; font-family: var(--f-display); color: var(--c-gold); font-size: var(--t-xl); }
+.cg-head small { font-size: 0.55em; color: var(--c-ink-dim); margin-left: 8px; }
+.cg-head p { margin: 4px 0 0; color: var(--c-ink-dim); font-size: 0.85rem; }
+.cg-school h2 { margin: 0 0 10px; font-family: var(--f-display); font-size: var(--t-lg); color: var(--c-light); border-bottom: 1px solid var(--school-a); padding-bottom: 4px; }
+.cg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+.cg-tile { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px solid var(--c-line-faint); border-radius: 8px; background: rgba(11, 16, 32, 0.55); }
+.cg-faces { display: flex; gap: 8px; align-items: flex-end; flex: none; }
+.cg-card { aspect-ratio: 0.72; }
+.cg-card--large { --cw: 150px; width: var(--cw); }
+.cg-card--hand { --cw: 74px; width: var(--cw); }
+.cg-card .sc { --cw: inherit; }
+.cg-text { min-width: 0; display: grid; gap: 4px; }
+.cg-name { margin: 0; font-family: var(--f-display); font-size: 1rem; color: var(--c-light); }
+.cg-sub, .cg-art { margin: 0; font-size: 0.76rem; color: var(--c-ink-dim); }
+.cg-art.is-painted { color: #9ff3ae; }
+.cg-art.is-fallback { color: #ffc2cd; }
+.cg-art code { color: var(--c-ink-dim); }
+.cg .bt-detail-lines { font-size: 0.8rem; }
+@media (max-width: 700px) {
+  .cg-card--large { --cw: 104px; }
+  .cg-card--hand { --cw: 60px; }
+  .cg-tile { gap: 8px; padding: 8px; }
+}

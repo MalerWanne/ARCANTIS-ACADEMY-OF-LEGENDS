@@ -20,7 +20,7 @@ describe('Kartenillustration', () => {
   });
 
   it('ohne geliefertes Bild bleibt das Schulsymbol (keine Anfrage ins Leere)', () => {
-    const { container } = render(<SpellCardFace card={card('inferno.flammensturm')} blocked={null} />);
+    const { container } = render(<SpellCardFace card={card('test.ohne_bild')} blocked={null} />);
     const art = container.querySelector('.sc-art')!;
     expect(art.querySelector('img')).toBeNull();
     expect(art.querySelector('.sc-art-glyph')).not.toBeNull();

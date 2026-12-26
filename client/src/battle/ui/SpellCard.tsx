@@ -1,12 +1,14 @@
 // Zauberkarte der Kampfhand (Direktive 05): Illustrationsfläche, Schulsymbol, Seltenheitsrahmen, Name, Essenz- und
-// Manakosten, Wert, Trefferchance, Zielart, Effektsymbole; Detailtext in CardDetail. Rahmen als SVG im Stil
-// „Arkane Buchmalerei“ mit Seltenheitsgravur (Signatur schimmert ab Profil „Hoch“). Alle Zahlen stammen aus CardDef.
+// Manakosten, Wert, Trefferchance, Zielart (als Wort nur bei höchstens zwei Effekten, sonst nur Symbol), Effektsymbole;
+// Detailtext in CardDetail. Rahmen als SVG im Stil „Arkane Buchmalerei“ mit Seltenheitsgravur (Signatur schimmert ab
+// Profil „Hoch“). Alle Zahlen stammen aus CardDef.
 import { useState, type CSSProperties, type ReactElement } from 'react';
 import { schoolByKey, type SchoolKey } from '@shared/data';
 import { SCHOOL_GLYPHS } from '../../ui/glyphs';
 import { effectIcon, RARITY_LABELS, schoolLabel, targetLabel, valueText } from '../labels';
 import type { CardDef, CardEffect } from '../types';
 import { cardArtUrl } from './cardArt';
+import { GENERIC_ICON, STATUS_ICON_URLS, statusIcon } from '../icons';
 
 const ICONS: Record<string, ReactElement> = {
   damage: <path d="M4 20 L15 9 M13 5 L19 11 M15 3 L21 9 L19 11 L13 5 Z M4 20 L3 21 M6 14 L10 18" />,
@@ -39,11 +41,28 @@ export function Glyph({ name, className = '' }: { name: string; className?: stri
   );
 }
 
+/**
+ * Symbol eines Karteneffekts: Statuseffekte zeigen das Symbol ihres Status (dieselben Zeichnungen wie die Statusleiste
+ * im Kampf, als Maske in der Effektfarbe), alle anderen das Kampfsymbol ihrer Art. Gebaut nur aus CardEffect.
+ */
+export function EffectGlyph({ effect }: { effect: CardEffect }) {
+  const kind = effectIcon(effect);
+  const icon = effect.kind === 'status' ? statusIcon(effect.status).icon : GENERIC_ICON;
+  const url = icon !== GENERIC_ICON ? STATUS_ICON_URLS[icon] : undefined;
+  return (
+    <span className={`sc-effect sc-effect--${kind}`} data-effect={effect.kind === 'status' ? `status:${effect.status ?? ''}` : effect.kind}>
+      {url
+        ? <span className="bt-glyph sc-status-glyph" style={{ '--icon': `url("${url}")` } as CSSProperties} />
+        : <Glyph name={kind} />}
+    </span>
+  );
+}
+
 export function EffectIcons({ effects, max }: { effects: CardEffect[]; max: number }) {
   const shown = effects.slice(0, max);
   return (
     <span className="sc-effects" aria-hidden="true">
-      {shown.map((e, i) => <span key={i} className={`sc-effect sc-effect--${effectIcon(e)}`}><Glyph name={effectIcon(e)} /></span>)}
+      {shown.map((e, i) => <EffectGlyph key={i} effect={e} />)}
       {effects.length > max && <span className="sc-effect sc-effect--more">+{effects.length - max}</span>}
     </span>
   );
@@ -120,7 +139,7 @@ export function SpellCardFace({ card, blocked, selected = false, compact = false
         <span className="sc-acc" title="Trefferchance">{card.accuracy}%</span>
       </span>
       <span className="sc-meta">
-        <span className="sc-target" title={targetLabel(card.target)}><Glyph name={card.target} />{!compact && <span>{targetLabel(card.target)}</span>}</span>
+        <span className="sc-target" title={targetLabel(card.target)}><Glyph name={card.target} />{!compact && card.effects.length <= 2 && <span>{targetLabel(card.target)}</span>}</span>
         <EffectIcons effects={card.effects} max={compact ? 2 : 4} />
       </span>
       {blocked && <span className="sc-block">{blocked}</span>}

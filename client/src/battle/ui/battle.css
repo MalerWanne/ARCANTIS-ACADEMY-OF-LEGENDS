@@ -365,11 +365,17 @@
 .sc-target { display: inline-flex; align-items: center; gap: 2px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .sc-target .bt-glyph, .sc-effect .bt-glyph { width: max(10px, calc(var(--cw) * 0.12)); height: max(10px, calc(var(--cw) * 0.12)); flex: none; }
 .sc-effects { display: inline-flex; gap: 1px; }
+/* Statussymbol als Maske: Form aus icons/<status>.svg, Farbe aus der Effektklasse (currentColor). */
+.sc-status-glyph {
+  display: inline-block; background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
 .sc-effect { display: inline-grid; place-items: center; color: var(--c-gold-bright); }
 .sc-effect--damage { color: #ffab8f; }
 .sc-effect--heal { color: #9ff3ae; }
 .sc-effect--shield, .sc-effect--cleanse { color: #b4dcff; }
 .sc-effect--control { color: #c8b4ff; }
+.sc-effect--time { color: #a6e6dc; }
 .sc-effect--essence { color: #9ad8ff; }
 .sc-effect--more { font-size: 0.85em; color: var(--c-ink-dim); }
 .sc-block {
@@ -452,6 +458,10 @@
 .bt-detail-facts dd { margin: 0; font-weight: 700; color: var(--c-light); font-size: 0.86rem; }
 .bt-detail-lines { margin: 0; padding-left: 18px; font-size: 0.86rem; color: var(--c-ink); }
 .bt-detail-lines li::marker { color: var(--c-gold); }
+.bt-detail-lines--icons { list-style: none; padding-left: 0; display: grid; gap: 3px; }
+.bt-detail-lines--icons li { display: flex; align-items: center; gap: 6px; }
+.bt-detail-lines--icons .sc-effect { flex: none; }
+.bt-detail-lines--icons .bt-glyph { width: 16px; height: 16px; }
 .bt-detail-flavor { margin: 0; font-style: italic; color: var(--c-ink-dim); font-size: 0.84rem; }
 .bt-detail-block { margin: 0; font-size: 0.82rem; color: #ffc2cd; }
 .bt-detail-close { justify-self: start; margin-top: 2px; }

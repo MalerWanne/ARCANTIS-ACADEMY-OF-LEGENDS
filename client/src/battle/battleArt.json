@@ -84,6 +84,27 @@
  "cards": [
   "inferno.glutfunke",
   "frost.kristallschild",
-  "inferno.ruf_des_feuerwyrms"
+  "inferno.ruf_des_feuerwyrms",
+  "astral.kosmische_verzerrung",
+  "astral.sternenfunke",
+  "astral.sternenkatastrophe",
+  "celestial.himmlischer_segen",
+  "celestial.lichtstrahl",
+  "celestial.ruf_des_sonnenphoenix",
+  "chronos.zeitgefaengnis",
+  "chronos.zeitimpuls",
+  "chronos.zerbrochene_ewigkeit",
+  "frost.eissplitter",
+  "frost.zorn_des_frosttitans",
+  "inferno.flammensturm",
+  "nature.heilende_wurzeln",
+  "nature.lebensfunke",
+  "nature.waechter_des_weltenbaums",
+  "tempest.auge_des_sturms",
+  "tempest.blitzschlag",
+  "tempest.donnerkette",
+  "umbra.fluch_der_finsternis",
+  "umbra.schattenklinge",
+  "umbra.seelenraub"
  ]
 }

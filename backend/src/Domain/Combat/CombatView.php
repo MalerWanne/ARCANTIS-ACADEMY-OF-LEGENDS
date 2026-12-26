@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arcantis\Domain\Combat;
 
+use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\Engine\BattleState;
 use Arcantis\Domain\Combat\Engine\CombatEngine;
 use Arcantis\Domain\Combat\Engine\Participant;
@@ -153,16 +154,33 @@ final class CombatView
             if (isset($out[$key]) || !is_array($def)) {
                 continue;
             }
-            $out[$key] = self::card($key, $def);
+            $out[$key] = self::cardDef($key, $def);
         }
         return $out;
     }
 
     /**
+     * Alle Zauber aus content/spells als Kartendefinitionen (JSON, Reihenfolge wie im Content: Schulen alphabetisch,
+     * je Schule nach Freischaltstufe). Nur Entwicklerwerkzeug, kein Endpunkt.
+     */
+    public static function cardCatalogJson(string $root): string
+    {
+        $content = CombatContent::load($root . '/content', $root . '/shared/data');
+        $cards = [];
+        foreach ($content->spells() as $key => $def) {
+            $cards[] = self::cardDef((string) $key, $def);
+        }
+        $doc = ['generatedBy' => 'tools/content/export-card-catalog.php', 'source' => 'CombatView::cardDef', 'cards' => $cards];
+        return json_encode($doc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";
+    }
+
+    /**
+     * Kartendefinition eines Zaubers, wie `CombatView.cards` sie ausliefert. Öffentlich nur für die Entwickler-Übersicht
+     * aller Karten (tools/content/export-card-catalog.php schreibt damit client/src/battle/dev/cardCatalog.json).
      * @param array<mixed> $def
      * @return array<string, mixed>
      */
-    private static function card(string $key, array $def): array
+    public static function cardDef(string $key, array $def): array
     {
         $cost = is_array($def['cost'] ?? null) ? $def['cost'] : [];
         $effects = array_values(array_filter(is_array($def['effects'] ?? null) ? $def['effects'] : [], 'is_array'));
