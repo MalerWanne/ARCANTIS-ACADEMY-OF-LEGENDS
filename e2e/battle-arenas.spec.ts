@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD } from './helpers';
+import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLimits } from './helpers';
 
 // Arenen aus Teil D (M3-C Task 18) in einem echten Kampf: Bibliothek der Geheimnisse (Bücherwurm), Verzauberter
 // Innenhof (Frostling), Stilles Archiv (Runengolem). Bis M3-D/Task 25 stehen diese Gegner nicht in der regulären Welt
@@ -125,6 +125,8 @@ async function arenaFight(browser: Browser, c: ArenaCase, profile: 'low' | 'high
 
 test.describe('Arenen Teil D (Gate-Instanz, Browser-Emulation)', () => {
   test.describe.configure({ timeout: 240_000 });
+  // Neun Konten je Lauf: mehr als das Registrierungslimit (5 pro Stunde und IP) erlaubt.
+  test.beforeEach(() => clearRateLimits());
   for (const c of CASES) {
     for (const profile of ['low', 'high', 'ultra'] as const) {
       test(`${c.name}: ${profile}, vier Viewports`, async ({ browser }) => {
