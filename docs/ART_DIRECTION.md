@@ -81,7 +81,7 @@ Abschnitt „Kampf-Gate-Assets“.
 | Arena | Zwei Ebenen 16:9: **Hintergrund** (Architektur hinten, vorne ein ruhiger, schlichter Steinboden ohne Kreise – den Kampfkreis zeichnet der Code; unteres Drittel ruhig und dunkel für die Kartenhand) und **Vordergrund** (Rahmung nur am linken/rechten Rand, Mitte Magenta), deckungsgleich skaliert. |
 | Kartenillustration | Quadratisch, Motiv zentriert; die Karte zeigt einen Ausschnitt ≈ 1,44 : 1 (oben/unten beschnitten). Kein Rahmen im Bild (Rahmen, Kosten, Werte macht der Code). |
 | Effekte | Ein Element, mittig, auf reinem Schwarz `#000000`, leuchtend; die Pipeline rechnet Schwarz in Transparenz um (für ADD- und NORMAL-Mischung). Gekürzter Stilblock mit Akzentfarben der Schule. |
-| Auflösung | Hintergrund ≤ 1920 px breit; Figurenteile ≈ Bildschirmgröße bei 1920×1080 × 2 (Feuergeist 4 px, Feuerwyrm 6 px je Rig-Einheit); Karten 512²; Effekte ≤ 512 px. Gate-Set zusammen ≤ 2,5 MB. |
+| Auflösung | Hintergrund ≤ 1920 px breit; Figurenteile ≈ Bildschirmgröße bei 1920×1080 × 2 (Feuergeist und Serien-Gegner 4 px, Feuerwyrm 6 px je Rig-Einheit; Serien-Gegner auf ≈ 100 Rig-Einheiten Höhe normiert, Größe im Kampf über `scale`); Karten 512²; Effekte ≤ 512 px. Alle Kampfgrafiken zusammen ≤ 2,5 MB (Stand Task 20: 2,42 MB). |
 
 ## 4 · Hybrid-Pipeline (Plan §13)
 
@@ -104,6 +104,9 @@ Heute umgesetzt ist davon: KI für Titel, Ladebilder, ein Porträt und eine Kart
 eigene SVGs für Schulsiegel, Rangabzeichen, Rahmenecken und die Paperdoll; Musik und Klänge
 prozedural über WebAudio (`client/src/audio/engine.ts`). Seit M3-C Task 19 (26.12.2026) haben alle
 24 Zauberkarten eine gemalte Illustration (`client/public/battle/cards/`, Übersicht `client/cards.html`, nur Dev).
+Seit M3-C Task 20 sind alle neun regulären Gegner außer dem Boss (Puppe, Besen, Feuergeist, Bücherwurm,
+Schattengeist, Frostling, Kristallwächter, Runengolem) und der Arkane Kristall gemalte, in 4–6 Teile zerlegte Figuren
+mit acht Animationen (`client/public/battle/enemies/`, Übersicht `client/enemies.html`, nur Dev).
 
 ## 5 · Asset-Verarbeitung
 
@@ -181,7 +184,7 @@ erhalten, damit gespeicherte Aussehensdaten (`appearance`-JSON) gültig bleiben.
 | Weltpanoramen / Ladebilder | alle 9 Gebiete von Arcantis | M2/M5 |
 | Isometrische Tiles & Props | Akademie, Garten, Katakomben | M2 |
 | Kartenillustrationen | 24 (M3, geliefert), 48 (M4) | M3/M4 |
-| Gegner- und Bossbilder | 25 Gegner, 6 Bosse | M5 |
+| Gegner- und Bossbilder | 9 Kampfgegner + Arkaner Kristall (M3-C, geliefert bis auf den Boss), 25 Gegner, 6 Bosse | M3-C/M5 |
 | Zaubereffekte | Partikel/Shader je Schule | M3/M4 |
 
 Vor jedem größeren Paket: Test-Batch (z. B. 3 Porträts + 3 Kartenbilder) zur Prüfung von Qualität

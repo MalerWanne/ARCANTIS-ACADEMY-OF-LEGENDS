@@ -1,5 +1,7 @@
 // Teile-Rig der Gegner: eine Figur aus einzelnen Teilen (Körper, Kopf, Arme …) mit Drehpunkt, Elternteil und
-// Zeichenreihenfolge, bewegt über Keyframes je Animation (idle, attack, cast, hit, heal, defeat). Die Rechnung
+// Zeichenreihenfolge, bewegt über Keyframes je Animation (acht Animationen, ENEMY_ANIMS: Leerlauf, Atmen/Schweben,
+// Angriff, Zauber, Treffer, Heilung, Status, Niederlage). Atmen/Schweben (breathe) ist eine eigene Schleife, die unter
+// jeder anderen Animation weiterläuft (Schweben bricht beim Angriff nicht ab), in der Niederlage friert sie ein. Die Rechnung
 // (sampleAnim, composeRig) ist rein und ohne Phaser testbar; EnemyRig setzt das Ergebnis pro Bild auf Phaser-Bilder.
 // Ohne gelieferte Textur malt assets.ts für jedes Teil eine prozedurale Silhouette (enemyPaint.ts).
 // Koordinaten in Rig-Einheiten: Fußpunkt (0, 0), y nach oben negativ, 100 Einheiten ≈ Größe der Spielfigur. Gegner
@@ -8,8 +10,10 @@ import type Phaser from 'phaser';
 import { schoolByKey, type SchoolKey } from '@shared/data';
 import { shade } from '../ui/palette';
 
-export const ENEMY_ANIMS = ['idle', 'attack', 'cast', 'hit', 'heal', 'defeat'] as const;
+export const ENEMY_ANIMS = ['idle', 'breathe', 'attack', 'cast', 'hit', 'heal', 'status', 'defeat'] as const;
 export type EnemyAnim = (typeof ENEMY_ANIMS)[number];
+/** Schleifen: idle (Leerlauf) und breathe (Atmen/Schweben, läuft als Ebene unter allen anderen Animationen). */
+const LOOPS: ReadonlySet<EnemyAnim> = new Set<EnemyAnim>(['idle', 'breathe']);
 /** Virtueller Wurzelknoten: Keyframes auf ROOT bewegen die ganze Figur. */
 export const ROOT = 'root';
 /** Höhe der Spielfigur in Rig-Einheiten (Bezug für EnemyRigDef.scale). */
@@ -86,20 +90,35 @@ function sampleChannel(keys: readonly Keyframe[], part: string, ch: Channel, t: 
 }
 
 /**
- * Lokale Pose aller Teile (und ROOT) zur Zeit tMs. idle läuft in Schleife, alles andere hält den letzten Wert.
- * reducedMotion: idle steht in der Pose bei t = 0 (kein Schweben), Einmal-Animationen bewegen nichts – nur die
- * Deckkraft folgt (defeat blendet weiterhin aus).
+ * Lokale Pose aller Teile (und ROOT) zur Zeit tMs. idle und breathe laufen in Schleife, alles andere hält den letzten
+ * Wert. Unter jeder Animation außer breathe selbst liegt die Ebene Atmen/Schweben zur Zeit breatheMs (Standard: bei
+ * idle dieselbe Zeit, sonst 0 = Ruhelage): Lage und Drehung addieren sich, Maßstab und Deckkraft multiplizieren sich.
+ * reducedMotion: idle und breathe stehen in der Pose bei t = 0 (kein Schweben), Einmal-Animationen bewegen nichts –
+ * nur die Deckkraft folgt (defeat blendet weiterhin aus).
  */
-export function sampleAnim(def: EnemyRigDef, anim: EnemyAnim, tMs: number, opts: { reducedMotion?: boolean } = {}, out = new Map<string, PartPose>()): Map<string, PartPose> {
+export function sampleAnim(
+  def: EnemyRigDef, anim: EnemyAnim, tMs: number, opts: { reducedMotion?: boolean; breatheMs?: number } = {}, out = new Map<string, PartPose>(),
+): Map<string, PartPose> {
   const keys = def.anims[anim] ?? [];
-  const dur = animDuration(def, anim);
   const calm = !!opts.reducedMotion;
-  let t = Math.max(0, tMs);
-  if (anim === 'idle') t = calm || dur <= 0 ? 0 : t % dur;
+  const loopTime = (a: EnemyAnim, ms: number) => {
+    const dur = animDuration(def, a);
+    return calm || dur <= 0 ? 0 : Math.max(0, ms) % dur;
+  };
+  const t = LOOPS.has(anim) ? loopTime(anim, tMs) : Math.max(0, tMs);
+  const layer = anim === 'breathe' ? null : def.anims.breathe ?? null;
+  const bt = layer ? loopTime('breathe', opts.breatheMs ?? (anim === 'idle' ? tMs : 0)) : 0;
   const ids = [ROOT, ...def.parts.map((p) => p.id)];
   for (const id of ids) {
     const pose = out.get(id) ?? { ...REST };
-    for (const ch of CHANNELS) pose[ch] = calm && anim !== 'idle' && MOTION_CHANNELS.has(ch) ? REST[ch] : sampleChannel(keys, id, ch, t);
+    for (const ch of CHANNELS) {
+      let v = calm && !LOOPS.has(anim) && MOTION_CHANNELS.has(ch) ? REST[ch] : sampleChannel(keys, id, ch, t);
+      if (layer && layer.length > 0) {
+        const b = sampleChannel(layer, id, ch, bt);
+        v = ch === 'sx' || ch === 'sy' || ch === 'alpha' ? v * b : v + b;
+      }
+      pose[ch] = v;
+    }
     out.set(id, pose);
   }
   return out;
@@ -211,6 +230,8 @@ export class EnemyRig {
   private readonly images: PartImage[] = [];
   private cur: EnemyAnim = 'idle';
   private t = 0;
+  /** Uhr der Ebene Atmen/Schweben (läuft unabhängig von der aktiven Animation, steht in der Niederlage). */
+  private breatheT = 0;
   private speed = 1;
   private onComplete: (() => void) | null = null;
   private tintKeys: string[] = [];
@@ -251,7 +272,10 @@ export class EnemyRig {
     return this.world.get(id) ?? null;
   }
 
-  /** Startet eine Animation; attack/cast/hit/heal kehren danach in idle zurück, defeat endet unsichtbar und bleibt so. */
+  /**
+   * Startet eine Animation; attack/cast/hit/heal/status kehren danach in idle zurück, defeat endet unsichtbar und bleibt
+   * so. idle und breathe sind Schleifen (breathe allein zeigt nur Atmen/Schweben ohne Leerlaufbewegung).
+   */
   play(anim: EnemyAnim, opts: PlayOptions = {}): void {
     if (this.destroyed) return;
     // Eine begonnene Niederlage unterbricht nichts mehr; zurück holt nur settle(false) (Serverstand).
@@ -267,6 +291,22 @@ export class EnemyRig {
     this.container.setVisible(true);
     const flash = FLASH[anim];
     if (flash) { this.flashColor = flash(); this.flashMs = Math.min(260, animDuration(this.def, anim) * 0.5) / this.speed; }
+    this.apply();
+  }
+
+  /**
+   * Eingefrorene Pose zur Zeit tMs (Entwicklerübersicht der Animationen, client/enemies.html): Animation und Ebene
+   * Atmen/Schweben stehen auf tMs, kein Abschluss, keine Rückkehr in den Leerlauf.
+   */
+  pose(anim: EnemyAnim, tMs: number): void {
+    if (this.destroyed) return;
+    this.cur = anim;
+    this.t = tMs;
+    this.breatheT = tMs;
+    this.onComplete = null;
+    this.flashMs = 0;
+    this.shown = true;
+    this.container.setVisible(true);
     this.apply();
   }
 
@@ -297,10 +337,11 @@ export class EnemyRig {
 
   update(dtMs: number): void {
     if (this.destroyed) return;
-    this.t += dtMs * (this.cur === 'idle' ? 1 : this.speed);
+    this.t += dtMs * (LOOPS.has(this.cur) ? 1 : this.speed);
+    if (this.cur !== 'defeat') this.breatheT += dtMs;
     if (this.flashMs > 0) this.flashMs = Math.max(0, this.flashMs - dtMs);
     const dur = animDuration(this.def, this.cur);
-    if (this.cur !== 'idle' && this.t >= dur) {
+    if (!LOOPS.has(this.cur) && this.t >= dur) {
       if (this.cur === 'defeat') {
         this.t = dur;
         this.shown = false;
@@ -325,7 +366,7 @@ export class EnemyRig {
   }
 
   private apply(): void {
-    sampleAnim(this.def, this.cur, this.t, { reducedMotion: this.opts.reducedMotion }, this.local);
+    sampleAnim(this.def, this.cur, this.t, { reducedMotion: this.opts.reducedMotion, breatheMs: this.breatheT }, this.local);
     this.world = composeRig(this.def, this.local, { quality: this.opts.quality });
     for (const { part, img } of this.images) {
       const w = this.world.get(part.id);

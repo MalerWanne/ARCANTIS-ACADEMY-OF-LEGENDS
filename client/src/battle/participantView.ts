@@ -52,18 +52,35 @@ class PlayerFigure implements FighterFigure {
 }
 
 class EnemyFigure implements FighterFigure {
+  /** Ein neuer Zustand kam während einer anderen Animation (Treffer …): Zusammenzucken folgt im Leerlauf. */
+  private statusPending = false;
   constructor(private readonly rig: EnemyRig, readonly height: number, private readonly speed: number) {}
   get root() { return this.rig.container; }
   play(anim: RigAnim): void { if (anim !== 'victory') this.rig.play(anim, { speed: this.speed }); }
-  status(key: string, on: boolean): void { this.rig.setStatusTint(key, !on); }
+  status(key: string, on: boolean): void {
+    this.rig.setStatusTint(key, !on);
+    // Neuer Zustand: kurzes Zusammenzucken (Animation „Status“) aus dem Leerlauf – unterbricht nie Angriff, Treffer oder
+    // Niederlage, sondern folgt danach. Die Information selbst trägt das Statussymbol.
+    if (on) this.statusPending = true;
+    this.flushStatus();
+  }
+  private flushStatus(): void {
+    if (!this.statusPending || this.rig.anim !== 'idle') return;
+    this.statusPending = false;
+    this.rig.play('status', { speed: this.speed });
+  }
   settle(p: CombatParticipant): void {
     // Eine laufende Niederlage darf ausspielen; sonst springt die Figur in die Endlage (Wiedereinstieg).
+    this.statusPending = false;
     if (p.defeated && this.rig.anim !== 'defeat') this.rig.settle(true);
     else if (!p.defeated && this.rig.anim === 'defeat') this.rig.settle(false);
     this.rig.setStatusTint(null);
     for (const s of p.statuses ?? []) this.rig.setStatusTint(s.key);
   }
-  update(dtMs: number): void { this.rig.update(dtMs); }
+  update(dtMs: number): void {
+    this.rig.update(dtMs);
+    this.flushStatus();
+  }
   destroy(): void { this.rig.destroy(); }
 }
 

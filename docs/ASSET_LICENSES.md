@@ -538,6 +538,78 @@ Card illustration, square. A small crystal cage formed by interlocking transluce
 Card illustration, square. A giant ornate clock face without numbers shattering into floating glowing teal fragments, gears and shards drifting apart in slow motion, bright light pouring through the cracks, teal and gold accents on deep violet night background, motif centered.
 ```
 
+## Kampf-Serienassets Teil D – Gegner (Figma, `generate_image`) – M3-C Task 20
+
+Die sieben regulären Gegner außer dem Feuergeist (Gate-Set) und der Arkane Kristall (Beschwörung des Bosses) als gemalte, zerlegte Figuren. Ausgeliefert unter `client/public/battle/enemies/<Gegnerschlüssel>/<Teil>.webp` mit Einträgen in `manifest.json`; Gelenke, Lage und Größe der Teile schreibt die Pipeline in `client/src/battle/battleArt.json` (gelesen von `client/src/battle/enemyManifest.ts`). Fehlt ein Bild oder lädt es nicht, malt `client/src/battle/enemyPaint.ts` das Teil prozedural (Form und Farbe im Manifest). Lichtscheine hinter Schattengeist und Arkanem Kristall bleiben prozedural (Code, nur Hoch/Ultra). Der Boss folgt in Task 24.
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3) nach der Gate-Freigabe, ein Versuch je Bild, zusammen 8 Aufrufe (Figma-AI-Credits, keine ForgeGUI-Credits, kein anderer Generator). Geliefert 1024×1024 auf flachem Magenta.
+- **Datum:** 26.12.2026
+- **Rohbilder:** `.superpowers/series-assets/raw/enemies/<Gegnerschlüssel>.png` (gitignored); Versuchsprotokoll und Prompts daneben (`attempts.md`, `prompts.json`, Schlüssel `enemy_<Gegnerschlüssel>`).
+- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge in `rigs` mit `"raw": "series"` in `tools/assets/battle/battle.config.json`): wie Feuergeist und Feuerwyrm freigestellt (Toleranz-Key 60–120, Despill, Inseln, Kantenaufweichung), per Polygon in 4–6 Teile zerlegt mit Unterlappung 24 px und weicher Kante 6 px (frei schwebende Teile – Besenkordel, Wächtersplitter, Kristallsplitter, Bodensiegel – ohne beides), je Teil auf 4 Ausgabepixel je Rig-Einheit verkleinert (Lanczos3), WebP q82/α90. Farbsäume nur über die kostenfreie Farbkorrektur der Pipeline (Ruling 13), keine Neuerzeugung, keine Retusche, kein Übermalen. Alle Figuren auf ≈ 100 Rig-Einheiten Höhe normiert; die Größe im Kampf setzt `scale` im Manifest.
+- **Prompt-Aufbau:** Stilblock + Leerzeichen + Sprite-Block (beide wörtlich wie im Abschnitt „Kampf-Gate-Assets“) + Leerzeichen + Motiv; je Gegner geprüft, dass der gespeicherte Prompt genau `Stilblock + " " + Sprite-Block + " " + Motiv` ist.
+- **Prüfung (26.12.2026):** alle acht Bilder in voller Größe und als Kontaktbogen der Pipeline (zusammengesetzt, mit gedrehten Gelenken, Teile einzeln auf hellem und dunklem Grund) gesichtet: keine Schrift, keine Ziffern, keine schriftähnlichen Runen (Golem: nur Kreise und Punkte), kein Rahmen, alle Gegner blicken nach links. Der Besen hat entgegen der ersten Notiz zwei kleine, glühende Astaugen im Stiel. Bekannte Restfarbe: Das Heillicht der Wächterhand bleibt rosa-warm (gewollter Schein, auf hellem Grund rosa), der Rauchschweif des Schattengeists leuchtet kräftig violett.
+
+| Ausgabe (`client/public/battle/`) | Rohbild (`.superpowers/series-assets/raw/`) | Figma-Knoten | Versuche | Prompt | Verarbeitung |
+|---|---|---|---|---|---|
+| `enemies/training_dummy/{head,torso,armL,armR,base}.webp` | enemies/training_dummy.png | 5:2 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 5 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/enchanted_broom/{handle,shaft,bristles,tassel}.webp` | enemies/enchanted_broom.png | 5:3 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 4 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/book_wyrm/{head,neck,body,rear,tail}.webp` | enemies/book_wyrm.png | 5:4 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 5 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/shadow_spirit/{hood,cloak,armL,armR,wisps}.webp` | enemies/shadow_spirit.png | 5:5 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 5 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/frostling/{head,body,armL,armR,footL,footR}.webp` | enemies/frostling.png | 5:6 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, Schneeflocken als kleine Inseln entfernt (minIsland 2500), in 6 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/crystal_warden/{head,shards,armL,shield,body}.webp` | enemies/crystal_warden.png | 5:7 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, Rosa-Entmischung nur an Heillicht-Hand und Beinen (Polygone), in 5 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/rune_golem/{head,torso,armL,armR,legs}.webp` | enemies/rune_golem.png | 5:8 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 5 Teile zerlegt, 4 px je Rig-Einheit |
+| `enemies/arcane_crystal/{crystal,shardA,shardB,sigil}.webp` | enemies/arcane_crystal.png | 5:9 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, Rosa-Entmischung nur an Lichtring und Bodensiegel (Polygone), in 4 Teile zerlegt, 4 px je Rig-Einheit |
+
+**Motive (wörtlich, nach Stilblock und Sprite-Block):**
+
+*enemy_training_dummy* – Arkane Trainingspuppe
+
+```text
+An arcane academy training dummy, facing left: a stuffed linen body on a sturdy wooden post with a round wooden base, a simple padded round head with two stitched button eyes, two short padded arms sticking out sideways, a violet sash with small embroidered gold dots, clearly separated head, body, arms and base, readable silhouette, friendly and a bit comical, no pink, no magenta on the character.
+```
+
+*enemy_enchanted_broom* – Verzauberter Besen
+
+```text
+An enchanted living broom, facing left, hopping upright: a slender wooden handle with a slight bend, a thick bundle of golden straw bristles tied with a violet cord, two small round glowing eyes carved into the wood above the cord, a few floating dust sparkles, clearly separated handle and bristle bundle, mischievous and playful, no pink, no magenta on the character.
+```
+
+*enemy_book_wyrm* – Magischer Bücherwurm
+
+```text
+A magical book wyrm, facing left: a plump segmented worm-like creature with a body made of stacked old leather book covers and loose parchment pages as plates, a round head with big curious amber eyes and a small mouth with a dab of pale glue, a little tail of fluttering pages, soft glowing violet light between the segments, clearly separated head, body segments and tail, cute but cheeky, no pink, no magenta on the character.
+```
+
+*enemy_shadow_spirit* – Schattengeist
+
+```text
+A hovering shadow spirit, facing left: a hooded wisp of dark violet-black smoke with no legs, a tattered cloak edge fading into mist below, two glowing pale violet eyes inside the hood, two thin smoky arms with long soft fingers, clearly separated hood, cloak body and arms, eerie but age 12 friendly, no pink, no magenta on the character.
+```
+
+*enemy_frostling* – Frostling
+
+```text
+A small frost imp from a frozen fountain, facing left: a round chubby body of pale blue ice with a frosty white belly, a crown of short icicle spikes on its head, big bright cyan eyes and a cheeky grin, small stubby ice arms and feet, tiny snowflakes around it, clearly separated head, body, arms and feet, cute and cheeky, no pink, no magenta on the character.
+```
+
+*enemy_crystal_warden* – Kristallwächter
+
+```text
+A crystal warden guardian, facing left: a tall slim humanoid figure built from faceted glowing pale gold and white crystal, a helm-like crystal head with a soft warm light for a face, one arm holding a crystal shield, the other raised with a gentle healing glow, floating crystal shards around the shoulders, clearly separated head, body, arms, shield and legs, noble and protective, no pink, no magenta on the character.
+```
+
+*enemy_rune_golem* – Runengolem
+
+```text
+A heavy rune golem from an ancient archive, facing left: a broad stone colossus with massive blocky shoulders, a small square head with two glowing teal eyes, thick stone arms ending in big fists, short sturdy legs, glowing teal circles and dots carved into the stone (no letters, no script), moss in the cracks, clearly separated head, torso, arms and legs, imposing but not frightening, no pink, no magenta on the character.
+```
+
+*enemy_arcane_crystal* – Arkaner Kristall
+
+```text
+A floating arcane crystal, a tall faceted violet and pale blue gemstone hovering upright, glowing softly from within, two small orbiting shards circling it, a faint ring of light below it, clearly separated main crystal and orbiting shards, magical object, no pink, no magenta on the object.
+```
+
 ## Eigene Grafiken (im Code erstellt)
 
 | Asset | Datei | Lizenz |

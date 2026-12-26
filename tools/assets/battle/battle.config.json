@@ -39,6 +39,93 @@
     { "id": "tail", "z": 1, "parent": "body", "pivot": [705, 800], "poly": [[0, 575], [500, 575], [560, 620], [640, 690], [700, 740], [720, 800], [690, 860], [670, 1024], [0, 1024]] },
     { "id": "body", "z": 2, "pivot": [850, 980], "rest": true }
    ]
+  },
+  {
+   "name": "training_dummy", "raw": "series", "src": "enemies/training_dummy.png", "dir": "enemies/training_dummy", "keyPrefix": "enemy:training_dummy:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1099, "res": 4, "foot": [495, 965], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "head", "z": 3, "parent": "torso", "pivot": [495, 262], "poly": [[370, 30], [625, 30], [625, 264], [370, 264]] },
+    { "id": "armL", "z": 1, "parent": "torso", "pivot": [418, 330], "poly": [[305, 275], [416, 275], [412, 300], [406, 340], [402, 372], [305, 372]] },
+    { "id": "armR", "z": 4, "parent": "torso", "pivot": [548, 330], "poly": [[540, 298], [720, 298], [720, 405], [600, 405], [590, 380], [548, 378], [538, 350]] },
+    { "id": "torso", "z": 2, "parent": "base", "pivot": [495, 592], "poly": [[370, 264], [650, 264], [650, 720], [540, 720], [540, 596], [370, 596]] },
+    { "id": "base", "z": 0, "pivot": [495, 940], "rest": true }
+   ]
+  },
+  {
+   "name": "enchanted_broom", "raw": "series", "src": "enemies/enchanted_broom.png", "dir": "enemies/enchanted_broom", "keyPrefix": "enemy:enchanted_broom:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.107, "res": 4, "foot": [500, 965], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "handle", "z": 3, "parent": "shaft", "pivot": [538, 420], "poly": [[400, 0], [660, 0], [660, 420], [400, 420]] },
+    { "id": "tassel", "z": 4, "parent": "shaft", "free": true, "pivot": [528, 632], "poly": [[518, 625], [590, 625], [590, 700], [548, 700], [535, 660], [518, 648]] },
+    { "id": "bristles", "z": 1, "parent": "shaft", "pivot": [495, 645], "poly": [[280, 660], [440, 645], [470, 650], [505, 660], [518, 648], [535, 662], [548, 700], [720, 700], [720, 1024], [280, 1024]] },
+    { "id": "shaft", "z": 2, "pivot": [500, 560], "rest": true }
+   ]
+  },
+  {
+   "name": "book_wyrm", "raw": "series", "src": "enemies/book_wyrm.png", "dir": "enemies/book_wyrm", "keyPrefix": "enemy:book_wyrm:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1299, "res": 4, "foot": [560, 895], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "head", "z": 5, "parent": "neck", "pivot": [330, 392], "poly": [[50, 100], [480, 100], [480, 330], [420, 362], [330, 396], [230, 422], [180, 462], [100, 430], [50, 390]] },
+    { "id": "neck", "z": 4, "parent": "body", "pivot": [400, 522], "poly": [[180, 462], [230, 422], [330, 396], [420, 362], [480, 330], [490, 542], [300, 548], [200, 526]] },
+    { "id": "tail", "z": 1, "parent": "rear", "pivot": [800, 642], "poly": [[740, 390], [1010, 390], [1010, 730], [880, 730], [860, 650], [800, 640], [750, 620]] },
+    { "id": "rear", "z": 2, "parent": "body", "pivot": [598, 770], "poly": [[598, 600], [880, 600], [880, 930], [598, 930], [585, 770]] },
+    { "id": "body", "z": 3, "pivot": [470, 880], "rest": true }
+   ]
+  },
+  {
+   "name": "shadow_spirit", "raw": "series", "src": "enemies/shadow_spirit.png", "dir": "enemies/shadow_spirit", "keyPrefix": "enemy:shadow_spirit:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1047, "res": 4, "foot": [560, 990], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "hood", "z": 4, "parent": "cloak", "pivot": [430, 292], "poly": [[270, 15], [580, 15], [580, 230], [470, 302], [380, 302], [285, 250]] },
+    { "id": "armL", "z": 5, "parent": "cloak", "pivot": [392, 420], "poly": [[160, 385], [392, 385], [392, 440], [345, 470], [262, 590], [160, 590]] },
+    { "id": "armR", "z": 5, "parent": "cloak", "pivot": [445, 480], "poly": [[285, 500], [340, 490], [400, 468], [458, 440], [462, 500], [408, 522], [398, 560], [398, 600], [420, 612], [420, 640], [398, 660], [285, 680]] },
+    { "id": "wisps", "z": 1, "parent": "cloak", "pivot": [560, 700], "poly": [[395, 700], [695, 700], [695, 1015], [395, 1015]] },
+    { "id": "cloak", "z": 2, "pivot": [540, 620], "rest": true }
+   ]
+  },
+  {
+   "name": "frostling", "raw": "series", "src": "enemies/frostling.png", "dir": "enemies/frostling", "keyPrefix": "enemy:frostling:", "keyTol": [60, 120],
+   "minIsland": 2500, "unitsPerPx": 0.119, "res": 4, "foot": [510, 925], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "head", "z": 4, "parent": "body", "pivot": [500, 505], "poly": [[280, 50], [730, 50], [730, 507], [280, 507]] },
+    { "id": "armL", "z": 5, "parent": "body", "pivot": [360, 565], "poly": [[262, 556], [298, 538], [348, 534], [386, 540], [378, 578], [358, 604], [350, 632], [324, 668], [286, 668], [262, 646]] },
+    { "id": "armR", "z": 3, "parent": "body", "pivot": [595, 570], "poly": [[560, 555], [588, 535], [652, 537], [706, 568], [748, 638], [742, 665], [702, 690], [656, 680], [620, 658], [594, 636], [572, 610], [560, 588]] },
+    { "id": "footL", "z": 1, "parent": "body", "pivot": [455, 815], "poly": [[330, 830], [420, 808], [490, 812], [500, 840], [505, 900], [330, 900]] },
+    { "id": "footR", "z": 1, "parent": "body", "pivot": [590, 808], "poly": [[505, 840], [560, 805], [620, 800], [650, 830], [700, 880], [700, 945], [505, 945]] },
+    { "id": "body", "z": 2, "pivot": [510, 800], "rest": true }
+   ]
+  },
+  {
+   "name": "crystal_warden", "raw": "series", "src": "enemies/crystal_warden.png", "dir": "enemies/crystal_warden", "keyPrefix": "enemy:crystal_warden:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1031, "res": 4, "foot": [480, 990], "underlap": 24, "feather": 6, "unmixPink": [[[195, 85], [400, 85], [400, 340], [195, 340]], [[430, 560], [610, 560], [610, 1000], [380, 1000]]],
+   "parts": [
+    { "id": "head", "z": 4, "parent": "body", "pivot": [480, 215], "poly": [[395, 5], [560, 5], [560, 68], [548, 72], [500, 182], [460, 202], [425, 202], [395, 182]] },
+    { "id": "shards", "z": 0, "parent": "body", "free": true, "pivot": [590, 160], "poly": [[500, 188], [548, 72], [560, 68], [560, 5], [670, 5], [670, 292], [600, 292], [596, 260], [582, 215], [560, 188]] },
+    { "id": "armL", "z": 5, "parent": "body", "pivot": [418, 310], "poly": [[195, 85], [390, 85], [390, 298], [428, 298], [418, 360], [400, 415], [195, 415]] },
+    { "id": "shield", "z": 5, "parent": "body", "pivot": [585, 420], "poly": [[655, 292], [712, 440], [712, 520], [650, 705], [615, 712], [590, 640], [565, 560], [548, 470], [565, 420], [600, 345], [640, 300]] },
+    { "id": "body", "z": 3, "pivot": [480, 880], "rest": true }
+   ]
+  },
+  {
+   "name": "rune_golem", "raw": "series", "src": "enemies/rune_golem.png", "dir": "enemies/rune_golem", "keyPrefix": "enemy:rune_golem:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1114, "res": 4, "foot": [490, 960], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "head", "z": 4, "parent": "torso", "pivot": [430, 182], "poly": [[350, 55], [500, 55], [500, 140], [480, 160], [462, 178], [400, 178], [350, 170]] },
+    { "id": "armR", "z": 5, "parent": "torso", "pivot": [640, 355], "poly": [[580, 350], [710, 330], [760, 360], [850, 420], [850, 745], [615, 745], [615, 690], [605, 560], [600, 470], [580, 440]] },
+    { "id": "armL", "z": 1, "parent": "torso", "pivot": [300, 445], "poly": [[185, 440], [300, 440], [335, 465], [345, 500], [350, 560], [348, 640], [345, 735], [185, 735]] },
+    { "id": "torso", "z": 3, "parent": "legs", "pivot": [482, 482], "poly": [[245, 105], [785, 105], [785, 365], [760, 360], [710, 330], [580, 350], [580, 440], [600, 470], [560, 485], [380, 495], [245, 432]] },
+    { "id": "legs", "z": 2, "pivot": [490, 940], "rest": true }
+   ]
+  },
+  {
+   "name": "arcane_crystal", "raw": "series", "src": "enemies/arcane_crystal.png", "dir": "enemies/arcane_crystal", "keyPrefix": "enemy:arcane_crystal:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1205, "res": 4, "foot": [500, 900], "underlap": 24, "feather": 6, "unmixPink": [[[250, 280], [800, 280], [800, 560], [250, 560]], [[320, 830], [690, 830], [690, 940], [320, 940]]],
+   "parts": [
+    { "id": "shardA", "z": 3, "parent": "crystal", "free": true, "pivot": [330, 530], "poly": [[336, 460], [372, 548], [362, 610], [350, 610], [292, 520], [300, 500]] },
+    { "id": "shardB", "z": 3, "parent": "crystal", "free": true, "pivot": [690, 312], "poly": [[655, 250], [690, 262], [728, 305], [722, 372], [705, 372], [652, 300]] },
+    { "id": "sigil", "z": 0, "free": true, "pivot": [500, 875], "poly": [[320, 842], [690, 842], [690, 935], [320, 935]] },
+    { "id": "crystal", "z": 2, "pivot": [500, 520], "rest": true }
+   ]
   }
  ],
  "cards": [

@@ -16,14 +16,14 @@ function def(over: Partial<EnemyRigDef> = {}): EnemyRigDef {
       { id: 'arm', texture: 'enemy:test:arm', pivot: [0.5, 0], parent: 'body', z: 2, size: [10, 30], at: [10, -50] },
       { id: 'hand', texture: 'enemy:test:hand', pivot: [0.5, 0.5], parent: 'arm', z: 3, size: [8, 8], at: [0, 30] },
     ],
-    anims: { idle: none, attack: none, cast: none, hit: none, heal: none, defeat: none },
+    anims: { idle: none, breathe: none, attack: none, cast: none, hit: none, heal: none, status: none, defeat: none },
     ...over,
   };
 }
 
 describe('Keyframe-Interpolation', () => {
   const d = def({ anims: {
-    idle: none, cast: none, hit: none, heal: none,
+    idle: none, breathe: none, cast: none, hit: none, heal: none, status: none,
     attack: [{ t: 0, part: 'arm', rot: 0 }, { t: 100, part: 'arm', rot: 1 }, { t: 0, part: ROOT, x: 0 }, { t: 200, part: ROOT, x: -20 }],
     defeat: [{ t: 0, part: ROOT, alpha: 1 }, { t: 400, part: ROOT, alpha: 0 }],
   } });
@@ -158,7 +158,7 @@ describe('Reduzierte Bewegung', () => {
 
   it('Einmal-Animationen ohne Wege und Drehungen, Ausblenden bleibt', () => {
     for (const d of Object.values(ENEMY_RIGS)) {
-      for (const anim of ['attack', 'cast', 'hit', 'heal'] as const) {
+      for (const anim of ['attack', 'cast', 'hit', 'heal', 'status'] as const) {
         const mid = sampleAnim(d, anim, animDuration(d, anim) / 2, { reducedMotion: true });
         for (const [id, p] of mid) expect({ id, x: p.x, y: p.y, rot: p.rot }, `${d.key}.${anim}`).toEqual({ id, x: 0, y: 0, rot: 0 });
       }
@@ -285,6 +285,45 @@ describe('EnemyRig', () => {
     const ys: number[] = [];
     for (let i = 0; i < 5; i++) { rig.update(300); ys.push(rig.partPose('body')?.y ?? NaN); }
     expect(new Set(ys.map((y) => y.toFixed(4))).size).toBe(1);
+  });
+
+  it('Atmen/Schweben läuft unter dem Angriff weiter (kein Sprung zum Boden) und friert in der Niederlage ein', () => {
+    const spirit = ENEMY_RIGS.shadow_spirit!;
+    const { scene } = fakeScene(spirit.parts.map((p) => p.texture));
+    const rig = createEnemyRig(scene, spirit);
+    rig.update(600); // Viertel der Periode: deutlich über dem Boden
+    const before = rig.partPose('cloak')!.y;
+    rig.play('attack');
+    rig.update(1);
+    // Der Angriff bewegt die Wurzel nur waagerecht; die Schwebehöhe bleibt (Abweichung < 0,5 Einheiten).
+    expect(Math.abs(rig.partPose('cloak')!.y - before)).toBeLessThan(0.5);
+    rig.play('defeat');
+    rig.update(200);
+    const frozen = composeRig(spirit, sampleAnim(spirit, 'defeat', 200, { breatheMs: 601 }));
+    expect(rig.partPose('hood')!.y).toBeCloseTo(frozen.get('hood')!.y, 6);
+  });
+
+  it('Status: kurzes Zucken, danach zurück in den Leerlauf; reduzierte Bewegung hält still', () => {
+    const { scene } = fakeScene(all);
+    const rig = createEnemyRig(scene, d);
+    let done = 0;
+    rig.play('status', { onComplete: () => done++ });
+    rig.update(animDuration(d, 'status') / 3);
+    expect(rig.anim).toBe('status');
+    rig.update(animDuration(d, 'status'));
+    expect(rig.anim).toBe('idle');
+    expect(done).toBe(1);
+    const calm = sampleAnim(d, 'status', animDuration(d, 'status') / 3, { reducedMotion: true });
+    for (const [id, p] of calm) expect({ id, x: p.x, rot: p.rot }).toEqual({ id, x: 0, rot: 0 });
+  });
+
+  it('pose friert eine Animation auf einem Zeitpunkt ein (Entwicklerübersicht)', () => {
+    const { scene } = fakeScene(all);
+    const rig = createEnemyRig(scene, d);
+    rig.pose('attack', 330);
+    const want = composeRig(d, sampleAnim(d, 'attack', 330, { breatheMs: 330 }));
+    expect(rig.partPose('head')!.x).toBeCloseTo(want.get('head')!.x, 9);
+    expect(rig.anim).toBe('attack');
   });
 
   it('destroy räumt auf, danach sind Aufrufe wirkungslos', () => {

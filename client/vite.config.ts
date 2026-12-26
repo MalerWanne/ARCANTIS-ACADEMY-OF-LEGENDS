@@ -30,7 +30,8 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     rollupOptions: {
-      // design.html (Showcase) und cards.html (Kartenübersicht) werden nur vom Dev-Server ausgeliefert, nicht gebaut.
+      // design.html (Showcase), cards.html (Kartenübersicht) und enemies.html (Gegneranimationen) werden nur vom
+      // Dev-Server ausgeliefert, nicht gebaut.
       input: { main: r('./index.html') },
     },
   },

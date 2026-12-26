@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { battleAssetKeys, FX_TEXTURES, paintFallback, parseBattleManifest } from './assets';
 import battleArt from './battleArt.json';
 import { ENEMY_RIGS, enemyPartFile, enemyPartTexture, rigSeams, SEAM_ROT_LIMIT } from './enemyManifest';
-import { animDuration, composeRig, ENEMY_ANIMS, rigTop, sampleAnim, type EnemyRigDef } from './enemyRig';
+import { animDuration, composeRig, ENEMY_ANIMS, ROOT as ROOT_PART, rigTop, sampleAnim, type EnemyRigDef } from './enemyRig';
 import { SUMMON_RIGS, summonPartFile, summonPartTextures, summonRigDef } from './summonManifest';
 import { cardArtUrl } from './ui/cardArt';
 
@@ -56,7 +56,8 @@ async function expectPartsMatch(def: EnemyRigDef, fileOf: (part: string) => stri
     expect(files[p.texture], p.id).toBe(fileOf(p.id));
     const m = await sharp(join(PUBLIC, fileOf(p.id))).metadata();
     const [w, h] = p.size!;
-    expect(Math.abs((m.width! / m.height!) / (w / h) - 1), `${def.key}.${p.id} Seitenverhältnis`).toBeLessThan(0.03);
+    // Abweichung ≤ 3 % (kleine Teile: höchstens ein Pixel Rundung beim Verkleinern).
+    expect(Math.abs(m.width! - m.height! * (w / h)), `${def.key}.${p.id} Seitenverhältnis`).toBeLessThanOrEqual(Math.max(1, 0.03 * m.width!));
     // Auflösung: mindestens 3,5 Bildpunkte je Rig-Einheit (scharf bis 1920×1080 bei doppelter Pixeldichte).
     expect(m.width! / w, `${def.key}.${p.id} Auflösung`).toBeGreaterThanOrEqual(3.5);
   }
@@ -97,13 +98,13 @@ describe('Feuerwyrm (Beschwörung, zerlegt)', () => {
     await expectPartsMatch(d, (part) => summonPartFile('feuerwyrm', part));
   });
 
-  it('Hierarchie: Kopf hängt am Hals, Hals und Flügel am Leib; alle sechs Animationen vorhanden', () => {
+  it('Hierarchie: Kopf hängt am Hals, Hals und Flügel am Leib; alle acht Animationen vorhanden', () => {
     const parent = (id: string) => d.parts.find((p) => p.id === id)!.parent;
     expect(parent('head')).toBe('neck');
     expect(parent('neck')).toBe('body');
     expect(parent('wingNear')).toBe('body');
     expect(parent('wingFar')).toBe('body');
-    expect(Object.keys(d.anims).sort()).toEqual(['attack', 'cast', 'defeat', 'heal', 'hit', 'idle']);
+    expect(Object.keys(d.anims).sort()).toEqual([...ENEMY_ANIMS].sort());
     const world = composeRig(d, sampleAnim(d, 'idle', 0));
     expect(world.get('head')!.y).toBeLessThan(world.get('neck')!.y);
   });
@@ -111,6 +112,74 @@ describe('Feuerwyrm (Beschwörung, zerlegt)', () => {
   it('unbekannte Beschwörung: kein Rig, keine Texturen', () => {
     expect(summonRigDef('unbekannt')).toBeNull();
     expect(summonPartTextures('unbekannt')).toEqual([]);
+  });
+});
+
+/** Gegner der Serienproduktion (Task 20): gemalt, zerlegt, je acht Animationen. */
+const SERIES = ['training_dummy', 'enchanted_broom', 'book_wyrm', 'shadow_spirit', 'frostling', 'crystal_warden', 'rune_golem', 'arcane_crystal'] as const;
+/** Gemalte Teile je Gegner (alle übrigen Teile sind prozedurale Lichtscheine ohne Bild). */
+const SERIES_PARTS: Record<(typeof SERIES)[number], string[]> = {
+  training_dummy: ['armL', 'armR', 'base', 'head', 'torso'],
+  enchanted_broom: ['bristles', 'handle', 'shaft', 'tassel'],
+  book_wyrm: ['body', 'head', 'neck', 'rear', 'tail'],
+  shadow_spirit: ['armL', 'armR', 'cloak', 'hood', 'wisps'],
+  frostling: ['armL', 'armR', 'body', 'footL', 'footR', 'head'],
+  crystal_warden: ['armL', 'body', 'head', 'shards', 'shield'],
+  rune_golem: ['armL', 'armR', 'head', 'legs', 'torso'],
+  arcane_crystal: ['crystal', 'shardA', 'shardB', 'sigil'],
+};
+
+describe.each(SERIES)('Gegner %s (gemalt, zerlegt, Task 20)', (key) => {
+  const d = ENEMY_RIGS[key]!;
+  const cut = (battleArt.rigs as Record<string, { parts: Record<string, unknown> }>)[key]!.parts;
+
+  it('gemalte Teile mit Geometrie aus battleArt.json, Bilder passend skaliert, Herkunft in ASSET_LICENSES', async () => {
+    const painted = d.parts.filter((p) => Object.hasOwn(files, p.texture)).map((p) => p.id).sort();
+    expect(painted).toEqual(SERIES_PARTS[key]);
+    for (const id of painted) {
+      const p = d.parts.find((x) => x.id === id)!;
+      expect({ pivot: p.pivot, size: p.size, at: p.at }, `${key}.${id}`).toEqual(cut[id]);
+    }
+    // Übrige Teile: nur prozedurale Lichtscheine (aura, im Profil Niedrig weggelassen).
+    for (const p of d.parts.filter((x) => !painted.includes(x.id))) {
+      expect(p.deco, `${key}.${p.id}`).toContain('aura');
+      expect(p.minProfile, `${key}.${p.id}`).toBe('high');
+    }
+    await expectPartsMatch(d, (part) => enemyPartFile(key, part));
+    expect(readFileSync(join(ROOT, 'docs', 'ASSET_LICENSES.md'), 'utf8')).toContain(`enemies/${key}/`);
+  });
+
+  it('EnemyRigDef vollständig: alle acht Animationen mit Keyframes auf vorhandenen Teilen', () => {
+    const ids = new Set([ROOT_PART, ...d.parts.map((p) => p.id)]);
+    expect(Object.keys(d.anims).sort()).toEqual([...ENEMY_ANIMS].sort());
+    for (const anim of ENEMY_ANIMS) {
+      expect(d.anims[anim].length, `${key}.${anim}`).toBeGreaterThan(0);
+      expect(animDuration(d, anim), `${key}.${anim} Dauer`).toBeGreaterThan(0);
+      for (const k of d.anims[anim]) expect(ids.has(k.part), `${key}.${anim}: ${k.part}`).toBe(true);
+    }
+    // Einmal-Animationen kehren in die Ruhelage zurück (außer der Niederlage, die unsichtbar endet).
+    const rest = composeRig(d, sampleAnim(d, 'idle', 0, { reducedMotion: true }));
+    for (const anim of ['attack', 'cast', 'hit', 'heal', 'status'] as const) {
+      const end = composeRig(d, sampleAnim(d, anim, animDuration(d, anim)));
+      for (const [id, p] of end) {
+        expect(p.x, `${key}.${anim}.${id} x`).toBeCloseTo(rest.get(id)!.x, 6);
+        expect(p.rot, `${key}.${anim}.${id} rot`).toBeCloseTo(rest.get(id)!.rot, 6);
+      }
+    }
+    const gone = composeRig(d, sampleAnim(d, 'defeat', animDuration(d, 'defeat')));
+    for (const [id, p] of gone) expect(p.alpha, `${key}.${id}`).toBe(0);
+    // Schleifen: Anfang = Ende (kein Sprung).
+    for (const anim of ['idle', 'breathe'] as const) {
+      const a = composeRig(d, sampleAnim(d, anim, 0)), b = composeRig(d, sampleAnim(d, anim, animDuration(d, anim) - 1e-6));
+      for (const [id, p] of a) expect(b.get(id)!.y, `${key}.${anim}.${id}`).toBeCloseTo(p.y, 3);
+    }
+  });
+
+  it('Figur steht auf dem Fußpunkt, Höhe ≈ 100 Rig-Einheiten (Größe über scale), Profil Niedrig behält alle Bildteile', () => {
+    expect(rigTop(d)).toBeGreaterThan(85);
+    expect(rigTop(d)).toBeLessThan(110);
+    const low = composeRig(d, sampleAnim(d, 'idle', 0), { quality: 'low' });
+    for (const id of SERIES_PARTS[key]) expect(low.has(id), `${key}.${id}`).toBe(true);
   });
 });
 
@@ -142,7 +211,10 @@ describe('Nähte der zerlegten Teile', () => {
     expect(rigSeams('unbekannt')).toEqual([]);
   });
 
-  it.each([['runaway_fire_spirit', ENEMY_RIGS.runaway_fire_spirit!], ['feuerwyrm', SUMMON_RIGS.feuerwyrm!]] as const)(
+  it.each([
+    ['runaway_fire_spirit', ENEMY_RIGS.runaway_fire_spirit!], ['feuerwyrm', SUMMON_RIGS.feuerwyrm!],
+    ...SERIES.map((k) => [k, ENEMY_RIGS[k]!] as const),
+  ] as const)(
     '%s: jede Naht dreht in allen Animationen höchstens SEAM_ROT_LIMIT (≈ 15°)', (name, d) => {
       const seams = rigSeams(name);
       for (const [a, b] of seams) for (const id of [a, b]) expect(d.parts.some((p) => p.id === id), `${name}.${id}`).toBe(true);

@@ -12,9 +12,12 @@ export type RigCue =
   | { kind: 'status'; slot: number; key: string; on: boolean }
   | { kind: 'result'; result: 'victory' | 'defeat' };
 
-/** Zustand der Spielerfigur je Kampfanimation; heal hat keine eigene Pose (Zahl und Klang zeigen es). */
+/**
+ * Zustand der Spielerfigur je Kampfanimation; heal und status haben keine eigene Pose (Zahl, Klang und Statussymbol
+ * zeigen es), breathe ist bei Gegnern nur die Ebene unter dem Leerlauf. Die Spielerfigur bleibt unverändert (Ruling 12).
+ */
 export const PLAYER_STATE: Record<RigAnim, BattleState | null> = {
-  idle: 'battle_idle', attack: 'cast', cast: 'cast', hit: 'hit', heal: null, defeat: 'defeat', victory: 'victory',
+  idle: 'battle_idle', breathe: null, attack: 'cast', cast: 'cast', hit: 'hit', heal: null, status: null, defeat: 'defeat', victory: 'victory',
 };
 
 export interface PlayerRigLike { play(state: BattleState): void; readonly state: string }

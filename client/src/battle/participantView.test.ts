@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type Phaser from 'phaser';
+import { animDuration } from './enemyRig';
+import type { CombatParticipant } from './types';
 import { ACTOR_BOX, HUD_TOP, fitFigure, hudBand, plateHeight, slotPosition, unstackPlates } from './layout';
 import { ENEMY_RIGS } from './enemyManifest';
-import { enemyNaturalHeight } from './participantView';
+import { createFighterFigure, enemyNaturalHeight } from './participantView';
 
 // Geprüfte Viewports der Global Constraints (simuliert).
 const VIEWPORTS: [number, number][] = [[667, 375], [740, 360], [844, 390], [932, 430], [1180, 820], [1920, 1080]];
@@ -86,5 +89,46 @@ describe('unstackPlates', () => {
   it('drei gedeckelte Schilder stapeln sich, ohne sich danach noch zu schneiden', () => {
     const ys = unstackPlates([{ x: 100, y: 100, w: 100, h: 30 }, { x: 120, y: 105, w: 100, h: 30 }, { x: 140, y: 100, w: 100, h: 30 }]);
     expect([...ys].sort((a, b) => a - b)).toEqual([100, 130, 160]);
+  });
+});
+
+/* ------------------------------------------------------------ Gegnerfigur: Zusammenzucken bei neuem Zustand */
+
+function fakeScene(textures: string[]) {
+  const obj = (): Record<string, unknown> => {
+    const o: Record<string, unknown> = { length: 0, visible: true, width: 40, height: 80 };
+    const self = () => o;
+    Object.assign(o, {
+      add() { (o.length as number)++; return o; }, setOrigin: self, setDepth: self, setPosition: self, setRotation: self, setScale: self,
+      setAlpha: self, setVisible(v: boolean) { o.visible = v; return o; }, setTint: self, clearTint: self, destroy: () => undefined,
+    });
+    return o;
+  };
+  return { add: { container: obj }, make: { image: obj }, textures: { exists: (k: string) => textures.includes(k) }, events: { once: () => undefined } } as unknown as Phaser.Scene;
+}
+
+describe('Gegnerfigur: Status-Animation', () => {
+  const def = ENEMY_RIGS.frostling!;
+  const foe: CombatParticipant = { slot: 2, team: 'enemy', kind: 'pve', name: 'Frostling', school: 'frost', level: 2, hp: 100, hpMax: 140, defeated: false, statuses: [], enemyKey: 'frostling' };
+  const make = () => createFighterFigure(fakeScene(def.parts.map((p) => p.texture)), foe, { you: false, scale: 1, playerSchool: 'frost', reducedMotion: false, quality: 'high', short: false })!;
+  const anim = (f: ReturnType<typeof make>) => (f as unknown as { rig: { anim: string } }).rig.anim;
+
+  it('neuer Zustand im Leerlauf: Status spielt sofort; Ablaufen eines Zustands zuckt nicht', () => {
+    const f = make();
+    f.status('chilled', false);
+    expect(anim(f)).toBe('idle');
+    f.status('chilled', true);
+    expect(anim(f)).toBe('status');
+  });
+
+  it('während eines Treffers wartet das Zucken bis zum Leerlauf und unterbricht nichts', () => {
+    const f = make();
+    f.play('hit');
+    f.status('burn', true);
+    expect(anim(f)).toBe('hit');
+    f.update(animDuration(def, 'hit') + 5);
+    expect(anim(f)).toBe('status');
+    f.update(animDuration(def, 'status') + 5);
+    expect(anim(f)).toBe('idle');
   });
 });
