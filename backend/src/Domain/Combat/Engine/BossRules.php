@@ -153,6 +153,12 @@ final class BossRules
         $log->push('phase_change', [
             'slot' => $boss->slot, 'from' => $phase, 'to' => $next, 'key' => self::str($to, 'key'), 'name' => self::str($to, 'name'),
         ]);
+        $memo = $s->ai[$boss->slot] ?? null;
+        if (is_array($memo) && is_string($memo['spell'] ?? null) && is_int($memo['round'] ?? null) && $memo['round'] >= $s->round) {
+            // ein bereits angekündigter Schlag des Bosses verfällt mit dem Phasenwechsel
+            unset($s->ai[$boss->slot]);
+            $log->push('announce_cancel', ['source' => $boss->slot, 'spell' => $memo['spell'], 'reason' => 'phase_change']);
+        }
         $max = self::essenceMax($s);
         $gain = min($max, $boss->essence + self::int($def, 'transitionEssence')) - $boss->essence;
         $boss->essence += $gain;

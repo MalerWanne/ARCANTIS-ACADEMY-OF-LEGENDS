@@ -100,6 +100,54 @@ final class RoundResolverTest extends TestCase
         self::assertGreaterThanOrEqual($essence, $s->participants[1]->essence, 'keine Kosten');
     }
 
+    public function testAnnouncedStrikeOfStunnedSourceEmitsAnnounceCancel(): void
+    {
+        [$s, $actions] = $this->duel('frost.eissplitter', 'frost.eissplitter', 10, 8);
+        $actions[1]['announced'] = 'frost.eissplitter';
+        StatusEngine::apply($s, 1, 'stun', 1, 1, 0, F::log(), 0);
+        $log = F::log();
+        RoundResolver::resolve($s, $actions, F::rng(), $log);
+        self::assertSame([['source' => 1, 'spell' => 'frost.eissplitter', 'reason' => 'stunned']], F::ofType($log->all(), 'announce_cancel'));
+    }
+
+    public function testUnannouncedActionOfStunnedSourceEmitsNoAnnounceCancel(): void
+    {
+        [$s, $actions] = $this->duel('frost.eissplitter', 'frost.eissplitter', 10, 8);
+        StatusEngine::apply($s, 1, 'stun', 1, 1, 0, F::log(), 0);
+        $log = F::log();
+        RoundResolver::resolve($s, $actions, F::rng(), $log);
+        self::assertSame([], F::ofType($log->all(), 'announce_cancel'));
+    }
+
+    public function testAnnouncedStrikeOfSourceDefeatedBeforeItActsEmitsAnnounceCancel(): void
+    {
+        [$s, $actions] = $this->duel('frost.eissplitter', 'frost.eissplitter', 10, 8);
+        $s->snapshot['spells']['frost.eissplitter']['accuracy'] = 100;
+        $s->snapshot['spells']['frost.eissplitter']['effects'][0]['base'] = 5000;
+        $s->participants[1]->hp = 1;
+        $s->participants[1]->enemyKey = null;
+        $s->participants[2] = F::enemy(2);
+        $actions[1]['announced'] = 'frost.eissplitter';
+        $log = F::log();
+        RoundResolver::resolve($s, $actions, F::rng(), $log);
+        self::assertTrue($s->participants[1]->defeated);
+        self::assertSame([['source' => 1, 'spell' => 'frost.eissplitter', 'reason' => 'source_defeated']], F::ofType($log->all(), 'announce_cancel'));
+    }
+
+    public function testPendingAnnouncementOfAlreadyDefeatedSourceIsCancelledOnce(): void
+    {
+        [$s, $actions] = $this->duel('frost.eissplitter', 'frost.eissplitter', 10, 8);
+        $s->participants[2] = F::enemy(2);
+        $s->participants[1]->defeated = true;
+        $s->participants[1]->hp = 0;
+        $s->ai[1] = ['card' => $actions[1]['card'], 'spell' => 'frost.eissplitter', 'round' => $s->round];
+        unset($actions[1]);
+        $log = F::log();
+        RoundResolver::resolve($s, $actions, F::rng(), $log);
+        self::assertSame([['source' => 1, 'spell' => 'frost.eissplitter', 'reason' => 'source_defeated']], F::ofType($log->all(), 'announce_cancel'));
+        self::assertArrayNotHasKey(1, $s->ai);
+    }
+
     public function testBothSidesFallingInTheSameRoundIsDefeat(): void
     {
         // Beide tragen einen tödlichen Fluch, der zum Rundenende tickt; beide setzen aus.

@@ -111,7 +111,7 @@ final class BattleStateTest extends TestCase
 
     public function testEventTypesExact(): void
     {
-        self::assertCount(27, EventLog::TYPES);
+        self::assertCount(29, EventLog::TYPES);
         foreach (EventLog::TYPES as $t) {
             $log = new EventLog();
             $log->push($t);

@@ -268,6 +268,59 @@ final class StatusEngineTest extends TestCase
         self::assertNotNull(F::status($s->participants[1], 'stun'));
     }
 
+    public function testStunAgainstImmuneTargetEmitsStatusResistImmune(): void
+    {
+        $s = F::duel();
+        $log = F::log();
+        StatusEngine::apply($s, 1, 'stun', 1, 1, 0, $log, 0);
+        self::assertTrue(StatusEngine::skipsAction($s, 1, $log));
+        $before = count($log->all());
+        StatusEngine::apply($s, 1, 'stun', 1, 1, 0, $log, 0);
+        $new = array_slice($log->all(), $before);
+        self::assertCount(1, $new);
+        self::assertSame('status_resist', $new[0]['type']);
+        self::assertSame(['target' => 1, 'status' => 'stun', 'reason' => 'immune'], $new[0]['payload']);
+        self::assertNull(F::status($s->participants[1], 'stun'));
+    }
+
+    public function testStatusBeyondEffectDepthEmitsStatusResistDepthGuard(): void
+    {
+        $s = F::duel();
+        $log = F::log();
+        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 3, 6);
+        self::assertSame([['target' => 1, 'status' => 'burn', 'reason' => 'depth_guard']], F::ofType($log->all(), 'status_resist'));
+        self::assertNull(F::status($s->participants[1], 'burn'));
+        self::assertSame([], F::ofType($log->all(), 'status_add'));
+        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 2, 6);
+        self::assertNotNull(F::status($s->participants[1], 'burn'), 'Tiefe 2 ist noch erlaubt');
+        self::assertCount(1, F::ofType($log->all(), 'status_resist'));
+    }
+
+    public function testStatusResistCountsAgainstTheEventBudget(): void
+    {
+        $s = F::duel();
+        $log = new EventLog(0, 1, 2);
+        $log->beginAction();
+        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 3, 6);
+        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 3, 6);
+        $this->expectException(\Arcantis\Domain\Combat\Engine\RuleViolation::class);
+        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 3, 6);
+    }
+
+    public function testStatusResistIsDeterministicForTheSameSeed(): void
+    {
+        $run = static function (): array {
+            $s = F::combat('pve', 'training_dummy', 'frost', null, 'd373');
+            $log = F::log();
+            StatusEngine::apply($s, 1, 'stun', 1, 1, 0, $log, 0);
+            StatusEngine::skipsAction($s, 1, $log);
+            StatusEngine::apply($s, 1, 'stun', 1, 1, 0, $log, 0);
+            StatusEngine::apply($s, 1, 'burn', 1, 1, 0, $log, 9, 1);
+            return $log->all();
+        };
+        self::assertSame($run(), $run());
+    }
+
     public function testSlowAndChilledLowerInitiative(): void
     {
         $s = F::duel();
@@ -411,7 +464,7 @@ final class StatusEngineTest extends TestCase
         $log = F::log();
         StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 3, 6);
         self::assertSame([], $s->participants[1]->statuses);
-        self::assertSame([], $log->all());
+        self::assertSame(['status_resist'], array_column($log->all(), 'type'), 'nicht mehr still: Ereignis status_resist');
         StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 2, 6);
         self::assertNotNull(F::status($s->participants[1], 'burn'));
     }

@@ -16,7 +16,8 @@ namespace Arcantis\Domain\Combat\Engine;
  *   skipsAction() verbraucht, läuft also nicht ab, bevor das Ziel handeln wollte, und wird von
  *   Dauerverschiebungen nicht verändert. Danach ist das Ziel für den Rest der Runde und die folgende Runde immun.
  * - on_hit/on_cast-Status sind passive Modifikatoren; EffectEngine liest sie über modifier().
- * - Schleifenschutz: Anwendungen mit Tiefe > maxEffectDepth (2) werden verworfen, ohne Ereignis.
+ * - Schleifenschutz: Anwendungen mit Tiefe > maxEffectDepth (2) werden verworfen (Ereignis `status_resist` mit Grund `depth_guard`); eine Betäubung gegen ein immunes Ziel
+ *   erzeugt `status_resist` mit Grund `immune`.
  * - Dauerhafte Startstatus von Gegnern (Ruling 14, `startStatuses[].permanent`): Instanz mit `permanent: true` läuft
  *   nie über die Dauer ab und wird von Dauerverschiebungen nicht verändert. Wendet eine andere Quelle denselben Status
  *   an, wird daraus eine gewöhnliche Instanz. Fehlt der Status (Reaktion, Reinigung, Ablauf der Fremdinstanz), setzt
@@ -50,6 +51,7 @@ final class StatusEngine
         ?string $school = null,
     ): void {
         if ($depth > self::maxDepth($s)) {
+            $log->push('status_resist', ['target' => $targetSlot, 'status' => $statusKey, 'reason' => 'depth_guard']);
             return;
         }
         $t = self::participant($s, $targetSlot);
@@ -61,6 +63,7 @@ final class StatusEngine
             throw new \InvalidArgumentException('Sofortstatus ist kein Dauerstatus: ' . $statusKey);
         }
         if (self::kind($def) === 'skip_action' && $t->stunImmune > 0) {
+            $log->push('status_resist', ['target' => $targetSlot, 'status' => $statusKey, 'reason' => 'immune']);
             return;
         }
         $duration = max(1, $duration);

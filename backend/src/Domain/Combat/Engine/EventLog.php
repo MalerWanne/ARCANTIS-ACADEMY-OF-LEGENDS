@@ -11,6 +11,7 @@ final class EventLog
         'round_start', 'essence_gain', 'draw', 'mercy_draw', 'exchange', 'cast', 'hit', 'miss', 'crit', 'damage',
         'absorb', 'heal', 'status_add', 'status_tick', 'status_expire', 'reaction', 'summon', 'shield_break',
         'phase_change', 'announce', 'defeat', 'flee', 'pause', 'resume', 'timeout', 'result', 'reward',
+        'status_resist', 'announce_cancel',
     ];
 
     /** @var list<array{seq: int, round: int, type: string, payload: array<string, mixed>}> */

@@ -300,13 +300,24 @@ Serverseitig implementiert in `backend/src/Domain/Combat/` (Engine `Engine/*` re
 - **Ruling 14 + 42 – Marker:** Die dauerhaften Startmarker (Wert 0, siehe Abschnitt 7) werden von einer Reaktion verbraucht und kehren erst nach **2 vollen Runden** zurück (`StatusEngine::MARKER_REARM_ROUNDS`).
 - **Ruling 17:** Alle öffentlichen Engine-Methoden sind **atomar**: Wirft eine, wird der Zustand vorher wiederhergestellt.
 - **Resonanz:** In M3 gilt nur der Wirkungsbonus +8/+16/+24 % je Wirker (Abschnitt 4). Der **Zusatzeffekt der Schule auf Stufe 3** aus dem ursprünglichen Entwurf (z. B. „Inferno: Verbrennung +1 Runde“) ist **nicht implementiert**.
-- **Reihenfolge der Statusauflösung:** Auslöser → Priorität → Slot → Einfügereihenfolge; Tiefe > 2 bricht ab, höchstens 32 Ereignisse je Aktion, **Reaktionen lösen keine Reaktionen aus**. **Noch nicht umgesetzt (Ruling 49, Arbeit für M3-C):** Die Ereignisse `status_resist` und `announce_cancel` gibt es **noch nicht** – sie stehen nicht in `EventLog::TYPES` und werden nirgends erzeugt. Heute fallen eine durch den Tiefenschutz verworfene Wirkung, eine Betäubung gegen ein immunes Ziel und ein angekündigter Bossschlag, der verfällt, **still weg** (kein Ereignis, der Client erfährt davon nichts). KNOWN_ISSUES Nr. 54.
+- **Reihenfolge der Statusauflösung:** Auslöser → Priorität → Slot → Einfügereihenfolge; Tiefe > 2 bricht ab, höchstens 32 Ereignisse je Aktion, **Reaktionen lösen keine Reaktionen aus**. Verworfene Statuswirkungen und verfallende Ankündigungen sind **nicht still**: siehe die Ereignisse `status_resist` und `announce_cancel` in Abschnitt 15.5.
 - **Reaktionen** (genau vier, andere Paare ausgeschlossen, der auslösende Status wird verbraucht): Wildfeuer (Inferno + Nature), Kristallentladung (Frost + Tempest; Betäubung mit Seed-Chance), Arkane Finsternis (Umbra + Celestial; reinigt Buffs, Lebensraub), Raumzeitbruch (Astral + Chronos; Schwächungen +1, Stärkungen −1, plus Schaden). Werte `BALANCING.md` §8.4.
 - **Essenz ansparen:** Wer eine Runde aussetzt, behält seine Essenz (Hinweistext für M3-C, Ruling 27: „Essenz ansparen“).
 - **Zeitschranken:** Entscheidung 30 s plus Abspielzugabe (`animationGraceMs`, aus den Ereignissen geschätzt, max. 12 000 ms); Frist verpasst = `pass`; zwei Fristen in Folge ohne Aktion → `paused`; 24 h pausiert → `aborted` ohne Belohnung; höchstens 2 nachgeholte Runden je Anfrage.
 - **Karte tauschen:** vor der Aktion, 1× je Runde, 3× je Kampf, verbraucht keine Aktion, ressourcenneutral (Karte unter den Stapel, oberste ziehen). `mercy_draw`: Hat die Hand zu Rundenbeginn keine spielbare Karte, wird eine Karte mit Kosten ≤ verfügbarer Essenz aus dem Stapel nachgezogen, falls vorhanden.
 - **Boss „Vergessener Wächter“ (The Forgotten Guardian):** drei Phasen (Versiegelt 100–70 % mit Runenschild 75 %, Erwacht 70–35 % mit zwei Kristallen, Zorn des Archivs < 35 % mit Urteil der Ewigkeit alle 2 Runden, eine Runde vorher angekündigt); Schaden endet an der Schwelle, Überschuss verfällt, jeder Übergang genau einmal (+3 Essenz); `CHECK_RESULT` prüft zuerst die Spielerseite. **Beide Seiten fallen in derselben Runde = `defeat`**, keine Belohnung. Voraussetzung Stufe ≥ 3 und Meilenstein `tutorial.combat`.
 - **Boss-Normalangriffe treffen mit 40–43 %** (Ruling 47/48, offen in KNOWN_ISSUES Nr. 46); **Elementargegner greifen schulneutral an** (der Kreis zählt sonst doppelt); die Elementarresistenz des Kristallschilds hat deshalb in M3 kein Ziel.
+
+### 15.5 Ereignisse `status_resist` und `announce_cancel` (M3-C)
+
+Beide zählen wie jedes Ereignis gegen das Budget von 32 je Aktion, verbrauchen **keinen** Zufall und stehen in `EventLog::TYPES`. Sie ändern keine Regel, sie melden nur, was bisher still wegfiel.
+
+| Ereignis | Payload | Erzeugt, wenn |
+|---|---|---|
+| `status_resist` | `{target: int, status: string, reason: 'immune' \| 'depth_guard'}` | `immune`: Betäubung trifft ein Ziel mit Betäubungsimmunität (der Status wird nicht angewendet). `depth_guard`: eine Statuswirkung läge tiefer als `maxEffectDepth` (2) und wird verworfen. |
+| `announce_cancel` | `{source: int, spell: string, reason: 'source_defeated' \| 'stunned' \| 'phase_change'}` | Ein angekündigter Schlag (`announce`) entfällt: `source_defeated` (Wirker gefallen, bevor er schlägt, oder schon gefallen, als der Schlag fällig war), `stunned` (Wirker betäubt in der Schlagrunde; gilt auch für das Urteil der Ewigkeit), `phase_change` (der Boss wechselt die Phase, während ein von der KI angekündigter Schlag aussteht; der Schlag verfällt dann tatsächlich). |
+
+`announce_cancel` löscht zugleich die Merkung der Ankündigung (`participants[].announce` in `CombatView` verschwindet). Der Client zeigt „immun“ bzw. „Angriff abgebrochen“ aus diesen Ereignissen; `animationGraceMs` rechnet je 300 ms ein. Nicht gemeldet wird weiterhin: Stapelregeln `ignore`/`max`, das Verhindern von Reaktionen in Reaktionen und das Ende des Kampfes (kein Abbruchereignis, wenn der Kampf entschieden ist).
 
 ### 15.2 Sperrreihenfolge (vollständig)
 

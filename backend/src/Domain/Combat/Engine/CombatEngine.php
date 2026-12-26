@@ -27,7 +27,7 @@ final class CombatEngine
         'round_start' => 600, 'cast' => 1200, 'miss' => 400, 'crit' => 300, 'damage' => 500, 'absorb' => 300,
         'heal' => 500, 'status_add' => 250, 'status_tick' => 400, 'status_expire' => 150, 'reaction' => 1500,
         'summon' => 1500, 'shield_break' => 400, 'phase_change' => 2500, 'announce' => 800, 'defeat' => 1200,
-        'draw' => 300, 'mercy_draw' => 300, 'exchange' => 300,
+        'status_resist' => 300, 'announce_cancel' => 300, 'draw' => 300, 'mercy_draw' => 300, 'exchange' => 300,
     ];
 
     /**

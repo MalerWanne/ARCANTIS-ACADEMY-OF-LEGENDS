@@ -277,6 +277,23 @@ final class BossRulesTest extends TestCase
         $events = CombatEngine::act($s, 0, ['action' => 'pass'], 4000);
         self::assertSame([], array_filter(F::ofType($events, 'cast'), static fn (array $c): bool => $c['spell'] === self::JUDGEMENT));
         self::assertSame($due + 2, $s->boss['judgementRound']);
+        self::assertSame([['source' => 1, 'spell' => self::JUDGEMENT, 'reason' => 'stunned']], F::ofType($events, 'announce_cancel'));
+    }
+
+    public function testPhaseChangeCancelsPendingAnnouncedStrikeOfTheBoss(): void
+    {
+        $s = $this->boss();
+        $this->hugeSplitter($s);
+        $s->ai[1] = ['card' => 'c-x', 'spell' => 'enemy.forgotten_guardian.urteil_der_ewigkeit', 'round' => $s->round + 1];
+        $events = CombatEngine::act($s, 0, $this->splitterAction($s), 2000);
+        self::assertSame(1, count(F::ofType($events, 'phase_change')));
+        self::assertSame(
+            [['source' => 1, 'spell' => self::JUDGEMENT, 'reason' => 'phase_change']],
+            F::ofType($events, 'announce_cancel'),
+        );
+        self::assertArrayNotHasKey(1, $s->ai);
+        $types = array_column($events, 'type');
+        self::assertLessThan(array_search('announce_cancel', $types, true), array_search('phase_change', $types, true));
     }
 
     public function testPlayerFallingInTransitionRoundIsDefeat(): void

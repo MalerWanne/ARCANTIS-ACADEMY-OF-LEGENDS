@@ -33,7 +33,7 @@ namespace Arcantis\Domain\Combat\Engine;
  *
  * Ereignisbudget: je Rundenbeginn, je Aktion und je Rundenende höchstens maxEventsPerAction (EventLog::beginAction).
  *
- * @phpstan-type Action array{action: string, card?: string, target?: int|null, mechanic?: string}
+ * @phpstan-type Action array{action: string, card?: string, target?: int|null, mechanic?: string, announced?: string}
  */
 final class RoundResolver
 {
@@ -95,6 +95,12 @@ final class RoundResolver
         $chosen = [];
         foreach ($s->participants as $slot => $p) {
             if ($p->defeated) {
+                // angekündigter Schlag eines bereits gefallenen Wirkers verfällt sichtbar
+                $memo = $s->ai[$slot] ?? null;
+                if (is_array($memo) && is_string($memo['spell'] ?? null) && is_int($memo['round'] ?? null) && $memo['round'] >= $s->round) {
+                    unset($s->ai[$slot]);
+                    $log->push('announce_cancel', ['source' => $slot, 'spell' => $memo['spell'], 'reason' => 'source_defeated']);
+                }
                 continue;
             }
             $chosen[$slot] = $actions[$slot] ?? ($p->team === self::PLAYER_TEAM ? ['action' => 'pass'] : self::enemyChoice($s, $slot, $rng, $log));
@@ -104,10 +110,15 @@ final class RoundResolver
         foreach (self::order($s, $chosen, $rng) as $slot) {
             $log->beginAction();
             $p = $s->participants[$slot];
-            if ($p->defeated || self::decided($s) !== null) {
+            if (self::decided($s) !== null) {
+                continue;
+            }
+            if ($p->defeated) {
+                self::cancelAnnounced($chosen[$slot] ?? null, $slot, 'source_defeated', $log);
                 continue;
             }
             if (StatusEngine::skipsAction($s, $slot, $log)) {
+                self::cancelAnnounced($chosen[$slot] ?? null, $slot, 'stunned', $log);
                 continue;
             }
             $a = $chosen[$slot];
@@ -253,10 +264,13 @@ final class RoundResolver
         if (BossRules::isBoss($s, $slot)) {
             $judgement = BossRules::takeJudgement($s);
             if ($judgement !== null) {
-                return ['action' => 'cast', 'mechanic' => $judgement];
+                return ['action' => 'cast', 'mechanic' => $judgement, 'announced' => $judgement];
             }
         }
         $p = $s->participants[$slot];
+        $memo = $s->ai[$slot] ?? null;
+        $dueCard = is_array($memo) && ($memo['round'] ?? null) === $s->round && is_string($memo['spell'] ?? null) ? ($memo['card'] ?? null) : null;
+        $dueSpell = $dueCard !== null && is_array($memo) ? $memo['spell'] : null;
         $choice = $s->kind === 'tutorial' && $p->enemyKey === 'training_dummy'
             ? TutorialScript::choose($s, $slot, $rng)
             : EnemyAi::choose($s, $slot, $rng);
@@ -272,6 +286,9 @@ final class RoundResolver
         }
         if (isset($choice['target'])) {
             $out['target'] = $choice['target'];
+        }
+        if ($dueSpell !== null && is_string($dueSpell) && isset($choice['card']) && $choice['card'] === $dueCard) {
+            $out['announced'] = $dueSpell;
         }
         return $out;
     }
@@ -395,6 +412,18 @@ final class RoundResolver
             $p->hand[] = $c;
             $log->push('mercy_draw', ['slot' => $p->slot]);
             return;
+        }
+    }
+
+    /**
+     * Ereignis `announce_cancel`, wenn die entfallende Aktion ein angekündigter Schlag war.
+     * @param Action|null $action
+     * @param 'source_defeated'|'stunned' $reason
+     */
+    private static function cancelAnnounced(?array $action, int $slot, string $reason, EventLog $log): void
+    {
+        if ($action !== null && isset($action['announced'])) {
+            $log->push('announce_cancel', ['source' => $slot, 'spell' => $action['announced'], 'reason' => $reason]);
         }
     }
 

@@ -472,4 +472,33 @@ final class EnemyAiTest extends TestCase
         self::assertSame(2, $burn['stacks']);
         self::assertFalse($burn['permanent'] ?? false);
     }
+
+    /** Die KI kündigt einen Schlag an; wird der Wirker in der Schlagrunde betäubt, meldet der Server den Verfall. */
+    public function testStunnedAnnouncerEmitsAnnounceCancelForItsDueStrike(): void
+    {
+        $found = false;
+        foreach (['a1', 'b2', 'c3', 'd4', 'e5', 'f6', '07', '18', '29', '3a'] as $seed) {
+            $s = F::combat('pve', 'rune_golem', 'frost', null, $seed);
+            $s->participants[0]->hpMax = $s->participants[0]->hp = 100000;
+            for ($i = 0; $i < 8 && !$found; $i++) {
+                $events = CombatEngine::act($s, 0, ['action' => 'pass'], 2000 + $i * 1000);
+                $announced = F::ofType($events, 'announce');
+                if ($announced === [] || !isset($s->ai[1])) {
+                    continue;
+                }
+                $spell = $s->ai[1]['spell'];
+                StatusEngine::apply($s, 1, 'stun', 1, 1, 0, F::log(), 0);
+                $events = CombatEngine::act($s, 0, ['action' => 'pass'], 20000);
+                self::assertSame(
+                    [['source' => 1, 'spell' => $spell, 'reason' => 'stunned']],
+                    F::ofType($events, 'announce_cancel'),
+                );
+                $found = true;
+            }
+            if ($found) {
+                break;
+            }
+        }
+        self::assertTrue($found, 'kein Seed lieferte eine Ankündigung');
+    }
 }
