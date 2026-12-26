@@ -533,17 +533,18 @@ final class CombatApiTest extends DbTestCase
             $this->player();
             $start = $this->start();
 
+            // Schlüsselmenge = gesamtes Deck des Spielers (Ziehstapel + Hand + Ablage) laut gespeichertem Zustand.
+            $stored = json_decode((string) self::connection()->scalar('SELECT state FROM combat_sessions ORDER BY id DESC LIMIT 1'), true);
             $deck = [];
-            foreach (['hand'] as $k) {
-                foreach ($start['you'][$k] as $c) {
+            foreach (['deck', 'hand', 'discard'] as $pile) {
+                foreach ($stored['participants'][0][$pile] as $c) {
                     $deck[$c['spell']] = true;
                 }
             }
+            self::assertNotEmpty($stored['participants'][0]['deck'], 'Ziehstapel nicht leer, sonst prüft der Test nichts');
             self::assertArrayHasKey('cards', $start);
+            self::assertEqualsCanonicalizing(array_keys($deck), array_keys($start['cards']));
             self::assertArrayHasKey('frost.eissplitter', $start['cards']);
-            foreach (array_keys($deck) as $spell) {
-                self::assertArrayHasKey($spell, $start['cards']);
-            }
             $card = $start['cards']['frost.eissplitter'];
             foreach (['key', 'name', 'school', 'rarity', 'essence', 'mana', 'accuracy', 'target', 'speed', 'value', 'effects', 'text'] as $field) {
                 self::assertArrayHasKey($field, $card);
@@ -552,7 +553,7 @@ final class CombatApiTest extends DbTestCase
             self::assertSame('damage', $card['value']['kind']);
             self::assertSame(1, $card['essence']);
             self::assertSame(24, $card['value']['amount']);
-            self::assertSame([['kind' => 'status', 'status' => 'chilled', 'turns' => 2, 'amount' => 3]], $card['effects']);
+            self::assertSame([['kind' => 'status', 'target' => 'enemy', 'status' => 'chilled', 'turns' => 2, 'amount' => 3]], $card['effects']);
             self::assertSame('', $card['text']);
             $before = $card['value']['amount'];
             self::assertGreaterThan(0, $before);
@@ -590,6 +591,59 @@ final class CombatApiTest extends DbTestCase
         } finally {
             exec('rm -rf ' . escapeshellarg($root));
         }
+    }
+
+    public function testCardModelCarriesConditionsTargetsAndValueKinds(): void
+    {
+        $this->player();
+        $this->start();
+        // Deck um Karten ergänzen, die der Frost-Startdeck nicht enthält; der Snapshot kennt alle 24 Zauber.
+        $this->patchState(static function (array $s): array {
+            $s['snapshot']['spells']['test.nur_status'] = [
+                'key' => 'test.nur_status', 'school' => 'frost', 'name' => 'Nur Status', 'rarity' => 'common', 'cost' => ['essence' => 1, 'mana' => 0],
+                'accuracy' => 100, 'speed' => 'normal', 'target' => 'self',
+                'effects' => [['type' => 'status', 'target' => 'self', 'status' => 'regeneration', 'duration' => 2, 'value' => 3]],
+            ];
+            $n = 900;
+            foreach (['astral.sternenfunke', 'inferno.ruf_des_feuerwyrms', 'celestial.ruf_des_sonnenphoenix', 'nature.heilende_wurzeln',
+                'frost.kristallschild', 'umbra.seelenraub', 'test.nur_status'] as $spell) {
+                $s['participants'][0]['discard'][] = ['id' => 'c-' . $n++, 'spell' => $spell];
+            }
+            return $s;
+        });
+        $cards = self::data($this->call('GET', 'state'))['cards'];
+
+        // Bedingter Zusatzschaden bleibt als Bedingung erhalten (nicht als unbedingt lesbar).
+        $funke = $cards['astral.sternenfunke'];
+        self::assertSame(['kind' => 'damage', 'amount' => 26], $funke['value']);
+        self::assertSame(['kind' => 'damage', 'target' => 'enemy', 'amount' => 16, 'condition' => ['resonance_at_least' => 1]], $funke['effects'][0]);
+        self::assertSame('elemental_vulnerability', $funke['effects'][1]['status']);
+        self::assertSame('all', $funke['effects'][1]['school']);
+
+        $wyrm = $cards['inferno.ruf_des_feuerwyrms'];
+        self::assertSame(205, $wyrm['value']['amount']);
+        self::assertSame('signature', $wyrm['rarity']);
+        self::assertSame(['kind' => 'damage', 'target' => 'enemy', 'amount' => 40, 'condition' => ['target_has_status' => 'burn']], $wyrm['effects'][0]);
+        self::assertSame(2, $wyrm['effects'][1]['stacks']);
+
+        // Zweite Heilung nur unter 35 % LP; Selbstziele sind von Gegnerzielen unterscheidbar.
+        $phoenix = $cards['celestial.ruf_des_sonnenphoenix'];
+        self::assertSame(['kind' => 'damage', 'amount' => 110], $phoenix['value']);
+        self::assertSame(['kind' => 'heal', 'target' => 'self', 'amount' => 25], $phoenix['effects'][0]);
+        self::assertSame(['hp_below_pct' => 35], $phoenix['effects'][1]['condition']);
+        self::assertSame('self', $phoenix['effects'][1]['target']);
+        self::assertArrayNotHasKey('condition', $phoenix['effects'][0]);
+
+        // Wertarten: heal, shield, damage (Entzug), none.
+        self::assertSame(['kind' => 'heal', 'amount' => 30], $cards['nature.heilende_wurzeln']['value']);
+        self::assertSame(['kind' => 'shield', 'amount' => 50], $cards['frost.kristallschild']['value']);
+        $shield = $cards['frost.kristallschild'];
+        self::assertSame(['kind' => 'status', 'target' => 'self', 'status' => 'elemental_resist', 'school' => 'all', 'turns' => 2, 'amount' => 10], $shield['effects'][0]);
+        $drain = $cards['umbra.seelenraub'];
+        self::assertSame(['kind' => 'damage', 'amount' => 58], $drain['value']);
+        self::assertSame(['kind' => 'heal_pct', 'target' => 'self', 'amount' => 15], $drain['effects'][0]);
+        self::assertSame(['kind' => 'none', 'amount' => 0], $cards['test.nur_status']['value']);
+        self::assertSame('common', $cards['test.nur_status']['rarity']);
     }
 
     public function testEngineErrorAbortsWithReportAndLogLine(): void

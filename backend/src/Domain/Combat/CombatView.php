@@ -151,12 +151,20 @@ final class CombatView
                     continue;
                 }
                 // Entzug: Schaden ist der Hauptwert, die Heilung bleibt als eigener Effekt sichtbar.
-                $list[] = ['kind' => 'heal_pct', 'amount' => (int) ($e['healPct'] ?? 0)];
+                $list[] = ['kind' => 'heal_pct', 'target' => 'self', 'amount' => (int) ($e['healPct'] ?? 0)];
                 continue;
             }
-            $entry = ['kind' => $type];
+            $entry = ['kind' => $type, 'target' => (string) ($e['target'] ?? 'self')];
             if (is_string($e['status'] ?? null)) {
                 $entry['status'] = $e['status'];
+            }
+            foreach (['school', 'side'] as $field) {
+                if (is_string($e[$field] ?? null)) {
+                    $entry[$field] = $e[$field];
+                }
+            }
+            if (is_int($e['stacks'] ?? null)) {
+                $entry['stacks'] = $e['stacks'];
             }
             $turns = $e['duration'] ?? null;
             if (is_int($turns)) {
@@ -167,6 +175,9 @@ final class CombatView
                     $entry['amount'] = $e[$field];
                     break;
                 }
+            }
+            if (is_array($e['condition'] ?? null) && $e['condition'] !== []) {
+                $entry['condition'] = $e['condition']; // strukturiert wie im Content, der Client formuliert den Text
             }
             $list[] = $entry;
         }
