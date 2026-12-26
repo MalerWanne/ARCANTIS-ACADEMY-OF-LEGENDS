@@ -5,7 +5,7 @@
 // stehengebliebenen Zahlen oder eine verschobene Kamera übrig bleiben. Gezeichnet wird nur, was der Schritt sagt.
 import Phaser from 'phaser';
 import { SCHOOLS } from '@shared/data';
-import { floatPath, stackOffset, type Feedback, type Tone } from './feedback';
+import { labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
 import { iconTextureKey, STATUS_ICON_URLS } from './icons';
 import type { Anchor, FxStyle, Point, StepHost } from './stepRunner';
 import type { RigCue } from './playerBattleAnim';
@@ -43,6 +43,8 @@ export interface ArenaFxDeps {
   unit: () => number;
   /** Unterkante der Kampfleiste in Leinwandpixeln: keine Rückmeldung ragt darüber. */
   hudBottom: () => number;
+  /** Leinwandpixel je CSS-Pixel (Mindestschriftgröße); fehlt = 1. */
+  cssPx?: () => number;
   motion: boolean;
   colors: { rune: string; accent: string; glow: string };
   later: (ms: number, fn: () => void) => void;
@@ -51,12 +53,9 @@ export interface ArenaFxDeps {
   rigCue: (cue: RigCue) => void;
 }
 
-/** Wie lange eine Rückmeldung über einer Figur als „noch stehend“ zählt (für die Spalte untereinander). */
-const LANE_MS = 700;
-
 export class ArenaFx implements StepHost {
   private readonly live = new Set<Phaser.GameObjects.GameObject>();
-  private readonly lanes = new Map<number, number[]>();
+  private readonly lanes = new Map<number, { item: ColumnItem; until: number }[]>();
   private iconsRequested = false;
 
   constructor(private readonly d: ArenaFxDeps) {}
@@ -125,27 +124,31 @@ export class ArenaFx implements StepHost {
   feedback(fb: Feedback, at: Point | null, dur: number): void {
     if (at === null || fb.kind === 'banner') { this.banner(fb.text, dur); return; }
     const s = this.d.unit();
-    const big = fb.kind === 'damage' || fb.kind === 'heal' || fb.kind === 'crit';
-    const size = Math.round((fb.strong ? 38 : big ? 30 : 19) * s);
-    // Gleichzeitig stehende Rückmeldungen über derselben Figur bilden eine Spalte (Treffer, Zahl, Status untereinander).
-    const y0 = at.y + stackOffset(this.lane(fb.slot ?? -1), s);
-    const container = this.d.scene.add.container(at.x, y0);
+    const px = this.d.cssPx?.() ?? 1;
+    const size = labelSize(fb, s, px);
+    const container = this.d.scene.add.container(at.x, at.y);
     const label = this.d.scene.add.text(0, 0, fb.text, {
-      fontFamily: FONT_DISPLAY, fontSize: `${size}px`, color: TONE_COLOR[fb.tone], stroke: '#0a0a16', strokeThickness: Math.max(2, Math.round((fb.strong ? 7 : 5) * s)),
+      fontFamily: FONT_DISPLAY, fontSize: `${size.font}px`, color: TONE_COLOR[fb.tone], stroke: '#0a0a16', strokeThickness: size.stroke,
       fontStyle: fb.strong || fb.kind === 'crit' ? 'bold' : 'normal',
     }).setOrigin(0.5, 1);
+    // Schatten hebt die Zahl von der (getönten) Figur ab.
+    label.setShadow?.(0, Math.round(2 * px), '#000000', Math.round(4 * px), true, true);
     container.add(label);
     let height = label.height;
     // Statussymbol links neben dem Text (wenn als Textur geladen); der Text allein trägt die Information.
     if (fb.icon !== null && this.d.scene.textures.exists(iconTextureKey(fb.icon))) {
-      const iconSize = Math.round(size * 1.15);
+      const iconSize = Math.round(size.font * 1.15);
       const icon = this.d.scene.add.image(-label.width / 2 - iconSize * 0.6, -label.height / 2, iconTextureKey(fb.icon)).setDisplaySize(iconSize, iconSize);
       if (fb.side) icon.setTint(SIDE_TINT[fb.side]);
       container.add(icon);
       container.x += iconSize * 0.3;
       height = Math.max(height, iconSize);
     }
-    const path = floatPath(y0, this.d.motion ? 40 * s : 0, height, this.d.hudBottom());
+    // Gleichzeitig stehende Rückmeldungen über derselben Figur bilden eine Spalte: jede unter der vorigen, nach
+    // gemessener Höhe; die Spalte als Ganzes bleibt unter der Kampfleiste.
+    const column = this.column(fb.slot ?? -1);
+    const path = placeInColumn(column.map((c) => c.item), at.y, height, this.d.motion ? 40 * s : 0, this.d.hudBottom(), Math.round(4 * px));
+    column.push({ item: { ...path, height }, until: performance.now() + Math.max(300, dur) });
     container.y = path.from;
     this.track(container, this.d.overlay);
     if (fb.strong && this.d.motion) {
@@ -158,13 +161,12 @@ export class ArenaFx implements StepHost {
     });
   }
 
-  /** Stufe einer neuen Rückmeldung über `slot` (gleichzeitig stehende rücken nach unten). */
-  private lane(slot: number): number {
+  /** Noch stehende Rückmeldungen über `slot` (abgelaufene fallen heraus). */
+  private column(slot: number): { item: ColumnItem; until: number }[] {
     const now = performance.now();
-    const list = (this.lanes.get(slot) ?? []).filter((t) => now - t < LANE_MS);
-    list.push(now);
+    const list = (this.lanes.get(slot) ?? []).filter((c) => c.until > now);
     this.lanes.set(slot, list);
-    return list.length - 1;
+    return list;
   }
 
   banner(text: string, dur: number): void {

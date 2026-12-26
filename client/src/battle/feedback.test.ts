@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import statusesJson from '@content/statuses.json';
-import { FEEDBACK_KINDS, FeedbackMirror, feedbackOf, floatPath, stackOffset } from './feedback';
+import { FEEDBACK_KINDS, FeedbackMirror, feedbackOf, floatPath, labelHeight, labelSize, placeInColumn, type ColumnItem, type Feedback } from './feedback';
+import { fitFigure, hudBand, slotPosition } from './layout';
+import { ENEMY_RIGS } from './enemyManifest';
+import { enemyNaturalHeight } from './participantView';
 import { planPlayback, type PlaybackContext } from './eventPlayer';
 import { StepRunner, type StepHost } from './stepRunner';
 import { GENERIC_ICON, STATUS_ICON_URLS, statusIcon } from './icons';
@@ -119,10 +122,72 @@ describe('Platzierung', () => {
     expect(floatPath(300, 0, 30, 100)).toEqual({ from: 300, to: 300 });
   });
 
-  it('gleichzeitige Rückmeldungen beginnen stufenweise tiefer (Spalte statt Überlagerung)', () => {
-    expect([0, 1, 2].map((n) => stackOffset(n, 0.5))).toEqual([0, 15, 30]);
-    expect(stackOffset(-3, 1)).toBe(0);
-    expect(stackOffset(Number.NaN, 1)).toBe(0);
+  it('Schrift nie kleiner als 15 (Zahlen) bzw. 12 CSS-Pixel (Hinweise), Kontur ≥ 3 CSS-Pixel', () => {
+    expect(labelSize({ kind: 'damage', strong: false }, 0.45, 1)).toEqual({ font: 15, stroke: 3 });
+    expect(labelSize({ kind: 'hit', strong: false }, 0.45, 2)).toEqual({ font: 24, stroke: 6 });
+    expect(labelSize({ kind: 'damage', strong: true }, 1.5, 1)).toEqual({ font: 57, stroke: 11 });
+    expect(labelSize({ kind: 'status_add', strong: false }, Number.NaN, 1).font).toBe(19);
+  });
+
+  it('Regression: hoher Anker über der Leiste – die Spalte rückt als Ganzes nach unten statt auf eine Zeile zu fallen', () => {
+    const col: ColumnItem[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = placeInColumn(col, 80, 30, 40, 100, 4);
+      col.push({ ...p, height: 30 });
+    }
+    expect(col.map((c) => c.from)).toEqual([130, 164, 198]);
+    expect(col.map((c) => c.to)).toEqual([130, 164, 198]);
+  });
+
+  it('N gleichzeitige Rückmeldungen überdecken sich nie – alle sechs Viewports, jedes Rig (auch Boss), mit und ohne Bewegung', () => {
+    const VIEWPORTS: [number, number][] = [[667, 375], [740, 360], [844, 390], [932, 430], [1180, 820], [1920, 1080]];
+    // Typische Folge über einem Ziel: Treffer, Kritisch!, betonte Zahl, Status mit Symbol, Absorbiert, Essenz.
+    const burst: Pick<Feedback, 'kind' | 'strong'>[] = [
+      { kind: 'hit', strong: false }, { kind: 'crit', strong: false }, { kind: 'damage', strong: true },
+      { kind: 'status_add', strong: false }, { kind: 'absorb', strong: false }, { kind: 'essence_loss', strong: false },
+    ];
+    let checked = 0;
+    for (const [w, h] of VIEWPORTS) {
+      for (const dpr of [1, 2]) {
+        for (const def of Object.values(ENEMY_RIGS)) {
+          for (const count of [1, 4]) {
+            const W = w * dpr, H = h * dpr;
+            const slot = slotPosition(1, 0, count, W, H);
+            const hud = hudBand(w, h, count);
+            const fit = fitFigure(enemyNaturalHeight(def, 'high'), slot, hud.top * dpr, hud.band * dpr);
+            // Anker „upper“ wie in ArenaFx.slotPoint: 72 % vom Fußpunkt zum Zahlenanker.
+            const anchorY = slot.y + (fit.anchorY - slot.y) * 0.72;
+            const unit = slotPosition(0, 0, 1, W, H).scale;
+            const minTop = hud.band * dpr;
+            for (const motion of [true, false]) {
+              const col: ColumnItem[] = [];
+              for (const fb of burst) {
+                const size = labelSize(fb, unit, dpr);
+                const height = fb.kind === 'status_add' ? Math.max(labelHeight(size), Math.round(size.font * 1.15)) : labelHeight(size);
+                const p = placeInColumn(col, anchorY, height, motion ? 40 * unit : 0, minTop, Math.round(4 * dpr));
+                col.push({ ...p, height });
+              }
+              const at = `${def.key} ${w}×${h}@${dpr} ${count} ${motion ? 'Bewegung' : 'ruhig'}`;
+              for (let i = 0; i < col.length; i++) {
+                const a = col[i]!;
+                expect(a.to - a.height, at).toBeGreaterThanOrEqual(minTop - 1e-9);
+                expect(a.to, at).toBeLessThanOrEqual(a.from);
+                for (let j = i + 1; j < col.length; j++) {
+                  const b = col[j]!;
+                  // Gleicher Fortschritt p (gleiche Dauer und Kurve; Spätere sind höchstens weniger weit): b bleibt unter a.
+                  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+                    const ya = a.from + (a.to - a.from) * t, yb = b.from + (b.to - b.from) * t;
+                    expect(yb - b.height, `${at} ${i}/${j} t=${t}`).toBeGreaterThanOrEqual(ya);
+                  }
+                  checked++;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
   });
 });
 

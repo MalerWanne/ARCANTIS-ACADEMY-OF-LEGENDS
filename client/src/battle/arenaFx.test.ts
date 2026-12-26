@@ -12,7 +12,7 @@ class Obj {
   private handlers: (() => void)[] = [];
   constructor(x = 0, y = 0) { this.x = x; this.y = y; }
   setOrigin() { return this; } setBlendMode() { return this; } setAlpha(a: number) { this.alpha = a; return this; }
-  setScale() { return this; } setTint() { return this; } setDisplaySize() { return this; } setX(x: number) { this.x = x; return this; }
+  setScale() { return this; } setShadow() { return this; } setTint() { return this; } setDisplaySize() { return this; } setX(x: number) { this.x = x; return this; }
   add(o: Obj | Obj[]) { this.children.push(...(Array.isArray(o) ? o : [o])); return this; }
   once(_e: string, fn: () => void) { this.handlers.push(fn); return this; }
   destroy() { if (this.destroyed) return; this.destroyed = true; for (const h of this.handlers) h(); }
@@ -117,7 +117,30 @@ describe('ArenaFx', () => {
     t.fx.feedback(fb({ kind: 'hit', text: 'Treffer', tone: 'hit' }), { x: 700, y: 300 }, 900);
     t.fx.feedback(fb(), { x: 700, y: 300 }, 900);
     t.fx.feedback(fb({ kind: 'status_add', text: '+ Verbrennung', tone: 'status' }), { x: 700, y: 300 }, 900);
+    // Gemessene Höhe 24 (Attrappe) plus 4 px Abstand: jede beginnt unter der vorigen.
     const ys = t.overlay.children.map((c) => c.y);
-    expect(ys).toEqual([300, 330, 360]);
+    expect(ys).toEqual([300, 328, 356]);
+  });
+
+  it('hoher Anker über der Leiste: die Spalte wird als Ganzes darunter geklemmt, nichts fällt auf eine Zeile', () => {
+    const t = fx({ hudBottom: () => 290 });
+    for (let i = 0; i < 3; i++) t.fx.feedback(fb({ text: `−${i}` }), { x: 700, y: 280 }, 900);
+    const ys = t.overlay.children.map((c) => c.y);
+    expect(ys).toEqual([314, 342, 370]);
+    for (const c of t.overlay.children) {
+      const tween = t.tweens.configs.find((x) => x.targets === c && 'y' in x)!;
+      expect((tween.y as number) - 24).toBeGreaterThanOrEqual(290);
+    }
+  });
+
+  it('abgelaufene Rückmeldungen geben ihren Platz in der Spalte frei', () => {
+    const now = vi.spyOn(performance, 'now');
+    const t = fx();
+    now.mockReturnValue(1000);
+    t.fx.feedback(fb(), { x: 700, y: 300 }, 900);
+    now.mockReturnValue(2000);
+    t.fx.feedback(fb(), { x: 700, y: 300 }, 900);
+    expect(t.overlay.children.map((c) => c.y)).toEqual([300, 300]);
+    now.mockRestore();
   });
 });

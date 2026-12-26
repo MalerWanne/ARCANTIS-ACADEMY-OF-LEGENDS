@@ -68,12 +68,48 @@ export function feedbackOf(item: PlaybackItem): Feedback | null {
 
 /* ------------------------------------------------------------ Platzierung (Leinwandpixel) */
 
-/** Abstand (Entwurfspixel bei Maßstab 1), um den jede weitere gleichzeitig stehende Rückmeldung tiefer beginnt. */
-export const STACK_STEP = 30;
+/** Schriftgröße und Konturstärke einer schwebenden Rückmeldung in Leinwandpixeln. */
+export interface LabelSize { font: number; stroke: number }
 
-/** Startversatz nach unten für die n-te gleichzeitig stehende Rückmeldung über derselben Figur (0, 1, 2 … Stufen). */
-export function stackOffset(n: number, unit: number): number {
-  return Math.max(0, Math.floor(Number.isFinite(n) ? n : 0)) * STACK_STEP * unit;
+/**
+ * Größe einer Rückmeldung: Zahlen 30·s (betont 38·s), Hinweise 19·s, aber nie kleiner als 15 bzw. 12 CSS-Pixel
+ * (`cssPx` = Leinwandpixel je CSS-Pixel), damit sie auf 667×375 lesbar bleiben; Kontur mindestens 3 CSS-Pixel.
+ */
+export function labelSize(fb: Pick<Feedback, 'kind' | 'strong'>, unit: number, cssPx = 1): LabelSize {
+  const s = Number.isFinite(unit) && unit > 0 ? unit : 1;
+  const px = Number.isFinite(cssPx) && cssPx > 0 ? cssPx : 1;
+  const big = fb.strong || fb.kind === 'damage' || fb.kind === 'heal' || fb.kind === 'crit';
+  const font = Math.round(Math.max((fb.strong ? 38 : big ? 30 : 19) * s, (big ? 15 : 12) * px));
+  const stroke = Math.round(Math.max((fb.strong ? 7 : 5) * s, 3 * px));
+  return { font, stroke };
+}
+
+/** Höhe, die eine Rückmeldung mit dieser Größe mindestens belegt (Zeilenhöhe plus Kontur; gemessen wird in Phaser). */
+export function labelHeight(size: LabelSize): number {
+  return Math.ceil(size.font * 1.25 + size.stroke);
+}
+
+/** Eine stehende Rückmeldung in der Spalte über einer Figur: Unterkante am Start und am Ziel, Höhe. */
+export interface ColumnItem { from: number; to: number; height: number }
+
+/**
+ * Lage einer neuen Rückmeldung in der Spalte über einer Figur. Die erste stehende Rückmeldung bestimmt die Lage der
+ * Spalte (über `floatPath` unter die Kampfleiste geklemmt); jede weitere beginnt und endet um ihre eigene Höhe plus
+ * `gap` unter allen noch stehenden – am Start wie am Ziel. So überdecken sich gleichzeitige Rückmeldungen nie, auch
+ * wenn der Anker einer hohen Figur über der Leiste läge (dann rückt die ganze Spalte nach unten, statt auf eine
+ * Zeile zusammenzufallen).
+ */
+export function placeInColumn(
+  column: readonly ColumnItem[], anchorY: number, height: number, rise: number, minTop: number, gap: number,
+): { from: number; to: number } {
+  const h = Math.max(0, height);
+  const base = floatPath(anchorY, rise, h, minTop);
+  if (column.length === 0) return base;
+  const g = Math.max(0, gap);
+  const lowFrom = Math.max(...column.map((c) => c.from));
+  const lowTo = Math.max(...column.map((c) => c.to));
+  const from = Math.max(base.from, lowFrom + g + h);
+  return { from, to: Math.min(from, Math.max(from - Math.max(0, rise), lowTo + g + h)) };
 }
 
 /**

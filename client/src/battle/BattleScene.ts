@@ -566,6 +566,7 @@ export class BattleScene extends Phaser.Scene {
         const foes = (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
         return hudBand(this.scale.width / d(), this.scale.height / d(), foes).band * d();
       },
+      cssPx: d,
       motion: this.motion,
       colors: this.def.colors,
       later: (ms, fn) => this.later(ms, fn),

@@ -36,4 +36,20 @@ final class CombatViewTest extends TestCase
         self::assertArrayNotHasKey('cards', $view);
         self::assertSame(['enemy.training_dummy.wuchtschlag' => 'Wuchtschlag'], $view['spellNames']);
     }
+
+    /**
+     * Wiedereinstieg (resume, state ohne neue Ereignisse): Alte Ereignisse werden nicht erneut abgespielt, also braucht
+     * kein alter Zauber einen Namen. Eine offene Gegner-Ankündigung steht aber sichtbar an der Figur und behält ihren
+     * Namen, auch ganz ohne Ereignisse.
+     */
+    public function testResumeWithoutEventsStillNamesTheOpenEnemyAnnouncement(): void
+    {
+        $s = F::combat('pve', 'training_dummy');
+        $s->ai[1] = ['spell' => 'enemy.training_dummy.wuchtschlag', 'round' => $s->round];
+        $view = CombatView::for($s, 0, ['ref' => 'r', 'kind' => 'pve', 'status' => 'active'], []);
+        self::assertSame(['enemy.training_dummy.wuchtschlag' => 'Wuchtschlag'], $view['spellNames']);
+        // Eine abgelaufene Ankündigung (Vorrunde) wird nicht mehr genannt.
+        $s->ai[1]['round'] = $s->round - 1;
+        self::assertSame([], CombatView::for($s, 0, ['ref' => 'r', 'kind' => 'pve', 'status' => 'active'], [])['spellNames']);
+    }
 }
