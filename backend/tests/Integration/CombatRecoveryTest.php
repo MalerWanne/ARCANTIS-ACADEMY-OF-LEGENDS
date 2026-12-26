@@ -31,12 +31,26 @@ final class CombatRecoveryTest extends DbTestCase
     private string $sid = '';
     private int $accountId = 0;
     private int $charId = 0;
+    /** Logverzeichnis des cron-ähnlichen Laufs je Test (M3-B Abschlussreview, Kleinpunkt c); tearDown löscht es. */
+    private ?string $logDir = null;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->clock = new FakeClock();
         $this->app = $this->makeApp($this->clock);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->logDir !== null && is_dir($this->logDir)) {
+            foreach (glob($this->logDir . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($this->logDir);
+        }
+        $this->logDir = null;
+        parent::tearDown();
     }
 
     // ------------------------------------------------------------------ Hilfen
@@ -86,7 +100,7 @@ final class CombatRecoveryTest extends DbTestCase
     /** Ohne Logger wirft isolated() weiter (sichtbar in Tests); mit $cronLike = true verhält sich der Lauf wie cron:run. */
     private function recovery(?string $contentRoot = null, bool $cronLike = false): CombatRecovery
     {
-        $logger = $cronLike ? new Logger(sys_get_temp_dir() . '/arcantis-recovery-test-logs') : null;
+        $logger = $cronLike ? new Logger($this->logDir ??= sys_get_temp_dir() . '/arcantis-recovery-test-' . bin2hex(random_bytes(6))) : null;
         return new CombatRecovery(self::connection(), $this->clock, $this->app->crypto, new ContentRepository($contentRoot ?? ARCANTIS_ROOT . '/content'), $logger);
     }
 
@@ -319,6 +333,23 @@ final class CombatRecoveryTest extends DbTestCase
     }
 
     /**
+     * M3-C Task 1: mustPropagate prüft die gesamte getPrevious()-Kette. Eine verpackte \PDOException (Deadlock in
+     * einer RuntimeException, auch mehrfach verschachtelt), eine verpackte HttpException oder ein verpackter
+     * Sperrfolge-Wächter verlassen die Transaktion; Ketten ohne solche Ursache werden weiterhin zum Abbruch.
+     */
+    public function testWrappedPdoExceptionPropagates(): void
+    {
+        $deadlock = new \PDOException('deadlock');
+        self::assertTrue(CombatRecovery::mustPropagate(new \RuntimeException('verpackt', 0, $deadlock)));
+        self::assertTrue(CombatRecovery::mustPropagate(new \LogicException('außen', 0, new \RuntimeException('mitte', 0, $deadlock))));
+        self::assertTrue(CombatRecovery::mustPropagate(new \JsonException('kodieren', 0, $deadlock)));
+        self::assertTrue(CombatRecovery::mustPropagate(new \RuntimeException('x', 0, HttpException::conflict('a', 'b'))));
+        self::assertTrue(CombatRecovery::mustPropagate(new \RuntimeException('x', 0, new \LogicException('lock_order'))));
+        self::assertFalse(CombatRecovery::mustPropagate(new \RuntimeException('x', 0, new \JsonException('kodieren'))));
+        self::assertFalse(CombatRecovery::mustPropagate(new \Arcantis\Domain\Combat\Engine\CorruptStateException('x', 0, new \TypeError('t'))));
+    }
+
+    /**
      * I-2: Mehr „vergiftete“ Kämpfe als das Laufbudget (Grenze im Test auf 3 gesenkt) halten den Sweep nicht an.
      * Gift = roundOpenedAtMs am Maximum → roher TypeError in catchUp (außerhalb von CombatEngine::atomic). Vorher wurde
      * er isoliert und geloggt, der Kampf blieb vorn stehen und der gesunde Kampf dahinter wurde nie nachgeholt.
@@ -542,6 +573,31 @@ final class CombatRecoveryTest extends DbTestCase
         self::assertSame($before, $this->rewardSnapshot());
         self::assertSame(1, $this->console()->run(['combat:release', (string) $this->charId]));
         self::assertSame(1, $this->rows('admin_audit_logs', "action = 'combat.release'"));
+    }
+
+    /**
+     * Entscheidung E2: combat:release bleibt Betreiberwerkzeug und schreibt einen Audit-Eintrag combat.release.
+     * Konvention für CLI-Aktionen (wie system.maintenance, system.ratelimit_clear): Akteur NULL (kein Konto), Grund
+     * „CLI“. Auch die Freigabe einer verwaisten Kampfzeile (Sitzung schon beendet) wird protokolliert; ohne Kampf
+     * entsteht kein Eintrag.
+     */
+    public function testReleaseCliWritesAudit(): void
+    {
+        $this->player();
+        self::assertSame(1, $this->console()->run(['combat:release', (string) $this->charId]));
+        self::assertSame(0, $this->rows('admin_audit_logs', "action = 'combat.release'"));
+
+        $ref = (string) $this->start()['combatRef'];
+        self::connection()->run("UPDATE combat_sessions SET status = 'victory' WHERE ref = ?", [$ref]); // verwaiste Kampfzeile
+        self::assertSame(0, $this->console()->run(['combat:release', (string) $this->charId]));
+        $audit = self::connection()->one("SELECT actor_account_id, action, target_type, target_id, reason, details FROM admin_audit_logs WHERE action = 'combat.release'");
+        self::assertNotNull($audit);
+        self::assertSame([null, 'character', (string) $this->charId, 'CLI'], [$audit['actor_account_id'], $audit['target_type'], $audit['target_id'], $audit['reason']]);
+        $details = json_decode((string) $audit['details'], true);
+        self::assertSame([$ref, false], [$details['combatRef'], $details['sessionAborted']]);
+        self::assertSame(['map', 'x', 'y'], array_keys($details['return']));
+        self::assertSame('victory', $this->session($ref)['status']);
+        self::assertSame('idle', $this->combatRow()['status']);
     }
 
     public function testRecoveryNeverWritesRewards(): void

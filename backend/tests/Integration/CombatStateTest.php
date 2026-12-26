@@ -119,7 +119,7 @@ final class CombatStateTest extends DbTestCase
         self::assertSame('datetime(3)', $cols['updated_at']['Type']);
     }
 
-    /** Seit M3-B Task 9 gibt es Kampfendpunkte – ausschließlich unter /api/v1/combat/ (CombatController). */
+    /** Seit M3-B Task 9 gibt es Kampfendpunkte – ausschließlich unter /api/v1/combat/ (CombatController); M3-C Task 1: + abandon. */
     public function testCombatEndpointsOnlyUnderCombatPrefix(): void
     {
         $combat = 0;
@@ -130,7 +130,7 @@ final class CombatStateTest extends DbTestCase
                 $combat++;
             }
         }
-        self::assertSame(8, $combat);
+        self::assertSame(9, $combat);
     }
 
     public function testMissingRowIsIdleAndStateDoesNotWriteIt(): void

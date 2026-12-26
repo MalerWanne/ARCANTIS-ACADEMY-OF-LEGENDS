@@ -172,9 +172,20 @@ Sperrreihenfolge beim Schreiben: `character_combat_state` → `character_positio
 
 `character_wallets` stammt aus Migration 0004, `character_flags` aus 0003. Alle `character_id`-Fremdschlüssel sind `ON DELETE CASCADE` (außer `combat_participants`). Down: Spalte und Tabellen in umgekehrter Reihenfolge entfernen. Getestet: `MigrationTest::testCombatEngineUpDownUp` (up → down → up, Rückfüllung gegen `content/spells/*.json`).
 
+## Migration 0008 `combat_recovery_flags` (Implementiert, M3-C)
+
+Zwei Markierungen an `combat_sessions`, beide `TINYINT(1) NOT NULL DEFAULT 0` (Bestandssitzungen erhalten 0, keine Datenänderung):
+
+| Spalte | Bedeutung |
+|---|---|
+| `engine_error` | Der Server hat den Kampf wegen eines Engine-/Programm- oder Speicherfehlers beendet (`CombatRecovery::abortInvalid` mit `engineError`, z. B. `JsonException` beim Kodieren des Zustands in `CombatRepository::save`). Eine schon gesetzte Markierung bleibt erhalten. Trägt eine **laufende** Sitzung die Markierung, darf der Spieler sie über `POST combat/abandon` beenden. |
+| `reward_pending` | Ein Sieg wurde ohne eigene Anfrage des Spielers entschieden (Cron-Nachholen); die Belohnung folgt bei der nächsten eigenen Anfrage (Entscheidung E1, wird erst mit M3-C Task 3 gesetzt und gelesen). |
+
+Down: beide Spalten entfernen (Sitzungen bleiben erhalten). Getestet: `MigrationTest::testCombatRecoveryFlagsUpDownUp` (up → down mit gesetzten Markierungen → up).
+
 ## Migrations-Workflow (Implementiert)
 
-- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`, `0007_combat_engine`.
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`, `0007_combat_engine`, `0008_combat_recovery_flags`.
 - Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
 - `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
 - `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).

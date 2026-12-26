@@ -21,7 +21,7 @@ final class CombatApiTest extends DbTestCase
         'hair' => 'tousled', 'hairColor' => 'copper', 'outfit' => 'novice', 'robeColor' => 'arcane'];
     private const SPAWN = 'arcantis.arena:dummy_nw';
     private const SEED = '5eed0009';
-    private const POSTS = ['start', 'tutorial/start', 'tutorial/skip', 'resume', 'exchange', 'action', 'flee'];
+    private const POSTS = ['start', 'tutorial/start', 'tutorial/skip', 'resume', 'exchange', 'action', 'flee', 'abandon'];
 
     private FakeClock $clock;
     private string $sid = '';
@@ -583,6 +583,102 @@ final class CombatApiTest extends DbTestCase
         self::assertStringContainsString('"type":"TypeError"', $written);
         // Die Figur ist frei: ein neuer Kampf beginnt sofort.
         $this->start();
+    }
+
+    /**
+     * M3-C Task 1: Ein Fehler beim SPEICHERN, der aus dem Zustand stammt. Testaufbau ohne Produktionshaken: im
+     * eingefrorenen Snapshot steht die JSON-Zahl 1e400 – json_decode liefert INF, Laden und Engine laufen normal,
+     * erst das Kodieren in CombatRepository::save wirft JsonException („Inf and NaN cannot be JSON encoded“).
+     * Vorher: jeder Kampf-POST (auch Flucht) 500 mit Rollback, die Figur hing bis combat:release fest.
+     * Jetzt: 409 not_in_combat, Sitzung aborted mit engine_error = 1, nichts halb gespeichert, Figur frei.
+     */
+    public function testSaveFailureFromStateBecomesCombatInvalid(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $row = (array) self::connection()->one('SELECT id, state FROM combat_sessions ORDER BY id DESC LIMIT 1');
+        $state = json_decode((string) $row['state'], true);
+        $state['snapshot']['testOverflow'] = '__INF__';
+        self::connection()->run('UPDATE combat_sessions SET state = ? WHERE id = ?', [str_replace('"__INF__"', '1e400', (string) json_encode($state)), $row['id']]);
+        $eventsBefore = $this->rows('combat_events');
+        $versionBefore = (int) self::connection()->scalar('SELECT state_version FROM combat_sessions WHERE id = ?', [$row['id']]);
+        $log = ARCANTIS_ROOT . '/storage/logs/app-' . gmdate('Y-m-d') . '.log';
+        $sizeBefore = is_file($log) ? (int) filesize($log) : 0;
+
+        $res = $this->call('POST', 'flee', ['combatRef' => $view['combatRef'], 'expectedVersion' => $view['stateVersion']]);
+        self::assertSame(409, $res->status, $res->body);
+        $err = self::data($res, 409);
+        self::assertSame('not_in_combat', $err['code']);
+        self::assertSame(['inCombat' => false, 'combatRef' => $view['combatRef'], 'status' => 'aborted', 'result' => 'aborted'], $err['details']['state']);
+
+        $session = (array) self::connection()->one('SELECT status, engine_error, state_version FROM combat_sessions WHERE id = ?', [$row['id']]);
+        self::assertSame(['aborted', 1, $versionBefore], [$session['status'], (int) $session['engine_error'], (int) $session['state_version']]);
+        // Rücksprung zum Savepoint: keine Flucht-Ereignisse und -Aktionen, nur das Abbruchereignis.
+        self::assertSame($eventsBefore + 1, $this->rows('combat_events'));
+        self::assertSame(0, $this->rows('combat_actions'));
+        self::assertSame('idle', self::connection()->scalar('SELECT status FROM character_combat_state WHERE character_id = ?', [$this->charId]));
+        $details = json_decode((string) self::connection()->scalar("SELECT details FROM anti_cheat_events WHERE kind = 'combat_invalid'"), true);
+        self::assertSame([$view['combatRef'], 'save'], [$details['combatRef'], $details['stage']]);
+        self::assertStringStartsWith('JsonException: ', $details['engineError']);
+        self::assertSame(0, $this->rows('combat_rewards'));
+        clearstatcache();
+        $written = (string) file_get_contents($log, false, null, $sizeBefore);
+        self::assertStringContainsString('"msg":"combat_engine_error"', $written);
+        self::assertStringContainsString('"type":"JsonException"', $written);
+        // Wiederholung mit demselben Schlüssel ist nicht nötig: die Figur ist frei.
+        $this->start();
+    }
+
+    /**
+     * M3-C Task 1: Ein INFRASTRUKTURfehler beim Speichern (hier ein Trigger-Fehler beim Einfügen eines Ereignisses,
+     * also eine \PDOException) wird NICHT zum Abbruch: 500 mit vollem Rollback, der Kampf läuft unverändert weiter.
+     */
+    public function testSaveInfrastructureFailureStays500WithRollback(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $db = self::connection();
+        $db->pdo->exec('DROP TRIGGER IF EXISTS trg_test_save_failure');
+        $db->pdo->exec("CREATE TRIGGER trg_test_save_failure BEFORE INSERT ON combat_events FOR EACH ROW
+            BEGIN
+              IF COALESCE(@arc_fail_save, 0) > 0 THEN
+                SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'simulated storage failure';
+              END IF;
+            END");
+        try {
+            $db->pdo->exec('SET @arc_fail_save = 1');
+            $before = $db->all('CHECKSUM TABLE combat_sessions, combat_events, combat_actions, character_combat_state, anti_cheat_events, combat_idempotency');
+            $res = $this->call('POST', 'flee', ['combatRef' => $view['combatRef'], 'expectedVersion' => $view['stateVersion']]);
+            self::assertSame(500, $res->status, $res->body);
+            self::assertSame($before, $db->all('CHECKSUM TABLE combat_sessions, combat_events, combat_actions, character_combat_state, anti_cheat_events, combat_idempotency'));
+            $session = (array) $db->one('SELECT status, engine_error FROM combat_sessions');
+            self::assertSame(['active', 0], [$session['status'], (int) $session['engine_error']]);
+            self::assertSame(0, $this->reports('combat_invalid'));
+            $db->pdo->exec('SET @arc_fail_save = 0');
+            self::data($this->call('POST', 'flee', ['combatRef' => $view['combatRef'], 'expectedVersion' => $view['stateVersion']]));
+        } finally {
+            $db->pdo->exec('DROP TRIGGER IF EXISTS trg_test_save_failure');
+            $db->pdo->exec('SET @arc_fail_save = NULL');
+        }
+    }
+
+    /** M3-B Abschlussreview (Kleinpunkt a): der GET-Fallback {invalid: true} schreibt eine Logzeile combat_view_error. */
+    public function testGetStateFallbackLogsViewError(): void
+    {
+        $this->player();
+        $view = $this->start();
+        $this->patchState(static function (array $s): array {
+            $s['roundOpenedAtMs'] = PHP_INT_MAX;
+            return $s;
+        });
+        $log = ARCANTIS_ROOT . '/storage/logs/app-' . gmdate('Y-m-d') . '.log';
+        $sizeBefore = is_file($log) ? (int) filesize($log) : 0;
+        self::assertTrue(self::data($this->call('GET', 'state'))['invalid']);
+        clearstatcache();
+        $written = (string) file_get_contents($log, false, null, $sizeBefore);
+        self::assertStringContainsString('"msg":"combat_view_error"', $written);
+        self::assertStringContainsString((string) $view['combatRef'], $written);
+        self::assertStringContainsString('"type":"TypeError"', $written);
     }
 
     public function testTutorialSkipAndStartOverHttp(): void

@@ -164,16 +164,18 @@ final class CombatRepository
 
     /**
      * Bricht eine Sitzung ab, ohne den (möglicherweise beschädigten) Zustand zu lesen: Status aborted, Ereignis
-     * `result` {result: aborted, reason} mit der nächsten freien Folgenummer.
+     * `result` {result: aborted, reason} mit der nächsten freien Folgenummer. $engineError setzt die Markierung
+     * combat_sessions.engine_error (Migration 0008; eine schon gesetzte Markierung bleibt immer erhalten).
      */
-    public function abort(int $id, string $reason): void
+    public function abort(int $id, string $reason, bool $engineError = false): void
     {
         $seq = (int) $this->db->scalar('SELECT COALESCE(MAX(seq), 0) FROM combat_events WHERE combat_id = ?', [$id]);
         $round = (int) $this->db->scalar('SELECT round FROM combat_sessions WHERE id = ?', [$id]);
         $this->db->run(
-            "UPDATE combat_sessions SET status = 'aborted', phase = ?, deadline_at = NULL, paused_at = NULL, updated_at = ?, ended_at = ?
+            "UPDATE combat_sessions SET status = 'aborted', phase = ?, deadline_at = NULL, paused_at = NULL, updated_at = ?, ended_at = ?,
+                    engine_error = IF(?, 1, engine_error)
               WHERE id = ?",
-            [Phase::ABORTED->value, $this->clock->sql(), $this->clock->sql(), $id],
+            [Phase::ABORTED->value, $this->clock->sql(), $this->clock->sql(), $engineError, $id],
         );
         $this->appendEvents($id, [['seq' => $seq + 1, 'round' => $round, 'type' => 'result', 'payload' => ['result' => 'aborted', 'reason' => $reason]]]);
     }

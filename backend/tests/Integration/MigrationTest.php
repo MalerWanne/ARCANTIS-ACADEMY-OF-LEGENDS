@@ -192,10 +192,14 @@ final class MigrationTest extends DbTestCase
             }
         }
 
-        $undone = $m->rollback();
-        self::assertSame('0007_combat_engine', $undone, 'mit Daten zurückrollbar');
+        $later = [];
+        do {
+            $undone = $m->rollback();
+            self::assertNotNull($undone, '0007 muss mit Daten zurückrollbar sein');
+            $later[] = $undone;
+        } while ($undone !== '0007_combat_engine');
         $this->assertEngineSchemaAbsent();
-        self::assertSame(['0007_combat_engine'], $m->migrate());
+        self::assertSame(array_reverse($later), $m->migrate());
         $this->assertEngineSchema();
         self::assertSame(1, (int) $db->scalar('SELECT COUNT(*) FROM character_spells WHERE character_id = ?', [$frost]), 'Rückfüllung erneut');
 
@@ -219,6 +223,79 @@ final class MigrationTest extends DbTestCase
         self::assertSame(0, (int) $db->scalar('SELECT COUNT(*) FROM combat_participants WHERE combat_id = ?', [$combatId]));
     }
 
+    private const RECOVERY_FLAGS = ['engine_error', 'reward_pending'];
+
+    /**
+     * 0008 (M3-C Task 1): Up/Down/Up der Recovery-Markierungen combat_sessions.engine_error und reward_pending
+     * (TINYINT(1) NOT NULL DEFAULT 0). Bestandssitzungen bekommen 0, Down entfernt beide Spalten mit Daten.
+     */
+    public function testCombatRecoveryFlagsUpDownUp(): void
+    {
+        $m = new Migrator(self::connection(), ARCANTIS_ROOT . '/database/migrations');
+        self::assertContains('0008_combat_recovery_flags', $m->available());
+        try {
+            $this->verifyRecoveryFlags($m);
+        } finally {
+            $m->migrate();
+        }
+    }
+
+    private function verifyRecoveryFlags(Migrator $m): void
+    {
+        $db = self::connection();
+        $later = [];
+        do {
+            $undone = $m->rollback();
+            self::assertNotNull($undone, '0008 muss zurückrollbar sein');
+            $later[] = $undone;
+        } while ($undone !== '0008_combat_recovery_flags');
+        $this->assertRecoveryFlagsAbsent();
+
+        // Bestandssitzung aus der Zeit vor 0008.
+        $db->run(
+            "INSERT INTO combat_sessions (ref, kind, arena, status, phase, round, state_version, seed_enc, rules_version, content_hash, state, created_at, updated_at)
+             VALUES ('7f0e8a2c-1d3b-4c5a-9e7f-0a1b2c3d4e5f', 'pve', 'arena.training', 'active', 'select_action', 1, 0, 'x', 1, ?, '{}', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            [str_repeat('e', 64)],
+        );
+        $id = $db->lastId();
+
+        self::assertSame(array_reverse($later), $m->migrate());
+        $this->assertRecoveryFlags();
+        self::assertSame(['engine_error' => 0, 'reward_pending' => 0], $db->one('SELECT engine_error, reward_pending FROM combat_sessions WHERE id = ?', [$id]));
+
+        // Down mit gesetzten Markierungen, dann wieder Up (Up/Down/Up).
+        $db->run('UPDATE combat_sessions SET engine_error = 1, reward_pending = 1 WHERE id = ?', [$id]);
+        $later = [];
+        do {
+            $undone = $m->rollback();
+            self::assertNotNull($undone, '0008 muss mit Daten zurückrollbar sein');
+            $later[] = $undone;
+        } while ($undone !== '0008_combat_recovery_flags');
+        $this->assertRecoveryFlagsAbsent();
+        self::assertSame(1, (int) $db->scalar('SELECT COUNT(*) FROM combat_sessions WHERE id = ?', [$id]), 'Sitzung bleibt erhalten');
+        self::assertSame(array_reverse($later), $m->migrate());
+        $this->assertRecoveryFlags();
+        self::assertSame(['engine_error' => 0, 'reward_pending' => 0], $db->one('SELECT engine_error, reward_pending FROM combat_sessions WHERE id = ?', [$id]));
+        $db->run('DELETE FROM combat_sessions WHERE id = ?', [$id]);
+    }
+
+    private function assertRecoveryFlagsAbsent(): void
+    {
+        foreach (self::RECOVERY_FLAGS as $col) {
+            self::assertArrayNotHasKey($col, self::columnTypes('combat_sessions'), $col);
+        }
+    }
+
+    private function assertRecoveryFlags(): void
+    {
+        $db = self::connection();
+        foreach (self::RECOVERY_FLAGS as $col) {
+            $c = $db->one("SHOW COLUMNS FROM combat_sessions WHERE Field = ?", [$col]);
+            self::assertNotNull($c, $col);
+            self::assertSame(['tinyint(1)', 'NO', '0'], [(string) $c['Type'], (string) $c['Null'], (string) $c['Default']], $col);
+        }
+    }
+
     private function assertEngineSchemaAbsent(): void
     {
         $db = self::connection();
@@ -237,7 +314,7 @@ final class MigrationTest extends DbTestCase
                 'state_version' => 'int(10) unsigned', 'deadline_at' => 'datetime(3)', 'paused_at' => 'datetime(3)', 'seed_enc' => 'varchar(255)',
                 'rules_version' => 'smallint(5) unsigned', 'content_hash' => 'char(64)', 'state' => 'mediumtext', 'created_at' => 'datetime(3)',
                 'updated_at' => 'datetime(3)', 'ended_at' => 'datetime(3)'],
-            self::columnTypes('combat_sessions'),
+            array_diff_key(self::columnTypes('combat_sessions'), array_flip(self::RECOVERY_FLAGS)), // Spalten von 0008 prüft testCombatRecoveryFlagsUpDownUp
         );
         self::assertSame(['id'], self::primaryKey('combat_sessions'));
         self::assertSame(

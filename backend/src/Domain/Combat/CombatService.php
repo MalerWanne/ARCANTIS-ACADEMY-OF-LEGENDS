@@ -7,9 +7,11 @@ namespace Arcantis\Domain\Combat;
 use Arcantis\Domain\Combat\Content\CombatContent;
 use Arcantis\Domain\Combat\Engine\BattleState;
 use Arcantis\Domain\Combat\Engine\CombatEngine;
+use Arcantis\Domain\Combat\Engine\CorruptStateException;
 use Arcantis\Domain\Combat\Engine\DeckBuilder;
 use Arcantis\Domain\Combat\Engine\Phase;
 use Arcantis\Domain\Combat\Engine\RuleViolation;
+use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Domain\World\WorldService;
 use Arcantis\Infra\Clock;
@@ -41,10 +43,18 @@ use Arcantis\Kernel\HttpException;
  * DivisionByZeroError) → CombatRecovery::abortInvalid: Sitzung `aborted`, anti_cheat_events `combat_invalid`
  * (Engine-/Programmfehler und Engine-Grenzen zusätzlich als `engineError` mit Klasse/Meldung/Fundstelle und Logzeile
  * `combat_engine_error`), Charakter frei ohne Belohnung; Antwort 409 not_in_combat mit {inCombat: false, status: aborted}.
- * Ausgenommen (CombatRecovery::mustPropagate): \PDOException (Deadlock 1213/1205 → Wiederholung in Database::transaction,
- * andere Datenbankfehler → 500), HttpException und der Sperrfolge-Wächter LogicException('lock_order'). Speichern und
- * Kampfende (save, finishIfDecided) laufen nach diesem Schutz: ein Infrastrukturfehler dort bleibt ein 500 mit Rollback
- * (M-7) – die Engine-Arbeit selbst führt also nie zu einem 500.
+ * Ausgenommen (CombatRecovery::mustPropagate, gesamte getPrevious()-Kette): \PDOException (Deadlock 1213/1205 →
+ * Wiederholung in Database::transaction, andere Datenbankfehler → 500), HttpException und der Sperrfolge-Wächter
+ * LogicException('lock_order').
+ *
+ * Fehlerpolitik beim Speichern (M3-C Task 1): Speichern, Kampfende und Aufbau der Antwort (save, finishIfDecided,
+ * CombatView::for) laufen hinter dem SAVEPOINT combat_save. Eine Ausnahme dort, die aus dem Zustand stammt (z. B.
+ * JsonException beim Kodieren, ValueError, TypeError), rollt bis zum Savepoint zurück (kein halb gespeicherter Zustand,
+ * keine halbe Belohnung) und beendet den Kampf über CombatRecovery::abortInvalid mit engine_error = 1 – Antwort 409
+ * not_in_combat statt 500. Infrastrukturfehler (mustPropagate, auch verschachtelt) bleiben ein 500 mit vollem Rollback.
+ *
+ * Notausgang abandon() (Entscheidung E2): beendet nur einen Kampf, den der Server selbst als nicht ladbar/nicht
+ * fortsetzbar erkennt (Laden oder Aufbau der Sicht scheitert) oder der engine_error = 1 trägt; sonst 409 not_abandonable.
  *
  * GET state() schreibt nichts und holt nichts nach (abgelaufene Frist nur als deadlinePassed).
  *
@@ -61,6 +71,7 @@ final class CombatService
     public const ENDPOINT_EXCHANGE = 'combat.exchange';
     public const ENDPOINT_FLEE = 'combat.flee';
     public const ENDPOINT_RESUME = 'combat.resume';
+    public const ENDPOINT_ABANDON = 'combat.abandon';
     public const ENDPOINT_TUTORIAL_START = 'combat.tutorial.start';
     public const ENDPOINT_TUTORIAL_SKIP = 'combat.tutorial.skip';
     /** Kampftutorial (Spec 9.3): Voraussetzung Flag des Bibliotheksrätsels, Ort Trainingsarena, Gegner Trainingspuppe. */
@@ -94,6 +105,7 @@ final class CombatService
     private readonly CombatGate $gate;
     private readonly RewardService $rewards;
     private readonly CombatRecovery $recovery;
+    private readonly Audit $audit;
 
     public function __construct(
         private readonly Database $db,
@@ -111,6 +123,7 @@ final class CombatService
         $this->gate = new CombatGate($db, $clock, $maps, $world);
         $this->rewards = new RewardService($db, $clock, $content);
         $this->recovery = new CombatRecovery($db, $clock, $crypto, $maps, $logger);
+        $this->audit = new Audit($db);
     }
 
     /**
@@ -300,6 +313,65 @@ final class CombatService
     }
 
     /**
+     * Kontrollierter Notausgang (Entscheidung E2, POST combat/abandon): beendet den EIGENEN Kampf $combatRef nur, wenn
+     * der Server ihn selbst als nicht ladbar/nicht fortsetzbar erkennt – CombatRepository::loadState oder der Aufbau
+     * der CombatView wirft (außer mustPropagate) – oder die Sitzung engine_error = 1 trägt. Ergebnis wie jeder
+     * Abbruch wegen beschädigten Zustands (CombatRecovery::abortInvalid): Sitzung aborted, anti_cheat_events
+     * combat_invalid ({via: abandon}), Figur an die Rückkehrposition, keine Belohnung, kein Verlust (EP, Gold, Zauber
+     * unberührt). Dazu ein Audit-Eintrag combat.abandon (Akteur: das Konto) in derselben Transaktion.
+     * Gesunder Kampf → 409 not_abandonable mit aktuellem Zustand (dafür gibt es die Flucht); beendeter Kampf → 409
+     * not_in_combat; fremde/unbekannte Referenz → 404 not_in_combat (wie überall).
+     *
+     * Bewusst OHNE vorgeschaltetes CombatRecovery::checkCharacter: das bräche einen unlesbaren Zustand selbst ab, bevor
+     * der Notausgang ihn sieht (dann ohne Audit und mit not_in_combat statt der erwarteten Bestätigung).
+     * Sperrreihenfolge: Kampfzeile → Idempotenz combat.abandon → Position → Sitzung → Teilnehmer/Ereignisse →
+     * characters (CombatGate::finish) → admin_audit_logs (nur Einfügen).
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    public function abandon(int $accountId, string $combatRef, string $idemKey): array
+    {
+        $char = $this->world->selectedCharacter($accountId);
+        return $this->db->transaction(function () use ($accountId, $char, $combatRef, $idemKey): array {
+            $this->lock->acquire($char['id']);
+            $result = $this->idempotency->once($char['id'], self::ENDPOINT_ABANDON, $idemKey, ['combatRef' => $combatRef],
+                function () use ($accountId, $char, $combatRef): array {
+                    $this->world->lockPosition($char);
+                    $row = $this->repo->lockSession($char['id'], $combatRef);
+                    if (!in_array($row['status'], CombatRepository::ACTIVE, true)) {
+                        return self::reject(409, 'not_in_combat', self::VIOLATIONS['not_in_combat'][1], CombatView::ended($combatRef, (string) $row['status']));
+                    }
+                    $cause = null;
+                    $view = null;
+                    try {
+                        $state = $this->repo->loadState($row);
+                        $view = CombatView::for($state, (int) $row['viewer_slot'], $row, [], $this->nowMs());
+                    } catch (\Throwable $e) {
+                        if (CombatRecovery::mustPropagate($e)) {
+                            throw $e;
+                        }
+                        $cause = $e;
+                    }
+                    if ($cause === null && (int) $row['engine_error'] === 1) {
+                        $cause = new CorruptStateException('Sitzung ist als engine_error markiert');
+                    }
+                    if ($cause === null) {
+                        /** @var array<string, mixed> $view */
+                        return self::reject(409, 'not_abandonable',
+                            'Dieser Kampf läuft fehlerfrei und kann nicht abgebrochen werden. Du kannst fliehen.', $view);
+                    }
+                    $this->recovery->abortInvalid($char['id'], $row, $cause, ['via' => 'abandon']);
+                    $this->audit->record($accountId, 'combat.abandon', 'character', (string) $char['id'], null, [
+                        'combatRef' => $combatRef, 'cause' => $cause::class . ': ' . $cause->getMessage(),
+                    ]);
+                    return ['status' => 200, 'body' => [
+                        'inCombat' => false, 'combatRef' => $combatRef, 'status' => 'aborted', 'reason' => 'combat_invalid',
+                    ]];
+                });
+            return ['status' => $result['status'], 'body' => $result['body']];
+        });
+    }
+
+    /**
      * Rein lesend: laufender Kampf mit Ereignissen seit $sinceSeq; ohne Kampf {inCombat: false}. Schreibt nichts.
      * @return array<string, mixed>
      */
@@ -317,11 +389,15 @@ final class CombatService
             $state = $this->repo->loadState($row);
             return CombatView::for($state, (int) $row['viewer_slot'], $row, $this->repo->events((int) $row['id'], $sinceSeq), $this->nowMs());
         } catch (\Throwable $e) {
-            // Lesen repariert nichts: der nächste schreibende Aufruf (oder cron:run) bricht die Sitzung ab. Gilt auch für
-            // unerwartete Ausnahmen beim Aufbau der Sicht (Fix-Welle I-1); Datenbankfehler bleiben Fehler.
+            // Lesen repariert nichts: ein schreibender Kampfaufruf, der auf denselben Fehler trifft (Laden, Nachholen,
+            // Engine, Speichern oder Aufbau der Sicht), bricht die Sitzung als combat_invalid ab; POST combat/abandon
+            // beendet sie sofort. Gilt auch für unerwartete Ausnahmen beim Aufbau der Sicht (Fix-Welle I-1);
+            // Datenbankfehler bleiben Fehler. Die Ursache steht als combat_view_error im Anwendungslog.
             if (CombatRecovery::mustPropagate($e)) {
                 throw $e;
             }
+            $this->logger?->error('combat_view_error', ['combatRef' => (string) $row['ref'], 'type' => $e::class, 'msg' => $e->getMessage(),
+                'at' => $e->getFile() . ':' . $e->getLine()]);
             return ['inCombat' => true, 'combatRef' => (string) $row['ref'], 'status' => (string) $row['status'], 'invalid' => true];
         }
     }
@@ -472,11 +548,24 @@ final class CombatService
 
         /** @var list<array{seq: int, round: int, type: string, payload: array<string, mixed>}> $events */
         /** @var list<array{round: int, slot: int, action: string, card?: string|null, target?: int|null, source: string}> $actions */
-        if ($events !== []) {
-            $this->repo->save((int) $row['id'], $state, $events, null, $actions);
+        // M3-C Task 1: Fehlerpolitik beim Speichern (siehe Klassenkommentar). Der Savepoint liegt NACH den Meldungen und
+        // dem Idempotenz-Platzhalter: beide bleiben bei einem Rücksprung erhalten.
+        $this->db->run('SAVEPOINT combat_save');
+        try {
+            if ($events !== []) {
+                $this->repo->save((int) $row['id'], $state, $events, null, $actions);
+            }
+            $rewards = $this->finishIfDecided($characterId, $row, $state, true);
+            $view = CombatView::for($state, $slot, $row, $events, $nowMs, $rewards);
+        } catch (\Throwable $e) {
+            if (CombatRecovery::mustPropagate($e)) {
+                throw $e;
+            }
+            $this->db->run('ROLLBACK TO SAVEPOINT combat_save');
+            $this->recovery->abortInvalid($characterId, $row, $e, ['stage' => 'save']);
+            return self::reject(409, 'not_in_combat', 'Dieser Kampf war fehlerhaft und wurde ohne Folgen beendet.', CombatView::ended((string) $row['ref'], 'aborted'));
         }
-        $rewards = $this->finishIfDecided($characterId, $row, $state, true);
-        $view = CombatView::for($state, $slot, $row, $events, $nowMs, $rewards);
+        $this->db->run('RELEASE SAVEPOINT combat_save');
         return $error === null ? ['status' => 200, 'body' => $view] : self::reject($error['status'], $error['code'], $error['message'], $view);
     }
 

@@ -152,6 +152,7 @@ final class App
         $r->add('POST', '/api/v1/combat/exchange', $combat->exchange(...), true);
         $r->add('POST', '/api/v1/combat/action', $combat->action(...), true);
         $r->add('POST', '/api/v1/combat/flee', $combat->flee(...), true);
+        $r->add('POST', '/api/v1/combat/abandon', $combat->abandon(...), true);
         $r->add('GET', '/api/v1/combat/state', $combat->state(...), true);
     }
 

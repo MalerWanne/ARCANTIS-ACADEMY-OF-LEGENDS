@@ -122,6 +122,17 @@ final class CombatController
         return self::respond($this->app->combat()->flee($accountId, $ref, $version, $key));
     }
 
+    /**
+     * Notausgang (Entscheidung E2): nur für den eigenen, vom Server als nicht ladbar/nicht fortsetzbar erkannten Kampf.
+     * Ratenklasse `combat` (wie alle schreibenden Kampfaufrufe), Idempotency-Key Pflicht, CSRF über den Router.
+     */
+    public function abandon(Request $request): Response
+    {
+        [$accountId, $key] = $this->write($request);
+        $body = $request->json();
+        return self::respond($this->app->combat()->abandon($accountId, self::combatRef($body), $key));
+    }
+
     public function state(Request $request): Response
     {
         $accountId = $this->accountId($request);

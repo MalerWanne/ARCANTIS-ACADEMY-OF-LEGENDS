@@ -167,14 +167,17 @@ final class CombatRecovery
     /**
      * Beschädigter Zustand (gemeinsam mit CombatService): Sitzung aborted {reason: invalid}, Meldung combat_invalid
      * (Engine-Fehler TypeError/ValueError zusätzlich als engineError und im Anwendungslog), Figur frei ohne Belohnung.
+     * Engine-/Programm- und Speicherfehler (engineError gesetzt) markieren die Sitzung zusätzlich mit engine_error = 1
+     * (Migration 0008). $extra ergänzt den Bericht (z. B. {stage: save} oder {via: abandon}).
      * Voraussetzung: Kampfzeile, Position und Sitzung sind in dieser Transaktion gesperrt.
      * @param array<string, mixed> $row
+     * @param array<string, mixed> $extra
      * @return bool ob die Figur dabei freigegeben wurde
      */
-    public function abortInvalid(int $characterId, array $row, \Throwable $e): bool
+    public function abortInvalid(int $characterId, array $row, \Throwable $e, array $extra = []): bool
     {
         $ref = (string) $row['ref'];
-        $details = ['combatRef' => $ref, 'reason' => $e instanceof RuleViolation ? $e->reason : $e->getMessage()];
+        $details = ['combatRef' => $ref, 'reason' => $e instanceof RuleViolation ? $e->reason : $e->getMessage()] + $extra;
         $fault = self::engineFault($e);
         if ($fault instanceof \Throwable) {
             // Engine-/Programmfehler (kein manipulierter Zustand): getrennt erkennbar im Bericht und im Fehlerprotokoll,
@@ -187,7 +190,7 @@ final class CombatRecovery
             $details['engineError'] = $fault;
             $this->logger?->error('combat_engine_error', ['combatRef' => $ref, 'type' => RuleViolation::class, 'msg' => $fault]);
         }
-        $this->repo->abort((int) $row['id'], 'invalid');
+        $this->repo->abort((int) $row['id'], 'invalid', $fault !== null);
         $this->repo->report($characterId, 'combat_invalid', $details);
         return $this->releaseIfCurrent($characterId, $ref);
     }
@@ -200,12 +203,20 @@ final class CombatRecovery
      * Sperrreihenfolge-Wächter \LogicException('lock_order') (Programmierfehler der Sperrfolge, nie still beenden).
      * Alles andere (Engine-/Programmfehler wie TypeError, LogicException, RuntimeException, DivisionByZeroError,
      * JsonException) beendet den Kampf als beschädigt – der Spieler bleibt nie in einem Kampf hängen.
+     * M3-C Task 1: geprüft wird die gesamte getPrevious()-Kette – auch eine verpackte \PDOException (z. B. in einer
+     * RuntimeException) verlässt die Transaktion, statt als combat_invalid abzubrechen. Wiederholt wird in
+     * Database::transaction aber nur ein unverpackter Deadlock; ein verpackter endet als 500 (KNOWN_ISSUES Nr. 56).
      */
     public static function mustPropagate(\Throwable $e): bool
     {
-        return $e instanceof HttpException
-            || $e instanceof \PDOException
-            || ($e instanceof \LogicException && $e->getMessage() === 'lock_order');
+        for ($t = $e; $t !== null; $t = $t->getPrevious()) {
+            if ($t instanceof HttpException
+                || $t instanceof \PDOException
+                || ($t instanceof \LogicException && $t->getMessage() === 'lock_order')) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
