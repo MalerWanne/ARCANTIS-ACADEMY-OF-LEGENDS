@@ -7,12 +7,15 @@
 export type SchoolCue = 'inferno' | 'frost' | 'tempest' | 'nature' | 'umbra' | 'celestial' | 'astral' | 'chronos';
 export type UiCue = 'draw' | 'select' | 'confirm' | 'essence_gain' | 'essence_spend' | 'exchange';
 export type MusicCue = 'battle' | 'boss' | 'victory' | 'defeat' | 'tutorial';
+/** Klänge einer Beschwörung aus einem Spielerzauber (Choreografie-Schritt `sfx`, z. B. Brüllen des Feuerwyrms). */
+export type SummonSound = 'roar' | 'breath';
 
 export type CueKey =
   | `spell.${string}.cast` | `spell.${string}.hit`
   | `enemy.${string}.attack` | `enemy.${string}.hit` | `enemy.${string}.defeat`
   | `ui.${UiCue}`
   | `reaction.${string}`
+  | `summon.${string}.${SummonSound}`
   | `music.${MusicCue}`
   | 'result.levelup'
   | 'transition.enter';
@@ -66,6 +69,17 @@ export const ENEMIES = [
 
 /** Reaktionsschlüssel (content/reactions.json). */
 export const REACTIONS = ['wildfire', 'crystal_discharge', 'arcane_eclipse', 'spacetime_rift'] as const;
+
+/** Beschwörungen (summonManifest.ts) mit prozeduralen Klängen (noch keine Dateien, siehe ASSET_LICENSES). */
+export const SUMMONS = ['feuerwyrm'] as const;
+
+const SUMMON_PROC: Record<(typeof SUMMONS)[number], Record<SummonSound, ProceduralSpec>> = {
+  // Tiefes, abfallendes Grollen (Brüllen) und ein rauschender Feuerstoß (Atem).
+  feuerwyrm: {
+    roar: { wave: 'sawtooth', freq: 120, freqEnd: 48, dur: 1.1, gain: 0.2, filter: 700 },
+    breath: { wave: 'noise', freq: 400, dur: 1.0, gain: 0.16, filter: 2400 },
+  },
+};
 
 /** Klangfarbe je Schule für den prozeduralen Rückfall. */
 const SCHOOL_TONE: Record<SchoolCue, { wave: OscillatorType | 'noise'; freq: number; filter: number }> = {
@@ -144,6 +158,9 @@ function build(): Record<CueKey, CueDef> {
   }
   for (const r of REACTIONS) {
     out[`reaction.${r}`] = { file: REACTION_FILES[r], bus: 'sfx', procedural: { wave: 'sawtooth', freq: 220, dur: 0.5, gain: 0.12, filter: 2600, notes: [0, 7, 12], step: 0.12 } };
+  }
+  for (const key of SUMMONS) {
+    for (const sound of Object.keys(SUMMON_PROC[key]) as SummonSound[]) out[`summon.${key}.${sound}`] = { bus: 'sfx', procedural: SUMMON_PROC[key][sound] };
   }
   for (const u of Object.keys(UI_PROC) as UiCue[]) out[`ui.${u}`] = { bus: 'sfx', procedural: UI_PROC[u] };
   for (const m of Object.keys(MUSIC_PROC) as MusicCue[]) out[`music.${m}`] = { file: MUSIC_FILES[m], bus: 'music', procedural: MUSIC_PROC[m] };

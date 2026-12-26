@@ -15,6 +15,8 @@ import { createFighterFigure, type FighterFigure } from './participantView';
 import type { RigCue } from './playerBattleAnim';
 import { planDuration, planPlayback, spellNamesOf } from './eventPlayer';
 import { loadChoreographies } from './vfx/choreography';
+import { buildTrainingTheme, trainingThemePlan } from './arenaThemes/training';
+import { shieldChangeOf, shieldSlotsOf } from './shieldState';
 import { useCombat } from './combatStore';
 import { combatAudio, cuesForEvents, enterBattleAudio, leaveBattleAudio, resultAudio } from '../audio/combatAudio';
 import { isCueKey, type CueKey } from '../audio/cues';
@@ -43,7 +45,11 @@ export interface BattleInit {
 }
 
 /** Zustand für die DEV-Testschnittstelle (E2E): Arena, Übergang fertig, sichtbare Teilnehmer, fehlende Grafiken. */
-export interface BattleProbe { arena: ArenaKey; arenaName: string; ready: boolean; participants: { slot: number; team: string; name: string; x: number; y: number; visible: boolean }[]; missing: string[] }
+export interface BattleProbe {
+  arena: ArenaKey; arenaName: string; ready: boolean; participants: { slot: number; team: string; name: string; x: number; y: number; visible: boolean }[]; missing: string[];
+  /** Plätze mit sichtbarer Schildblase; laufende Beschwörungen (Choreografie). */
+  shields: number[]; summons: number;
+}
 
 interface Fighter {
   p: CombatParticipant;
@@ -95,6 +101,11 @@ export class BattleScene extends Phaser.Scene {
   /** Spielt gerade Ereignisse ab (Startantwort oder Antwort auf eine Aktion). */
   private playing = false;
   private unsubscribe: (() => void) | null = null;
+  /**
+   * Plätze mit Schild laut Server: Start aus dem angezeigten Stand, während der Wiedergabe aus den Ereignissen
+   * (shieldState.ts), nach der Wiedergabe aus CombatView. Überlebt den Neuaufbau bei Größenänderungen.
+   */
+  private shields = new Set<number>();
 
   constructor() {
     super({ key: BATTLE_SCENE_KEY });
@@ -109,6 +120,7 @@ export class BattleScene extends Phaser.Scene {
     this.missing = [];
     this.bannerText = null;
     this.playing = false;
+    this.shields = shieldSlotsOf(useCombat.getState().shown?.participants ?? data.view.participants);
   }
 
   create(): void {
@@ -154,11 +166,13 @@ export class BattleScene extends Phaser.Scene {
   probe(): BattleProbe {
     return {
       arena: this.def.key, arenaName: this.def.name, ready: this.ready, missing: [...this.missing],
+      shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0,
       participants: this.fighters.map((f) => ({ slot: f.p.slot, team: f.p.team, name: f.p.name, x: f.node.x, y: f.node.y, visible: f.node.visible && f.node.alpha > 0.5 && this.stage.alpha > 0.5 })),
     };
   }
 
   override update(_t: number, delta: number): void {
+    this.effects?.update(delta);
     for (const f of this.fighters) {
       f.figure?.update(delta);
       // Schilder folgen ihrer Figur (Gleiten, Einblenden), liegen aber über allen Figuren – kein Verdecken durch große Gegner.
@@ -216,26 +230,41 @@ export class BattleScene extends Phaser.Scene {
       this.stage.add(this.add.ellipse(w / 2, h * 0.6, w * 1.0, h * 0.42, hex(c.floor)));
     }
 
-    // Kampfkreis flach auf dem Boden: Container gestaucht, darin dreht sich der Kreis.
     const circleKey = `arena:${this.def.key}:circle`;
-    const ground = this.add.container(w / 2, h * 0.58).setScale(1, 0.36);
-    if (this.textures.exists(circleKey)) {
-      const glow = this.add.image(0, 0, circleKey).setTint(hex(c.glow)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
-      const ring = this.add.image(0, 0, circleKey).setTint(hex(c.rune)).setAlpha(0.85);
-      const size = Math.min(w * 0.62, h * 1.5);
-      glow.setScale((size * 1.06) / glow.width);
-      ring.setScale(size / ring.width);
-      ground.add([glow, ring]);
-      if (this.motion) {
-        this.tweens.add({ targets: ring, angle: 360, duration: 48000, repeat: -1 });
-        this.tweens.add({ targets: glow, angle: -360, duration: 64000, repeat: -1 });
-        if (this.cfg.graphics.backgroundAnimation) this.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.5 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (this.def.theme) {
+      // Eigenes Thema (arenaThemes/<key>.ts): Licht, Kreis, Runenlichter, Kristalle, Glut und Staub je Profil.
+      const bw = bg?.width ?? 1536, bh = bg?.height ?? 864;
+      const k = Math.max(w / bw, h / bh);
+      buildTrainingTheme({
+        scene: this, stage: this.stage, width: w, height: h, unit: s,
+        circle: { x: w / 2, y: h * 0.58, size: Math.min(w * 0.62, h * 1.5), squash: 0.36 },
+        toCanvas: (u, v) => ({ x: w / 2 + (u - 0.5) * bw * k, y: h / 2 + (v - 0.5) * bh * k }),
+        plan: trainingThemePlan(this.def.theme, {
+          profile: this.cfg.profile, motion: this.motion, backgroundAnimation: this.cfg.graphics.backgroundAnimation, particles: this.cfg.graphics.particles,
+        }),
+        circleKey: this.textures.exists(circleKey) ? circleKey : null,
+        colors: { rune: c.rune, glow: c.glow },
+      }, this.def.theme);
+    } else {
+      // Kampfkreis flach auf dem Boden: Container gestaucht, darin dreht sich der Kreis.
+      const ground = this.add.container(w / 2, h * 0.58).setScale(1, 0.36);
+      if (this.textures.exists(circleKey)) {
+        const glow = this.add.image(0, 0, circleKey).setTint(hex(c.glow)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
+        const ring = this.add.image(0, 0, circleKey).setTint(hex(c.rune)).setAlpha(0.85);
+        const size = Math.min(w * 0.62, h * 1.5);
+        glow.setScale((size * 1.06) / glow.width);
+        ring.setScale(size / ring.width);
+        ground.add([glow, ring]);
+        if (this.motion) {
+          this.tweens.add({ targets: ring, angle: 360, duration: 48000, repeat: -1 });
+          this.tweens.add({ targets: glow, angle: -360, duration: 64000, repeat: -1 });
+          if (this.cfg.graphics.backgroundAnimation) this.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.5 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        }
       }
+      this.stage.add(ground);
+      this.buildCrystals(w, h, s);
+      this.buildMotes(w, h);
     }
-    this.stage.add(ground);
-
-    this.buildCrystals(w, h, s);
-    this.buildMotes(w, h);
 
     // Teilnehmer
     // Nach einem Neuaufbau (Größenänderung) gilt der zuletzt angezeigte Stand, nicht der vom Kampfbeginn.
@@ -258,6 +287,8 @@ export class BattleScene extends Phaser.Scene {
     const ys = unstackPlates(this.fighters.map((f) => ({ x: f.slot.x, y: f.slot.y + f.plateDy, w: f.plate.width, h: f.plate.height })));
     this.fighters.forEach((f, i) => { f.plateDy = ys[i]! - f.slot.y; });
     for (const f of this.fighters) this.stage.add(f.plate.setPosition(f.node.x, f.node.y + f.plateDy));
+    // Schildblasen nach dem bekannten Zustand (auch nach einer Größenänderung mitten in der Wiedergabe).
+    for (const slot of this.shields) this.effects.setShield(slot, true, 'sync');
   }
 
   private buildCrystals(w: number, h: number, s: number): void {
@@ -519,15 +550,31 @@ export class BattleScene extends Phaser.Scene {
         if (it.info && it.seq === lastDraw) useCombat.getState().revealHand();
         // LP im Namensschild folgen dem Wert aus der Payload (damage/heal tragen `hp`), keiner eigenen Rechnung.
         const slot = it.params.slot, hp = it.params.hp;
-        if (it.info && typeof slot === 'number' && typeof hp === 'number') this.setPlateHp(slot, hp);
+        if (it.info && typeof slot === 'number' && typeof hp === 'number') {
+          this.setPlateHp(slot, hp);
+          // HUD-Leiste gleichzeitig mit dem Namensschild: der Store übernimmt den LP-Stand aus demselben Ereignis.
+          useCombat.getState().markPlayed(it.seq);
+        }
+        // Schildblase folgt den Schild-Ereignissen (an, gebrochen, abgelaufen).
+        const shield = shieldChangeOf(it);
+        if (shield) this.setShield(shield.slot, shield.on, shield.how);
       });
     }
     this.later(planDuration(plan), finish);
   }
 
-  /** Namensschilder und Besiegte nach dem Serverstand (CombatView). */
+  private setShield(slot: number, on: boolean, how: 'add' | 'break' | 'expire' | 'sync'): void {
+    if (on) this.shields.add(slot);
+    else this.shields.delete(slot);
+    this.effects.setShield(slot, on, how);
+  }
+
+  /** Namensschilder, Besiegte und Schildblasen nach dem Serverstand (CombatView). */
   private refreshFighters(): void {
     const parts = useCombat.getState().view?.participants ?? [];
+    const shields = shieldSlotsOf(parts);
+    for (const slot of [...this.shields]) if (!shields.has(slot)) this.setShield(slot, false, 'expire');
+    for (const slot of shields) if (!this.shields.has(slot) || !this.effects.shieldSlots.includes(slot)) this.setShield(slot, true, 'sync');
     for (const f of this.fighters) {
       const p = parts.find((x) => x.slot === f.p.slot);
       if (!p) continue;
@@ -581,6 +628,7 @@ export class BattleScene extends Phaser.Scene {
       },
       cssPx: d,
       motion: this.motion,
+      quality: this.cfg.profile === 'low' ? 'low' : 'high',
       colors: this.def.colors,
       later: (ms, fn) => this.later(ms, fn),
       sfx: (sound, seq) => {

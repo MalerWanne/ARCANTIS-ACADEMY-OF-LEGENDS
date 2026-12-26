@@ -18,11 +18,19 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner"]
+          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner", "summon_anim", "breath", "converge"]
         },
         "at": { "type": "number", "minimum": 0, "description": "Start in ms ab Choreografiebeginn" },
         "dur": { "type": "number", "minimum": 0, "maximum": 6000, "description": "Dauer in ms" },
-        "params": { "type": "object", "description": "Schrittspezifische Werte, nur JSON-Daten" },
+        "params": {
+          "type": "object",
+          "description": "Schrittspezifische Werte, nur JSON-Daten. Ziele: from/to/at/on = actor | target | center | summon (Beschwörung desselben Casts). summon: rig (Schlüssel aus summonManifest), toward (0..1 von Wirker zu Ziel), scale, rise (ms). summon_anim: anim (Bewegung der Beschwörung, auf dur gestreckt). breath: from, to, width, texture. converge: at, count, radius, texture. particles/projectile: texture.",
+          "properties": {
+            "texture": { "enum": ["ember", "flame_tongue", "ice_shard"] },
+            "anim": { "enum": ["idle", "attack", "cast", "hit", "heal", "defeat"] },
+            "rig": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" }
+          }
+        },
         "minProfile": { "enum": ["low", "high", "ultra"], "description": "Kleinste Grafikstufe, ab der der Schritt läuft" }
       }
     }

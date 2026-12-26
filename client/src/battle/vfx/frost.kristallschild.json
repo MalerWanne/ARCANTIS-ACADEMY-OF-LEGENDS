@@ -1,0 +1,18 @@
+{
+  "key": "frost.kristallschild",
+  "signature": false,
+  "full": [
+    { "kind": "rune_circle", "at": 0, "dur": 700, "params": { "at": "actor", "scale": 1.1, "color": "#9fdcff" } },
+    { "kind": "ground_effect", "at": 60, "dur": 900, "params": { "at": "actor", "radius": 70, "color": "#6ac4f0" }, "minProfile": "high" },
+    { "kind": "particles", "at": 80, "dur": 500, "params": { "at": "actor", "burst": 6, "texture": "ice_shard", "color": "#bfe8ff" }, "minProfile": "ultra" },
+    { "kind": "converge", "at": 120, "dur": 760, "params": { "at": "actor", "count": 12, "radius": 95, "texture": "ice_shard" } },
+    { "kind": "wait_for_event", "at": 820, "dur": 0, "params": { "event": "status_add" } },
+    { "kind": "flash", "at": 820, "dur": 160, "params": { "alpha": 0.18, "color": "#cfeeff" }, "minProfile": "high" },
+    { "kind": "area", "at": 820, "dur": 480, "params": { "at": "actor", "radius": 80, "color": "#9fdcff" }, "minProfile": "high" }
+  ],
+  "short": [
+    { "kind": "converge", "at": 0, "dur": 380, "params": { "at": "actor", "count": 8, "radius": 95, "texture": "ice_shard" } },
+    { "kind": "wait_for_event", "at": 380, "dur": 0, "params": { "event": "status_add" } },
+    { "kind": "area", "at": 380, "dur": 300, "params": { "at": "actor", "radius": 70, "color": "#9fdcff" } }
+  ]
+}

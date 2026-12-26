@@ -5,9 +5,14 @@ import type { GraphicsProfile } from '../../state/graphicsProfile';
 export const STEP_KINDS = [
   'rune_circle', 'camera_focus', 'camera_zoom', 'particles', 'projectile', 'beam', 'area', 'portal', 'summon',
   'ground_effect', 'shake', 'slowmo', 'flash', 'darken', 'sfx', 'wait_for_event', 'hit_react', 'number',
-  'status_icon', 'banner',
+  'status_icon', 'banner', 'summon_anim', 'breath', 'converge',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
+
+/** Gemalte Effekttexturen (Kampfmanifest `fx:<name>`), die Schritte über `params.texture` wählen dürfen. */
+export const FX_TEXTURE_NAMES = ['ember', 'flame_tongue', 'ice_shard'] as const;
+/** Bewegungsvorrat einer Beschwörung (Rig-Animationen, enemyRig.ts ENEMY_ANIMS) für `summon_anim`. */
+export const SUMMON_ANIMS = ['idle', 'attack', 'cast', 'hit', 'heal', 'defeat'] as const;
 
 export interface Step {
   kind: StepKind;
@@ -60,7 +65,17 @@ function parseStep(raw: unknown, path: string, cap: number): Step {
   if (minProfile !== undefined && (typeof minProfile !== 'string' || !Object.hasOwn(PROFILE_RANK, minProfile))) {
     throw new ChoreographyError(`${path}.minProfile`, 'erlaubt: low, high, ultra');
   }
-  const step: Step = { kind: kind as StepKind, at, dur, params: (params as Record<string, unknown> | undefined) ?? {} };
+  const p = (params as Record<string, unknown> | undefined) ?? {};
+  if (p.texture !== undefined && (typeof p.texture !== 'string' || !(FX_TEXTURE_NAMES as readonly string[]).includes(p.texture))) {
+    throw new ChoreographyError(`${path}.params.texture`, `erlaubt: ${FX_TEXTURE_NAMES.join(', ')}`);
+  }
+  if (kind === 'summon_anim' && (typeof p.anim !== 'string' || !(SUMMON_ANIMS as readonly string[]).includes(p.anim))) {
+    throw new ChoreographyError(`${path}.params.anim`, `erlaubt: ${SUMMON_ANIMS.join(', ')}`);
+  }
+  if (kind === 'summon' && p.rig !== undefined && (typeof p.rig !== 'string' || !/^[a-z][a-z0-9_]{0,31}$/.test(p.rig))) {
+    throw new ChoreographyError(`${path}.params.rig`, 'muss ein Schlüssel aus Kleinbuchstaben sein');
+  }
+  const step: Step = { kind: kind as StepKind, at, dur, params: p };
   if (minProfile !== undefined) step.minProfile = minProfile as GraphicsProfile;
   return step;
 }

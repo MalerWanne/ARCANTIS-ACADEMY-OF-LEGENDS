@@ -1,0 +1,24 @@
+{
+  "key": "inferno.glutfunke",
+  "signature": false,
+  "full": [
+    { "kind": "rune_circle", "at": 0, "dur": 520, "params": { "scale": 0.8, "color": "#ff9a3c" }, "minProfile": "high" },
+    { "kind": "particles", "at": 60, "dur": 420, "params": { "at": "actor", "burst": 8, "texture": "ember" }, "minProfile": "high" },
+    { "kind": "flash", "at": 260, "dur": 90, "params": { "alpha": 0.12, "color": "#ffb35a" }, "minProfile": "high" },
+    { "kind": "projectile", "at": 280, "dur": 460, "params": { "from": "actor", "to": "target", "texture": "ember", "color": "#ff8a3a" } },
+    { "kind": "wait_for_event", "at": 740, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "flash", "at": 740, "dur": 140, "params": { "alpha": 0.22, "color": "#ffb35a" }, "minProfile": "high" },
+    { "kind": "area", "at": 740, "dur": 420, "params": { "at": "target", "radius": 60, "color": "#ff8a3a" } },
+    { "kind": "particles", "at": 740, "dur": 620, "params": { "at": "target", "burst": 14, "texture": "ember" }, "minProfile": "high" },
+    { "kind": "ground_effect", "at": 760, "dur": 700, "params": { "at": "target", "radius": 55, "color": "#c2461c" }, "minProfile": "high" },
+    { "kind": "shake", "at": 740, "dur": 200, "params": { "intensity": 0.004 }, "minProfile": "high" },
+    { "kind": "hit_react", "at": 740, "dur": 420, "params": {} }
+  ],
+  "short": [
+    { "kind": "projectile", "at": 0, "dur": 260, "params": { "from": "actor", "to": "target", "texture": "ember", "color": "#ff8a3a" } },
+    { "kind": "wait_for_event", "at": 260, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "area", "at": 260, "dur": 260, "params": { "at": "target", "radius": 55, "color": "#ff8a3a" } },
+    { "kind": "particles", "at": 260, "dur": 360, "params": { "at": "target", "burst": 8, "texture": "ember" }, "minProfile": "high" },
+    { "kind": "hit_react", "at": 260, "dur": 260, "params": {} }
+  ]
+}

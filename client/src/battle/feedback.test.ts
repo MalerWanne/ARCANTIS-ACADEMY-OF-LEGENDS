@@ -25,6 +25,7 @@ function quietHost(): StepHost {
     slotPoint: (slot) => ({ x: slot * 100, y: 200 }), center: () => ({ x: 0, y: 0 }), feedback: noop, banner: noop, ring: noop, projectile: noop,
     beam: noop, particles: noop, area: noop, portal: noop, summonFx: noop, groundEffect: noop, flash: noop, shake: noop, darken: noop,
     slowmo: noop, cameraFocus: noop, cameraZoom: noop, sfx: noop, hitReact: noop, wait: () => Promise.resolve(),
+    summonRig: noop, summonAnim: noop, summonPoint: () => null, breath: noop, converge: noop,
   };
 }
 

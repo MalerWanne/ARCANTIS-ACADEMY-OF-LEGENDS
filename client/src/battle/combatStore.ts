@@ -48,6 +48,12 @@ interface CombatStore {
   revealHand: () => void;
   /** Die Szene hat `n` Ereignisse abgespielt: anzeigen, was der Server sagt, und weiter zu Auswahl bzw. Ergebnis. */
   playbackDone: (n: number) => void;
+  /**
+   * Die Wiedergabe hat das Ereignis `seq` (aus `queue`) erreicht: trägt es einen LP-Stand (damage, heal, status_tick
+   * mit `target` und `hp`), zeigt `shown` ihn sofort – HUD-Leiste und Namensschild der Arena laufen gleich. Der Wert
+   * stammt unverändert aus der Payload des Serverereignisses; der Client rechnet nichts.
+   */
+  markPlayed: (seq: number) => void;
   clearError: () => void;
   reset: () => void;
 }
@@ -137,6 +143,16 @@ export const useCombat = create<CombatStore>((set, get) => ({
         queue, ui, shown: s.view, handRevealed: false,
         selectedCard: inHand(s.view, s.selectedCard) ? s.selectedCard : null,
       };
+    }),
+  markPlayed: (seq) =>
+    set((s) => {
+      const e = s.queue.find((x) => x.seq === seq);
+      const slot = e?.payload?.target, value = e?.payload?.hp;
+      if (!s.shown || !e || !['damage', 'heal', 'status_tick'].includes(e.type)) return {};
+      if (typeof slot !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) return {};
+      const participants = (s.shown.participants ?? []).map((p) => (p.slot === slot ? { ...p, hp: value } : p));
+      const you = s.shown.you && s.shown.you.slot === slot ? { ...s.shown.you, hp: value } : s.shown.you;
+      return { shown: { ...s.shown, participants, ...(you ? { you } : {}) } };
     }),
   clearError: () => set({ error: null }),
   reset: () => set({ ...initial }),

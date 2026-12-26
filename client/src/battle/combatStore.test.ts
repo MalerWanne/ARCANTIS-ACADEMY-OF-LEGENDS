@@ -179,6 +179,32 @@ describe('useCombat', () => {
     expect(useCombat.getState().view?.you?.essence).toBe(2);
   });
 
+  it('markPlayed: HUD (shown) übernimmt den LP-Stand des abgespielten Ereignisses, sonst nichts', () => {
+    const parts = [
+      { slot: 0, team: 'player' as const, kind: 'player', name: 'Du', school: 'inferno', level: 1, hp: 50, hpMax: 50, defeated: false, statuses: [] },
+      { slot: 1, team: 'enemy' as const, kind: 'pve', name: 'Puppe', school: 'neutral', level: 1, hp: 115, hpMax: 115, defeated: false, statuses: [] },
+    ];
+    const { applyResponse, applyActionResponse, confirm, selectCard, markPlayed } = useCombat.getState();
+    applyResponse(mk([], { participants: parts }));
+    useCombat.getState().playbackDone(0);
+    selectCard('c-1');
+    confirm('cast');
+    const hit: CombatEvent = { seq: 2, round: 1, type: 'damage', payload: { target: 1, amount: 40, hp: 75 } };
+    const self: CombatEvent = { seq: 3, round: 1, type: 'damage', payload: { target: 0, amount: 5, hp: 45 } };
+    const cast: CombatEvent = { seq: 1, round: 1, type: 'cast', payload: { target: 1, hp: 1 } };
+    applyActionResponse(mk([cast, hit, self], { participants: [{ ...parts[0]!, hp: 45 }, { ...parts[1]!, hp: 75 }], you: { ...mk([]).you!, hp: 45 } }));
+    expect(useCombat.getState().shown?.participants?.[1]?.hp).toBe(115);
+    markPlayed(1); // cast trägt keinen LP-Stand
+    markPlayed(99); // unbekannt
+    expect(useCombat.getState().shown?.participants?.[1]?.hp).toBe(115);
+    markPlayed(2);
+    expect(useCombat.getState().shown?.participants?.[1]?.hp).toBe(75);
+    expect(useCombat.getState().shown?.you?.hp).toBe(50);
+    markPlayed(3);
+    expect(useCombat.getState().shown?.participants?.[0]?.hp).toBe(45);
+    expect(useCombat.getState().shown?.you?.hp).toBe(45);
+  });
+
   it('Zaubernamen aus Ereignissen sammeln sich über Antworten (auch Deltas), ein neuer Kampf beginnt leer', () => {
     const { applyResponse } = useCombat.getState();
     applyResponse(mk([ev(1)], { spellNames: { 'enemy.a': 'Stoß' } }));

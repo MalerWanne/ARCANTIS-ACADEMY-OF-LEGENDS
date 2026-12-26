@@ -17,8 +17,13 @@ function host() {
     beam: (a, b) => calls.push(`beam ${a.x}->${b.x}`),
     particles: (at, n) => calls.push(`particles ${at.x} ${n}`),
     area: (at, r) => calls.push(`area ${at.x} ${r}`),
-    portal: (at) => calls.push(`portal ${at.x}`),
+    portal: (at, _d, _s, _st, flat) => calls.push(`portal ${at.x}${flat ? ',' + at.y + ' flat' : ''}`),
     summonFx: (at) => calls.push(`summon ${at.x}`),
+    summonRig: (seq, at, dur, spec) => calls.push(`rig ${spec.rig} ${seq} ${at.x},${at.y} ${dur} f${spec.facing} r${spec.rise}`),
+    summonAnim: (seq, anim, dur) => calls.push(`anim ${seq} ${anim} ${dur}`),
+    summonPoint: (seq, part) => (seq === 5 ? { x: part === 'head' ? 77 : 70, y: 10 } : null),
+    breath: (a, b, _d, w, st) => calls.push(`breath ${a.x}->${b.x} ${w} ${st.texture ?? '-'}`),
+    converge: (at, n, r, _d, st) => calls.push(`converge ${at.x} ${n} ${r} ${st.texture ?? '-'}`),
     groundEffect: (at, r) => calls.push(`ground ${at.x},${at.y} ${r}`),
     flash: () => calls.push('flash'),
     shake: () => calls.push('shake'),
@@ -47,6 +52,7 @@ describe('StepRunner', () => {
     const params: Partial<Record<StepKind, Record<string, unknown>>> = {
       sfx: { sound: 'spell.inferno.cast' }, number: { slot: 1, text: '−3', tone: 'damage', feedback: 'damage' },
       status_icon: { slot: 1, key: 'burn', label: 'Verbrennung', change: 'add' }, banner: { text: 'Runde 2' },
+      summon_anim: { anim: 'cast' },
     };
     for (const kind of STEP_KINDS) {
       const { h, calls } = host();
@@ -75,6 +81,29 @@ describe('StepRunner', () => {
     await run('slowmo', { factor: 0.01 });
     expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([
       'beam 0->200', 'ground 200,200 50', 'area 0 400', 'focus 500', 'particles 200 48', 'zoom 1.6', 'slowmo 0.2',
+    ]);
+  });
+
+  it('Beschwörung: Rig zwischen Wirker und Ziel, Bewegung, Atem aus dem Maul, Kuppel, Bodenportal, Texturen', async () => {
+    const { h, calls } = host();
+    const r = new StepRunner(h, { cameraShake: true, particleBudget: 6 });
+    r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 2 } }, { seq: 6, type: 'cast', payload: { actor: 2, target: 0 } }]));
+    const run = (kind: StepKind, params: Record<string, unknown> = {}, seq = 5) => r.run({ seq, group: 0, at: 0, dur: 400, kind, params, info: false });
+    await run('summon', { rig: 'feuerwyrm', toward: 0.25, rise: 9999 });
+    await run('summon', { rig: 'feuerwyrm' }, 6);
+    await run('summon');
+    await run('summon_anim', { anim: 'cast' });
+    await run('breath', { from: 'summon', texture: 'flame_tongue', width: 30 });
+    await run('breath', { from: 'summon' }, 6);
+    await run('particles', { at: 'summon', burst: 3, texture: 'ember' });
+    await run('converge', { count: 40, radius: 50, texture: 'ice_shard' });
+    await run('portal', { flat: true, toward: 0.5 });
+    await run('projectile', { texture: 'nope' });
+    expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([
+      'rig feuerwyrm 5 50,200 400 f1 r400', 'rig feuerwyrm 6 140,200 400 f-1 r0', 'summon 0', 'anim 5 cast 400',
+      // Maul der Beschwörung (Kopf), ohne Beschwörung (seq 6 im Test-Host) der Wirker.
+      'breath 77->200 30 fx:flame_tongue', 'breath 200->0 26 -', 'particles 70 3', 'converge 0 6 50 fx:ice_shard', 'portal 100,200 flat',
+      'projectile 0->200',
     ]);
   });
 

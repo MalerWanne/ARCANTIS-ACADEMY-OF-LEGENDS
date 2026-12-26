@@ -424,6 +424,7 @@ Prozedurale Platzhalter sind bis zum 14.01.2027 zulässig (Direktive 09). ForgeG
 | `ui.draw`, `ui.select`, `ui.confirm`, `ui.essence_gain`, `ui.essence_spend`, `ui.exchange` | prozedural | Oberflächenklänge |
 | `reaction.crystal_discharge`, `reaction.arcane_eclipse`, `reaction.spacetime_rift` | prozedural | Reaktionsklänge |
 | `result.levelup`, `transition.enter` | prozedural | Stufenaufstieg, Übergang Welt→Arena |
+| `summon.feuerwyrm.roar`, `summon.feuerwyrm.breath` (M3-C Task 15) | prozedural | Brüllen und Flammenatem des Feuerwyrms (Ruf des Feuerwyrms) |
 | `music.boss` | Datei ist der **Entwurf** (Probe) | endgültiges Boss-Thema |
 | `spell.<Signaturzauber>.*` und alle übrigen Zauber | Schuldatei (ein Wirk- und ein Trefferklang je Schule) | eigene Klänge je Zauber, vor allem für die 8 Signaturzauber |
 | `spell.nature.*.cast/hit` | Datei, aber 2,5 bzw. 5,4 LU unter dem Ziel | ersetzen oder von Hand nachbearbeiten (hoher Spitzenfaktor) |

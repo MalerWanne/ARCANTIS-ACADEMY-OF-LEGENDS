@@ -22,8 +22,9 @@ function listAudio(dir: string, prefix = ''): string[] {
 describe('Klang-Hinweise (CUES)', () => {
   it('jeder CueKey hat einen prozeduralen Rückfall mit hörbarer, begrenzter Hüllkurve', () => {
     const keys = Object.keys(CUES) as CueKey[];
-    // 24 Zauber × 2 + 10 Gegner × 3 + 4 Reaktionen + 6 Oberfläche + 5 Musik + Stufenaufstieg + Übergang = 95
-    expect(keys.length).toBe(95);
+    // 24 Zauber × 2 + 10 Gegner × 3 + 4 Reaktionen + 6 Oberfläche + 5 Musik + Stufenaufstieg + Übergang
+    // + Feuerwyrm (Brüllen, Atem) = 97
+    expect(keys.length).toBe(97);
     for (const k of keys) {
       const p = CUES[k]!.procedural;
       expect(p, k).toBeDefined();
@@ -57,7 +58,8 @@ describe('Klang-Hinweise (CUES)', () => {
 
   it('enthält die Oberflächen-, Musik-, Ergebnis- und Übergangs-Cues', () => {
     for (const k of ['ui.draw', 'ui.select', 'ui.confirm', 'ui.essence_gain', 'ui.essence_spend', 'ui.exchange',
-      'music.battle', 'music.boss', 'music.victory', 'music.defeat', 'music.tutorial', 'result.levelup', 'transition.enter']) {
+      'music.battle', 'music.boss', 'music.victory', 'music.defeat', 'music.tutorial', 'result.levelup', 'transition.enter',
+      'summon.feuerwyrm.roar', 'summon.feuerwyrm.breath']) {
       expect(isCueKey(k), k).toBe(true);
     }
     expect(isCueKey('spell.inferno.gibtsnicht.cast')).toBe(false);

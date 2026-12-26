@@ -6,7 +6,7 @@
 import { feedbackOf, type Feedback, type FeedbackMirror } from './feedback';
 import type { PlaybackItem } from './eventPlayer';
 import { rigCuesFor, type RigCue } from './playerBattleAnim';
-import type { StepKind } from './vfx/choreography';
+import { FX_TEXTURE_NAMES, type StepKind } from './vfx/choreography';
 
 export type { Tone } from './feedback';
 
@@ -18,8 +18,23 @@ export interface Point { x: number; y: number }
  */
 export type Anchor = 'head' | 'upper' | 'center' | 'foot';
 
-/** Farbe eines Effekts: `params.color` (#rrggbb) der Choreografie, sonst die Schule des Zaubers. */
-export interface FxStyle { color: string | null; school: string | null }
+/**
+ * Farbe eines Effekts: `params.color` (#rrggbb) der Choreografie, sonst die Schule des Zaubers; `texture` = gemalte
+ * Effekttextur (`fx:<name>`, vom Parser auf FX_TEXTURE_NAMES geprüft), null = prozedural.
+ */
+export interface FxStyle { color: string | null; school: string | null; texture?: string | null }
+
+/** Auftritt einer Beschwörung (Schritt `summon` mit `params.rig`). */
+export interface SummonSpec {
+  /** Rig-Schlüssel (summonManifest.ts). */
+  rig: string;
+  /** Maßstab relativ zur Figurengröße des Rigs. */
+  scale: number;
+  /** Dauer des Emporsteigens in ms (≤ dur). */
+  rise: number;
+  /** Blickrichtung: 1 = nach rechts (Rig-Vorgabe), −1 = gespiegelt (Wirker steht rechts). */
+  facing: 1 | -1;
+}
 
 /** Was die Szene zum Zeichnen anbietet (arenaFx.ts; in Tests ein Protokoll). */
 export interface StepHost {
@@ -35,8 +50,19 @@ export interface StepHost {
   beam(from: Point, to: Point, dur: number, width: number, style: FxStyle): void;
   particles(at: Point, count: number, dur: number, style: FxStyle): void;
   area(at: Point, radius: number, dur: number, style: FxStyle): void;
-  portal(at: Point, dur: number, scale: number, style: FxStyle): void;
+  /** Portal; `flat` = glühendes Bodenportal auf dem Kampfplatz (für Beschwörungen). */
+  portal(at: Point, dur: number, scale: number, style: FxStyle, flat?: boolean): void;
   summonFx(at: Point, dur: number, style: FxStyle): void;
+  /** Beschwörung als Teile-Rig zu einem Cast (`seq`): steigt auf, bleibt `dur` ms, wird dann entfernt. */
+  summonRig(seq: number, at: Point, dur: number, spec: SummonSpec, style: FxStyle): void;
+  /** Bewegung der Beschwörung des Casts, auf `dur` ms gestreckt; ohne Beschwörung nichts. */
+  summonAnim(seq: number, anim: string, dur: number): void;
+  /** Punkt an der Beschwörung des Casts (Kopf = Maul, Leib = Mitte); null ohne Beschwörung. */
+  summonPoint(seq: number, part: 'head' | 'body'): Point | null;
+  /** Flammenatem/Strahl aus gemalten Zungen entlang der Bahn von → nach. */
+  breath(from: Point, to: Point, dur: number, width: number, style: FxStyle): void;
+  /** `count` Splitter fliegen von außen zusammen und bilden eine Kuppel um `at` (Radius in Einheiten). */
+  converge(at: Point, count: number, radius: number, dur: number, style: FxStyle): void;
   groundEffect(at: Point, radius: number, dur: number, style: FxStyle): void;
   flash(dur: number, alpha: number, style: FxStyle): void;
   shake(dur: number, intensity: number): void;
@@ -64,7 +90,7 @@ interface RunCtx {
   host: StepHost;
   p: Record<string, unknown>;
   style: FxStyle;
-  /** Punkt aus `params[name]` (actor | target | center), sonst die Vorgabe der Schrittart. */
+  /** Punkt aus `params[name]` (actor | target | center | summon), sonst die Vorgabe der Schrittart. */
   at(name: string, fallback: 'actor' | 'target', anchor?: Anchor): Point | null;
   actor: number | null;
   target: number | null;
@@ -87,8 +113,32 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
   projectile: (c) => { const a = c.at('from', 'actor', 'center'), b = c.at('to', 'target', 'center'); if (a && b) c.host.projectile(a, b, c.item.dur, c.style); },
   beam: (c) => { const a = c.at('from', 'actor', 'center'), b = c.at('to', 'target', 'center'); if (a && b) c.host.beam(a, b, c.item.dur, clamp(num(c.p.width) ?? 10, 2, 40), c.style); },
   area: (c) => { const at = c.at('at', 'target', 'foot'); if (at) c.host.area(at, clamp(num(c.p.radius) ?? 90, 20, 400), c.item.dur, c.style); },
-  portal: (c) => { const at = c.at('at', 'target', 'center'); if (at) c.host.portal(at, c.item.dur, clamp(num(c.p.scale) ?? 1, 0.2, 4), c.style); },
-  summon: (c) => { const at = c.at('at', 'actor', 'foot'); if (at) c.host.summonFx(at, c.item.dur, c.style); },
+  portal: (c) => {
+    const flat = c.p.flat === true;
+    const at = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('at', 'target', flat ? 'foot' : 'center');
+    if (at) c.host.portal(at, c.item.dur, clamp(num(c.p.scale) ?? 1, 0.2, 4), c.style, flat);
+  },
+  summon: (c) => {
+    if (typeof c.p.rig === 'string') {
+      // Platz zwischen Wirker und Ziel (toward 0 = beim Wirker, 1 = beim Ziel), am Boden.
+      const a = c.actor === null ? null : c.host.slotPoint(c.actor, 'foot');
+      const b = c.target === null ? null : c.host.slotPoint(c.target, 'foot');
+      const at = between(c, num(c.p.toward) ?? 0.3);
+      const facing: 1 | -1 = a && b && b.x < a.x ? -1 : 1;
+      c.host.summonRig(c.item.seq, at, c.item.dur, {
+        rig: c.p.rig, scale: clamp(num(c.p.scale) ?? 1, 0.3, 3), rise: clamp(num(c.p.rise) ?? 0, 0, c.item.dur), facing,
+      }, c.style);
+      return;
+    }
+    const at = c.at('at', 'actor', 'foot'); if (at) c.host.summonFx(at, c.item.dur, c.style);
+  },
+  summon_anim: (c) => { if (typeof c.p.anim === 'string') c.host.summonAnim(c.item.seq, c.p.anim, c.item.dur); },
+  breath: (c) => { const a = c.at('from', 'actor', 'center'), b = c.at('to', 'target', 'center'); if (a && b) c.host.breath(a, b, c.item.dur, clamp(num(c.p.width) ?? 26, 4, 80), c.style); },
+  converge: (c) => {
+    const at = c.at('at', 'actor', 'center');
+    const count = Math.min(c.particleBudget, Math.max(0, Math.floor(num(c.p.count) ?? 10)));
+    if (at && count > 0) c.host.converge(at, count, clamp(num(c.p.radius) ?? 70, 20, 300), c.item.dur, c.style);
+  },
   ground_effect: (c) => { const at = c.at('at', 'target', 'foot'); if (at) c.host.groundEffect(at, clamp(num(c.p.radius) ?? 70, 20, 400), c.item.dur, c.style); },
   shake: (c) => { if (c.cameraShake) c.host.shake(c.item.dur, clamp(num(c.p.intensity) ?? 0.004, 0, 0.03)); },
   slowmo: (c) => c.host.slowmo(c.item.dur, clamp(num(c.p.factor) ?? 0.5, 0.2, 1)),
@@ -105,6 +155,15 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
     if (typeof c.p.text === 'string' && c.p.text !== '') c.host.banner(c.p.text, c.item.dur);
   },
 };
+
+/** Bodenpunkt zwischen Wirker (k = 0) und Ziel (k = 1); fehlt einer, der andere, sonst die Bühnenmitte. */
+function between(c: RunCtx, k: number): Point {
+  const a = c.actor === null ? null : c.host.slotPoint(c.actor, 'foot');
+  const b = c.target === null ? null : c.host.slotPoint(c.target, 'foot');
+  const t = clamp(k, 0, 1);
+  if (a && b) return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  return a ?? b ?? c.host.center();
+}
 
 function feedback(c: RunCtx): void {
   const fb = feedbackOf(c.item);
@@ -158,12 +217,17 @@ export class StepRunner {
     const host = this.host;
     const ctx: RunCtx = {
       item, host, p, actor, target,
-      style: { color: typeof p.color === 'string' && COLOR.test(p.color) ? p.color : null, school: cast?.school ?? null },
+      style: {
+        color: typeof p.color === 'string' && COLOR.test(p.color) ? p.color : null, school: cast?.school ?? null,
+        texture: typeof p.texture === 'string' && (FX_TEXTURE_NAMES as readonly string[]).includes(p.texture) ? `fx:${p.texture}` : null,
+      },
       cameraShake: this.opts.cameraShake,
       particleBudget: Math.max(0, Math.floor(this.opts.particleBudget ?? 48)),
       at: (name, fallback, anchor = 'center') => {
-        const which = p[name] === 'actor' || p[name] === 'target' || p[name] === 'center' ? p[name] : fallback;
+        const which = p[name] === 'actor' || p[name] === 'target' || p[name] === 'center' || p[name] === 'summon' ? p[name] : fallback;
         if (which === 'center') return host.center();
+        // Beschwörung: Maul (Kopf) für Atem und Geschosse, sonst die Leibmitte; ohne Beschwörung der Wirker.
+        if (which === 'summon') return host.summonPoint(item.seq, name === 'from' ? 'head' : 'body') ?? (actor === null ? null : host.slotPoint(actor, anchor));
         const slot = which === 'actor' ? actor : target;
         return slot === null ? null : host.slotPoint(slot, anchor);
       },

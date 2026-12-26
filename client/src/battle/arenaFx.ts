@@ -7,8 +7,13 @@ import Phaser from 'phaser';
 import { SCHOOLS } from '@shared/data';
 import { labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
 import { iconTextureKey, STATUS_ICON_URLS } from './icons';
-import type { Anchor, FxStyle, Point, StepHost } from './stepRunner';
+import type { Anchor, FxStyle, Point, StepHost, SummonSpec } from './stepRunner';
 import type { RigCue } from './playerBattleAnim';
+import { RIG_UNITS, animDuration, createEnemyRig, rigTop, type EnemyAnim, type EnemyRig } from './enemyRig';
+import { summonRigDef } from './summonManifest';
+import { ACTOR_BOX } from './layout';
+import { SUMMON_ANIMS } from './vfx/choreography';
+import { shaftTexture } from './softTextures';
 
 export const FONT_DISPLAY = "'Cinzel', Georgia, serif";
 export const FONT_BODY = "'Alegreya Sans', 'Segoe UI', system-ui, sans-serif";
@@ -46,6 +51,8 @@ export interface ArenaFxDeps {
   /** Leinwandpixel je CSS-Pixel (Mindestschriftgröße); fehlt = 1. */
   cssPx?: () => number;
   motion: boolean;
+  /** Profil Niedrig: weniger Zungen/Splitter, keine Zierteile der Beschwörung, schlichte Schildblase. */
+  quality?: 'low' | 'high';
   colors: { rune: string; accent: string; glow: string };
   later: (ms: number, fn: () => void) => void;
   /** Klang eines Cue-Schlüssels; false = unbekannter Schlüssel oder schon zu diesem Cast erklungen. */
@@ -53,8 +60,20 @@ export interface ArenaFxDeps {
   rigCue: (cue: RigCue) => void;
 }
 
+/** Laufende Beschwörung eines Casts (Rig im Effektlayer, Maßstab k Leinwandpixel je Rig-Einheit). */
+interface LiveSummon { rig: EnemyRig; holder: Phaser.GameObjects.Container; k: number; facing: 1 | -1 }
+
+/** Schildblase über einer Figur (Zustandsanzeige, bleibt bis Bruch/Ablauf; siehe shieldState.ts). */
+interface Bubble { root: Phaser.GameObjects.Container; body: Phaser.GameObjects.Container }
+
+const ICE = 0xbfe8ff, ICE_DEEP = 0x6ac4f0;
+/** Maul des Feuerwyrms relativ zum Kopf-Drehpunkt (Rig-Einheiten, Blick nach rechts; gemessen am Kopfteil). */
+const MOUTH: Record<string, [number, number]> = { feuerwyrm: [13, -10] };
+
 export class ArenaFx implements StepHost {
   private readonly live = new Set<Phaser.GameObjects.GameObject>();
+  private readonly summons = new Map<number, LiveSummon>();
+  private readonly bubbles = new Map<number, Bubble>();
   private readonly lanes = new Map<number, { item: ColumnItem; until: number }[]>();
   private iconsRequested = false;
 
@@ -76,6 +95,11 @@ export class ArenaFx implements StepHost {
 
   /** Räumt alle laufenden Effekte und Rückmeldungen ab und setzt Kamera, Abdunkeln und Zeitlupe zurück. */
   clear(): void {
+    for (const s of this.summons.values()) s.rig.destroy();
+    this.summons.clear();
+    // Schildblasen hängen an den Figuren: beim Neuaufbau setzt die Szene sie aus ihrem Zustand neu (setShield).
+    for (const b of this.bubbles.values()) b.root.destroy();
+    this.bubbles.clear();
     for (const o of this.live) o.destroy();
     this.live.clear();
     this.lanes.clear();
@@ -87,6 +111,21 @@ export class ArenaFx implements StepHost {
     }
     this.d.scene.tweens.timeScale = 1;
     this.d.shade.setAlpha(0);
+  }
+
+  /** Bewegt laufende Beschwörungen (je Bild aus der Szene). */
+  update(dtMs: number): void {
+    for (const s of this.summons.values()) s.rig.update(dtMs);
+  }
+
+  /** Plätze mit sichtbarer Schildblase (Probe, Tests). */
+  get shieldSlots(): number[] {
+    return [...this.bubbles.keys()].sort((a, b) => a - b);
+  }
+
+  /** Anzahl laufender Beschwörungen (Probe). */
+  get summonCount(): number {
+    return this.summons.size;
   }
 
   /** Anzahl noch lebender Effektobjekte (Tests, Probe). */
@@ -126,13 +165,16 @@ export class ArenaFx implements StepHost {
     const s = this.d.unit();
     const px = this.d.cssPx?.() ?? 1;
     const size = labelSize(fb, s, px);
-    const container = this.d.scene.add.container(at.x, at.y);
+    // Neben die Figur zur Arenamitte hin versetzt, nicht mitten auf den (getönten) Körper: lesbar vor Figur und Effekt.
+    const owner = fb.slot === null ? null : this.d.fighter(fb.slot);
+    const side = owner ? (owner.team === 0 ? 1 : -1) * ACTOR_BOX.w * 0.42 * owner.scale : 0;
+    const container = this.d.scene.add.container(at.x + side, at.y);
     const label = this.d.scene.add.text(0, 0, fb.text, {
       fontFamily: FONT_DISPLAY, fontSize: `${size.font}px`, color: TONE_COLOR[fb.tone], stroke: '#0a0a16', strokeThickness: size.stroke,
       fontStyle: fb.strong || fb.kind === 'crit' ? 'bold' : 'normal',
     }).setOrigin(0.5, 1);
     // Schatten hebt die Zahl von der (getönten) Figur ab.
-    label.setShadow?.(0, Math.round(2 * px), '#000000', Math.round(4 * px), true, true);
+    label.setShadow?.(0, Math.round(2 * px), '#000000', Math.round(6 * px), true, true);
     container.add(label);
     let height = label.height;
     // Statussymbol links neben dem Text (wenn als Textur geladen); der Text allein trägt die Information.
@@ -199,12 +241,52 @@ export class ArenaFx implements StepHost {
   projectile(from: Point, to: Point, dur: number, style: FxStyle): void {
     const s = this.d.unit();
     const c = this.color(style, this.d.colors.accent);
+    const tex = this.tex(style);
+    if (tex) { this.texturedProjectile(from, to, dur, tex, c, s); return; }
     const glow = this.d.scene.add.circle(from.x, from.y, 16 * s, c, 0.35).setBlendMode(Phaser.BlendModes.ADD);
     const dot = this.d.scene.add.circle(from.x, from.y, 8 * s, 0xffffff, 1).setBlendMode(Phaser.BlendModes.ADD);
     for (const o of [glow, dot]) {
       this.track(o, this.d.overlay);
       this.d.scene.tweens.add({ targets: o, x: to.x, y: to.y, duration: Math.max(80, dur), ease: 'Quad.easeIn', onComplete: () => o.destroy() });
     }
+  }
+
+  /** Gemalter Funke auf einem flachen Bogen, mit Lichthof und abfallender Glutspur (Spur nur ab Profil Hoch). */
+  private texturedProjectile(from: Point, to: Point, dur: number, tex: string, color: number, s: number): void {
+    const scene = this.d.scene;
+    const t = Math.max(80, dur);
+    const lift = this.d.motion ? Math.min(60 * s, Math.abs(to.x - from.x) * 0.18) : 0;
+    const halo = scene.add.circle(from.x, from.y, 30 * s, color, 0.35).setBlendMode(Phaser.BlendModes.ADD);
+    const core = scene.add.image(from.x, from.y, tex).setBlendMode(Phaser.BlendModes.ADD);
+    core.setScale((52 * s) / Math.max(core.width, core.height, 1));
+    this.track(halo, this.d.overlay);
+    this.track(core, this.d.overlay);
+    const trail = this.d.quality !== 'low' && this.d.motion;
+    let last = 0;
+    const state = { u: 0 };
+    scene.tweens.add({
+      targets: state, u: 1, duration: t, ease: 'Sine.easeIn',
+      onUpdate: () => {
+        const u = state.u;
+        const x = from.x + (to.x - from.x) * u, y = from.y + (to.y - from.y) * u - Math.sin(u * Math.PI) * lift;
+        halo.setPosition(x, y);
+        core.setPosition(x, y).setRotation(u * 6);
+        const now = scene.time.now;
+        if (trail && now - last > 28) {
+          last = now;
+          const spark = scene.add.image(x, y, tex).setBlendMode(Phaser.BlendModes.ADD).setTint(color).setAlpha(0.8);
+          spark.setScale(core.scaleX * 0.55);
+          this.track(spark, this.d.overlay);
+          scene.tweens.add({ targets: spark, alpha: 0, scale: 0, y: y + 8 * s, duration: 320, onComplete: () => spark.destroy() });
+        }
+      },
+      onComplete: () => { halo.destroy(); core.destroy(); },
+    });
+  }
+
+  /** Texturschlüssel eines gemalten Effekts, wenn geladen (sonst prozedural). */
+  private tex(style: FxStyle): string | null {
+    return style.texture && this.d.scene.textures.exists(style.texture) ? style.texture : null;
   }
 
   beam(from: Point, to: Point, dur: number, width: number, style: FxStyle): void {
@@ -219,6 +301,20 @@ export class ArenaFx implements StepHost {
   }
 
   particles(at: Point, count: number, dur: number, style: FxStyle): void {
+    const tex = this.tex(style);
+    if (tex) {
+      const s = this.d.unit();
+      const size = Math.max(1, ...[this.d.scene.textures.getFrame(tex)].map((f) => (f ? Math.max(f.width, f.height) : 1)));
+      const k = (26 * s) / size;
+      const em = this.d.scene.add.particles(at.x, at.y, tex, {
+        speed: { min: 50 * s, max: 200 * s }, angle: { min: 180, max: 360 }, gravityY: -40 * s, lifespan: { min: dur * 0.5, max: dur },
+        scale: { start: k, end: 0 }, alpha: { start: 1, end: 0 }, rotate: { min: 0, max: 360 }, blendMode: 'ADD', emitting: false,
+      });
+      this.track(em, this.d.overlay);
+      em.explode(count);
+      this.d.later(dur + 50, () => em.destroy());
+      return;
+    }
     if (!this.d.scene.textures.exists('battle:mote')) {
       // Ohne Partikeltextur: ein kurzer Lichtkranz statt der Funken.
       this.area(at, 50, dur, style);
@@ -244,7 +340,8 @@ export class ArenaFx implements StepHost {
     this.d.scene.tweens.add({ targets: g, scale: 1, alpha: 0, duration: Math.max(80, dur), ease: 'Cubic.easeOut', onComplete: () => g.destroy() });
   }
 
-  portal(at: Point, dur: number, scale: number, style: FxStyle): void {
+  portal(at: Point, dur: number, scale: number, style: FxStyle, flat = false): void {
+    if (flat) { this.groundPortal(at, dur, scale, style); return; }
     const s = this.d.unit() * scale;
     const c = this.color(style, this.d.colors.rune);
     const g = this.d.scene.add.graphics({ x: at.x, y: at.y });
@@ -258,6 +355,61 @@ export class ArenaFx implements StepHost {
     this.d.scene.tweens.add({ targets: g, scaleX: 0.05, scaleY: 0.05, alpha: 0, delay: Math.max(open, dur - open), duration: open, onComplete: () => g.destroy() });
   }
 
+  /**
+   * Glühendes Bodenportal (flach auf dem Kampfplatz): glühender Lichthof, dunkler Schlund mit Glutrand, zwei sich
+   * gegenläufig drehende Runenringe (ab Hoch) und eine aufsteigende Lichtsäule. Öffnet von der Mitte, schließt am Ende.
+   */
+  private groundPortal(at: Point, dur: number, scale: number, style: FxStyle): void {
+    const scene = this.d.scene;
+    const s = this.d.unit() * scale;
+    const c = this.color(style, this.d.colors.rune);
+    const rx = 70 * s, ry = 20 * s;
+    const root = scene.add.container(at.x, at.y);
+    const halo = scene.add.ellipse(0, 0, rx * 2.9, ry * 3.1, c, 0.32).setBlendMode(Phaser.BlendModes.ADD);
+    const pit = scene.add.ellipse(0, 0, rx * 2, ry * 2, 0x1a0602, 0.92);
+    const rim = scene.add.graphics();
+    rim.lineStyle(5 * s, c, 1).strokeEllipse(0, 0, rx * 2, ry * 2);
+    rim.lineStyle(2 * s, 0xfff1cf, 0.9).strokeEllipse(0, 0, rx * 1.72, ry * 1.72);
+    rim.setBlendMode(Phaser.BlendModes.ADD);
+    const inner = scene.add.ellipse(0, 0, rx * 1.3, ry * 1.3, c, 0.55).setBlendMode(Phaser.BlendModes.ADD);
+    root.add([halo, pit, inner, rim]);
+    const fancy = this.d.quality !== 'low';
+    if (fancy) {
+      // Runenringe: flach gestauchte Kreise mit Strichrunen, drehen gegeneinander.
+      for (const [r, dir] of [[1.25, 1], [0.95, -1]] as const) {
+        const ring = scene.add.graphics();
+        ring.lineStyle(1.6 * s, 0xffd98a, 0.85).strokeCircle(0, 0, rx * r);
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          ring.lineBetween(Math.cos(a) * rx * (r - 0.08), Math.sin(a) * rx * (r - 0.08), Math.cos(a) * rx * (r + 0.06), Math.sin(a) * rx * (r + 0.06));
+        }
+        ring.setBlendMode(Phaser.BlendModes.ADD);
+        // Gestaucht wird der Halter, gedreht der Ring darin: so dreht er flach auf dem Boden.
+        root.add(scene.add.container(0, 0, [ring]).setScale(1, ry / rx));
+        if (this.d.motion) scene.tweens.add({ targets: ring, rotation: dir * Math.PI, duration: Math.max(600, dur) });
+      }
+    }
+    // Lichtsäule über dem Schlund (weiche Lichtbahn, unten hell, additiv): trägt das „Emporsteigen“.
+    const up = shaftTexture(scene, true);
+    const pillar = up ? scene.add.image(0, 0, up).setOrigin(0.5, 1).setTint(c).setAlpha(0.5) : scene.add.rectangle(0, 0, rx * 1.5, 220 * s, c, 0.22).setOrigin(0.5, 1);
+    const core = up ? scene.add.image(0, 0, up).setOrigin(0.5, 1).setTint(0xfff1cf).setAlpha(0.4) : scene.add.rectangle(0, 0, rx * 0.6, 200 * s, 0xfff1cf, 0.18).setOrigin(0.5, 1);
+    pillar.setDisplaySize(rx * 2.2, 240 * s).setBlendMode(Phaser.BlendModes.ADD);
+    core.setDisplaySize(rx * 0.9, 210 * s).setBlendMode(Phaser.BlendModes.ADD);
+    root.add([pillar, core]);
+    this.track(root, this.d.stage());
+    const open = Math.max(60, Math.min(500, dur * 0.25));
+    root.setScale(this.d.motion ? 0.05 : 1, this.d.motion ? 0.2 : 1).setAlpha(this.d.motion ? 1 : 0);
+    pillar.setScale(1, 0); core.setScale(1, 0);
+    scene.tweens.add({ targets: root, scaleX: 1, scaleY: 1, alpha: 1, duration: open, ease: this.d.motion ? 'Back.easeOut' : 'Linear' });
+    scene.tweens.add({ targets: [pillar, core], scaleY: 1, duration: open * 1.4, delay: open * 0.5, ease: 'Cubic.easeOut' });
+    scene.tweens.add({ targets: [pillar, core], alpha: 0, duration: open * 2, delay: open * 2 });
+    if (fancy && this.d.motion) scene.tweens.add({ targets: [halo, inner], alpha: { from: 0.55, to: 0.25 }, duration: 260, yoyo: true, repeat: -1 });
+    scene.tweens.add({
+      targets: root, scaleX: this.d.motion ? 0.05 : 1, scaleY: this.d.motion ? 0.2 : 1, alpha: 0, delay: Math.max(open, dur - open), duration: open,
+      ease: 'Cubic.easeIn', onComplete: () => root.destroy(),
+    });
+  }
+
   summonFx(at: Point, dur: number, style: FxStyle): void {
     const s = this.d.unit();
     const c = this.color(style, this.d.colors.glow);
@@ -266,6 +418,225 @@ export class ArenaFx implements StepHost {
     pillar.setScale(1, this.d.motion ? 0 : 1);
     this.track(pillar, this.d.overlay);
     this.d.scene.tweens.add({ targets: pillar, scaleY: 1, alpha: { from: 0.8, to: 0 }, duration: Math.max(80, dur), ease: 'Cubic.easeOut', onComplete: () => pillar.destroy() });
+  }
+
+  summonRig(seq: number, at: Point, dur: number, spec: SummonSpec, style: FxStyle): void {
+    const def = summonRigDef(spec.rig);
+    if (!def) { this.summonFx(at, dur, style); return; }
+    this.summons.get(seq)?.rig.destroy();
+    const scene = this.d.scene;
+    const rig = createEnemyRig(scene, def, { reducedMotion: !this.d.motion, quality: this.d.quality ?? 'high' });
+    if (rig.container.length === 0) { rig.destroy(); this.summonFx(at, dur, style); return; }
+    const s = this.d.unit();
+    // Größe: Figurengröße × Rig-Maßstab × spec.scale, aber nie über die Kampfleiste hinaus.
+    let k = (ACTOR_BOX.h * s * (def.scale ?? 1) * spec.scale) / RIG_UNITS;
+    const top = rigTop(def, this.d.quality ?? 'high');
+    const room = at.y - this.d.hudBottom() - 6 * s;
+    if (top > 0 && room > 0) k = Math.min(k, room / top);
+    const holder = scene.add.container(at.x, at.y, [rig.container]);
+    this.track(holder, this.d.overlay);
+    rig.container.setScale(k * spec.facing, k);
+    const live: LiveSummon = { rig, holder, k, facing: spec.facing };
+    this.summons.set(seq, live);
+    // Emporsteigen aus dem Portal: von flach und durchsichtig zu voller Größe (reduzierte Bewegung: nur Einblenden).
+    const rise = Math.max(0, spec.rise);
+    if (rise > 0) {
+      holder.setAlpha(0);
+      if (this.d.motion) holder.setScale(0.7, 0.08).setY(at.y + 8 * s);
+      scene.tweens.add({ targets: holder, alpha: 1, scaleX: 1, scaleY: 1, y: at.y, duration: rise, ease: this.d.motion ? 'Back.easeOut' : 'Linear' });
+    }
+    this.d.later(Math.max(0, dur), () => {
+      if (this.summons.get(seq) === live) this.summons.delete(seq);
+      rig.destroy();
+      holder.destroy();
+    });
+  }
+
+  summonAnim(seq: number, anim: string, dur: number): void {
+    const live = this.summons.get(seq);
+    if (!live || !(SUMMON_ANIMS as readonly string[]).includes(anim)) return;
+    const a = anim as EnemyAnim;
+    const natural = animDuration(live.rig.def, a);
+    live.rig.play(a, { speed: dur > 0 && natural > 0 ? natural / dur : 1 });
+  }
+
+  summonPoint(seq: number, part: 'head' | 'body'): Point | null {
+    const live = this.summons.get(seq);
+    if (!live) return null;
+    const pose = live.rig.partPose(part);
+    if (!pose) return { x: live.holder.x, y: live.holder.y - 50 * live.k };
+    let lx = pose.x, ly = pose.y;
+    if (part === 'head') {
+      const [mx, my] = MOUTH[live.rig.def.key] ?? [10, -10];
+      const cos = Math.cos(pose.rot), sin = Math.sin(pose.rot);
+      lx += (mx * cos - my * sin) * pose.sx;
+      ly += (mx * sin + my * cos) * pose.sy;
+    } else {
+      ly -= 35;
+    }
+    return { x: live.holder.x + lx * live.k * live.facing * live.holder.scaleX, y: live.holder.y + ly * live.k * live.holder.scaleY };
+  }
+
+  breath(from: Point, to: Point, dur: number, width: number, style: FxStyle): void {
+    const scene = this.d.scene;
+    const s = this.d.unit();
+    const c = this.color(style, this.d.colors.accent);
+    const tex = this.tex(style) ?? (scene.textures.exists('fx:flame_tongue') ? 'fx:flame_tongue' : null);
+    const ang = Math.atan2(to.y - from.y, to.x - from.x);
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    if (!tex || dist < 1) { this.beam(from, to, dur, width, style); return; }
+    // Glut am Maul und ein weicher, warmer Schein unter den Zungen (kein harter Lichtstrahl; trägt die Bahn auch auf Niedrig).
+    const g = scene.add.graphics();
+    g.lineStyle(width * s * 1.4, c, 0.22).lineBetween(from.x, from.y, to.x, to.y);
+    g.lineStyle(width * s * 0.5, 0xffc070, 0.22).lineBetween(from.x, from.y, to.x, to.y);
+    g.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.track(g, this.d.overlay);
+    scene.tweens.add({ targets: g, alpha: { from: 0, to: 1 }, duration: Math.max(40, dur * 0.2), hold: Math.max(0, dur * 0.5), yoyo: true, onComplete: () => g.destroy() });
+    if (scene.textures.exists('battle:mote')) {
+      // Weicher Glutball am Maul (Lichtpunkt-Textur, keine harte Scheibe).
+      const mouth = scene.add.image(from.x, from.y, 'battle:mote').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc070).setAlpha(0.9);
+      const k = (width * s * 2.6) / 16;
+      mouth.setScale(k * 0.3);
+      this.track(mouth, this.d.overlay);
+      scene.tweens.add({ targets: mouth, scale: k, duration: Math.max(40, dur * 0.15), hold: Math.max(0, dur * 0.6), yoyo: true, onComplete: () => mouth.destroy() });
+    }
+    // Gemalte Flammenzungen strömen vom Maul zum Ziel und wachsen dabei (Kopf der Zunge voran).
+    const every = this.d.quality === 'low' ? 90 : 38;
+    const travel = Math.max(120, Math.min(380, dur * 0.35));
+    const n = Math.max(4, Math.floor(Math.max(0, dur - travel) / every) + 1);
+    const frame = scene.textures.getFrame(tex);
+    const texW = Math.max(1, frame?.width ?? 512);
+    const full = Math.min(dist * 0.8, 260 * s) / texW;
+    const normal = ang + Math.PI / 2;
+    for (let i = 0; i < n; i++) {
+      this.d.later(i * every, () => {
+        const jitter = this.d.motion ? (Math.sin(i * 2.3) * width * 0.4) * s : 0;
+        const tx = to.x + Math.cos(normal) * jitter, ty = to.y + Math.sin(normal) * jitter;
+        const img = scene.add.image(from.x, from.y, tex).setFlipX(true).setRotation(ang).setBlendMode(Phaser.BlendModes.ADD).setOrigin(0.8, 0.5);
+        img.setScale(full * 0.3, full * 0.45).setAlpha(1);
+        if (i % 3 === 1) img.setTint(c);
+        this.track(img, this.d.overlay);
+        scene.tweens.add({ targets: img, x: tx, y: ty, scaleX: full, scaleY: full * 1.25, duration: travel, ease: 'Quad.easeIn' });
+        scene.tweens.add({ targets: img, alpha: 0, duration: travel * 0.5, delay: travel * 0.75, onComplete: () => img.destroy() });
+      });
+    }
+  }
+
+  converge(at: Point, count: number, radius: number, dur: number, style: FxStyle): void {
+    const scene = this.d.scene;
+    const s = this.d.unit();
+    const tex = this.tex(style) ?? (scene.textures.exists('fx:ice_shard') ? 'fx:ice_shard' : null);
+    const c = style.color ? hex(style.color) : ICE;
+    const frame = tex ? scene.textures.getFrame(tex) : null;
+    const len = 40 * s;
+    const k = frame ? len / Math.max(1, frame.width) : 1;
+    const rx = radius * 0.78 * s, ry = radius * s;
+    const t = Math.max(80, dur);
+    for (let i = 0; i < count; i++) {
+      // Endlage auf der Kuppel (obere Hälfte und Flanken einer Ellipse um die Figur).
+      const a = Math.PI * (0.95 + (1.1 * (i + 0.5)) / count);
+      const ex = at.x + Math.cos(a) * rx, ey = at.y + Math.sin(a) * ry;
+      const sx = at.x + Math.cos(a) * rx * 2.6, sy = at.y + Math.sin(a) * ry * 2.2;
+      const rot = Math.atan2(at.y - ey, at.x - ex);
+      const shard: Phaser.GameObjects.Image | Phaser.GameObjects.Ellipse = tex
+        ? scene.add.image(this.d.motion ? sx : ex, this.d.motion ? sy : ey, tex).setRotation(rot).setScale(k * (0.75 + (i % 3) * 0.15))
+        : scene.add.ellipse(this.d.motion ? sx : ex, this.d.motion ? sy : ey, 16 * s, 5 * s, c, 0.9).setRotation(rot);
+      shard.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      this.track(shard, this.d.overlay);
+      const delay = (i / count) * t * 0.25;
+      scene.tweens.add({ targets: shard, x: ex, y: ey, alpha: 1, duration: t * 0.6, delay, ease: 'Cubic.easeIn' });
+      scene.tweens.add({ targets: shard, alpha: 0, scale: shard.scale * 0.6, duration: t * 0.2, delay: t * 0.85 - 10, onComplete: () => shard.destroy() });
+    }
+    // Wo sich die Splitter treffen, blitzt die Kuppel kurz auf.
+    const dome = scene.add.ellipse(at.x, at.y, rx * 2, ry * 2, c, 0.35).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.track(dome, this.d.overlay);
+    scene.tweens.add({ targets: dome, alpha: { from: 0, to: 0.8 }, duration: t * 0.12, delay: t * 0.78, yoyo: true, onComplete: () => dome.destroy() });
+  }
+
+  /**
+   * Schildblase über einer Figur ein- (on) oder ausblenden. Zustandsanzeige: die Szene ruft das nur nach
+   * Serverereignissen bzw. CombatView (shieldState.ts). Bruch zersplittert die Blase, Ablauf blendet sie aus.
+   */
+  setShield(slot: number, on: boolean, how: 'add' | 'break' | 'expire' | 'sync' = 'sync'): void {
+    const existing = this.bubbles.get(slot);
+    if (on) {
+      if (existing && existing.root.active) return;
+      const f = this.d.fighter(slot);
+      if (!f) return;
+      const b = this.makeBubble(f, how === 'add');
+      this.bubbles.set(slot, b);
+      return;
+    }
+    if (!existing) return;
+    this.bubbles.delete(slot);
+    const scene = this.d.scene;
+    if (!existing.root.active) return;
+    if (how === 'break' && this.d.motion) {
+      const f = this.d.fighter(slot);
+      if (f) this.shatter(existing, f);
+      scene.tweens.add({ targets: existing.root, alpha: 0, scale: 1.12, duration: 180, onComplete: () => existing.root.destroy() });
+    } else {
+      scene.tweens.add({ targets: existing.root, alpha: 0, duration: how === 'sync' ? 1 : 420, onComplete: () => existing.root.destroy() });
+    }
+  }
+
+  private makeBubble(f: FxFighter, animate: boolean): Bubble {
+    const scene = this.d.scene;
+    const h = Math.max(40, -f.anchor);
+    const ry = h * 0.6, rx = Math.max(ry * 0.78, ACTOR_BOX.w * 0.6 * f.scale);
+    const cy = -h * 0.5;
+    const root = scene.add.container(0, cy);
+    const body = scene.add.container(0, 0);
+    const low = this.d.quality === 'low';
+    const fill = scene.add.ellipse(0, 0, rx * 2, ry * 2, ICE, 0.12);
+    const edge = scene.add.graphics();
+    edge.lineStyle(Math.max(2, 3 * f.scale), ICE, 0.85).strokeEllipse(0, 0, rx * 2, ry * 2);
+    // Glanzlicht oben links (Licht der Stilbibel kommt von oben links).
+    edge.lineStyle(Math.max(2, 4 * f.scale), 0xffffff, 0.7).beginPath();
+    edge.arc(0, 0, Math.min(rx, ry) * 0.82, Math.PI * 1.12, Math.PI * 1.42).strokePath();
+    body.add([fill, edge]);
+    if (!low) {
+      // Facetten (zarte Kristallkanten) und ein additiver Schimmer, der langsam pulsiert.
+      const facets = scene.add.graphics();
+      facets.lineStyle(Math.max(1, 1.2 * f.scale), ICE_DEEP, 0.45);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        facets.lineBetween(Math.cos(a) * rx * 0.35, Math.sin(a) * ry * 0.35, Math.cos(a) * rx * 0.96, Math.sin(a) * ry * 0.96);
+      }
+      facets.strokeEllipse(0, 0, rx * 0.7, ry * 0.7);
+      const glow = scene.add.ellipse(0, 0, rx * 2.15, ry * 2.1, ICE_DEEP, 0.18).setBlendMode(Phaser.BlendModes.ADD);
+      body.addAt(glow, 0);
+      body.add(facets);
+      if (this.d.motion) scene.tweens.add({ targets: glow, alpha: { from: 0.1, to: 0.3 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    root.add(body);
+    f.body.add(root);
+    if (animate && this.d.motion) {
+      root.setScale(0.6).setAlpha(0);
+      scene.tweens.add({ targets: root, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+    } else if (animate) {
+      root.setAlpha(0);
+      scene.tweens.add({ targets: root, alpha: 1, duration: 200 });
+    }
+    return { root, body };
+  }
+
+  /** Splitter einer gebrochenen Schildblase (nur bei Bewegung). */
+  private shatter(b: Bubble, f: FxFighter): void {
+    const scene = this.d.scene;
+    const s = f.scale;
+    const n = this.d.quality === 'low' ? 4 : 9;
+    const cx = f.x + b.root.x, cy = f.y + b.root.y;
+    const tex = scene.textures.exists('fx:ice_shard') ? 'fx:ice_shard' : null;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const p: Phaser.GameObjects.Image | Phaser.GameObjects.Ellipse = tex
+        ? scene.add.image(cx, cy, tex).setScale((26 * s) / 512).setRotation(a)
+        : scene.add.ellipse(cx, cy, 14 * s, 4 * s, ICE, 0.9).setRotation(a);
+      p.setBlendMode(Phaser.BlendModes.ADD);
+      this.track(p, this.d.overlay);
+      scene.tweens.add({ targets: p, x: cx + Math.cos(a) * 70 * s, y: cy + Math.sin(a) * 60 * s + 20 * s, alpha: 0, duration: 520, ease: 'Cubic.easeOut', onComplete: () => p.destroy() });
+    }
   }
 
   groundEffect(at: Point, radius: number, dur: number, style: FxStyle): void {
@@ -303,11 +674,16 @@ export class ArenaFx implements StepHost {
     if (!this.d.motion) return;
     const cam = this.d.scene.cameras.main;
     const { width: w, height: h } = this.d.scene.scale;
-    // Nur ein Stück zum Ziel hin (Bildmitte bleibt in der Nähe, nichts verschwindet aus dem Bild).
-    const tx = w / 2 + (at.x - w / 2) * 0.25, ty = h / 2 + (at.y - h / 2) * 0.25;
+    // Nur ein Stück zum Ziel hin, mit leichtem Heranzoomen: so bleibt der Bildausschnitt innerhalb der Arena (ohne Zoom
+    // würde jede Verschiebung den leeren Rand neben dem Hintergrund zeigen).
+    const z = Math.max(cam.zoom, 1.1);
+    const hw = w / (2 * z), hh = h / (2 * z);
+    const tx = Math.min(w - hw, Math.max(hw, w / 2 + (at.x - w / 2) * 0.25));
+    const ty = Math.min(h - hh, Math.max(hh, h / 2 + (at.y - h / 2) * 0.25));
     const t = Math.max(60, dur * 0.35);
+    cam.zoomTo(z, t, 'Sine.easeInOut', true);
     cam.pan(tx, ty, t, 'Sine.easeInOut', true);
-    this.d.later(Math.max(t, dur - t), () => cam.pan(w / 2, h / 2, t, 'Sine.easeInOut', true));
+    this.d.later(Math.max(t, dur - t), () => { cam.pan(w / 2, h / 2, t, 'Sine.easeInOut', true); cam.zoomTo(1, t, 'Sine.easeInOut', true); });
   }
 
   cameraZoom(dur: number, factor: number): void {
