@@ -34,11 +34,12 @@
       "speed": "fast",
       "target": "self",
       "effects": [
-        {"type": "shield", "target": "self", "base": 50, "duration": 2},
-        {"type": "status", "target": "self", "status": "elemental_resist", "duration": 2, "value": 10, "school": "all"}
+        {"type": "shield", "target": "self", "base": 62, "duration": 2},
+        {"type": "status", "target": "self", "status": "elemental_resist", "duration": 2, "value": 25, "school": "elemental"}
       ],
       "tags": ["protection", "academy"],
-      "purpose": "Schutz vor einem angekündigten Schlag: Schild plus Resistenz, wirkt vor dem Gegner.",
+      "purpose": "Schutz vor einem angekündigten Schlag: Schild gegen jeden Treffer plus Elementarschutz gegen Schaden der acht Schulen (nicht neutral), wirkt vor dem Gegner.",
+      "budgetNote": "Ruling 9 (M3-C Task 6): Elementarschutz 25 % statt 10 % gegen alle Schulen; er wirkt nicht mehr gegen neutralen Schaden (Boss, Urteil). Simulation M3: mit Schild 50 fiel Frost gegen den Boss auf 45,9 % (Spanne 16,5); Schild 62 hält die Boss-Spanne bei 14,0 und alle Zielwerte (BALANCING §11). Bewusst über dem Budget.",
       "art": "spell.frost.kristallschild",
       "vfx": "vfx.frost.kristallschild",
       "sfx": "sfx.frost.kristallschild"

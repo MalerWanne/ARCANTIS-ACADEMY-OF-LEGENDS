@@ -217,7 +217,7 @@ Status ohne Wert (Betäubung) haben nur eine Dauer.
 | Flammensturm (`inferno.flammensturm`) | 45 (alle Gegner) | – | 3 | 0 | 90 % | langsam | Verbrennung 6 (alle Gegner) | Verbrennung 2 Rd. | alle Gegner | Stufe 2 | Selten | Flächenschaden gegen Gruppen: setzt alle Gegner in Brand. |
 | Ruf des Feuerwyrms (`inferno.ruf_des_feuerwyrms`) | 205 (Gegner) + 40 (Gegner, wenn Ziel Verbrennung trägt) | – | 7 | 25 | 95 % | langsam | Verbrennung 8, 2 Stapel (Gegner) | Verbrennung 3 Rd. | Gegner | Stufe 3 | Legendär | Explosiver Abschluss nach dem Ansparen: höchster Einzelschaden, stärker gegen brennende Ziele. |
 | Eissplitter (`frost.eissplitter`) | 24 (Gegner) | – | 1 | 0 | 95 % | normal | Unterkühlt 3 (Gegner) | Unterkühlt 2 Rd. | Gegner | Stufe 1 | Gewöhnlich | Kühlt das Ziel ab: senkt seine Initiative und bereitet Kristallentladung vor. |
-| Kristallschild (`frost.kristallschild`) | – | – | 2 | 0 | 100 % | schnell | Schild 50 (selbst); Elementarresistenz 10 %, alle Schulen (selbst) | Schild 2 Rd.; Elementarresistenz 2 Rd. | selbst | Stufe 2; Lehrkarte für alle nach dem Kampftutorial | Selten | Schutz vor einem angekündigten Schlag: Schild plus Resistenz, wirkt vor dem Gegner. |
+| Kristallschild (`frost.kristallschild`) | – | – | 2 | 0 | 100 % | schnell | Schild 62 (selbst); Elementarresistenz 25 %, nur Elementarschaden (selbst) | Schild 2 Rd.; Elementarresistenz 2 Rd. | selbst | Stufe 2; Lehrkarte für alle nach dem Kampftutorial | Selten | Schutz vor einem angekündigten Schlag: Schild gegen jeden Treffer plus Elementarschutz gegen Schaden der acht Schulen (nicht neutral), wirkt vor dem Gegner. |
 | Zorn des Frosttitans (`frost.zorn_des_frosttitans`) | 140 (Gegner) | – | 7 | 20 | 90 % | langsam | Betäubung (Gegner); Unterkühlt 3 (Gegner); Schild 60 (selbst) | Betäubung 1 Rd.; Unterkühlt 3 Rd.; Schild 2 Rd. | Gegner | Stufe 3 | Legendär | Kontrolle und Sicherheit: betäubt das Ziel und schützt dich, während der Titan zuschlägt. |
 | Blitzschlag (`tempest.blitzschlag`) | 36 (Gegner) | – | 1 | 0 | 85 % | schnell | Kritischer Treffer 6 % (selbst) | Kritischer Treffer 2 Rd. | Gegner | Stufe 1 | Gewöhnlich | Schneller, riskanter Treffer: hoher Schaden, geringere Trefferchance, löst Kristallentladung aus. |
 | Donnerkette (`tempest.donnerkette`) | 46 (Gegner) + 26 (zufälliger Gegner) + 26 (zufälliger Gegner) | – | 3 | 0 | 90 % | normal | – | – | Gegner | Stufe 2 | Selten | Kettenblitz: drei Treffer mit eigenem Kritwurf, springt auf zufällige Gegner. |
@@ -250,7 +250,7 @@ im JSON und steht dann in der Spalte „Begründung“.
 | Flammensturm (`inferno.flammensturm`) | 96 | 88 | 91 % | – |
 | Ruf des Feuerwyrms (`inferno.ruf_des_feuerwyrms`) | 273 | 250 | 91 % | – |
 | Eissplitter (`frost.eissplitter`) | 42 | 39 | 92 % | – |
-| Kristallschild (`frost.kristallschild`) | 74 | 75 | 101 % | – |
+| Kristallschild (`frost.kristallschild`) | 74 | 93 | 125 % | Ruling 9 (M3-C Task 6): Elementarschutz 25 % statt 10 % gegen alle Schulen; er wirkt nicht mehr gegen neutralen Schaden (Boss, Urteil). Simulation M3: mit Schild 50 fiel Frost gegen den Boss auf 45,9 % (Spanne 16,5); Schild 62 hält die Boss-Spanne bei 14,0 und alle Zielwerte (BALANCING §11). Bewusst über dem Budget. |
 | Zorn des Frosttitans (`frost.zorn_des_frosttitans`) | 258 | 234 | 90 % | – |
 | Blitzschlag (`tempest.blitzschlag`) | 42 | 40 | 95 % | – |
 | Donnerkette (`tempest.donnerkette`) | 96 | 88 | 91 % | – |
@@ -296,7 +296,7 @@ Reihenfolge in der Engine: Auslöser → Priorität (kleiner zuerst) → Slot �
 | `curse` | Fluch | Schaden | Schwächung | – | erneuert Dauer | 12 | Rundenende | Verliert zum Rundenende Wert × n LP in der n-ten Runde (steigend). Schaden ohne Schule. |
 | `cleanse` | Reinigung | Schutz | Stärkung | – | ignoriert neue | 2 | beim Wirken (sofortig) | Sofortig, kein Dauerstatus: entfernt die n zuletzt erhaltenen Schwächungen des Ziels (Baustein cleanse). |
 | `crit_up` | Kritischer Treffer | Modifikator | Stärkung | – | stärkerer Wert bleibt | 43 | beim Wirken | Krit-Chance + Wert (gedeckelt auf 50 %). |
-| `elemental_resist` | Elementarresistenz | Schutz | Stärkung | – | stärkerer Wert bleibt | 32 | bei Treffer | Resistenz + Wert gegen Schaden der angegebenen Schule oder aller Schulen (gedeckelt auf 60 %); Schaden ohne Schule bleibt unberührt. |
+| `elemental_resist` | Elementarresistenz | Schutz | Stärkung | – | stärkerer Wert bleibt | 32 | bei Treffer | Resistenz + Wert gegen Schaden der angegebenen Schule, der acht Elementarschulen (`elemental`, nicht neutral) oder aller Schulen (`all`, auch neutral), gedeckelt auf 60 %; Schaden ohne Schule bleibt unberührt. |
 | `elemental_vulnerability` | Elementare Verwundbarkeit | Modifikator | Schwächung | – | stärkerer Wert bleibt | 42 | bei Treffer | Erlittener Schaden der angegebenen Schule oder aller Schulen + Wert % (additiver Bonus des Angreifers, Summe ≤ +150). |
 | `chilled` | Unterkühlt | Kontrolle | Schwächung | Frost | erneuert Dauer | 51 | Rundenbeginn | Initiative − Wert. Frost-Zustand, Auslöser für Kristallentladung. |
 | `umbral_veil` | Umbra-Schleier | Kontrolle | Schwächung | Umbra | erneuert Dauer | 52 | beim Wirken | Trefferchance des Ziels − Wert. Umbra-Zustand, Auslöser für Arkane Finsternis. |
@@ -372,6 +372,7 @@ Faktor; `multiplier` = Baustein × Faktor.
 | `time_runes` | `value_once` | 0,9 | Verzögerter Schaden, wie `shield` leicht abgezinst, weil er verbraucht oder geheilt werden kann. |
 | `chance` | `chance_pct` | 1 | Baustein mit Chance zählt anteilig (z. B. Betäubung mit 35 %). |
 | `single_school` | `multiplier` | 0,5 | Elementarresistenz/-verwundbarkeit gegen nur eine Schule statt aller (`school: "all"` = × 1). |
+| `elemental_only` | `multiplier` | 0,5 | Elementarresistenz/-verwundbarkeit mit Wähler `school: "elemental"`: wirkt gegen die acht Schulen, nicht gegen `neutral` (Ruling 9, M3-C Task 6). Gleicher Abschlag wie eine Einzelschule, weil in M3 der größte Teil des Gegnerschadens neutral ist (sechs von zehn Gegnern einschließlich Boss und Urteil). |
 
 Das Kartentempo (schnell/normal/langsam) hat in M3 keinen Budgetpreis; es verschiebt nur die Initiative.
 
@@ -450,34 +451,34 @@ der Boss und das Kampftutorial (`tutorial`).
 
 ### 9.2 Ergebnis (2000 Läufe je Paarung, Seed 1)
 
-`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe; Boss-Zeilen nach M3-C Task 5 neu gemessen, §10 – die übrigen Zeilen ergab der Neulauf vom 26.12.2026 unverändert; Frostling-Zeile nach M3-C Task 6 neu gemessen, §11 – Vollauf vom 26.12.2026, 2 min 24 s, alle anderen Zeilen identisch):
+`php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (Stand Fix-Runde 1, 2 min 27 s, 160 000 Kämpfe; Boss-Zeilen nach M3-C Task 5 neu gemessen, §10 – die übrigen Zeilen ergab der Neulauf vom 26.12.2026 unverändert; alle Zeilen außer Trainingspuppe, Besen und Tutorial nach M3-C Task 6 Fix-Runde 1 (Kristallschild als Elementarschutz, Ruling 9) neu gemessen, §11.5 – Vollauf vom 26.12.2026):
 
 | Gegner (Stufe) | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Spanne | Ø Runden | Ø Reaktionen | Karteneinsatz |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | training_dummy (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 5.6 (5.5–5.8) | 1.26 | 99 % |
 | enchanted_broom (1) | 87.7 % | 92.5 % | 78.7 % | 90.2 % | 82.7 % | 88.3 % | 90.8 % | 89.5 % | 13.8 | 4.3 (3.9–4.5) | 0.77 | 95 % |
-| runaway_fire_spirit (1) | 79.9 % | 88.7 % | 84.5 % | 80.5 % | 82.7 % | 85.4 % | 86.6 % | 84.0 % | 8.8 | 3.8 (3.5–4.1) | 1.34 | 95 % |
-| book_wyrm (2) | 80.9 % | 93.5 % | 82.6 % | 94.1 % | 82.5 % | 92.1 % | 85.1 % | 90.8 % | 13.2 | 5.1 (4.4–5.6) | 0.72 | 87 % |
-| shadow_spirit (2) | 85.3 % | 83.6 % | 92.8 % | 80.6 % | 93.0 % | 94.0 % | 87.1 % | 79.6 % | 14.4 | 3.3 (1.8–4.3) | 0.67 | 95 % |
-| frostling (2) | 94.0 % | 88.9 % | 91.9 % | 88.1 % | 85.2 % | 85.4 % | 85.9 % | 84.6 % | 9.4 | 5.6 (3.9–7.0) | 1.03 | 99 % |
-| crystal_warden (2) | 91.2 % | 79.7 % | 89.1 % | 84.1 % | 79.6 % | 78.7 % | 89.6 % | 83.6 % | 12.5 | 6.4 (4.2–8.7) | 1.15 | 98 % |
-| rune_golem (3) | 83.3 % | 89.8 % | 88.0 % | 84.8 % | 83.4 % | 84.2 % | 91.0 % | 91.0 % | 7.7 | 5.8 (4.1–8.2) | 0.67 | 90 % |
-| forgotten_guardian (3) | 62.6 % | 49.6 % | 61.5 % | 60.6 % | 62.8 % | 50.6 % | 57.2 % | 55.6 % | 13.2 | 11.3 (8.7–14.8) | 0.83 | 78 % |
+| runaway_fire_spirit (1) | 80.0 % | 88.9 % | 85.1 % | 80.5 % | 82.7 % | 85.4 % | 86.7 % | 84.1 % | 8.9 | 3.8 (3.5–4.1) | 1.35 | 95 % |
+| book_wyrm (2) | 80.9 % | 93.5 % | 82.6 % | 94.0 % | 82.5 % | 92.1 % | 85.1 % | 90.7 % | 13.1 | 5.1 (4.4–5.6) | 0.72 | 87 % |
+| shadow_spirit (2) | 85.3 % | 84.1 % | 93.1 % | 81.5 % | 93.4 % | 94.3 % | 87.3 % | 82.2 % | 12.8 | 3.3 (1.8–4.3) | 0.67 | 95 % |
+| frostling (2) | 94.0 % | 89.1 % | 92.0 % | 88.3 % | 85.4 % | 85.4 % | 86.5 % | 87.3 % | 8.6 | 5.6 (3.9–7.0) | 1.02 | 99 % |
+| crystal_warden (2) | 91.2 % | 79.7 % | 89.1 % | 84.5 % | 79.6 % | 78.7 % | 89.6 % | 83.7 % | 12.5 | 6.4 (4.2–8.8) | 1.15 | 98 % |
+| rune_golem (3) | 83.9 % | 89.5 % | 88.1 % | 85.1 % | 83.5 % | 85.1 % | 91.0 % | 91.1 % | 7.6 | 5.8 (4.0–8.2) | 0.67 | 90 % |
+| forgotten_guardian (3) | 62.5 % | 48.8 % | 61.5 % | 60.5 % | 62.8 % | 50.7 % | 56.9 % | 55.6 % | 14.0 | 11.3 (8.7–14.8) | 0.83 | 78 % |
 | tutorial (1) | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.0 | 7.0 (4.0–11.0) | 0.00 | 64 % |
 
 Boss je Schule (Phase 3 erreicht / Kämpfe mit mindestens einem Urteil / Ø Urteile je Kampf):
 
 | Boss | Inf | Fro | Tem | Nat | Umb | Cel | Ast | Chr | Mittel |
 |---|---|---|---|---|---|---|---|---|---|
-| Phase 3 | 100.0 % | 99.9 % | 99.7 % | 100.0 % | 99.4 % | 100.0 % | 99.9 % | 100.0 % | 99.9 % |
-| Kämpfe mit Urteil | 48.6 % | 74.1 % | 49.5 % | 54.2 % | 48.2 % | 73.4 % | 57.5 % | 68.0 % | 59.2 % |
-| Ø Urteile | 0.74 | 1.06 | 0.51 | 0.76 | 0.49 | 0.94 | 0.69 | 0.90 | 0.76 |
+| Phase 3 | 100.0 % | 100.0 % | 99.7 % | 100.0 % | 99.4 % | 100.0 % | 99.9 % | 100.0 % | 99.9 % |
+| Kämpfe mit Urteil | 48.6 % | 74.9 % | 49.5 % | 54.2 % | 48.2 % | 73.4 % | 57.5 % | 68.0 % | 59.3 % |
+| Ø Urteile | 0.73 | 1.07 | 0.51 | 0.76 | 0.49 | 0.94 | 0.69 | 0.89 | 0.76 |
 
 **Abgleich mit den Zielwerten (vollständig geprüft):** Alle Paarungen liegen im Referenzlauf in den Zielwerten.
-Standardgegner 78,7 % (Besen/Tempest) bis 94,1 % (Bücherwurm/Nature; Frostling/Inferno seit M3-C Task 6 94,0 %); größte Spanne 14,4
-(Schattengeist), knapp unter 15 auch Besen 13,8 und Bücherwurm 13,2; Ø Runden je Gegner 3,3–6,4 (Plausibilitäts-
-grenze je Paarung: Tempest gegen den Schattengeist 1,8, Nature gegen den Kristallwächter 8,7); Boss 49,6–62,8 %,
-Spanne 13,2, Ø 11,3 Runden (M3-C, §10; vorher 47,3–59,5 %, Spanne 12,2, Ø 10,6 bei 40–43 % Trefferchance); Tutorial 100 % in höchstens 11,0 Runden (Nature); kein Abbruch. Knapp sind
+Standardgegner 78,7 % (Besen/Tempest) bis 94,3 % (Schattengeist/Celestial; Frostling/Inferno 94,0 %); größte Spanne 13,8
+(Besen), knapp unter 15 auch Bücherwurm 13,1 und Schattengeist 12,8; Ø Runden je Gegner 3,3–6,4 (Plausibilitäts-
+grenze je Paarung: Tempest gegen den Schattengeist 1,8, Nature gegen den Kristallwächter 8,8); Boss 48,8–62,8 %,
+Spanne 14,0, Ø 11,3 Runden (M3-C Task 6 Fix-Runde 1, §11.5; nach Task 5, §10: 49,6–62,8 %, Spanne 13,2; vorher 47,3–59,5 %, Spanne 12,2, Ø 10,6 bei 40–43 % Trefferchance); Tutorial 100 % in höchstens 11,0 Runden (Nature); kein Abbruch. Knapp sind
 Tempest gegen den Besen (3,7 Punkte über der Untergrenze) und Celestial gegen den Kristallwächter (78,7 %).
 Der frühere Ausreißer Kristallwächter (Chronos 96,0 %, Spanne 17,4 in Task 13) ist behoben (Chronos 83,6 %,
 Spanne 12,5). Mit 500 Läufen (Testlauf) gelten dieselben Grenzen; dort ist die Spanne beim Besen mit 13,4
@@ -741,6 +742,11 @@ Runde vorher gibt die Antwort vor. Ob sich das mit echten Spielern fair anfühlt
 `EnemyBalanceTest::testBossAttacksMeetHitFloor` prüft die Untergrenzen jetzt für alle schadenden Angriffe des Bosses
 und seiner Beschwörungen.
 
+**Nachtrag M3-C Task 6 Fix-Runde 1 (§11.5):** Die Bossangriffe einschließlich Urteil sind neutral; seit der
+Kristallschild nur noch gegen Elementarschaden schützt (Ruling 9), trägt dort nur sein Schild (jetzt 62 statt 50).
+Neue Bosswerte: 48,8 % (Frost) bis 62,8 % (Umbra), Inferno 62,5 %, Spanne 14,0, Ø 11,3 Runden, Urteil in 48,2–74,9 %
+der Kämpfe; Testlauf (500): 50,4–64,0 %, Spanne 13,6. Die Wächterwerte oben sind unverändert.
+
 ## 11 · Elementare Gegnerangriffe
 
 **Auftrag (M3-C-Direktive 02, Task 6):** Elementarresistenzen sollen einen spielerischen Nutzen haben; dafür müssen
@@ -804,24 +810,71 @@ Stufe-2-Umbra-Charakter besiegen, liegt in diesem Bereich.
 Kristallwall fort; vier Schulen fallen unter 75 % (Spanne 17,6). Ein Ausgleich bräuchte eine eigene Abstimmungsrunde
 und ist nicht Teil des Auftrags (Plan: Feuergeist, Frostling, Schattengeist, nach Messung Bücherwurm).
 
-### 11.3 Nutzen der Resistenzen
+### 11.3 Nutzen der Resistenzen (Stand Fix-Runde 1, Ruling 9)
 
-- **Kristallschild** (Schild 50 + `elemental_resist` 10 % Schule `all`, 2 Runden): senkt jeden Treffer der vier
-  Elementargegner um 10 % zusätzlich zum Schild (`ElementalResistanceTest::testKristallschildReducesElementalAttack`,
-  z. B. Hagelschauer 51 → 45, Schattenberührung 42 → 37). **Befund:** Die Schule `all` passte schon vor Task 6 auch
-  auf `neutral` (`StatusEngine::modifier` vergleicht nur mit der Schadensschule; nur Schaden ohne Schule, z. B.
-  Reaktionsschaden und Verbrennung, bleibt unberührt). Die Aussage aus M3-B, die Elementarresistenz des
-  Kristallschilds schütze gegen die Elementargegner nicht, war deshalb ungenau – sie wirkte auch gegen neutrale
-  Angriffe einschließlich des Urteils. Bewusst unverändert: Kristallschild ist als Antwort auf das angekündigte
-  (neutrale) Urteil gedacht (`purpose`), und ein Ausschluss von `neutral` hätte die knappen Boss-Werte (§10) verschoben.
-- **Schulgebundene Resistenz** (`elemental_resist` mit einer Schule, z. B. ein Bannkreis gegen Frost): wirkt jetzt
-  gegen den Frostling, aber nicht gegen den Feuergeist (`testSchoolBoundResistanceOnlyAgainstItsSchool`). Vorher war
-  sie gegen jeden Standardgegner wirkungslos, weil alle Angriffe `neutral` waren. In M3 vergibt noch kein Zauber eine
-  schulgebundene Resistenz; die Regel ist für spätere Zauber und Ausrüstung vorbereitet.
+**Was Resistenzen jetzt tun** (`StatusEngine::modifier`, Schulwähler des Status `elemental_resist` bzw.
+`elemental_vulnerability`):
 
-### 11.4 Ergebnis
+| Wähler | wirkt gegen | wirkt nicht gegen |
+|---|---|---|
+| eine Schule (z. B. `frost`) | Schaden genau dieser Schule | alle anderen Schulen, `neutral`, Schaden ohne Schule |
+| `elemental` (neu) | Schaden der acht Schulen des Kreises (`combat.circle.ring`) | `neutral`, Schaden ohne Schule |
+| `all` | jede Schadensschule einschließlich `neutral` | Schaden ohne Schule (Reaktionen, Verbrennung, Fluch) |
+
+- **Kristallschild** (`frost.kristallschild`, Lehrkarte aller Schulen): jetzt Schild **62** + Elementarschutz
+  **25 %** mit Wähler `elemental`, 2 Runden (vorher Schild 50 + 10 % `all`). Gegen die vier Elementargegner senkt er
+  jeden Treffer um 25 % zusätzlich zum Schild (z. B. Hagelschauer 51 → 38, Schattenberührung 42 → 31); gegen neutrale
+  Angriffe (Besen, Puppe, Kristallwächter, Runengolem, Boss, Urteil) wirkt nur noch der Schild.
+  `ElementalResistanceTest::testKristallschildReducesElementalAttack` prüft das als Paar: derselbe Angriff mit
+  gleichem Grundwert und Seed wird elementar um 25 % reduziert, als `neutral` gar nicht;
+  `testElementalSelectorDiffersFromAll` hält auf Engine-Ebene fest, dass `all` (Verhalten vor Ruling 9) auch
+  neutralen Schaden senkt, `elemental` nicht.
+- **Vorher (Task 6 erste Fassung, Befund des Reviews):** Die Resistenz des Kristallschilds (`all`) wirkte gegen
+  neutrale und elementare Angriffe gleich; die elementaren Gegnerangriffe hatten deshalb für Resistenzen keine Folge
+  (identische Simulationszeilen §11.2). Das behebt Ruling 9.
+- **Schulgebundene Resistenz** (eine Schule): wirkt gegen den Frostling, aber nicht gegen den Feuergeist
+  (`testSchoolBoundResistanceOnlyAgainstItsSchool`). **In M3 vergibt kein Zauber eine schulgebundene Resistenz**; die
+  einzige spielbare Resistenz ist der Kristallschild (`elemental`).
+- **Budget:** Preisregel `elemental_only` × 0,5 (§8.5). Kristallschild liegt mit 93 Wert bei 74 Budget (125 %),
+  bewusst über dem Korridor (`budgetNote`): der höhere Schild ersetzt den Schutz gegen das neutrale Urteil, den die
+  `all`-Resistenz vorher lieferte.
+
+### 11.4 Ergebnis der ersten Fassung (überholt durch §11.5)
 
 Vollauf `php backend/bin/arcantis sim:combat --runs=2000 --seed=1` (26.12.2026, 2 min 24 s): Nur die Frostling-Zeile
-ändert sich (84,6–94,0 %, Spanne 9,4, Ø 5,6 Runden, §9.2); alle anderen Zeilen einschließlich Boss (49,6–62,8 %,
-Spanne 13,2, Inferno 62,6 %) und Tutorial sind identisch mit dem Stand nach Task 5. Alle Zielwerte erfüllt. Knapp:
-Frostling/Inferno 94,0 % (1,0 Punkte unter 95, vorher 94,1); Schattengeist-Spanne unverändert 14,4.
+änderte sich (84,6–94,0 %, Spanne 9,4, Ø 5,6 Runden); alle anderen Zeilen einschließlich Boss (49,6–62,8 %,
+Spanne 13,2, Inferno 62,6 %) und Tutorial waren identisch mit dem Stand nach Task 5.
+
+### 11.5 Fix-Runde 1: Kristallschild als Elementarschutz (Ruling 9)
+
+Alle Schulen tragen Kristallschild als Lehrkarte (2–4 Karten je Deck), deshalb wurde jede Variante im Vollauf bzw.
+gegen alle betroffenen Gegner mit 2000 Läufen, Seed 1 gemessen. Siegquote je Schule (Inf/Fro/Tem/Nat/Umb/Cel/Ast/Chr):
+
+| Variante (Elementarschutz / Schild / Kosten) | Boss | Spanne Boss | Runengolem | Spanne Golem | Ergebnis |
+|---|---|---|---|---|---|
+| vorher: 10 % `all` / 50 / 2 E | 62.6 49.6 61.5 60.6 62.8 50.6 57.2 55.6 | 13.2 | 83.3 89.8 88.0 84.8 83.4 84.2 91.0 91.0 | 7.7 | – |
+| 20 % `elemental` / 50 / 2 E | 60.3 45.9 61.4 57.9 62.4 48.7 55.1 51.5 | **16.5** | 82.5 84.8 87.5 80.9 82.7 80.7 90.4 87.8 | 9.7 | verworfen |
+| 25 % / 50 / 2 E | wie 20 % / 50 (Schutz wirkt nicht gegen neutral) | **16.5** | wie 20 % / 50 | 9.7 | verworfen |
+| 25 % / 40 / 2 E (im Budget) | 58.8 43.4 61.4 56.3 62.2 47.1 54.2 48.5 | **18.8** | 81.5 79.1 85.9 71.6 79.2 77.6 89.5 86.3 | **17.9** | verworfen |
+| 25 % / 55 / 2 E | 61.1 46.8 61.4 59.5 62.5 49.7 55.9 52.9 | **15.7** | 82.7 86.8 87.7 82.8 82.9 81.8 91.0 89.5 | 9.2 | verworfen |
+| 25 % / 60 / 2 E | 62.1 48.2 61.5 60.4 62.8 50.4 56.6 54.9 | 14.6 | 83.2 89.0 88.0 84.7 83.3 84.1 91.0 90.7 | 7.8 | möglich |
+| **25 % / 62 / 2 E** | 62.5 48.8 61.5 60.5 62.8 50.7 56.9 55.6 | **14.0** | 83.9 89.5 88.1 85.1 83.5 85.1 91.0 91.1 | 7.6 | **übernommen** |
+| 25 % / 63 / 2 E | 62.8 49.6 61.6 60.6 62.8 50.8 57.0 56.0 | 13.2 | – | – | Testlauf (500) Inferno 64,6 % |
+| 25 % / 65 / 2 E | 63.0 50.2 61.7 60.7 63.0 51.1 57.3 56.8 | 12.8 | 83.9 90.1 88.2 86.6 84.1 87.0 91.0 91.5 | 7.6 | Testlauf (500) Inferno 64,8 % |
+| 25 % / 60 / 3 E | 51.6 55.5 62.6 54.3 63.2 47.4 52.5 60.0 | **15.8** | 81.2 79.5 85.1 75.1 79.5 73.6 89.5 87.6 | **15.9** | verworfen (Kristallwächter Spanne 23,0) |
+
+30 % statt 25 % ändert gegen Boss, Golem und Kristallwächter nichts (gleiche Zahlen wie 25 %/60), weil dort alle
+Angriffe neutral sind. Gegen die Elementargegner sind die Siegquoten mit 20–30 % fast gleich (±0,5); die Gewinne
+gegenüber 10 % `all` liegen bei bis zu +2,7 Punkten (Frostling/Chronos 84,6 → 87,3, Schattengeist/Chronos 79,6 →
+82,2) – die Simulationsstrategie wirkt Schutzkarten vor allem auf Ankündigungen, der Nutzen zeigt sich je Treffer
+(−25 %), weniger in der Siegquote.
+
+**Entscheidung:** 25 % `elemental`, Schild 62, Kosten unverändert 2 Essenz. Schild 62 statt 63/65, weil der Testlauf
+mit 500 Läufen (`BalanceTargetsTest`) bei 65 Inferno auf 64,8 % hebt; mit 62 liegen beide Grenzen 1,0 Punkte entfernt
+(500 Läufe: Boss 50,4–64,0 %, Spanne 13,6; 2000 Läufe: Spanne 14,0).
+
+**Ergebnis (Vollauf 2000 Läufe, Seed 1, §9.2):** Standardgegner 78,7–94,3 %, größte Spanne 13,8 (Besen,
+unverändert); Elementargegner Feuergeist 80,0–88,9 (8,9), Bücherwurm 80,9–94,0 (13,1), Schattengeist 81,5–94,3
+(12,8), Frostling 85,4–94,0 (8,6); Kristallwächter 78,7–91,2 (12,5); Runengolem 83,5–91,1 (7,6); Boss 48,8–62,8 %,
+Spanne 14,0, Ø 11,3 Runden, Phase 3 99,4–100 %, Urteil 48,2–74,9 % (Mittel 59,3 %). Alle Zielwerte erfüllt.
+**Knapp:** Boss-Spanne 14,0 (1,0 unter 15), Inferno im Testlauf 64,0 % (1,0 unter 65), Frostling/Inferno 94,0 %.

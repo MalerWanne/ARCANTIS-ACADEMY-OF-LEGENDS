@@ -480,7 +480,7 @@ final class SpellContentTest extends TestCase
                         $parts[] = $e['value'] . ($statuses[$e['status']]['rule']['unit'] === 'pct' ? ' %' : '');
                     }
                     if (isset($e['school'])) {
-                        $parts[] = $e['school'] === 'all' ? 'alle Schulen' : self::schoolName($e['school']);
+                        $parts[] = match ($e['school']) { 'all' => 'alle Schulen', 'elemental' => 'nur Elementarschaden', default => self::schoolName($e['school']) };
                     }
                     if (($e['stacks'] ?? 1) > 1) {
                         $parts[] = $e['stacks'] . ' Stapel';

@@ -60,7 +60,14 @@ final class SpellValidator
         'time_runes' => ['value_once', 0.9],
         'chance' => ['chance_pct', 1.0],
         'single_school' => ['multiplier', 0.5],
+        'elemental_only' => ['multiplier', 0.5],
     ];
+
+    /**
+     * Schulwähler von Elementarresistenz/-verwundbarkeit außer einer einzelnen Schule: `all` (jede Schadensschule
+     * einschließlich `neutral`) und `elemental` (nur die acht Schulen, nicht `neutral`; Ruling 9, M3-C Task 6).
+     */
+    public const SCHOOL_SELECTORS = ['all', 'elemental'];
 
     /** Schule von Gegnern und Gegnerfähigkeiten ohne Schulbindung (kein Kreis-Modifikator, keine Reaktion). */
     public const NEUTRAL = 'neutral';
@@ -219,7 +226,10 @@ final class SpellValidator
         };
         $price *= max(1, self::int($effect['stacks'] ?? 1));
         $price *= self::int($effect['chance'] ?? 100) / 100 * self::EXTENSION_PRICE['chance'][1];
-        if (isset($effect['school']) && $effect['school'] !== 'all') {
+        $school = $effect['school'] ?? null;
+        if ($school === 'elemental') {
+            $price *= self::EXTENSION_PRICE['elemental_only'][1];
+        } elseif ($school !== null && $school !== 'all') {
             $price *= self::EXTENSION_PRICE['single_school'][1];
         }
         return $price;
@@ -328,8 +338,8 @@ final class SpellValidator
         }
         $needsSchool = in_array($key, ['elemental_resist', 'elemental_vulnerability'], true);
         $school = $effect['school'] ?? null;
-        if ($needsSchool && $school !== 'all' && !in_array($school, self::SCHOOLS, true)) {
-            $errors[] = $key . ' braucht school (Schule oder "all")';
+        if ($needsSchool && !in_array($school, [...self::SCHOOL_SELECTORS, ...self::SCHOOLS], true)) {
+            $errors[] = $key . ' braucht school (Schule, "all" oder "elemental")';
         }
         if (!$needsSchool && $school !== null) {
             $errors[] = 'school nur für Elementarresistenz/-verwundbarkeit';
@@ -360,7 +370,7 @@ final class SpellValidator
     /** @return array{0: string, 1: float}|null */
     private static function statusPrice(string $key): ?array
     {
-        if (in_array($key, ['chance', 'single_school'], true)) {
+        if (in_array($key, ['chance', 'single_school', 'elemental_only'], true)) {
             return null;
         }
         return self::SECTION4_STATUS_PRICE[$key] ?? self::EXTENSION_PRICE[$key] ?? null;

@@ -41,24 +41,48 @@ final class ElementalResistanceTest extends TestCase
     }
 
     /**
-     * Hinweis: Die Resistenz des Kristallschilds (Schule `all`) wirkte schon vor Task 6 auch gegen `neutral`
-     * (StatusEngine::modifier vergleicht nur mit der Schadensschule); neu ist, dass die Angriffe elementar sind und
-     * damit auch schulgebundene Resistenzen greifen (testSchoolBoundResistanceOnlyAgainstItsSchool).
+     * Ruling 9 (Fix-Runde 1): Kristallschild ist ein Elementarschutz – seine Resistenz (Wähler `elemental`) wirkt nur
+     * gegen Schaden einer der acht Schulen. Paartest: derselbe Angriff (gleicher Grundwert, gleicher Seed) einmal in
+     * der Gegnerschule, einmal als `neutral`. Elementar: Schild + Resistenz; neutral: nur der Schild (Summe =
+     * Grundschaden). Vor Ruling 9 (Schule `all`) war auch der neutrale Treffer reduziert.
      */
     public function testKristallschildReducesElementalAttack(): void
     {
+        $ward = self::kristallschildWard();
+        self::assertSame('elemental', $ward['school']);
+        self::assertGreaterThanOrEqual(20, $ward['value'], 'spürbar: mindestens 20 %');
         foreach (self::ELEMENTAL as $enemyKey => $school) {
             foreach (self::attacks($enemyKey) as $ability) {
                 self::assertSame($school, F::content()->abilities()[$ability]['school'], "$ability greift elementar an");
-                $plain = $this->hitPlayer($enemyKey, $ability, false);
-                $shielded = $this->hitPlayer($enemyKey, $ability, true);
-                // Kristallschild: Schild 50 (fängt ab, zählt aber als Schaden am Ziel) + Elementarresistenz 10 % aller Schulen
                 $base = self::base($ability);
-                self::assertSame($base, $plain, "$ability ohne Schutz: voller Grundschaden, kein Kreis");
-                self::assertSame(intdiv($base * 90, 100), $shielded, "$ability mit Kristallschild −10 %");
-                self::assertLessThan($plain, $shielded, $ability);
+                self::assertSame($base, $this->hitPlayer($enemyKey, $ability, false), "$ability ohne Schutz: voller Grundschaden, kein Kreis");
+                $elemental = $this->hitPlayer($enemyKey, $ability, true);
+                $neutral = $this->hitPlayer($enemyKey, $ability, true, null, 'nature', 'neutral');
+                self::assertSame(intdiv($base * (100 - $ward['value']), 100), $elemental, "$ability elementar mit Kristallschild");
+                self::assertSame($base, $neutral, "$ability neutral mit Kristallschild: keine Resistenz");
+                self::assertLessThan($neutral, $elemental, $ability);
             }
         }
+    }
+
+    /**
+     * Gegenprobe auf Engine-Ebene: Wähler `all` (Verhalten vor Ruling 9) senkt auch neutralen Schaden, `elemental`
+     * nicht; Schaden ohne Schule (null) senken beide nicht.
+     */
+    public function testElementalSelectorDiffersFromAll(): void
+    {
+        $neutralWith = function (string $selector, ?string $damageSchool): int {
+            $s = F::versus('enchanted_broom', 'nature');
+            StatusEngine::apply($s, 0, 'elemental_resist', 2, 1, 0, F::log(), 0, 25, $selector);
+            return StatusEngine::modifier($s, $s->participants[0], 'resistance', $damageSchool);
+        };
+        self::assertSame(25, $neutralWith('all', 'neutral'), 'vor Ruling 9: all wirkt gegen neutral');
+        self::assertSame(0, $neutralWith('elemental', 'neutral'), 'jetzt: elemental wirkt nicht gegen neutral');
+        foreach (F::content()->config()['circle']['ring'] as $school) {
+            self::assertSame(25, $neutralWith('elemental', $school), $school);
+        }
+        self::assertSame(0, $neutralWith('elemental', null));
+        self::assertSame(0, $neutralWith('all', null));
     }
 
     /** Ein schulgebundener Bannkreis (Elementarresistenz einer Schule) wirkt nur gegen Angriffe dieser Schule. */
@@ -92,7 +116,7 @@ final class ElementalResistanceTest extends TestCase
     // ---------------------------------------------------------------------------------------------
 
     /** Schaden (absorbiert + LP-Verlust), den der Spieler durch einen sicheren Treffer der Fähigkeit erleidet. */
-    private function hitPlayer(string $enemyKey, string $ability, bool $kristallschild, ?string $wardSchool = null, string $playerSchool = 'nature'): int
+    private function hitPlayer(string $enemyKey, string $ability, bool $kristallschild, ?string $wardSchool = null, string $playerSchool = 'nature', ?string $asSchool = null): int
     {
         $s = F::versus($enemyKey, $playerSchool);
         if ($kristallschild) {
@@ -102,8 +126,23 @@ final class ElementalResistanceTest extends TestCase
             StatusEngine::apply($s, 0, 'elemental_resist', 2, 1, 0, F::log(), 0, 30, $wardSchool);
         }
         $log = F::log();
-        EffectEngine::cast($s, 1, self::ability($s, $ability), 0, F::rng(), $log);
+        $spell = self::ability($s, $ability);
+        if ($asSchool !== null) {
+            $spell['school'] = $asSchool;
+        }
+        EffectEngine::cast($s, 1, $spell, 0, F::rng(), $log);
         return self::dealtTo($log, 0);
+    }
+
+    /** @return array{school: string, value: int} Elementarresistenz des Kristallschilds aus dem Inhalt */
+    private static function kristallschildWard(): array
+    {
+        foreach (F::spell('frost.kristallschild')['effects'] as $e) {
+            if (($e['status'] ?? null) === 'elemental_resist') {
+                return ['school' => $e['school'], 'value' => $e['value']];
+            }
+        }
+        self::fail('Kristallschild ohne Elementarresistenz');
     }
 
     private static function dealtTo(EventLog $log, int $slot): int

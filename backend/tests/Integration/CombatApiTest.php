@@ -636,9 +636,9 @@ final class CombatApiTest extends DbTestCase
 
         // Wertarten: heal, shield, damage (Entzug), none.
         self::assertSame(['kind' => 'heal', 'amount' => 30], $cards['nature.heilende_wurzeln']['value']);
-        self::assertSame(['kind' => 'shield', 'amount' => 50], $cards['frost.kristallschild']['value']);
+        self::assertSame(['kind' => 'shield', 'amount' => 62], $cards['frost.kristallschild']['value']);
         $shield = $cards['frost.kristallschild'];
-        self::assertSame(['kind' => 'status', 'target' => 'self', 'status' => 'elemental_resist', 'school' => 'all', 'turns' => 2, 'amount' => 10], $shield['effects'][0]);
+        self::assertSame(['kind' => 'status', 'target' => 'self', 'status' => 'elemental_resist', 'school' => 'elemental', 'turns' => 2, 'amount' => 25], $shield['effects'][0]);
         $drain = $cards['umbra.seelenraub'];
         self::assertSame(['kind' => 'damage', 'amount' => 58], $drain['value']);
         self::assertSame(['kind' => 'heal_pct', 'target' => 'self', 'amount' => 15], $drain['effects'][0]);

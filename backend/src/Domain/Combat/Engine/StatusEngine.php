@@ -225,8 +225,10 @@ final class StatusEngine
 
     /**
      * Summe der Werte aller Status einer Regelart (mit Vorzeichen `rule.sign`, Standard +1).
-     * Mit $damageSchool nur Status, deren Schule passt ("all" oder gleich); Schaden ohne Schule (null)
-     * wird von schulgebundenen Arten (resistance, school_damage_taken_pct) nicht berührt.
+     * Mit $damageSchool nur Status, deren Schulwähler passt: "all" (jede Schadensschule einschließlich `neutral`),
+     * "elemental" (nur die acht Schulen des Kreises `combat.circle.ring`, nicht `neutral`; Ruling 9, M3-C Task 6)
+     * oder genau die Schule. Schaden ohne Schule (null) wird von schulgebundenen Arten (resistance,
+     * school_damage_taken_pct) nicht berührt.
      */
     public static function modifier(BattleState $s, Participant $p, string $kind, ?string $damageSchool = null): int
     {
@@ -240,7 +242,7 @@ final class StatusEngine
             if (self::kind($def) !== $kind) {
                 continue;
             }
-            if ($schoolBound && $inst['school'] !== null && $inst['school'] !== 'all' && $inst['school'] !== $damageSchool) {
+            if ($schoolBound && !self::schoolMatches($s, $inst['school'], (string) $damageSchool)) {
                 continue;
             }
             $rule = is_array($def['rule'] ?? null) ? $def['rule'] : [];
@@ -248,6 +250,27 @@ final class StatusEngine
             $sum += $sign * $inst['value'];
         }
         return $sum;
+    }
+
+    /** Schulwähler eines Status (null, "all", "elemental" oder eine Schule) gegen die Schadensschule. */
+    private static function schoolMatches(BattleState $s, ?string $selector, string $damageSchool): bool
+    {
+        return match ($selector) {
+            null, 'all', $damageSchool => true,
+            'elemental' => in_array($damageSchool, self::elementalSchools($s), true),
+            default => false,
+        };
+    }
+
+    /** @return list<string> die acht Schulen aus `combat.circle.ring` im Snapshot */
+    private static function elementalSchools(BattleState $s): array
+    {
+        $combat = $s->snapshot['combat'] ?? null;
+        $ring = is_array($combat) && is_array($combat['circle'] ?? null) ? ($combat['circle']['ring'] ?? null) : null;
+        if (!is_array($ring) || !array_is_list($ring)) {
+            throw new CorruptStateException('circle.ring fehlt im Snapshot');
+        }
+        return array_values(array_filter($ring, 'is_string'));
     }
 
     /**

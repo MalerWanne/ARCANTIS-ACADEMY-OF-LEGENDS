@@ -118,7 +118,7 @@ final class EffectEngineTest extends TestCase
         EffectEngine::cast($s, 0, F::spell('frost.kristallschild'), 0, $rng, $log);
         self::assertSame(0, $rng->cursor());
         self::assertSame(['cast', 'status_add', 'status_add'], array_column($log->all(), 'type'));
-        self::assertSame(50, F::status($s->participants[0], 'shield')['value'] ?? null);
+        self::assertSame(62, F::status($s->participants[0], 'shield')['value'] ?? null);
     }
 
     public function testResonance8_16_24AndResetOnOtherSchool(): void
