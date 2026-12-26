@@ -5,8 +5,8 @@
 import { reportClientError } from '../net/clientErrors';
 import type { GraphicsProfile } from '../state/graphicsProfile';
 import { FALLBACK_KEY, PROFILE_RANK, type Choreography, type Step, type StepKind } from './vfx/choreography';
-import type { CombatEvent } from './types';
-import { reactionLabel, statusLabel } from './labels';
+import type { CombatEvent, CombatView } from './types';
+import { reactionLabel, statusHeals, statusLabel } from './labels';
 
 export type PlaybackSpeed = 1 | 2 | 'short';
 
@@ -15,8 +15,13 @@ export interface PlaybackContext {
   profile: GraphicsProfile;
   reducedMotion: boolean;
   choreos: Map<string, Choreography>;
-  /** Anzeigenamen der Zauber (aus CombatView.cards); ohne Eintrag erscheint der Schlüssel. */
-  spellNames?: Record<string, string>;
+  /**
+   * Anzeigenamen der Zauber (CombatView.cards und CombatView.spellNames). Ohne Eintrag erscheint nie der Rohschlüssel,
+   * sondern „Zauber“ (eigene Figur) bzw. „Gegnerzauber“.
+   */
+  spellNames?: Readonly<Record<string, string>>;
+  /** Slot der eigenen Figur (CombatView.you.slot) für die Ersatzbezeichnung unbekannter Zauber. */
+  youSlot?: number | null;
   /** Meldung für unbekannte Ereignistypen; Standard: Fehlerprotokoll des Clients. */
   onUnknownEvent?: (event: CombatEvent) => void;
 }
@@ -37,8 +42,19 @@ export interface PlaybackItem {
 
 const MOTION_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(['shake', 'slowmo', 'camera_zoom', 'camera_focus']);
 
+const reportedUnknown = new Set<string>();
+
+/** Meldet einen unbekannten Ereignistyp ins Fehlerprotokoll – je Typ nur einmal je Sitzung (Neuplanung wiederholt nicht). */
 export function reportUnknownEvent(event: CombatEvent): void {
-  void reportClientError({ kind: 'scene', asset: `combat_event:${String(event.type).slice(0, 64)}`, message: 'Unbekannter Ereignistyp' });
+  const type = String(event.type).slice(0, 64);
+  if (reportedUnknown.has(type)) return;
+  reportedUnknown.add(type);
+  void reportClientError({ kind: 'scene', asset: `combat_event:${type}`, message: 'Unbekannter Ereignistyp' });
+}
+
+/** Nur für Tests: vergisst die schon gemeldeten Typen. */
+export function resetUnknownEventReports(): void {
+  reportedUnknown.clear();
 }
 
 /** Zerlegt in Gruppen: ein `cast` oder `round_start` beginnt eine neue Gruppe. */
@@ -57,6 +73,9 @@ export function groupEvents(events: CombatEvent[]): CombatEvent[][] {
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+/** Eigener Eintrag einer festen Tabelle; Prototyp-Schlüssel („constructor“, „__proto__“) zählen nicht. */
+const own = (table: Readonly<Record<string, string>>, key: string | null): string | null =>
+  key !== null && Object.hasOwn(table, key) ? (table[key] as string) : null;
 
 const MISS_REASONS: Record<string, string> = {
   roll: 'Verfehlt', no_target: 'Kein Ziel', insufficient_essence: 'Zu wenig Essenz', insufficient_mana: 'Zu wenig Mana', invalid_card: 'Ungültige Karte',
@@ -69,49 +88,116 @@ const RESULT_TEXT: Record<string, string> = { victory: 'Sieg', defeat: 'Niederla
 
 interface Info { kind: 'number' | 'status_icon' | 'banner'; params: Record<string, unknown> }
 
-/** Profilunabhängige Darstellung eines Ereignisses; null nur für unbekannte Typen. */
-function infoFor(e: CombatEvent, spellNames: Record<string, string>): Info | null {
+/** Anzeigename eines Zaubers: Name aus den Serverdaten, sonst eine deutsche Ersatzbezeichnung, nie der Rohschlüssel. */
+export function spellLabel(spell: string | null, actor: number | null, names: Readonly<Record<string, string>>, youSlot: number | null | undefined): string {
+  const name = own(names, spell);
+  if (name !== null) return name;
+  return actor !== null && youSlot !== undefined && youSlot !== null && actor !== youSlot ? 'Gegnerzauber' : 'Zauber';
+}
+
+/**
+ * Anzeigenamen aller Zauber, die der Server nennt: Handkarten (`cards`) und Zauber aus Ereignissen (`spellNames`).
+ * Nur eigene, nichtleere Zeichenketten; eine leere PHP-Tabelle (`[]`) zählt als keine.
+ */
+export function spellNamesOf(view: Pick<CombatView, 'cards' | 'spellNames'> | null | undefined): Record<string, string> {
+  const names: Record<string, string> = {};
+  const extra: unknown = view?.spellNames;
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+    for (const [k, v] of Object.entries(extra)) if (typeof v === 'string' && v !== '') names[k] = v;
+  }
+  for (const c of Object.values(view?.cards ?? {})) if (typeof c?.name === 'string' && c.name !== '') names[c.key] = c.name;
+  return names;
+}
+
+const essenceText = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n)} Essenz`;
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** Text eines Status-Ticks: Wirkung aus der Payload (Betäubung setzt aus, Dauer geändert), sonst der Statusname. */
+function tickText(p: Record<string, unknown>): string {
+  const effect = str(p.effect);
+  if (effect === 'skip_action') return `${statusLabel(str(p.key))}: setzt aus`;
+  const delta = num(p.delta);
+  if (effect === 'modify_duration' && delta !== null) {
+    const side = str(p.side) === 'buff' ? 'Stärkungen' : 'Schwächungen';
+    return `${side} ${delta < 0 ? '−' : '+'}${plural(Math.abs(delta), 'Runde', 'Runden')}`;
+  }
+  return statusLabel(str(p.key));
+}
+
+/**
+ * Profilunabhängige Darstellung eines Ereignisses (mindestens ein Element); null nur für unbekannte Typen.
+ * `params.feedback` benennt die Art der Treffer-Rückmeldung (feedback.ts, DOM-Spiegel `data-feedback`).
+ */
+function infoFor(e: CombatEvent, names: Readonly<Record<string, string>>, youSlot: number | null | undefined): Info[] | null {
   const p = e.payload ?? {};
   const target = num(p.target);
   const slot = num(p.slot);
   const school = str(p.school);
   const signed = (n: number | null, sign: string) => (n === null ? '' : `${sign}${n}`);
+  const one = (kind: Info['kind'], params: Record<string, unknown>): Info[] => [{ kind, params }];
   switch (e.type) {
-    case 'round_start': return { kind: 'banner', params: { text: `Runde ${num(p.round) ?? e.round}` } };
-    case 'essence_gain': return { kind: 'number', params: { slot, text: `${signed(num(p.amount), '+')} Essenz`.trim(), tone: 'essence' } };
-    case 'draw': return { kind: 'banner', params: { slot, text: `${num(p.count) ?? ''} Karte(n) gezogen`.trim() } };
-    case 'mercy_draw': return { kind: 'banner', params: { slot, text: 'Notkarte gezogen' } };
-    case 'exchange': return { kind: 'banner', params: { slot, text: 'Karte getauscht' } };
+    case 'round_start': return one('banner', { text: `Runde ${num(p.round) ?? e.round}` });
+    case 'essence_gain': {
+      const amount = num(p.amount);
+      return one('number', { slot, text: amount === null ? 'Essenz' : essenceText(amount), amount, tone: 'essence', feedback: amount !== null && amount < 0 ? 'essence_loss' : 'essence_gain' });
+    }
+    case 'draw': return one('banner', { slot, text: `${plural(num(p.count) ?? 1, 'Karte', 'Karten')} gezogen`, draw: true });
+    case 'mercy_draw': return one('banner', { slot, text: 'Notkarte gezogen', draw: true });
+    case 'exchange': return one('banner', { slot, text: 'Karte getauscht' });
     case 'cast': {
       const spell = str(p.spell);
-      return { kind: 'banner', params: { slot: num(p.actor), spell, school, text: spell === null ? 'Zauber' : (spellNames[spell] ?? spell) } };
+      const actor = num(p.actor);
+      const out: Info[] = [{ kind: 'banner', params: { slot: actor, spell, school, text: spellLabel(spell, actor, names, youSlot) } }];
+      const paid = num(p.essence);
+      if (paid !== null && paid > 0) out.push({ kind: 'number', params: { slot: actor, text: essenceText(-paid), amount: -paid, tone: 'essence', feedback: 'essence_spend' } });
+      return out;
     }
-    case 'hit': return { kind: 'number', params: { slot: target, text: 'Treffer', tone: 'hit' } };
-    case 'miss': return { kind: 'number', params: { slot: target ?? num(p.actor), text: MISS_REASONS[str(p.reason) ?? 'roll'] ?? 'Verfehlt', tone: 'miss' } };
-    case 'crit': return { kind: 'number', params: { slot: target, text: 'Kritischer Treffer', tone: 'crit' } };
-    case 'damage': return { kind: 'number', params: { slot: target, text: signed(num(p.amount), '−'), amount: num(p.amount), hp: num(p.hp), school, tone: 'damage' } };
-    case 'heal': return { kind: 'number', params: { slot: target, text: signed(num(p.amount), '+'), amount: num(p.amount), hp: num(p.hp), tone: 'heal' } };
-    case 'absorb': return { kind: 'number', params: { slot: target, text: `Absorbiert ${num(p.amount) ?? ''}`.trim(), amount: num(p.amount), key: str(p.key), tone: 'absorb' } };
-    case 'shield_break': return { kind: 'number', params: { slot: target, text: 'Schild zerbrochen', key: str(p.key), tone: 'break' } };
-    case 'status_add': return { kind: 'status_icon', params: { slot: target, key: str(p.key), label: statusLabel(str(p.key)), turns: num(p.turns), stacks: num(p.stacks), school, change: 'add' } };
-    case 'status_tick': return { kind: 'status_icon', params: { slot: target, key: str(p.key), label: statusLabel(str(p.key)), effect: str(p.effect), delta: num(p.delta), change: 'tick' } };
-    case 'status_expire': return { kind: 'status_icon', params: { slot: target, key: str(p.key), label: statusLabel(str(p.key)), reason: str(p.reason), change: 'expire' } };
-    case 'status_resist': return { kind: 'number', params: { slot: target, status: str(p.status), text: RESIST_REASONS[str(p.reason) ?? ''] ?? 'Wirkung verworfen', tone: 'resist' } };
-    case 'reaction': return { kind: 'banner', params: { slot: target, key: str(p.key), text: `Reaktion: ${reactionLabel(str(p.key))}` } };
-    case 'summon': return { kind: 'banner', params: { slot, text: `${str(p.name) ?? 'Beschwörung'} erscheint` } };
-    case 'phase_change': return { kind: 'banner', params: { slot, key: str(p.key), text: str(p.name) ?? `Phase ${num(p.to) ?? ''}`.trim() } };
+    case 'hit': return one('number', { slot: target, text: 'Treffer', tone: 'hit', feedback: 'hit' });
+    case 'miss': return one('number', { slot: target ?? num(p.actor), text: own(MISS_REASONS, str(p.reason) ?? 'roll') ?? 'Verfehlt', tone: 'miss', feedback: 'miss' });
+    case 'crit': return one('number', { slot: target, text: 'Kritisch!', tone: 'crit', feedback: 'crit' });
+    case 'damage': {
+      const crit = p.crit === true;
+      return one('number', { slot: target, text: signed(num(p.amount), '−'), amount: num(p.amount), hp: num(p.hp), school, crit, tone: crit ? 'crit' : 'damage', feedback: 'damage' });
+    }
+    case 'heal': return one('number', { slot: target, text: signed(num(p.amount), '+'), amount: num(p.amount), hp: num(p.hp), tone: 'heal', feedback: 'heal' });
+    case 'absorb': return one('number', { slot: target, text: `Absorbiert ${num(p.amount) ?? ''}`.trim(), amount: num(p.amount), key: str(p.key), tone: 'absorb', feedback: 'absorb' });
+    case 'shield_break': return one('number', { slot: target, text: 'Schild gebrochen', key: str(p.key), tone: 'break', feedback: 'shield_break' });
+    case 'status_add': {
+      const stacks = num(p.stacks);
+      return one('status_icon', { slot: target, key: str(p.key), label: `${statusLabel(str(p.key))}${stacks !== null && stacks > 1 ? ` ×${stacks}` : ''}`, turns: num(p.turns), stacks, school, change: 'add', feedback: 'status_add' });
+    }
+    case 'status_tick': {
+      // Ticks mit Betrag (Verbrennung, Gift, Fluch, Zeitrunen, Regeneration) tragen `amount` und `hp` wie damage/heal.
+      const amount = num(p.amount), key = str(p.key);
+      if (amount !== null) {
+        const heal = statusHeals(key);
+        return one('number', {
+          slot: target, text: signed(amount, heal ? '+' : '−'), amount, hp: num(p.hp), status: key, school, tone: heal ? 'heal' : 'damage', feedback: heal ? 'heal' : 'damage', tick: true,
+        });
+      }
+      return one('status_icon', { slot: target, key: str(p.key), label: tickText(p), effect: str(p.effect), delta: num(p.delta), change: 'tick', feedback: 'status_tick' });
+    }
+    case 'status_expire': return one('status_icon', { slot: target, key: str(p.key), label: statusLabel(str(p.key)), reason: str(p.reason), change: 'expire', feedback: 'status_expire' });
+    case 'status_resist': {
+      const reason = str(p.reason);
+      return one('number', { slot: target, status: str(p.status), text: own(RESIST_REASONS, reason) ?? 'Wirkung verworfen', tone: 'resist', feedback: reason === 'immune' ? 'immune' : 'resist' });
+    }
+    case 'reaction': return one('banner', { slot: target, key: str(p.key), text: `Reaktion: ${reactionLabel(str(p.key))}` });
+    case 'summon': return one('banner', { slot, text: `${str(p.name) ?? 'Beschwörung'} erscheint` });
+    case 'phase_change': return one('banner', { slot, key: str(p.key), text: str(p.name) ?? `Phase ${num(p.to) ?? ''}`.trim() });
     case 'announce': {
       const what = str(p.spell) ?? str(p.mechanic);
-      return { kind: 'banner', params: { slot: num(p.actor), spell: str(p.spell), inRounds: num(p.inRounds), text: `Ankündigung${what === null ? '' : `: ${spellNames[what] ?? what}`}` } };
+      const name = own(names, what);
+      return one('banner', { slot: num(p.actor), spell: str(p.spell), inRounds: num(p.inRounds), text: `Ankündigung${name === null ? '' : `: ${name}`}` });
     }
-    case 'announce_cancel': return { kind: 'banner', params: { slot: num(p.source), text: CANCEL_REASONS[str(p.reason) ?? ''] ?? 'Angriff abgebrochen' } };
-    case 'defeat': return { kind: 'banner', params: { slot, text: 'Besiegt' } };
-    case 'flee': return { kind: 'banner', params: { slot, text: 'Flucht' } };
-    case 'pause': return { kind: 'banner', params: { text: 'Kampf pausiert' } };
-    case 'resume': return { kind: 'banner', params: { text: 'Kampf fortgesetzt' } };
-    case 'timeout': return { kind: 'banner', params: { text: 'Zeit abgelaufen: Runde ausgesetzt' } };
-    case 'result': return { kind: 'banner', params: { text: RESULT_TEXT[str(p.result) ?? ''] ?? 'Kampfende', result: str(p.result) } };
-    case 'reward': return { kind: 'banner', params: { text: 'Belohnung', xp: num(p.xp), gold: num(p.gold) } };
+    case 'announce_cancel': return one('banner', { slot: num(p.source), text: own(CANCEL_REASONS, str(p.reason)) ?? 'Angriff abgebrochen' });
+    case 'defeat': return one('banner', { slot, text: 'Besiegt' });
+    case 'flee': return one('banner', { slot, text: 'Flucht' });
+    case 'pause': return one('banner', { text: 'Kampf pausiert' });
+    case 'resume': return one('banner', { text: 'Kampf fortgesetzt' });
+    case 'timeout': return one('banner', { text: 'Zeit abgelaufen: Runde ausgesetzt' });
+    case 'result': return one('banner', { text: own(RESULT_TEXT, str(p.result)) ?? 'Kampfende', result: str(p.result) });
+    case 'reward': return one('banner', { text: 'Belohnung', xp: num(p.xp), gold: num(p.gold) });
     default: return null;
   }
 }
@@ -150,17 +236,20 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
     }
     let t = impact;
     for (const e of group) {
-      let info = infoFor(e, names);
-      if (info === null) {
+      let infos = infoFor(e, names, ctx.youSlot);
+      if (infos === null) {
         (ctx.onUnknownEvent ?? reportUnknownEvent)(e);
-        info = { kind: 'banner', params: { text: 'Unbekanntes Ereignis', type: String(e.type).slice(0, 64) } };
+        infos = [{ kind: 'banner', params: { text: 'Unbekanntes Ereignis', type: String(e.type).slice(0, 64) } }];
       }
-      const dur = INFO_DUR[variant][info.kind];
-      // Die Ankündigungs- und Ergebnisbanner stehen am Anfang bzw. Ende, alles andere hängt am Treffermoment.
-      const start = e.type === 'cast' || e.type === 'round_start' ? 0 : t;
-      items.push({ seq: e.seq, group: gi, at: cursor + start * scale, dur: dur * scale, kind: info.kind, params: info.params, info: true });
-      if (start === t && e.type !== 'cast' && e.type !== 'round_start') t += STAGGER[variant];
-      end = Math.max(end, start + dur);
+      // Das Wirken (Name, Essenzverbrauch) steht am Gruppenanfang, alles andere hängt am Treffermoment.
+      const head = e.type === 'cast' || e.type === 'round_start';
+      for (const info of infos) {
+        const dur = INFO_DUR[variant][info.kind];
+        const start = head ? 0 : t;
+        items.push({ seq: e.seq, group: gi, at: cursor + start * scale, dur: dur * scale, kind: info.kind, params: info.params, info: true });
+        if (!head) t += STAGGER[variant];
+        end = Math.max(end, start + dur);
+      }
     }
     cursor += end * scale;
   });

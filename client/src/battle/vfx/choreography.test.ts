@@ -64,8 +64,30 @@ describe('Laden', () => {
 
   it('überspringt fehlerhafte Dateien und meldet sie', () => {
     const errors: string[] = [];
-    const map = buildChoreographyMap({ './ok.json': doc(), './kaputt.json': { key: 'a' }, './schema.json': { foo: 1 } }, (f) => errors.push(f));
-    expect([...map.keys()]).toEqual(['x.y']);
+    const map = buildChoreographyMap({ './_fallback.json': fallbackJson, './ok.json': doc(), './kaputt.json': { key: 'a' }, './schema.json': { foo: 1 } }, (f) => errors.push(f));
+    expect([...map.keys()].sort()).toEqual(['_fallback', 'x.y']);
     expect(errors).toEqual(['./kaputt.json']);
+  });
+
+  it('meldet doppelte Schlüssel statt still zu überschreiben; die erste Datei gilt', () => {
+    const errors: { file: string; message: string }[] = [];
+    const first = doc({ full: [step({ kind: 'beam' })] });
+    const second = doc({ full: [step({ kind: 'flash' })] });
+    const map = buildChoreographyMap({ './_fallback.json': fallbackJson, './b.json': second, './a.json': first }, (file, e) => errors.push({ file, message: e.message }));
+    expect(map.get('x.y')?.full[0]?.kind).toBe('beam');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.file).toBe('./b.json');
+    expect(errors[0]?.message).toMatch(/doppelter Schlüssel „x\.y“ \(schon in \.\/a\.json\)/);
+  });
+
+  it('verlangt _fallback (fehlend oder ungültig → Fehler)', () => {
+    expect(() => buildChoreographyMap({ './ok.json': doc() })).toThrowError(/_fallback/);
+    expect(() => buildChoreographyMap({ './_fallback.json': { key: '_fallback', full: 'x', short: [] } })).toThrowError(ChoreographyError);
+  });
+
+  it('Prototyp-Schlüssel sind keine gültigen Werte (minProfile „constructor“, „toString“)', () => {
+    for (const minProfile of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(() => parseChoreography(doc({ full: [step({ minProfile })] })), minProfile).toThrowError(ChoreographyError);
+    }
   });
 });

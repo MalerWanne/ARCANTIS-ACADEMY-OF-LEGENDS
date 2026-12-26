@@ -178,4 +178,48 @@ describe('useCombat', () => {
     expect(useCombat.getState().view?.you?.hp).toBe(50);
     expect(useCombat.getState().view?.you?.essence).toBe(2);
   });
+
+  it('Zaubernamen aus Ereignissen sammeln sich über Antworten (auch Deltas), ein neuer Kampf beginnt leer', () => {
+    const { applyResponse } = useCombat.getState();
+    applyResponse(mk([ev(1)], { spellNames: { 'enemy.a': 'Stoß' } }));
+    applyResponse(mk([ev(2)], { spellNames: { 'enemy.b': 'Polster' } }));
+    expect(useCombat.getState().view?.spellNames).toEqual({ 'enemy.a': 'Stoß', 'enemy.b': 'Polster' });
+    // PHP liefert eine leere Tabelle als Liste: zählt als „keine Namen“.
+    applyResponse(mk([ev(3)], { spellNames: [] as unknown as Record<string, string> }));
+    expect(useCombat.getState().view?.spellNames).toEqual({ 'enemy.a': 'Stoß', 'enemy.b': 'Polster' });
+    applyResponse({ ...mk([ev(1)]), combatRef: '1b8f4f0e-6a57-4b43-9a53-1f0a8c1f7a11' });
+    expect(useCombat.getState().view?.spellNames).toEqual({});
+  });
+
+  it('revealHand: neue Karten schon beim eigenen Ziehen, bevor der Zug ganz abgespielt ist', () => {
+    const s0 = useCombat.getState();
+    s0.applyResponse(mk([], { cards: { a: card } }));
+    s0.playbackDone(0);
+    expect(useCombat.getState().ui).toBe('choosing');
+    useCombat.getState().selectCard('c-1');
+    expect(useCombat.getState().confirm('cast')).toBe(true);
+    const next = mk([ev(5, 'cast'), ev(6, 'round_start'), ev(7, 'draw')], {
+      you: { slot: 0, hp: 50, hpMax: 50, mana: 10, manaMax: 10, essence: 1, hand: [{ id: 'c-2', spell: 'a' }, { id: 'c-3', spell: 'a' }], deckCount: 1, discardCount: 1, exchangesLeft: 1 },
+    });
+    useCombat.getState().applyActionResponse(next);
+    expect(useCombat.getState().ui).toBe('resolving');
+    expect(useCombat.getState().shown?.you?.hand.map((c) => c.id)).toEqual(['c-1']);
+    useCombat.getState().revealHand();
+    const r = useCombat.getState();
+    expect(r.handRevealed).toBe(true);
+    expect(r.shown?.you?.hand.map((c) => c.id)).toEqual(['c-2', 'c-3']);
+    expect(r.shown?.you?.deckCount).toBe(1);
+    // LP und Essenz folgen weiterhin erst dem Ende der Wiedergabe.
+    expect(r.shown?.you?.essence).toBe(2);
+    expect(r.ui).toBe('resolving');
+    r.playbackDone(3);
+    expect(useCombat.getState().handRevealed).toBe(false);
+    expect(useCombat.getState().ui).toBe('choosing');
+  });
+
+  it('revealHand nach Kampfende ändert nichts', () => {
+    useCombat.getState().applyResponse(mk([ev(1)], { result: 'victory' }));
+    useCombat.getState().revealHand();
+    expect(useCombat.getState().handRevealed).toBe(false);
+  });
 });

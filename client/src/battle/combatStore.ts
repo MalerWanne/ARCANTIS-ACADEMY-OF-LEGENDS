@@ -17,6 +17,11 @@ interface CombatStore {
   /** Höchste `seq`, die der Client je übernommen hat (Grundlage für `GET state?since=`). */
   lastSeq: number;
   ui: CombatUi;
+  /**
+   * Die Wiedergabe hat das letzte eigene Ziehen (draw/mercy_draw) erreicht: die Hand zeigt schon den neuen Stand
+   * (`view.you.hand`) und fährt ein, bevor der Zug ganz abgespielt ist (nicht wählbar bis `choosing`).
+   */
+  handRevealed: boolean;
   selectedCard: string | null;
   selectedTarget: number | null;
   pending: PendingAction | null;
@@ -39,6 +44,8 @@ interface CombatStore {
   /** Aktion ohne Zustand gescheitert (Netz, 5xx): zurück zur Auswahl mit Meldung. */
   failAction: (message: string) => void;
   dequeue: (n: number) => void;
+  /** Zieh-Ereignis der eigenen Figur abgespielt: Hand nach Serverstand zeigen (siehe handRevealed). */
+  revealHand: () => void;
   /** Die Szene hat `n` Ereignisse abgespielt: anzeigen, was der Server sagt, und weiter zu Auswahl bzw. Ergebnis. */
   playbackDone: (n: number) => void;
   clearError: () => void;
@@ -46,8 +53,14 @@ interface CombatStore {
 }
 
 const initial = {
-  view: null, shown: null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, selectedCard: null, selectedTarget: null,
+  view: null, shown: null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, handRevealed: false, selectedCard: null, selectedTarget: null,
   pending: null as PendingAction | null, error: null as string | null,
+};
+
+const asNames = (v: unknown): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, n] of Object.entries(v)) if (typeof n === 'string') out[k] = n;
+  return out;
 };
 
 const inHand = (v: CombatView | null, id: string | null) => id !== null && (v?.you?.hand ?? []).some((c) => c.id === id);
@@ -72,7 +85,9 @@ export const useCombat = create<CombatStore>((set, get) => ({
       const newest = fresh.reduce((m, e) => Math.max(m, e.seq), lastSeq);
       // Deltas (`since`) tragen keine Kartendefinitionen: die bekannten bleiben erhalten.
       const cards: Record<string, CardDef> | undefined = v.cards ?? (sameCombat ? s.view?.cards : undefined);
-      const view: CombatView = cards ? { ...v, cards } : v;
+      // Zaubernamen aus Ereignissen sammeln sich über Antworten hinweg (ein Delta nennt nur seine eigenen).
+      const names = { ...(sameCombat ? asNames(s.view?.spellNames) : {}), ...asNames(v.spellNames) };
+      const view: CombatView = { ...v, ...(cards ? { cards } : {}), spellNames: names };
       if (!sameCombat) {
         return { ...initial, view, shown: view, queue: fresh, lastSeq: newest, ui: 'entering' as CombatUi };
       }
@@ -80,7 +95,7 @@ export const useCombat = create<CombatStore>((set, get) => ({
     }),
   applyActionResponse: (v) => {
     get().applyResponse(v);
-    if (get().ui === 'confirming') set({ ui: 'resolving', pending: null, selectedCard: null, selectedTarget: null });
+    if (get().ui === 'confirming') set({ ui: 'resolving', pending: null, selectedCard: null, selectedTarget: null, handRevealed: false });
   },
   applyError: (e) => {
     if (!(e instanceof ApiError)) return false;
@@ -105,6 +120,12 @@ export const useCombat = create<CombatStore>((set, get) => ({
   },
   failAction: (message) => set((s) => (s.ui === 'confirming' ? { ui: 'choosing', pending: null, error: message } : { error: message })),
   dequeue: (n) => set((s) => ({ queue: s.queue.slice(Math.max(0, n)) })),
+  revealHand: () =>
+    set((s) => {
+      const hand = s.view?.you?.hand;
+      if (!s.shown?.you || !hand || s.view?.result !== undefined) return {};
+      return { handRevealed: true, shown: { ...s.shown, you: { ...s.shown.you, hand, deckCount: s.view?.you?.deckCount ?? s.shown.you.deckCount } } };
+    }),
   playbackDone: (n) =>
     set((s) => {
       const queue = s.queue.slice(Math.max(0, n));
@@ -113,7 +134,7 @@ export const useCombat = create<CombatStore>((set, get) => ({
       if (ended) ui = 'result';
       else if (queue.length === 0 && (ui === 'entering' || ui === 'resolving')) ui = 'choosing';
       return {
-        queue, ui, shown: s.view,
+        queue, ui, shown: s.view, handRevealed: false,
         selectedCard: inHand(s.view, s.selectedCard) ? s.selectedCard : null,
       };
     }),

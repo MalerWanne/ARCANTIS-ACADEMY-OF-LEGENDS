@@ -22,9 +22,13 @@ const ICONS: Record<string, ReactElement> = {
   all_enemies: <path d="M7 6 A5 5 0 1 0 7 16 A5 5 0 1 0 7 6 M17 8 A5 5 0 1 0 17 18 A5 5 0 1 0 17 8" />,
   self: <path d="M12 3.5 A4 4 0 1 0 12 11.5 A4 4 0 1 0 12 3.5 M4.5 21 C5.5 15.5 8.5 13.5 12 13.5 C15.5 13.5 18.5 15.5 19.5 21" />,
   ally: <path d="M9 4 A3.5 3.5 0 1 0 9 11 A3.5 3.5 0 1 0 9 4 M2.5 20 C3.3 15.5 5.8 13.5 9 13.5 C12.2 13.5 14.7 15.5 15.5 20 M17 8 V14 M14 11 H20" />,
-  flee: <path d="M4 7 H8 L16 17 H20 M4 17 H8 L10.5 14 M13.5 10 L16 7 H20 M18 5 L20 7 L18 9 M18 15 L20 17 L18 19" />,
+  // Flucht: Torbogen, aus dem ein Pfeil hinausführt (Zufallsziel: gekreuzte Pfeile, unten).
+  flee: <path d="M4 21 V9 A5 5 0 0 1 14 9 V21 M2.5 21 H15.5 M9 14 H21 M18 11 L21 14 L18 17" />,
   random_enemy: <path d="M4 7 H8 L16 17 H20 M4 17 H8 L10.5 14 M13.5 10 L16 7 H20 M18 5 L20 7 L18 9 M18 15 L20 17 L18 19" />,
 };
+
+/** Namen der Kampfsymbole (Tests: jedes Symbol hat eine eigene Form). */
+export const GLYPH_NAMES: readonly string[] = Object.keys(ICONS);
 
 export function Glyph({ name, className = '' }: { name: string; className?: string }) {
   return (

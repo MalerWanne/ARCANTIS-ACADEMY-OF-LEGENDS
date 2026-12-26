@@ -196,6 +196,8 @@ Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt ni
 | Fahnen (Bildstreifen), Kreaturen (Eule, Irrlicht, Motte), Glitzer, Tropfen, Schlagschatten, Kristall-Rückfall (prozedural, 2026-12-14) | `client/src/game/textures.ts` | wie Code |
 | Übungspuppe der Trainingsarena (Blockkachel `dummy`: Holzsockel, Pfahl, Querholz mit Strohbüscheln, Strohsack mit Zielscheibe; prozedural im Canvas gezeichnet, eigener Code, kein KI-Werkzeug, 2026-12-14) | `client/src/game/textures.ts` | wie Code |
 | App-Icon | `client/public/icons/icon.svg` (+ gerenderte PNGs) | wie Code |
+| Statussymbole des Kampfes (20 SVG-Strichzeichnungen: ein Symbol je Status aus `content/statuses.json`, Runenschild, allgemeiner Effekt; von Hand als Pfade geschrieben, kein KI-Werkzeug, 26.12.2026); Fluchtsymbol (Torbogen mit Pfeil) | `client/src/battle/icons/*.svg`, `client/src/battle/ui/SpellCard.tsx` | wie Code |
+| Kampfeffekte der Choreografie-Engine (Runenkreis, Geschoss, Strahl, Fläche, Portal, Beschwörungssäule, Bodeneffekt, Blitz; Phaser-Grafikprimitive) | `client/src/battle/arenaFx.ts` | wie Code |
 
 ## Audio
 

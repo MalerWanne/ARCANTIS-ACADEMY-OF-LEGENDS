@@ -82,6 +82,7 @@ final class CombatView
             }
             $view['participants'][] = $entry;
         }
+        $view['spellNames'] = self::spellNames($s, $events);
         if ($s->boss !== null) {
             $judgement = $s->boss['judgementRound'] ?? null;
             $view['boss'] = [
@@ -98,6 +99,41 @@ final class CombatView
             $view['rewards'] = $rewards;
         }
         return $view;
+    }
+
+    /**
+     * Anzeigenamen (Snapshot) der Zauber, die in den ausgelieferten Ereignissen (`cast`, `announce`, `announce_cancel`:
+     * `spell` bzw. `mechanic`) oder in einer offenen Ankündigung (`participants[].announce`) stehen – also nur, was
+     * der Client ohnehin schon sieht, nie ein Gegnerdeck. Auch in `since`-Deltas enthalten.
+     * @param list<Event> $events
+     * @return array<string, string>
+     */
+    private static function spellNames(BattleState $s, array $events): array
+    {
+        $spells = is_array($s->snapshot['spells'] ?? null) ? $s->snapshot['spells'] : [];
+        $keys = [];
+        foreach ($events as $e) {
+            if (in_array($e['type'], ['cast', 'announce', 'announce_cancel'], true)) {
+                foreach (['spell', 'mechanic'] as $field) {
+                    if (is_string($e['payload'][$field] ?? null)) {
+                        $keys[] = $e['payload'][$field];
+                    }
+                }
+            }
+        }
+        foreach ($s->ai as $memo) {
+            if (is_array($memo) && is_string($memo['spell'] ?? null) && is_int($memo['round'] ?? null) && $memo['round'] >= $s->round) {
+                $keys[] = $memo['spell'];
+            }
+        }
+        $out = [];
+        foreach ($keys as $key) {
+            $name = is_array($spells[$key] ?? null) ? ($spells[$key]['name'] ?? null) : null;
+            if (is_string($name) && $name !== '') {
+                $out[$key] = $name;
+            }
+        }
+        return $out;
     }
 
     /**

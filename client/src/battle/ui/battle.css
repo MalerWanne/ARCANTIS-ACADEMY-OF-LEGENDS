@@ -59,6 +59,9 @@
   padding: 1px 6px; font-size: 0.68rem; color: var(--c-light);
   background: rgba(51, 36, 94, 0.85); border: 1px solid var(--c-line-faint); border-radius: 2px;
 }
+.bt-status-icon { width: 1.1em; height: 1.1em; flex: none; }
+.bt-status--debuff { border-color: rgba(255, 140, 120, 0.55); }
+.bt-status--buff { border-color: rgba(150, 240, 170, 0.5); }
 .bt-status-turns { min-width: 14px; text-align: center; font-weight: 700; color: var(--c-gold-bright); background: rgba(11, 16, 32, 0.8); border-radius: 2px; }
 
 .bt-timer {

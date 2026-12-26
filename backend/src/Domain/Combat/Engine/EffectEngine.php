@@ -31,9 +31,10 @@ final class EffectEngine
 
     /**
      * @param array<string, mixed> $spell Zauberdefinition (wie im Snapshot)
+     * @param int|null $essencePaid bezahlte Essenz (Karte), steht dann als `essence` im Ereignis `cast`; null = Bossmechanik
      * @throws RuleViolation invalid_actor | invalid_target | event_budget
      */
-    public static function cast(BattleState $s, int $actorSlot, array $spell, ?int $targetSlot, Rng $rng, EventLog $log): void
+    public static function cast(BattleState $s, int $actorSlot, array $spell, ?int $targetSlot, Rng $rng, EventLog $log, ?int $essencePaid = null): void
     {
         $actor = $s->participants[$actorSlot] ?? null;
         if ($actor === null || $actor->defeated) {
@@ -66,7 +67,7 @@ final class EffectEngine
         $log->push('cast', [
             'actor' => $actorSlot, 'spell' => $key, 'school' => $school,
             'target' => $hostile ? $primary : ($targetSlot ?? $actorSlot), 'resonance' => $stage,
-        ]);
+        ] + ($essencePaid !== null ? ['essence' => $essencePaid] : []));
         if ($hostile && $primary === null) {
             $log->push('miss', ['actor' => $actorSlot, 'target' => null, 'reason' => 'no_target']);
             return;

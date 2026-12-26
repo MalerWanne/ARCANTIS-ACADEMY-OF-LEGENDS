@@ -204,6 +204,21 @@ final class RoundResolverTest extends TestCase
         self::assertSame('frost', $s->participants[0]->resonance['school']);
     }
 
+    public function testCastEventCarriesTheEssencePaidForTheCard(): void
+    {
+        [$s, $actions] = $this->duel('frost.eissplitter', 'frost.kristallschild', 10, 8);
+        $log = F::log();
+        RoundResolver::resolve($s, $actions, F::rng(), $log);
+        $casts = F::ofType($log->all(), 'cast');
+        self::assertCount(2, $casts);
+        foreach ($casts as $c) {
+            // Genau die abgebuchten Kosten des Zaubers, damit der Client „−N Essenz“ aus dem Ereignis zeigen kann.
+            self::assertSame($s->snapshot['spells'][$c['spell']]['cost']['essence'], $c['essence']);
+            self::assertGreaterThan(0, $c['essence']);
+        }
+        // Bossmechaniken kosten nichts und tragen kein Feld `essence` (EffectEngineTest prüft die genaue Payload).
+    }
+
     public function testUnaffordableAtResolutionFizzlesWithoutCost(): void
     {
         [$s, $actions] = $this->duel('frost.eissplitter', 'frost.eissplitter', 10, 8);

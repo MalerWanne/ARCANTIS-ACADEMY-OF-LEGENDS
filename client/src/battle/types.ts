@@ -102,6 +102,8 @@ export interface CombatView {
   rewardsGranted?: RewardsGranted;
   /** Nur bei vollem Zustand, nicht bei `since`-Deltas. */
   cards?: Record<string, CardDef>;
+  /** Anzeigenamen der Zauber aus den ausgelieferten Ereignissen und offenen Ankündigungen (auch Gegnerzauber). */
+  spellNames?: Record<string, string>;
   /** Beschädigter Zustand bei GET state. */
   invalid?: boolean;
   /** abandon: Grund. */

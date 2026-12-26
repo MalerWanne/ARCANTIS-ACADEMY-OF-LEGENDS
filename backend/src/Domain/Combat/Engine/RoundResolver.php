@@ -374,7 +374,7 @@ final class RoundResolver
         $p->mana -= $mana;
         array_splice($p->hand, $idx, 1);
         $p->discard[] = $card;
-        EffectEngine::cast($s, $slot, $spell, $target, $rng, $log);
+        EffectEngine::cast($s, $slot, $spell, $target, $rng, $log, $essence);
         return true;
     }
 

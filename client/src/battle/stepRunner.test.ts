@@ -1,19 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { StepRunner, castsOf, eventTypesOf, type StepHost } from './stepRunner';
+import { RUNNERS, StepRunner, castsOf, eventTypesOf, type StepHost } from './stepRunner';
 import type { RigCue } from './playerBattleAnim';
 import type { PlaybackItem } from './eventPlayer';
+import { STEP_KINDS, type StepKind } from './vfx/choreography';
+import { FeedbackMirror } from './feedback';
 
 function host() {
   const calls: string[] = [];
   const h: StepHost = {
-    slotPoint: (slot) => (slot >= 0 && slot < 4 ? { x: slot * 100, y: 50 } : null),
-    floatText: (at, text, tone) => calls.push(`float ${at.x} ${text} ${tone}`),
+    slotPoint: (slot, anchor = 'head') => (slot >= 0 && slot < 4 ? { x: slot * 100, y: anchor === 'foot' ? 200 : 50 } : null),
+    center: () => ({ x: 500, y: 300 }),
+    feedback: (fb, at) => calls.push(at ? `float ${at.x} ${fb.text} ${fb.tone}` : `banner ${fb.text}`),
     banner: (text) => calls.push(`banner ${text}`),
     ring: (at) => calls.push(`ring ${at.x}`),
     projectile: (a, b) => calls.push(`projectile ${a.x}->${b.x}`),
+    beam: (a, b) => calls.push(`beam ${a.x}->${b.x}`),
+    particles: (at, n) => calls.push(`particles ${at.x} ${n}`),
+    area: (at, r) => calls.push(`area ${at.x} ${r}`),
+    portal: (at) => calls.push(`portal ${at.x}`),
+    summonFx: (at) => calls.push(`summon ${at.x}`),
+    groundEffect: (at, r) => calls.push(`ground ${at.x},${at.y} ${r}`),
     flash: () => calls.push('flash'),
     shake: () => calls.push('shake'),
     darken: () => calls.push('darken'),
+    slowmo: (_d, f) => calls.push(`slowmo ${f}`),
+    cameraFocus: (at) => calls.push(`focus ${at.x}`),
+    cameraZoom: (_d, f) => calls.push(`zoom ${f}`),
+    sfx: (sound, seq) => calls.push(`sfx ${sound} ${seq}`),
     hitReact: (slot) => calls.push(`hit ${slot}`),
     wait: (ms) => { calls.push(`wait ${ms}`); return Promise.resolve(); },
   };
@@ -27,6 +40,81 @@ describe('StepRunner', () => {
     const { h, calls } = host();
     await new StepRunner(h, { cameraShake: true }).run(item('number', { slot: 1, text: '−12', tone: 'damage' }));
     expect(calls).toEqual(['float 100 −12 damage', 'wait 300']);
+  });
+
+  it('jede Schrittart hat einen Runner, und jeder Effekt zeichnet etwas (wait_for_event ist nur Zeitmarke)', async () => {
+    expect(Object.keys(RUNNERS).sort()).toEqual([...STEP_KINDS].sort());
+    const params: Partial<Record<StepKind, Record<string, unknown>>> = {
+      sfx: { sound: 'spell.inferno.cast' }, number: { slot: 1, text: '−3', tone: 'damage', feedback: 'damage' },
+      status_icon: { slot: 1, key: 'burn', label: 'Verbrennung', change: 'add' }, banner: { text: 'Runde 2' },
+    };
+    for (const kind of STEP_KINDS) {
+      const { h, calls } = host();
+      const r = new StepRunner(h, { cameraShake: true });
+      r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 2, school: 'frost' } }]));
+      const info = kind === 'number' || kind === 'status_icon' || kind === 'banner';
+      await r.run({ seq: 5, group: 0, at: 0, dur: 200, kind, params: params[kind] ?? {}, info });
+      const drawn = calls.filter((c) => !c.startsWith('wait'));
+      if (kind === 'wait_for_event') expect(drawn, kind).toEqual([]);
+      else expect(drawn.length, kind).toBe(1);
+      expect(calls.at(-1), kind).toBe('wait 200');
+    }
+  });
+
+  it('Effekte folgen Wirker und Ziel des Casts, Bodeneffekte am Fußpunkt, params lenken um', async () => {
+    const { h, calls } = host();
+    const r = new StepRunner(h, { cameraShake: true });
+    r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 2 } }]));
+    const run = (kind: StepKind, params: Record<string, unknown> = {}) => r.run({ seq: 5, group: 0, at: 0, dur: 100, kind, params, info: false });
+    await run('beam');
+    await run('ground_effect', { radius: 50 });
+    await run('area', { at: 'actor', radius: 9999 });
+    await run('camera_focus', { on: 'center' });
+    await run('particles', { burst: 500 });
+    await run('camera_zoom', { zoom: 5 });
+    await run('slowmo', { factor: 0.01 });
+    expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([
+      'beam 0->200', 'ground 200,200 50', 'area 0 400', 'focus 500', 'particles 200 48', 'zoom 1.6', 'slowmo 0.2',
+    ]);
+  });
+
+  it('Partikel richten sich nach dem Budget des Grafikprofils, ohne Budget keine', async () => {
+    const few = host();
+    const r = new StepRunner(few.h, { cameraShake: true, particleBudget: 5 });
+    r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 1 } }]));
+    await r.run({ seq: 5, group: 0, at: 0, dur: 100, kind: 'particles', params: { burst: 12 }, info: false });
+    expect(few.calls[0]).toBe('particles 100 5');
+    const none = host();
+    const r0 = new StepRunner(none.h, { cameraShake: true, particleBudget: 0 });
+    r0.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 1 } }]));
+    await r0.run({ seq: 5, group: 0, at: 0, dur: 100, kind: 'particles', params: { burst: 12 }, info: false });
+    expect(none.calls).toEqual(['wait 100']);
+  });
+
+  it('eine Choreografie erfindet keine Zahlen: number/status_icon ohne Ereignis (info = false) zeigen nichts', async () => {
+    const { h, calls } = host();
+    await new StepRunner(h, { cameraShake: true }).run({ seq: 1, group: 0, at: 0, dur: 100, kind: 'number', params: { slot: 1, text: '−999', tone: 'damage' }, info: false });
+    await new StepRunner(h, { cameraShake: true }).run({ seq: 1, group: 0, at: 0, dur: 100, kind: 'status_icon', params: { slot: 1, key: 'burn', label: 'X' }, info: false });
+    expect(calls).toEqual(['wait 100', 'wait 100']);
+  });
+
+  it('sfx-Schritt meldet Klang und Cast-seq (die Szene vermeidet Doppelungen)', async () => {
+    const { h, calls } = host();
+    await new StepRunner(h, { cameraShake: true }).run({ seq: 7, group: 0, at: 0, dur: 0, kind: 'sfx', params: { sound: 'spell.frost.cast' }, info: false });
+    await new StepRunner(h, { cameraShake: true }).run({ seq: 7, group: 0, at: 0, dur: 0, kind: 'sfx', params: { sound: 5 }, info: false });
+    expect(calls).toEqual(['sfx spell.frost.cast 7', 'wait 0', 'wait 0']);
+  });
+
+  it('informationstragende Schritte landen im DOM-Spiegel (data-feedback)', async () => {
+    const { h } = host();
+    const mirror = new FeedbackMirror(document.body);
+    const r = new StepRunner(h, { cameraShake: true, mirror });
+    await r.run(item('number', { slot: 1, text: '−12', tone: 'damage', feedback: 'damage' }, 3));
+    await r.run(item('banner', { text: 'Runde 2' }, 4));
+    await r.run({ ...item('number', { slot: 1, text: '−99', tone: 'damage', feedback: 'damage' }, 5), info: false });
+    const spans = [...mirror.el.querySelectorAll('[data-feedback]')].map((e) => `${(e as HTMLElement).dataset.feedback}:${e.textContent}`);
+    expect(spans).toEqual(['damage:−12', 'banner:Runde 2']);
+    mirror.destroy();
   });
 
   it('Statussymbol zeigt den deutschen Namen', async () => {
@@ -49,6 +137,7 @@ describe('StepRunner', () => {
     await r.run(item('hit_react', {}, 5));
     await r.run(item('rune_circle', { scale: 1 }, 5));
     expect(calls.filter((c) => !c.startsWith('wait'))).toEqual(['projectile 0->200', 'hit 2', 'ring 0']);
+    expect(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 2, school: 'frost' } }]).get(5)).toEqual({ actor: 0, target: 2, school: 'frost' });
   });
 
   it('Kamerawackeln nur, wenn das Profil es erlaubt', async () => {

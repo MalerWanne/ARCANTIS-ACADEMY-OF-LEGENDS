@@ -8,13 +8,17 @@ import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { loadBattleAssets, type TextureSource } from './assets';
 import { ACTOR_BOX, fitFigure, hudBand, slotPosition, unstackPlates, type SlotPos } from './layout';
 import { transitionDuration, transitionTimeline, type TransitionItem } from './transition';
-import { StepRunner, castsOf, eventTypesOf, type Point, type StepHost, type Tone } from './stepRunner';
+import { StepRunner, castsOf, eventTypesOf, type Point } from './stepRunner';
+import { ArenaFx, FONT_BODY, FONT_DISPLAY } from './arenaFx';
+import { FeedbackMirror } from './feedback';
 import { createFighterFigure, type FighterFigure } from './participantView';
 import type { RigCue } from './playerBattleAnim';
-import { planDuration, planPlayback } from './eventPlayer';
+import { planDuration, planPlayback, spellNamesOf } from './eventPlayer';
 import { loadChoreographies } from './vfx/choreography';
 import { useCombat } from './combatStore';
 import { combatAudio, cuesForEvents, enterBattleAudio, leaveBattleAudio, resultAudio } from '../audio/combatAudio';
+import { isCueKey, type CueKey } from '../audio/cues';
+import { reportClientError } from '../net/clientErrors';
 import type { CombatEvent, CombatParticipant, CombatView } from './types';
 
 export const BATTLE_SCENE_KEY = 'battle';
@@ -60,15 +64,13 @@ interface Fighter {
   slot: SlotPos;
 }
 
-const FONT_DISPLAY = "'Cinzel', Georgia, serif";
-const FONT_BODY = "'Alegreya Sans', 'Segoe UI', system-ui, sans-serif";
-const TONE_COLOR: Record<Tone, string> = {
-  essence: '#9ad8ff', hit: '#fff1cf', miss: '#c8c0d8', crit: '#ffd25a', damage: '#ff7a6a', heal: '#8ff0a0',
-  absorb: '#a8d8ff', break: '#ffd0a0', resist: '#d0c8ff', status: '#f3d891', neutral: '#fff1cf',
-};
 const hex = (c: string): number => parseInt(c.slice(1), 16);
 
-export class BattleScene extends Phaser.Scene implements StepHost {
+function reportChoreography(file: string, e: Error): void {
+  void reportClientError({ kind: 'scene', asset: `vfx:${file.slice(0, 64)}`, message: e.message.slice(0, 200) });
+}
+
+export class BattleScene extends Phaser.Scene {
   private cfg!: BattleInit;
   private def!: ArenaDef;
   private fx!: Phaser.GameObjects.Container;
@@ -84,6 +86,12 @@ export class BattleScene extends Phaser.Scene implements StepHost {
   private bannerText: Phaser.GameObjects.Text | null = null;
   private timers = new Set<number>();
   private runner!: StepRunner;
+  /** Effekte und Treffer-Rückmeldung der Choreografie-Engine (arenaFx.ts). */
+  private effects!: ArenaFx;
+  /** Unsichtbarer DOM-Spiegel der Rückmeldungen (Bildschirmleser, Tests). */
+  private mirror: FeedbackMirror | null = null;
+  /** Klänge der laufenden Wiedergabe je seq (Ereignis-Cues), damit `sfx`-Schritte nichts doppelt spielen. */
+  private cues = new Map<number, CueKey[]>();
   /** Spielt gerade Ereignisse ab (Startantwort oder Antwort auf eine Aktion). */
   private playing = false;
   private unsubscribe: (() => void) | null = null;
@@ -105,12 +113,17 @@ export class BattleScene extends Phaser.Scene implements StepHost {
 
   create(): void {
     const { width: w, height: h } = this.scale;
-    this.runner = new StepRunner(this, { cameraShake: this.cfg.graphics.cameraShake });
     this.fx = this.add.container(0, 0).setDepth(10);
     this.dim = this.add.rectangle(0, 0, w, h, hex(this.def.colors.skyTop), 1).setOrigin(0).setAlpha(0).setDepth(20);
     this.stage = this.add.container(0, 0).setDepth(30).setAlpha(0);
     this.shade = this.add.rectangle(0, 0, w, h, 0x000000, 1).setOrigin(0).setAlpha(0).setDepth(40);
     this.overlay = this.add.container(0, 0).setDepth(50);
+    this.effects = this.createEffects();
+    this.effects.loadIcons();
+    this.mirror = new FeedbackMirror(this.game.canvas.parentElement ?? document.body);
+    this.runner = new StepRunner(this.effects, {
+      cameraShake: this.cfg.graphics.cameraShake, particleBudget: Math.min(48, Math.floor(this.cfg.graphics.particles / 4)), mirror: this.mirror,
+    });
     const enemies = (this.cfg.view.participants ?? []).flatMap((p) => (p.team === 'enemy' && p.enemyKey ? [p.enemyKey] : []));
     this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies)
       .then((res) => { this.missing = res.missing; })
@@ -128,6 +141,9 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.relayout, this);
       for (const t of this.timers) window.clearTimeout(t);
       this.timers.clear();
+      this.effects.clear();
+      this.mirror?.destroy();
+      this.mirror = null;
     });
     this.runTransition(transitionTimeline({ short: this.cfg.short || !!this.cfg.resume, reducedMotion: this.cfg.reducedMotion || !!this.cfg.resume }));
   }
@@ -304,8 +320,10 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     const { width: w, height: h } = this.scale;
     this.dim.setSize(w, h);
     this.shade.setSize(w, h);
-    // Einfach und robust: Arena neu aufbauen, Figuren direkt an ihren Plätzen (kein erneutes Gleiten).
+    // Einfach und robust: Arena neu aufbauen, Figuren direkt an ihren Plätzen (kein erneutes Gleiten). Laufende
+    // Rückmeldungen und Effekte verlieren mit den Tweens ihr Ende – sie werden abgeräumt statt stehen zu bleiben.
     this.tweens.killAll();
+    this.effects.clear();
     for (const f of this.fighters) f.figure?.destroy();
     this.fighters = [];
     this.stage.removeAll(true);
@@ -463,12 +481,11 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       this.maybePlay();
     };
     if (queue.length === 0) { finish(); return; }
-    const spellNames: Record<string, string> = {};
-    for (const c of Object.values(store.view?.cards ?? {})) spellNames[c.key] = c.name;
+    const youSlot = store.view?.you?.slot ?? null;
     const bySeq = new Map<number, CombatEvent>(queue.map((e) => [e.seq, e]));
     const plan = planPlayback(queue, {
       speed: this.cfg.short ? 'short' : 1, profile: this.cfg.profile, reducedMotion: this.cfg.reducedMotion,
-      choreos: loadChoreographies(), spellNames,
+      choreos: loadChoreographies(reportChoreography), spellNames: spellNamesOf(store.view), youSlot,
     }).filter((it) => {
       const e = bySeq.get(it.seq);
       return !(announcedRound !== null && it.info && e?.type === 'round_start' && (typeof e.payload?.round === 'number' ? e.payload.round : e.round) === announcedRound);
@@ -476,12 +493,17 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     this.runner.setCasts(castsOf(queue));
     this.runner.setEventTypes(eventTypesOf(queue));
     // Klang je Ereignis: erklingt mit seinem informationstragenden Element (Wirken am Gruppenbeginn, Treffer im
-    // Treffermoment). Die Choreografieschritte `sfx` bleiben bis Task 13 stumm, damit nichts doppelt klingt.
+    // Treffermoment). `sfx`-Schritte der Choreografie ergänzen nur Klänge, die das Ereignis nicht schon spielt.
     const cues = cuesForEvents(queue, store.view);
+    this.cues = cues;
+    // Neue Karten kommen mit dem letzten eigenen Ziehen der Wiedergabe in die Hand, nicht erst nach dem ganzen Zug.
+    const lastDraw = [...queue].reverse().find((e) => (e.type === 'draw' || e.type === 'mercy_draw') && e.payload?.slot === youSlot)?.seq ?? null;
+    const heard = new Set<number>();
     for (const it of plan) {
       this.later(it.at, () => {
-        if (it.info) for (const key of cues.get(it.seq) ?? []) combatAudio.playCue(key);
+        if (it.info && !heard.has(it.seq)) { heard.add(it.seq); for (const key of cues.get(it.seq) ?? []) combatAudio.playCue(key); }
         void this.runner.run(it);
+        if (it.info && it.seq === lastDraw) useCombat.getState().revealHand();
         // LP im Namensschild folgen dem Wert aus der Payload (damage/heal tragen `hp`), keiner eigenen Rechnung.
         const slot = it.params.slot, hp = it.params.hp;
         if (it.info && typeof slot === 'number' && typeof hp === 'number') this.setPlateHp(slot, hp);
@@ -529,78 +551,30 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     this.timers.add(id);
   }
 
-  /* ------------------------------------------------------------ StepHost (stepRunner.ts) */
+  /* ------------------------------------------------------------ Effekte (arenaFx.ts) */
 
-  slotPoint(slot: number): Point | null {
-    const f = this.fighters.find((x) => x.p.slot === slot);
-    return f ? { x: f.node.x, y: f.node.y + f.anchor } : null;
-  }
-
-  floatText(at: Point, text: string, tone: Tone, dur: number): void {
-    const s = this.slotFor(0, 0, 1).scale;
-    const t = this.add.text(at.x, at.y, text, {
-      fontFamily: FONT_DISPLAY, fontSize: `${Math.round((tone === 'damage' || tone === 'crit' ? 30 : 20) * s)}px`, color: TONE_COLOR[tone],
-      stroke: '#0a0a16', strokeThickness: Math.round(5 * s),
-    }).setOrigin(0.5, 1);
-    this.overlay.add(t);
-    this.tweens.add({ targets: t, y: at.y - (this.motion ? 36 * s : 0), alpha: { from: 1, to: 0 }, duration: Math.max(300, dur), ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
-  }
-
-  banner(text: string, dur: number): void {
-    const { width: w, height: h } = this.scale;
-    const s = this.slotFor(0, 0, 1).scale;
-    // Unter der oberen Kampfleiste (Teilnehmer, Timer) der Oberfläche.
-    const t = this.add.text(w / 2, h * 0.26, text, {
-      fontFamily: FONT_DISPLAY, fontSize: `${Math.round(22 * s)}px`, color: '#f3d891', stroke: '#0a0a16', strokeThickness: Math.round(5 * s),
-    }).setOrigin(0.5);
-    this.overlay.add(t);
-    this.tweens.add({ targets: t, alpha: { from: 1, to: 0 }, duration: Math.max(400, dur), delay: Math.max(0, dur - 300), onComplete: () => t.destroy() });
-  }
-
-  ring(at: Point, dur: number, scale: number): void {
-    const s = this.slotFor(0, 0, 1).scale;
-    const g = this.add.graphics({ x: at.x, y: at.y + ACTOR_BOX.h * s });
-    g.lineStyle(3 * s, hex(this.def.colors.rune), 1).strokeEllipse(0, 0, 110 * s * scale, 38 * s * scale);
-    g.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-    this.stage.add(g);
-    this.tweens.add({ targets: g, alpha: { from: 0, to: 1 }, duration: dur / 2, yoyo: true, onComplete: () => g.destroy() });
-  }
-
-  projectile(from: Point, to: Point, dur: number): void {
-    const s = this.slotFor(0, 0, 1).scale;
-    const dot = this.add.circle(from.x, from.y + 50 * s, 9 * s, hex(this.def.colors.accent)).setBlendMode(Phaser.BlendModes.ADD);
-    this.overlay.add(dot);
-    this.tweens.add({ targets: dot, x: to.x, y: to.y + 50 * s, duration: Math.max(80, dur), ease: 'Quad.easeIn', onComplete: () => dot.destroy() });
-  }
-
-  flash(dur: number, alpha: number): void {
-    const { width: w, height: h } = this.scale;
-    const r = this.add.rectangle(0, 0, w, h, 0xffffff, 1).setOrigin(0).setAlpha(Math.min(0.6, alpha));
-    this.overlay.add(r);
-    this.tweens.add({ targets: r, alpha: 0, duration: Math.max(60, dur), onComplete: () => r.destroy() });
-  }
-
-  shake(dur: number, intensity: number): void {
-    if (this.motion) this.cameras.main.shake(dur, intensity);
-  }
-
-  darken(dur: number, alpha: number): void {
-    this.tweens.add({ targets: this.shade, alpha: Math.min(0.7, alpha), duration: dur / 2, yoyo: true });
-  }
-
-  hitReact(slot: number, dur: number): void {
-    const f = this.fighters.find((x) => x.p.slot === slot);
-    if (!f) return;
-    if (!this.motion) {
-      this.tweens.add({ targets: f.body, alpha: 0.5, duration: dur / 2, yoyo: true });
-      return;
-    }
-    const dx = (f.team === 0 ? -1 : 1) * 8 * f.slot.scale;
-    this.tweens.add({ targets: f.body, x: dx, duration: Math.max(40, dur / 4), yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => f.body.setX(0) });
-  }
-
-  wait(ms: number): Promise<void> {
-    return new Promise((resolve) => this.later(ms, resolve));
+  private createEffects(): ArenaFx {
+    const d = () => this.dpr;
+    return new ArenaFx({
+      scene: this, overlay: this.overlay, stage: () => this.stage, shade: this.shade,
+      fighter: (slot) => {
+        const f = this.fighters.find((x) => x.p.slot === slot);
+        return f ? { x: f.node.x, y: f.node.y, anchor: f.anchor, body: f.body, team: f.team, scale: f.slot.scale } : null;
+      },
+      unit: () => this.slotFor(0, 0, 1).scale,
+      hudBottom: () => {
+        const foes = (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
+        return hudBand(this.scale.width / d(), this.scale.height / d(), foes).band * d();
+      },
+      motion: this.motion,
+      colors: this.def.colors,
+      later: (ms, fn) => this.later(ms, fn),
+      sfx: (sound, seq) => {
+        // Nur bekannte Cues, und nicht, wenn das Ereignis denselben Klang schon spielt.
+        if (isCueKey(sound) && !(this.cues.get(seq) ?? []).includes(sound)) combatAudio.playCue(sound);
+      },
+      rigCue: (cue) => this.rigCue(cue),
+    });
   }
 
   rigCue(cue: RigCue): void {

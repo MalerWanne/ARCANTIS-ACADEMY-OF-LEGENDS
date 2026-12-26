@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GraphicsProfile } from '../state/graphicsProfile';
-import { groupEvents, planDuration, planPlayback, type PlaybackContext, type PlaybackItem } from './eventPlayer';
+import { groupEvents, planDuration, planPlayback, reportUnknownEvent, spellNamesOf, resetUnknownEventReports, type PlaybackContext, type PlaybackItem } from './eventPlayer';
+import { reportClientError } from '../net/clientErrors';
 import type { CombatEvent, CombatEventType } from './types';
 import { parseChoreography, type Choreography } from './vfx/choreography';
 import fallbackJson from './vfx/_fallback.json';
+
+vi.mock('../net/clientErrors', () => ({ reportClientError: vi.fn(() => Promise.resolve()) }));
 
 let seq = 0;
 const ev = (type: CombatEventType | string, payload: Record<string, unknown> = {}, round = 1): CombatEvent => ({ seq: ++seq, round, type: type as CombatEventType, payload });
@@ -152,10 +155,62 @@ describe('planPlayback', () => {
     expect(info(items)).toHaveLength(2);
   });
 
-  it('nutzt Anzeigenamen, sonst den Schlüssel', () => {
-    const e = [ev('cast', { spell: 'inferno.glutfunke' })];
-    expect(info(planPlayback(e, ctx({ spellNames: { 'inferno.glutfunke': 'Glutfunke' } })))[0]?.params.text).toBe('Glutfunke');
-    expect(info(planPlayback(e, ctx()))[0]?.params.text).toBe('inferno.glutfunke');
+  it('nutzt Anzeigenamen, sonst eine deutsche Ersatzbezeichnung – nie den Rohschlüssel', () => {
+    const own = [ev('cast', { actor: 0, spell: 'inferno.glutfunke' })];
+    const foe = [ev('cast', { actor: 1, spell: 'enemy.training_dummy.schutzpolster' })];
+    expect(info(planPlayback(own, ctx({ spellNames: { 'inferno.glutfunke': 'Glutfunke' } })))[0]?.params.text).toBe('Glutfunke');
+    expect(info(planPlayback(foe, ctx({ spellNames: { 'enemy.training_dummy.schutzpolster': 'Schutzpolster' }, youSlot: 0 })))[0]?.params.text).toBe('Schutzpolster');
+    expect(info(planPlayback(own, ctx({ youSlot: 0 })))[0]?.params.text).toBe('Zauber');
+    expect(info(planPlayback(foe, ctx({ youSlot: 0 })))[0]?.params.text).toBe('Gegnerzauber');
+    const texts = info(planPlayback([...foe, ev('announce', { actor: 1, spell: 'enemy.x.y' })], ctx({ youSlot: 0 }))).map((i) => String(i.params.text));
+    expect(texts.some((t) => t.includes('enemy.'))).toBe(false);
+  });
+
+  it('Prototyp-Schlüssel sind keine Tabelleneinträge (Grund „constructor“, Zauber „toString“)', () => {
+    const items = info(planPlayback([
+      ev('miss', { target: 1, reason: 'constructor' }), ev('status_resist', { target: 1, status: 'stun', reason: '__proto__' }),
+      ev('announce_cancel', { source: 1, reason: 'toString' }), ev('result', { result: 'hasOwnProperty' }),
+      ev('cast', { actor: 1, spell: 'constructor' }),
+    ], ctx({ youSlot: 0 })));
+    expect(items.map((i) => i.params.text)).toEqual(['Verfehlt', 'Wirkung verworfen', 'Angriff abgebrochen', 'Kampfende', 'Gegnerzauber']);
+  });
+
+  it('Treffer-Rückmeldung: deutsche Texte und Art je Ereignis, Zahlen aus der Payload', () => {
+    const items = info(planPlayback([
+      ev('cast', { actor: 0, spell: 'a.b', target: 1, essence: 2 }), ev('crit', { actor: 0, target: 1 }),
+      ev('damage', { target: 1, amount: 31, hp: 9, crit: true }), ev('absorb', { target: 1, amount: 4, key: 'shield' }),
+      ev('shield_break', { target: 1, key: 'shield' }), ev('miss', { actor: 1, target: 0, reason: 'roll' }),
+      ev('status_resist', { target: 1, status: 'stun', reason: 'immune' }), ev('status_resist', { target: 1, status: 'burn', reason: 'depth_guard' }),
+      ev('essence_gain', { slot: 0, amount: 1 }), ev('essence_gain', { slot: 1, amount: -2 }), ev('heal', { target: 0, amount: 6, hp: 80 }),
+      ev('status_add', { target: 1, key: 'burn', stacks: 2 }), ev('status_tick', { target: 1, key: 'stun', effect: 'skip_action' }),
+      ev('status_tick', { target: 0, effect: 'modify_duration', side: 'buff', delta: -1 }), ev('status_expire', { target: 1, key: 'burn' }),
+    ], ctx()));
+    expect(items.filter((i) => i.kind !== 'banner').map((i) => [i.params.feedback, i.params.text ?? i.params.label])).toEqual([
+      ['essence_spend', '−2 Essenz'], ['crit', 'Kritisch!'], ['damage', '−31'], ['absorb', 'Absorbiert 4'], ['shield_break', 'Schild gebrochen'],
+      ['miss', 'Verfehlt'], ['immune', 'Immun'], ['resist', 'Wirkung verworfen'], ['essence_gain', '+1 Essenz'], ['essence_loss', '−2 Essenz'],
+      ['heal', '+6'], ['status_add', 'Verbrennung ×2'], ['status_tick', 'Betäubung: setzt aus'], ['status_tick', 'Stärkungen −1 Runde'],
+      ['status_expire', 'Verbrennung'],
+    ]);
+    const dmg = items.find((i) => i.params.feedback === 'damage');
+    expect(dmg?.params).toMatchObject({ amount: 31, hp: 9, crit: true, tone: 'crit' });
+    // Der Essenzverbrauch steht mit dem Zaubernamen am Anfang der Gruppe, ohne `essence` im Cast gibt es keinen.
+    const spend = items.find((i) => i.params.feedback === 'essence_spend');
+    expect(spend?.at).toBe(0);
+    expect(spend?.params.slot).toBe(0);
+    expect(info(planPlayback([ev('cast', { actor: 0, spell: 'a.b' })], ctx())).some((i) => i.params.feedback === 'essence_spend')).toBe(false);
+    expect(info(planPlayback([ev('cast', { actor: 0, spell: 'a.b', essence: 0 })], ctx())).some((i) => i.params.feedback === 'essence_spend')).toBe(false);
+  });
+
+  it('meldet einen unbekannten Ereignistyp nur einmal je Typ, auch bei erneuter Planung', () => {
+    resetUnknownEventReports();
+    const report = vi.mocked(reportClientError);
+    report.mockClear();
+    const events = [ev('zukunft_a'), ev('zukunft_a'), ev('zukunft_b')];
+    planPlayback(events, ctx({ onUnknownEvent: undefined }));
+    planPlayback(events, ctx({ onUnknownEvent: undefined }));
+    reportUnknownEvent(ev('zukunft_b'));
+    expect(report).toHaveBeenCalledTimes(2);
+    expect(report.mock.calls.map((c) => c[0].asset)).toEqual(['combat_event:zukunft_a', 'combat_event:zukunft_b']);
   });
 
   it('unbekannter Ereignistyp: Banner statt Absturz, Fehler wird gemeldet, Rest läuft weiter', () => {
@@ -182,3 +237,13 @@ describe('planPlayback', () => {
     expect(nums.map((i) => [i.params.amount, i.params.hp])).toEqual([[17, 33], [4, 50]]);
   });
 });
+
+describe('spellNamesOf', () => {
+  it('vereint Kartennamen und Zaubernamen aus Ereignissen; leere PHP-Tabelle und Unsinn werden ignoriert', () => {
+    const card = { key: 'inferno.glutfunke', name: 'Glutfunke' } as never;
+    expect(spellNamesOf({ cards: { 'inferno.glutfunke': card }, spellNames: { 'enemy.a': 'Stoß', 'enemy.b': '' } })).toEqual({ 'inferno.glutfunke': 'Glutfunke', 'enemy.a': 'Stoß' });
+    expect(spellNamesOf({ spellNames: [] as never })).toEqual({});
+    expect(spellNamesOf(null)).toEqual({});
+  });
+});
+

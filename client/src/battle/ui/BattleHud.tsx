@@ -10,6 +10,7 @@ import { playCue } from '../../audio/combatAudio';
 import { combatActions } from '../combatActions';
 import { useCombat } from '../combatStore';
 import { statusLabel } from '../labels';
+import { STATUS_ICON_URLS, statusIcon } from '../icons';
 import { autoTarget, cardBlockReason, castReadiness, exchangeState, fleeState, PASS_HINT, targetCandidates } from './cardRules';
 import { CardDetail } from './CardDetail';
 import { CardHand } from './CardHand';
@@ -33,7 +34,8 @@ function Statuses({ p }: { p: CombatParticipant }) {
   return (
     <ul className="bt-statuses" aria-label={`Effekte auf ${p.name}`}>
       {p.statuses.map((s) => (
-        <li key={s.key} className="bt-status">
+        <li key={s.key} className={`bt-status bt-status--${statusIcon(s.key).side ?? 'neutral'}`}>
+          <img className="bt-status-icon" src={STATUS_ICON_URLS[statusIcon(s.key).icon]} alt="" aria-hidden="true" />
           {statusLabel(s.key)}{s.stacks > 1 ? ` ×${s.stacks}` : ''}<span className="bt-status-turns">{s.turns}</span>
         </li>
       ))}
@@ -139,8 +141,9 @@ function BattleEnd({ view, onLeave }: { view: CombatView; onLeave: () => void })
 }
 
 export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
-  const { view, shown, ui, selectedCard, selectedTarget, pending, error } = useCombat(useShallow((s) => ({
+  const { view, shown, ui, selectedCard, selectedTarget, pending, error, handRevealed } = useCombat(useShallow((s) => ({
     view: s.view, shown: s.shown, ui: s.ui, selectedCard: s.selectedCard, selectedTarget: s.selectedTarget, pending: s.pending, error: s.error,
+    handRevealed: s.handRevealed,
   })));
   const [detail, setDetail] = useState<string | null>(null);
   const [fleeAsk, setFleeAsk] = useState(false);
@@ -258,7 +261,7 @@ export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
       </div>
 
       <CardHand
-        you={you} cards={cards} selectedId={selectedCard} visible={handVisible} interactive={choosing && !paused}
+        you={you} cards={cards} selectedId={selectedCard} visible={handVisible || (ui === 'resolving' && handRevealed)} interactive={choosing && !paused}
         reducedMotion={reducedMotion} shimmer={shimmer}
         onSelect={(id) => { if (id !== null) playCue('ui.select'); useCombat.getState().selectCard(id); }} onDetail={setDetail}
       />

@@ -16,6 +16,12 @@ export const STATUS_NAMES: Readonly<Record<string, string>> = {
 };
 export const REACTION_NAMES: Readonly<Record<string, string>> = byKey((reactionsJson as { reactions: { key: string; name: string }[] }).reactions);
 
+/** Status, deren Ticks heilen (Kategorie `heal` im Content, z. B. Regeneration); alle anderen Ticks mit Betrag schaden. */
+const HEALING_STATUSES: ReadonlySet<string> = new Set(
+  (statusesJson as { statuses: { key: string; category?: string }[] }).statuses.filter((s) => s.category === 'heal').map((s) => s.key),
+);
+export const statusHeals = (key: string | null | undefined): boolean => typeof key === 'string' && HEALING_STATUSES.has(key);
+
 const has = (o: Readonly<Record<string, string>>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
 export function statusLabel(key: string | null | undefined): string {

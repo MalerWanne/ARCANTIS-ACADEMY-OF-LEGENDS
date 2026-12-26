@@ -57,7 +57,7 @@ function parseStep(raw: unknown, path: string, cap: number): Step {
   if (dur > 6000) throw new ChoreographyError(`${path}.dur`, 'Dauer über 6000 ms');
   if (at + dur > cap) throw new ChoreographyError(`${path}`, `Ende ${at + dur} ms überschreitet die Obergrenze ${cap} ms`);
   if (params !== undefined && !isRecord(params)) throw new ChoreographyError(`${path}.params`, 'muss ein Objekt sein');
-  if (minProfile !== undefined && (typeof minProfile !== 'string' || !(minProfile in PROFILE_RANK))) {
+  if (minProfile !== undefined && (typeof minProfile !== 'string' || !Object.hasOwn(PROFILE_RANK, minProfile))) {
     throw new ChoreographyError(`${path}.minProfile`, 'erlaubt: low, high, ultra');
   }
   const step: Step = { kind: kind as StepKind, at, dur, params: (params as Record<string, unknown> | undefined) ?? {} };
@@ -81,23 +81,37 @@ export function parseChoreography(json: unknown): Choreography {
 
 export const FALLBACK_KEY = '_fallback';
 
-/** Baut die Karte Zauberschlüssel → Choreografie aus den Rohdateien. Fehlerhafte Dateien werden gemeldet und übersprungen. */
+/**
+ * Baut die Karte Zauberschlüssel → Choreografie aus den Rohdateien. Fehlerhafte Dateien und doppelte Schlüssel
+ * werden gemeldet und übersprungen (die erste Datei mit dem Schlüssel gilt). Ohne gültige `_fallback`-Choreografie
+ * wirft die Funktion: jeder Zauber ohne eigene Datei braucht sie.
+ */
 export function buildChoreographyMap(files: Record<string, unknown>, onError?: (file: string, e: ChoreographyError) => void): Map<string, Choreography> {
   const map = new Map<string, Choreography>();
-  for (const [file, json] of Object.entries(files)) {
+  const origin = new Map<string, string>();
+  for (const [file, json] of Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (/(^|\/)schema\.json$/.test(file)) continue;
     try {
-      const c = parseChoreography(isRecord(json) && 'default' in json && Object.keys(json).length === 1 ? json.default : json);
+      const c = parseChoreography(isRecord(json) && Object.hasOwn(json, 'default') && Object.keys(json).length === 1 ? json.default : json);
+      const first = origin.get(c.key);
+      if (first !== undefined) throw new ChoreographyError('key', `doppelter Schlüssel „${c.key}“ (schon in ${first})`);
       map.set(c.key, c);
+      origin.set(c.key, file);
     } catch (e) {
       if (e instanceof ChoreographyError) onError?.(file, e);
       else throw e;
     }
   }
+  if (!map.has(FALLBACK_KEY)) throw new ChoreographyError(FALLBACK_KEY, 'Choreografie _fallback fehlt oder ist ungültig');
   return map;
 }
 
-/** Lädt alle vfx/*.json (Vite bündelt sie zur Bauzeit). */
+let cached: Map<string, Choreography> | null = null;
+
+/** Lädt alle vfx/*.json (Vite bündelt sie zur Bauzeit); einmal je Sitzung geparst, Fehler meldet der erste Aufruf. */
 export function loadChoreographies(onError?: (file: string, e: ChoreographyError) => void): Map<string, Choreography> {
-  return buildChoreographyMap(import.meta.glob('./*.json', { eager: true, import: 'default' }), onError);
+  if (cached === null) {
+    cached = buildChoreographyMap(import.meta.glob('./*.json', { eager: true, import: 'default' }), onError);
+  }
+  return cached;
 }
