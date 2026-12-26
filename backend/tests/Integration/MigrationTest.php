@@ -279,6 +279,55 @@ final class MigrationTest extends DbTestCase
         $db->run('DELETE FROM combat_sessions WHERE id = ?', [$id]);
     }
 
+    private const REWARD_PENDING_INDEX = 'ix_combat_sessions_reward_pending';
+
+    /**
+     * 0009 (M3-C Task 3, Review-Fix): Up/Down/Up des Index ix_combat_sessions_reward_pending (reward_pending, id).
+     * Down entfernt nur den Index (Spalte und Daten bleiben), Up legt ihn wieder an; mit Daten in beiden Richtungen.
+     */
+    public function testCombatRewardPendingIndexUpDownUp(): void
+    {
+        $m = new Migrator(self::connection(), ARCANTIS_ROOT . '/database/migrations');
+        self::assertContains('0009_combat_reward_pending_index', $m->available());
+        $db = self::connection();
+        $index = fn (): ?string => self::indexColumns('combat_sessions', self::REWARD_PENDING_INDEX);
+        try {
+            self::assertSame('reward_pending,id', $index());
+            $db->run(
+                "INSERT INTO combat_sessions (ref, kind, arena, status, reward_pending, phase, round, state_version, seed_enc, rules_version, content_hash, state, created_at, updated_at)
+                 VALUES ('8a1f9b3d-2e4c-4d6b-8f80-1b2c3d4e5f60', 'pve', 'arena.training', 'victory', 1, 'victory', 1, 0, 'x', 1, ?, '{}', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+                [str_repeat('e', 64)],
+            );
+            $id = $db->lastId();
+            for ($round = 0; $round < 2; $round++) {
+                $later = [];
+                do {
+                    $undone = $m->rollback();
+                    self::assertNotNull($undone, '0009 muss zurückrollbar sein');
+                    $later[] = $undone;
+                } while ($undone !== '0009_combat_reward_pending_index');
+                self::assertNull($index(), 'Index nach Down entfernt');
+                self::assertSame(1, (int) $db->scalar('SELECT reward_pending FROM combat_sessions WHERE id = ?', [$id]), 'Daten bleiben');
+                self::assertSame(array_reverse($later), $m->migrate());
+                self::assertSame('reward_pending,id', $index());
+                self::assertSame(1, (int) $db->scalar('SELECT reward_pending FROM combat_sessions WHERE id = ?', [$id]));
+            }
+            $db->run('DELETE FROM combat_sessions WHERE id = ?', [$id]);
+        } finally {
+            $m->migrate();
+        }
+    }
+
+    private static function indexColumns(string $table, string $name): ?string
+    {
+        foreach (self::secondaryIndexes($table) as [$key, $cols]) {
+            if ($key === $name) {
+                return $cols;
+            }
+        }
+        return null;
+    }
+
     private function assertRecoveryFlagsAbsent(): void
     {
         foreach (self::RECOVERY_FLAGS as $col) {
@@ -319,7 +368,7 @@ final class MigrationTest extends DbTestCase
         self::assertSame(['id'], self::primaryKey('combat_sessions'));
         self::assertSame(
             [['ix_combat_sessions_deadline', 'status,deadline_at'], ['ix_combat_sessions_paused', 'status,paused_at'], ['ix_combat_sessions_updated', 'status,updated_at'], ['uq_combat_sessions_ref', 'ref']],
-            self::secondaryIndexes('combat_sessions'),
+            array_values(array_filter(self::secondaryIndexes('combat_sessions'), static fn (array $i): bool => $i[0] !== self::REWARD_PENDING_INDEX)), // 0009 prüft testCombatRewardPendingIndexUpDownUp
         );
         self::assertSame(
             ['combat_id' => 'bigint(20) unsigned', 'slot' => 'tinyint(3) unsigned', 'team' => "enum('players','enemies')", 'kind' => "enum('character','enemy','summon')",

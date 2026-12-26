@@ -179,13 +179,19 @@ Zwei Markierungen an `combat_sessions`, beide `TINYINT(1) NOT NULL DEFAULT 0` (B
 | Spalte | Bedeutung |
 |---|---|
 | `engine_error` | Der Server hat den Kampf wegen eines Engine-/Programm- oder Speicherfehlers beendet (`CombatRecovery::abortInvalid` mit `engineError`, z. B. `JsonException` beim Kodieren des Zustands in `CombatRepository::save`). Eine schon gesetzte Markierung bleibt erhalten. Trägt eine **laufende** Sitzung die Markierung, darf der Spieler sie über `POST combat/abandon` beenden. |
-| `reward_pending` | Ein Sieg wurde ohne eigene Anfrage des Spielers entschieden (Cron-Nachholen); die Belohnung folgt bei der nächsten eigenen Anfrage (Entscheidung E1, wird erst mit M3-C Task 3 gesetzt und gelesen). |
+| `reward_pending` | Ein Sieg wurde ohne eigene Anfrage des Spielers entschieden (Cron-Nachholen); die Belohnung folgt bei der nächsten eigenen Anfrage (Entscheidung E1, gesetzt und gelesen seit M3-C Task 3; ebenso nach einem gescheiterten Belohnungsschritt im eigenen POST). |
 
 Down: beide Spalten entfernen (Sitzungen bleiben erhalten). Getestet: `MigrationTest::testCombatRecoveryFlagsUpDownUp` (up → down mit gesetzten Markierungen → up).
 
+## Migration 0009 `combat_reward_pending_index` (Implementiert, M3-C)
+
+Index `ix_combat_sessions_reward_pending (reward_pending, id)` an `combat_sessions`. `CombatRepository::pendingRewardIds` prüft bei **jeder** schreibenden Welt- und Kampfanfrage, ob der Figur eine Belohnung aussteht. Die Abfrage geht per `STRAIGHT_JOIN` von `combat_sessions` aus (`reward_pending = 1` über diesen Index, `id` als zweite Spalte liefert die Sortierung) und prüft die Figur danach über den Primärschlüssel `combat_participants (combat_id, slot)`. Die Kosten hängen damit von der Zahl der gerade ausstehenden Siege ab (im Normalfall 0), nicht von der Kampfhistorie der Figur. Ein zusammengesetzter Index mit der Figur ist an `combat_sessions` nicht möglich, weil die Figur nur in `combat_participants` steht; ein Index dort (`character_id`, schon vorhanden) wüchse mit der Zahl der Kämpfe.
+
+Messung auf der lokalen Entwicklungsdatenbank (synthetisch: 15 000 Sitzungen, davon eine Figur mit 5 000 Kämpfen, 4 ausstehend; `ANALYZE SELECT`): ohne 0009 liest die Abfrage alle 15 000 Zeilen (`type=index` über den Primärschlüssel), mit 0009 4 Zeilen (`type=ref`, `key=ix_combat_sessions_reward_pending`, `Using index`) plus je eine Primärschlüssel-Abfrage in `combat_participants`. Down: nur den Index entfernen (Spalte und Daten bleiben). Getestet: `MigrationTest::testCombatRewardPendingIndexUpDownUp` (up → down → up, zweimal, mit einer ausstehenden Sitzung).
+
 ## Migrations-Workflow (Implementiert)
 
-- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`, `0007_combat_engine`, `0008_combat_recovery_flags`.
+- Vorhandene Migrationen: `0001_core_accounts`, `0002_totp_replay`, `0003_world`, `0004_character_progress`, `0005_combat_state`, `0006_combat_preflight`, `0007_combat_engine`, `0008_combat_recovery_flags`, `0009_combat_reward_pending_index`.
 - Dateien: `database/migrations/NNNN_name.up.sql` und `NNNN_name.down.sql`. Reihenfolge = lexikalische Sortierung.
 - `php backend/bin/arcantis migrate` – führt alle ausstehenden Up-Dateien aus und trägt sie in `schema_migrations` ein.
 - `php backend/bin/arcantis migrate:rollback` – führt die Down-Datei der **zuletzt** angewendeten Version aus (vorher Backup!).

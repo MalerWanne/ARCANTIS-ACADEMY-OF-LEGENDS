@@ -199,13 +199,16 @@ final class CombatRepository
     /**
      * Ungesperrt: Sitzungen der Figur mit ausstehender Belohnung (älteste zuerst). Statisch und ohne Krypto, damit der
      * Haken in WorldService::lockWorld ohne den Kampfdienst (Inhalte laden) prüfen kann, ob es etwas zu tun gibt.
+     * Läuft bei jeder schreibenden Anfrage: STRAIGHT_JOIN erzwingt, dass die Abfrage über den Index
+     * ix_combat_sessions_reward_pending (Migration 0009) von den ausstehenden Sitzungen ausgeht und die Figur erst danach
+     * über den Primärschlüssel von combat_participants prüft – die Kosten wachsen nicht mit der Kampfhistorie der Figur.
      * @return list<int> combat_sessions.id
      */
     public static function pendingRewardIds(Database $db, int $characterId): array
     {
         return array_map(static fn (array $r): int => (int) $r['id'], $db->all(
-            "SELECT s.id FROM combat_participants p JOIN combat_sessions s ON s.id = p.combat_id
-              WHERE p.character_id = ? AND p.kind = 'character' AND s.reward_pending = 1
+            "SELECT s.id FROM combat_sessions s STRAIGHT_JOIN combat_participants p ON p.combat_id = s.id
+              WHERE s.reward_pending = 1 AND p.character_id = ? AND p.kind = 'character'
               ORDER BY s.id",
             [$characterId],
         ));
