@@ -7,6 +7,9 @@
 import type Phaser from 'phaser';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import { shaftTexture } from '../softTextures';
+import { DEFAULT_SHADOW, type ArenaTheme, type ThemeContext, type ThemeOptions } from './common';
+
+export type { ThemeOptions } from './common';
 
 export interface TrainingTheme {
   /** Kampfkreis (Textur arena:training:circle): Drehdauer Ring/Schein in ms, Puls des Scheins. */
@@ -38,16 +41,6 @@ export const TRAINING_THEME: TrainingTheme = {
     dust: { low: 4, high: 14, ultra: 26 }, dustColor: '#ffe7b0',
   },
 };
-
-export interface ThemeOptions {
-  profile: GraphicsProfile;
-  /** Bewegung erlaubt (nicht „Reduzierte Bewegung“). */
-  motion: boolean;
-  /** Hintergrundanimation des Profils (Niedrig: aus). */
-  backgroundAnimation: boolean;
-  /** Partikelbudget des Profils (profileParams().particles; 0 bei reduzierter Bewegung). */
-  particles: number;
-}
 
 export interface ThemePlan {
   circleSpin: boolean;
@@ -87,22 +80,8 @@ export function trainingThemePlan(t: TrainingTheme, o: ThemeOptions): ThemePlan 
 
 const hex = (c: string): number => parseInt(c.slice(1), 16);
 
-export interface ThemeBuild {
-  scene: Phaser.Scene;
-  /** Bühnen-Container (hinter den Figuren). */
-  stage: Phaser.GameObjects.Container;
-  width: number;
-  height: number;
-  /** Grundmaßstab Leinwandpixel je Entwurfspixel (Figur vorn). */
-  unit: number;
-  /** Mitte und Größe des Kampfkreises in Leinwandpixeln (vor der Bodenstauchung). */
-  circle: { x: number; y: number; size: number; squash: number };
-  /** Bildanteil (0..1 des gemalten Hintergrunds) → Leinwandpixel (cover). */
-  toCanvas: (u: number, v: number) => { x: number; y: number };
+export interface ThemeBuild extends ThemeContext {
   plan: ThemePlan;
-  /** Kampfkreis-Textur vorhanden (sonst kein Ring, nur Lichter). */
-  circleKey: string | null;
-  colors: { rune: string; glow: string };
 }
 
 /** Baut das Thema in die Bühne (Reihenfolge: Licht hinten, Kreis, Runenlichter, Kristalle, Glut, Staub). */
@@ -204,3 +183,10 @@ export function buildTrainingTheme(b: ThemeBuild, t: TrainingTheme = TRAINING_TH
     stage.add(em);
   }
 }
+
+/** Thema der Trainingsarena für die Registry (arenas.ts): Gate-Verhalten unverändert, Schatten weg von der Mitte. */
+export const TRAINING_ARENA: ArenaTheme = {
+  plan: (o) => { const p = trainingThemePlan(TRAINING_THEME, o); return { ...p, particles: p.embers + p.dust }; },
+  build: (ctx, o) => buildTrainingTheme({ ...ctx, plan: trainingThemePlan(TRAINING_THEME, o) }, TRAINING_THEME),
+  shadow: DEFAULT_SHADOW,
+};

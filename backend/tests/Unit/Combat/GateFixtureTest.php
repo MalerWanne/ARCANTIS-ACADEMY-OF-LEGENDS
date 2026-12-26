@@ -12,7 +12,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Testinhalt des Gate-Ausschnitts (M3-C Task 16, Entscheidung E3): backend/tests/Support/fixtures/content-gate/ ist
- * content/ per Symlink, nur die Trainingsarena weicht ab (Spawn gate_fire_spirit mit dem Feuergeist). Geladen wird er
+ * content/ per Symlink, nur die Trainingsarena weicht ab (Spawn gate_fire_spirit mit dem Feuergeist; seit Task 18 je ein
+ * Spawn für die übrigen Arenen – Bücherwurm, Frostling, Runengolem –, damit e2e/battle-arenas.spec.ts sie in einem echten
+ * Kampf aufnehmen kann). Geladen wird er
  * ausschließlich von der Gate-Instanz der E2E-Tests (e2e/fixtures/gate-config.php, paths.content).
  * Der Test hält ihn mit content/ synchron und prüft, dass Seed und Plan aus e2e/battle-gate.spec.ts weiter zum Sieg
  * durch den Feueratem führen – so fällt eine Balanceänderung hier auf statt erst im langen Browserlauf.
@@ -20,6 +22,10 @@ use PHPUnit\Framework\TestCase;
 final class GateFixtureTest extends TestCase
 {
     private const SPAWN = 'gate_fire_spirit';
+    /** Testspawns der Arenen (Task 18): Name im Testinhalt → [Spawn in content/, Gegner]. */
+    private const ARENA_SPAWNS = [
+        'gate_book_wyrm' => ['dummy_ne', 'book_wyrm'],
+    ];
     /** Wie SEED in e2e/battle-gate.spec.ts: sha256("gate:14"). */
     private const SEED = '2690414cdfd7b7e57eae6af1a7066b2a5955102e86577e6ec5df20953675e7c8';
     private const GLUT = 'inferno.glutfunke';
@@ -63,18 +69,20 @@ final class GateFixtureTest extends TestCase
         self::assertIsArray($prod);
         self::assertIsArray($gate);
         $changed = 0;
+        $expected = [self::SPAWN => 'dummy_nw'] + array_map(static fn (array $a): string => $a[0], self::ARENA_SPAWNS);
         foreach ($gate['layers'] as $li => $layer) {
             foreach ($layer['objects'] ?? [] as $oi => $obj) {
-                if (($obj['name'] ?? '') === self::SPAWN) {
+                $name = $obj['name'] ?? '';
+                if (isset($expected[$name])) {
                     $original = $prod['layers'][$li]['objects'][$oi];
                     $gate['layers'][$li]['objects'][$oi] = $original;
-                    self::assertSame('dummy_nw', $original['name']);
+                    self::assertSame($expected[$name], $original['name']);
                     $changed++;
                 }
             }
         }
-        self::assertSame(1, $changed);
-        self::assertSame($prod, $gate, 'Arena des Testinhalts = content/ bis auf den Gate-Spawn');
+        self::assertSame(count($expected), $changed);
+        self::assertSame($prod, $gate, 'Arena des Testinhalts = content/ bis auf die Gate- und Arenaspawns');
     }
 
     public function testGateSpawnOnlyInTheFixture(): void
@@ -83,6 +91,19 @@ final class GateFixtureTest extends TestCase
         self::assertNotNull($spawn);
         self::assertSame('runaway_fire_spirit', $spawn['enemyKey']);
         self::assertNull((new ContentRepository(self::root() . '/content'))->map('arcantis.arena')?->enemySpawn('arcantis.arena:' . self::SPAWN));
+    }
+
+    public function testArenaSpawnsOnlyInTheFixture(): void
+    {
+        $fixture = (new ContentRepository(self::fixture()))->map('arcantis.arena');
+        $prod = (new ContentRepository(self::root() . '/content'))->map('arcantis.arena');
+        foreach (self::ARENA_SPAWNS as $name => [, $enemy]) {
+            $spawn = $fixture?->enemySpawn('arcantis.arena:' . $name);
+            self::assertNotNull($spawn, $name);
+            self::assertSame($enemy, $spawn['enemyKey'], $name);
+            self::assertSame(0, $spawn['cooldownSeconds'], $name);
+            self::assertNull($prod?->enemySpawn('arcantis.arena:' . $name), $name);
+        }
     }
 
     public function testSeedAndPlanEndWithTheWyrm(): void

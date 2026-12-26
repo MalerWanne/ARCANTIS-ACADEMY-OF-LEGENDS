@@ -9,6 +9,7 @@ import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { enemyPartTextures, enemyRigDef } from './enemyManifest';
 import { summonPartTextures, summonRigDef } from './summonManifest';
 import { paintEnemyPart } from './enemyPaint';
+import { paintLibraryCircle } from './arenaThemes/library';
 
 export const BATTLE_BASE = '/battle/';
 export const BATTLE_MANIFEST_URL = `${BATTLE_BASE}manifest.json`;
@@ -144,7 +145,7 @@ export function paintFallback(key: string): TextureSource | null {
     const def = ARENAS[a as ArenaKey];
     if (b === 'backdrop') return paintBackdrop(def);
     if (b === 'floor') return paintFloor(def);
-    if (b === 'circle') return paintCircle(def);
+    if (b === 'circle') return ARENA_CIRCLES[def.key]?.() ?? paintCircle(def);
     // foreground: kein Ersatz – ohne gemalte Rahmung bleibt die Arena offen.
     return null;
   }
@@ -247,6 +248,11 @@ function paintFloor(def: ArenaDef): HTMLCanvasElement | null {
   ctx.restore();
   return c;
 }
+
+/** Eigene Kampfkreise der Arenen aus Teil D (arenaThemes/<key>.ts); die Trainingsarena behält den Gate-Kreis. */
+const ARENA_CIRCLES: Partial<Record<ArenaKey, () => HTMLCanvasElement | null>> = {
+  library: paintLibraryCircle,
+};
 
 /** Kampfkreis 512×512 (weiß auf transparent, im Spiel in der Runenfarbe getönt): Ringe und eigene Runenzeichen. */
 function paintCircle(def: ArenaDef): HTMLCanvasElement | null {

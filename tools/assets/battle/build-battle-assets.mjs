@@ -14,8 +14,9 @@
 // Effekte:      schwarzer Grund → Alpha: a = max(R, G, B), Farbe = RGB / a (entmultipliert). Mit ADD-Mischung ergibt
 //               das exakt das Original auf Schwarz, mit NORMAL-Mischung einen freigestellten Effekt; danach zuschneiden.
 //
-// Aufruf: node tools/assets/battle/build-battle-assets.mjs [--raw=<ordner>] [--preview=<ordner>]
-//         Standard-Rohordner: .superpowers/gate-assets/raw/ (gitignored, Figma-Exporte).
+// Aufruf: node tools/assets/battle/build-battle-assets.mjs [--raw=<ordner>] [--series-raw=<ordner>] [--preview=<ordner>]
+//         Standard-Rohordner: .superpowers/gate-assets/raw/ (Gate-Set, Task 14) und für Einträge mit "raw": "series"
+//         .superpowers/series-assets/raw/ (Serienproduktion Teil D, ab Task 18) – beide gitignored, Figma-Exporte.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const RAW = arg('raw') ?? join(ROOT, '.superpowers', 'gate-assets', 'raw');
+const SERIES_RAW = arg('series-raw') ?? join(ROOT, '.superpowers', 'series-assets', 'raw');
 const PREVIEW = arg('preview');
+/** Rohbild eines Eintrags: Gate-Ordner, mit "raw": "series" der Ordner der Serienproduktion. */
+const rawFile = (def) => join(def.raw === 'series' ? SERIES_RAW : RAW, def.src);
 const OUT = join(ROOT, 'client', 'public', 'battle');
 const CUTOUTS = join(ROOT, 'client', 'src', 'battle', 'battleArt.json');
 const config = JSON.parse(readFileSync(join(HERE, 'battle.config.json'), 'utf8'));
@@ -43,14 +47,72 @@ function outFile(rel) {
 }
 
 /** Freistellen wie die Welt-Pipeline; liefert Bild (RGB entmischt) und Alpha 0..1. */
-async function keyed(src, def) {
-  const img = await readRgba(join(RAW, src));
+async function keyed(def) {
+  const img = await readRgba(rawFile(def));
+  if (def.warmHalo) img.raw = Uint8Array.from(img.data);
   const alpha = chromaKey(img, def.keyTol ?? [60, 120], def.despill);
+  if (def.protect) protect(img, alpha, def.protect);
   dropIslands(alpha, img.w, img.h, def.minIsland ?? 60);
   const soft = softenEdges(alpha, img.w, img.h);
   despill(img, soft);
-  if (def.unmixPink) unmixPink(img, soft);
+  // true: ganzes Bild; Liste von Polygonen: nur dort (Lichthöfe um Flammen, ohne violette Kristalle anzutasten).
+  if (def.unmixPink) unmixPink(img, soft, Array.isArray(def.unmixPink) ? def.unmixPink : null);
+  if (def.warmHalo) warmHalo(img, soft, def.warmHalo);
   return { img, alpha: soft };
+}
+
+/**
+ * Geschützte Flächen (Polygone im Rohbild): magentanahe Motivteile, die über einen Lichthof mit dem Rand verbunden
+ * sind und vom Rand-Key sonst ausgestanzt würden (violetter Kristall der Leselampe). Darin gilt die strenge Regel der
+ * eingeschlossenen Taschen: nur fast reine Schlüsselfarbe (Abstand < 30) wird transparent, ab 60 deckend.
+ */
+function protect(img, alpha, polys) {
+  const { data, w } = img;
+  let n = 0;
+  for (const poly of polys) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    for (let y = Math.max(0, Math.min(...ys)); y <= Math.min(img.h - 1, Math.max(...ys)); y++) {
+      for (let x = Math.max(0, Math.min(...xs)); x <= Math.min(w - 1, Math.max(...xs)); x++) {
+        if (!inPoly(x + 0.5, y + 0.5, poly)) continue;
+        const i = y * w + x;
+        const d = Math.hypot(data[i * 4] - KEY[0], data[i * 4 + 1] - KEY[1], data[i * 4 + 2] - KEY[2]);
+        const a = clamp((d - 30) / 30, 0, 1);
+        if (a > alpha[i]) { alpha[i] = a; n++; }
+      }
+    }
+  }
+  console.log(`schutz  ${n} Pixel zurückgeholt`);
+}
+
+/**
+ * Warmer Lichthof (Kerzen-/Laternenschein auf Magenta gemalt): Der Generator mischt den warmen Schein (Grün hoch) mit
+ * der Schlüsselfarbe (Grün ≈ 0) – Despill nach Abstand lässt dann einen rosa Saum. In den angegebenen Polygonen wird
+ * jeder nicht ganz deckende oder deutlich magentastichige Pixel (min(R, B) − G > 40) über den Grünkanal entmischt: Anteil a = (G − 2) / (205 − 2) (205 = Grün des Scheins),
+ * Farbe = (Roh − (1 − a) · Schlüssel) / a, Alpha = min(Alpha, a). Flamme und Holz (kein Magentastich) bleiben unberührt.
+ */
+function warmHalo(img, alpha, polys) {
+  const { data, w } = img;
+  const raw = img.raw;
+  let n = 0;
+  for (const poly of polys) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    for (let y = Math.max(0, Math.min(...ys)); y <= Math.min(img.h - 1, Math.max(...ys)); y++) {
+      for (let x = Math.max(0, Math.min(...xs)); x <= Math.min(w - 1, Math.max(...xs)); x++) {
+        const i = y * w + x;
+        if (alpha[i] <= 0 || !inPoly(x + 0.5, y + 0.5, poly)) continue;
+        const r = raw[i * 4], g = raw[i * 4 + 1], b = raw[i * 4 + 2];
+        if (alpha[i] >= 1 && Math.min(r, b) - g <= 40) continue;
+        const a = clamp((g - KEY[1]) / (205 - KEY[1]), 0, 1);
+        if (a < 0.04) { alpha[i] = 0; n++; continue; }
+        data[i * 4] = clamp(Math.round((r - (1 - a) * KEY[0]) / a), 0, 255);
+        data[i * 4 + 1] = clamp(Math.round((g - (1 - a) * KEY[1]) / a), 0, 255);
+        data[i * 4 + 2] = clamp(Math.round((b - (1 - a) * KEY[2]) / a), 0, 255);
+        alpha[i] = Math.min(alpha[i], a);
+        n++;
+      }
+    }
+  }
+  console.log(`schein ${n} Pixel entmischt`);
 }
 
 /**
@@ -59,11 +121,12 @@ async function keyed(src, def) {
  * Mischung aus Schlüsselfarbe und hellem Flammenton gelesen: Anteil t = (min(R, B) − G) / 250, Alpha × (1 − t),
  * Farbe entmischt. Dunkle Violett-Schuppen (R < 180) und Orange (B niedrig) bleiben unberührt.
  */
-function unmixPink(img, alpha) {
+function unmixPink(img, alpha, regions = null) {
   const { data, w, h } = img;
   let n = 0;
   for (let i = 0; i < w * h; i++) {
     if (alpha[i] <= 0) continue;
+    if (regions && !regions.some((poly) => inPoly((i % w) + 0.5, Math.floor(i / w) + 0.5, poly))) continue;
     const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
     const spill = Math.min(r, b) - g;
     if (r < 180 || b < 140 || spill < 25) continue;
@@ -80,14 +143,48 @@ function unmixPink(img, alpha) {
 /* ------------------------------------------------------------------ Hintergrund, Vordergrund */
 
 async function buildBackdrop(def) {
-  const meta = await sharp(join(RAW, def.src)).metadata();
+  const meta = await sharp(rawFile(def)).metadata();
   const w = Math.min(def.maxW ?? 1920, meta.width);
-  await sharp(join(RAW, def.src)).resize(w).removeAlpha().webp({ quality: def.quality ?? 80, effort: 6 }).toFile(outFile(def.out));
+  await sharp(rawFile(def)).resize(w).removeAlpha().webp({ quality: def.quality ?? 80, effort: 6 }).toFile(outFile(def.out));
   files[def.key] = def.out;
 }
 
+/**
+ * Farbe in die transparente Fläche ausdehnen (bleed): WebP speichert Farbe mit halber Auflösung (4:2:0), sonst färbt
+ * das unsichtbare Magenta/Grün der freigestellten Fläche die Kantenpixel (Saum). Transparente Pixel übernehmen in
+ * `steps` Durchgängen den Mittelwert ihrer sichtbaren Nachbarn; Kanten mit Alpha < 0,35 bekommen die Farbe ihres
+ * deckendsten Nachbarn (die Entmischung nach Abstand verfälscht dort die Farbe am stärksten).
+ */
+function bleed(img, alpha, steps = 6) {
+  const { data, w, h } = img;
+  const weak = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    if (alpha[i] <= 0 || alpha[i] >= 0.35) continue;
+    let best = -1, ba = alpha[i];
+    for (const q of [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1]) if (alpha[q] > ba) { ba = alpha[q]; best = q; }
+    if (best >= 0 && ba >= 0.6) { weak[i] = 1; for (let c = 0; c < 3; c++) data[i * 4 + c] = data[best * 4 + c]; }
+  }
+  let known = Uint8Array.from(alpha, (a) => (a > 0 ? 1 : 0));
+  for (let s = 0; s < steps; s++) {
+    const next = Uint8Array.from(known);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (known[i]) continue;
+      let n = 0, r = 0, g = 0, b = 0;
+      for (const q of [i - 1, i + 1, i - w, i + w]) if (known[q]) { n++; r += data[q * 4]; g += data[q * 4 + 1]; b += data[q * 4 + 2]; }
+      if (n) { data[i * 4] = r / n; data[i * 4 + 1] = g / n; data[i * 4 + 2] = b / n; next[i] = 1; }
+    }
+    known = next;
+  }
+  let n = 0;
+  for (let i = 0; i < w * h; i++) n += weak[i];
+  console.log(`saum   ${n} schwache Kantenpixel umgefärbt, ${steps} px Farbe ausgedehnt`);
+}
+
 async function buildOverlay(def) {
-  const { img, alpha } = await keyed(def.src, def);
+  const { img, alpha } = await keyed(def);
+  if (def.bleed) bleed(img, alpha);
   for (let i = 0; i < img.w * img.h; i++) img.data[i * 4 + 3] = Math.round(alpha[i] * 255);
   await sharp(img.data, { raw: { width: img.w, height: img.h, channels: 4 } })
     .webp({ quality: def.quality ?? 82, alphaQuality: 90, effort: 6 }).toFile(outFile(def.out));
@@ -137,7 +234,7 @@ function distance(seed, w, h) {
 }
 
 async function buildRig(def) {
-  const { img, alpha } = await keyed(def.src, def);
+  const { img, alpha } = await keyed(def);
   const { w, h } = img;
   const parts = def.parts;
   // Besitzer je deckendem Pixel.
@@ -213,12 +310,12 @@ async function buildRig(def) {
 async function buildCard(def) {
   const rel = `cards/${def.spell}.webp`;
   const s = config.cardSize ?? 512;
-  await sharp(join(RAW, def.src)).resize(s, s, { kernel: 'lanczos3' }).removeAlpha().webp({ quality: 80, effort: 6 }).toFile(outFile(rel));
+  await sharp(rawFile(def)).resize(s, s, { kernel: 'lanczos3' }).removeAlpha().webp({ quality: 80, effort: 6 }).toFile(outFile(rel));
   return rel;
 }
 
 async function buildFx(def) {
-  const img = await readRgba(join(RAW, def.src));
+  const img = await readRgba(rawFile(def));
   const { data, w, h } = img;
   const alpha = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) {

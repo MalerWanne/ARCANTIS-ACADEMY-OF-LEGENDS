@@ -2,7 +2,9 @@
 // Gegner in welcher Arena kämpft. Reine Daten (Registry); gezeichnet wird in BattleScene. Arenen mit eigenem Thema
 // (arenaThemes/<key>.ts: Kreis, Runen, Licht, Kristalle, Umgebung je Profil) tragen es in `theme`; die übrigen nutzen
 // den schlichten Aufbau aus Farben und `crystals`, bis Teil D ihre Bilder liefert.
-import { TRAINING_THEME, type TrainingTheme } from './arenaThemes/training';
+import type { ArenaTheme } from './arenaThemes/common';
+import { TRAINING_ARENA } from './arenaThemes/training';
+import { LIBRARY_ARENA } from './arenaThemes/library';
 
 export type ArenaKey = 'training' | 'library' | 'courtyard' | 'archive';
 
@@ -15,17 +17,17 @@ export interface ArenaDef {
   crystals: number;
   /** Silhouetten im Hintergrund: Säulen der Arena, Regale der Bibliothek, Bögen des Innenhofs, Archivgewölbe. */
   backdrop: 'pillars' | 'shelves' | 'arches' | 'vaults';
-  /** Eigenes Thema (Gate-Arena Training, Task 15); ohne Angabe der schlichte Aufbau. */
-  theme?: TrainingTheme;
+  /** Eigenes Thema (Training Task 15, die übrigen Task 18); ohne Angabe der schlichte Aufbau. */
+  theme?: ArenaTheme;
 }
 
 export const ARENAS: Record<ArenaKey, ArenaDef> = {
   training: {
-    key: 'training', name: 'Akademie-Trainingsarena', backdrop: 'pillars', crystals: 4, theme: TRAINING_THEME,
+    key: 'training', name: 'Akademie-Trainingsarena', backdrop: 'pillars', crystals: 4, theme: TRAINING_ARENA,
     colors: { skyTop: '#1a1430', skyBottom: '#3a2a4a', floor: '#5a4a3a', floorEdge: '#2e241c', rune: '#f2c86a', glow: '#ffb35a', accent: '#ffd98a' },
   },
   library: {
-    key: 'library', name: 'Bibliothek der Geheimnisse', backdrop: 'shelves', crystals: 5,
+    key: 'library', name: 'Bibliothek der Geheimnisse', backdrop: 'shelves', crystals: 5, theme: LIBRARY_ARENA,
     colors: { skyTop: '#0e1028', skyBottom: '#2a2050', floor: '#3a2e44', floorEdge: '#1c1626', rune: '#9ab8ff', glow: '#7a8aff', accent: '#c8b0ff' },
   },
   courtyard: {

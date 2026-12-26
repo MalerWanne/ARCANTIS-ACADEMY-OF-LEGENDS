@@ -1314,7 +1314,7 @@
     },
     {
      "id": 19,
-     "name": "dummy_ne",
+     "name": "gate_book_wyrm",
      "type": "enemy_spawn",
      "x": 560,
      "y": 208,
@@ -1326,7 +1326,7 @@
       {
        "name": "enemyKey",
        "type": "string",
-       "value": "training_dummy"
+       "value": "book_wyrm"
       },
       {
        "name": "zoneKey",

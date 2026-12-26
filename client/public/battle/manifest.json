@@ -2,6 +2,8 @@
  "version": 1,
  "generatedBy": "tools/assets/battle/build-battle-assets.mjs",
  "files": {
+  "arena:library:backdrop": "library/backdrop.webp",
+  "arena:library:foreground": "library/foreground.webp",
   "arena:training:backdrop": "training/backdrop.webp",
   "arena:training:foreground": "training/foreground.webp",
   "enemy:runaway_fire_spirit:armL": "enemies/runaway_fire_spirit/armL.webp",

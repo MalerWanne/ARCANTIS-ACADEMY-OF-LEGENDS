@@ -15,7 +15,7 @@ import { createFighterFigure, type FighterFigure } from './participantView';
 import type { RigCue } from './playerBattleAnim';
 import { planDuration, planPlayback, spellNamesOf } from './eventPlayer';
 import { loadChoreographies } from './vfx/choreography';
-import { buildTrainingTheme, trainingThemePlan } from './arenaThemes/training';
+import { castShadows, coverToCanvas, DEFAULT_SHADOW } from './arenaThemes/common';
 import { shieldChangeOf, shieldSlotsOf } from './shieldState';
 import { useCombat } from './combatStore';
 import { combatAudio, cuesForEvents, enterBattleAudio, leaveBattleAudio, resultAudio } from '../audio/combatAudio';
@@ -235,19 +235,16 @@ export class BattleScene extends Phaser.Scene {
 
     const circleKey = `arena:${this.def.key}:circle`;
     if (this.def.theme) {
-      // Eigenes Thema (arenaThemes/<key>.ts): Licht, Kreis, Runenlichter, Kristalle, Glut und Staub je Profil.
-      const bw = bg?.width ?? 1536, bh = bg?.height ?? 864;
-      const k = Math.max(w / bw, h / bh);
-      buildTrainingTheme({
+      // Eigenes Thema (arenaThemes/<key>.ts): Licht, Kreis, Runenlichter, Kristalle, Umgebung je Profil.
+      this.def.theme.build({
         scene: this, stage: this.stage, width: w, height: h, unit: s,
         circle: { x: w / 2, y: h * 0.58, size: Math.min(w * 0.62, h * 1.5), squash: 0.36 },
-        toCanvas: (u, v) => ({ x: w / 2 + (u - 0.5) * bw * k, y: h / 2 + (v - 0.5) * bh * k }),
-        plan: trainingThemePlan(this.def.theme, {
-          profile: this.cfg.profile, motion: this.motion, backgroundAnimation: this.cfg.graphics.backgroundAnimation, particles: this.cfg.graphics.particles,
-        }),
+        toCanvas: coverToCanvas(w, h, bg?.width ?? 1536, bg?.height ?? 864),
         circleKey: this.textures.exists(circleKey) ? circleKey : null,
         colors: { rune: c.rune, glow: c.glow },
-      }, this.def.theme);
+      }, {
+        profile: this.cfg.profile, motion: this.motion, backgroundAnimation: this.cfg.graphics.backgroundAnimation, particles: this.cfg.graphics.particles,
+      });
     } else {
       // Kampfkreis flach auf dem Boden: Container gestaucht, darin dreht sich der Kreis.
       const ground = this.add.container(w / 2, h * 0.58).setScale(1, 0.36);
@@ -326,16 +323,13 @@ export class BattleScene extends Phaser.Scene {
     const slot = this.slotFor(team, index, count);
     const node = this.add.container(slot.x, slot.y);
     const body = this.add.container(0, 0);
-    const shadows = this.cfg.graphics.shadows;
     const shadow = this.add.ellipse(0, 0, ACTOR_BOX.w * slot.scale, ACTOR_BOX.w * slot.scale * 0.3, 0x000000, 0.5);
-    let cast: Phaser.GameObjects.Ellipse | null = null;
-    if (shadows !== 'blob') {
-      // Schlagschatten weg vom Licht in der Arenamitte.
-      const away = team === 0 ? -1 : 1;
-      cast = this.add.ellipse(away * ACTOR_BOX.w * 0.5 * slot.scale, -2 * slot.scale, ACTOR_BOX.w * 1.4 * slot.scale, ACTOR_BOX.w * 0.24 * slot.scale, 0x000000, 0.28)
-        .setAngle(away * -8);
-    }
-    node.add(cast ? [cast, shadow, body] : [shadow, body]);
+    // Schlagschatten weg vom Hauptlicht der Arena (Thema), in Ultra zusätzlich vom Gegenlicht; Niedrig nur Fußschatten.
+    const bw = ACTOR_BOX.w * slot.scale;
+    const casts = castShadows(this.def.theme?.shadow ?? DEFAULT_SHADOW, this.cfg.graphics.shadows, team)
+      .map((c) => this.add.ellipse(c.dx * bw, -2 * slot.scale, c.w * bw, c.h * bw, hex(c.color), c.alpha).setAngle(c.angle));
+    const cast = casts[0] ?? null;
+    node.add([...casts, shadow, body]);
     const d = this.dpr, css = { x: slot.x / d, y: slot.y / d, scale: slot.scale / d };
     const foes = (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
     const hud = hudBand(this.scale.width / d, this.scale.height / d, foes);
