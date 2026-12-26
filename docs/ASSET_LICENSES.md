@@ -298,7 +298,11 @@ A small cluster of glowing orange embers and sparks, round, soft glow.
 A single sharp translucent ice-blue crystal shard, elongated horizontally, frosty glow, soft painterly edges.
 ```
 
-*card_ruf_des_feuerwyrms* – Versuch 2 (ausgeliefert, Knoten 1:12): Motiv aus Versuch 1, laut Versuchsprotokoll umgeschrieben auf eine schlangenförmige Gestalt („serpentine … NOT a bird, NOT a phoenix, no feathers … coiling upward … on a stone floor … head in the upper center“). **Der vollständige Wortlaut von Versuch 2 ist im Versuchsprotokoll nicht erhalten** (nur diese Auszüge); er steht im Figma-Knoten 1:12 und wird hier nachgetragen, sobald er übertragen ist.
+*card_ruf_des_feuerwyrms* – Versuch 2 (ausgeliefert, Knoten 1:12; Prompt = Stilblock + Motiv, wörtlich laut Versuchsprotokoll)
+
+```text
+Card illustration, square. A serpentine fire wyrm (a wingless-looking long reptile body with small flame wings, horned reptile head with golden eyes, clearly a dragon-like serpent, NOT a bird, NOT a phoenix, no feathers) coiling upward out of a glowing summoning circle of plain gold light rings (no symbols) on a stone floor, embers swirling, orange and gold accents on deep violet night sky, head in the upper center.
+```
 
 Bekannte Schwächen (Prüfung 26.12.2026): Laterne im Vordergrund mit rosa Glas und leichtem Lichthof-Saum (Magenta im Glühen, nur teilweise entmischt); Flügel des Wyrms an den Spitzen mit lachsrosa Ton (gemalter Farbton, Magenta-Taschen entmischt); Unterlappungs-Zonen der Teile sind in Ruhe verdeckt, werden aber bei großen Drehwinkeln (> ≈ 15°) sichtbar.
 
