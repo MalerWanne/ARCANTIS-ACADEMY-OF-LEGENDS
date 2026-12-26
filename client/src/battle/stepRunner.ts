@@ -2,6 +2,7 @@
 // hier schlicht prozedural (Zahlen, Banner, Ring, Geschoss, Blitz, Trefferzucken); Task 13 vertieft sie. Jede
 // informationstragende Art (number, status_icon, banner) erscheint immer, unabhängig vom Grafikprofil.
 import type { PlaybackItem } from './eventPlayer';
+import { rigCuesFor, type RigCue } from './playerBattleAnim';
 
 export type Tone = 'essence' | 'hit' | 'miss' | 'crit' | 'damage' | 'heal' | 'absorb' | 'break' | 'resist' | 'status' | 'neutral';
 
@@ -20,6 +21,8 @@ export interface StepHost {
   darken(dur: number, alpha: number): void;
   hitReact(slot: number, dur: number): void;
   wait(ms: number): Promise<void>;
+  /** Animation der Figuren (Rig) zu einem Ereignis: Wirken, Treffer, Heilung, Niederlage, Statusfarbe, Ergebnis. */
+  rigCue?(cue: RigCue): void;
 }
 
 /** Wirker und Ziel eines Zaubers (aus dem `cast`-Ereignis), über die `seq` des Casts gefunden. */
@@ -32,6 +35,7 @@ const STATUS_TEXT = { add: '+', tick: '•', expire: '−' } as const;
 
 export class StepRunner {
   private casts = new Map<number, CastInfo>();
+  private types = new Map<number, string>();
 
   constructor(private readonly host: StepHost, private readonly opts: { cameraShake: boolean }) {}
 
@@ -40,10 +44,16 @@ export class StepRunner {
     this.casts = casts;
   }
 
+  /** Ereignistyp je `seq` (für die Animationen der Figuren). */
+  setEventTypes(types: Map<number, string>): void {
+    this.types = types;
+  }
+
   /** Spielt den Schritt; erfüllt sich nach seiner Dauer (auch wenn nichts zu zeichnen war). */
   run(item: PlaybackItem): Promise<void> {
     try {
       this.draw(item);
+      if (item.info && this.host.rigCue) for (const cue of rigCuesFor(item, this.types.get(item.seq))) this.host.rigCue(cue);
     } catch {
       // Ein Zeichenfehler darf den Ablauf nie anhalten: der Zustand steht ohnehin im HUD.
     }
@@ -115,4 +125,9 @@ export function castsOf(events: readonly { seq: number; type: string; payload: R
   const out = new Map<number, CastInfo>();
   for (const e of events) if (e.type === 'cast') out.set(e.seq, { actor: num(e.payload?.actor), target: num(e.payload?.target) });
   return out;
+}
+
+/** Ereignistyp je `seq`. */
+export function eventTypesOf(events: readonly { seq: number; type: string }[]): Map<number, string> {
+  return new Map(events.map((e) => [e.seq, e.type]));
 }

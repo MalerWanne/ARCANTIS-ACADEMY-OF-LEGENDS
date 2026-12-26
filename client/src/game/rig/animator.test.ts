@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { WALK_SPEED } from '../movement';
 import {
-  ANIM_STATES, MAGIC_IDLE_MS, STEP_TILES, WALK_PHASES, advanceWalk, nextAnimState, walkFrame, walkPose,
-  type AnimState,
+  ANIM_STATES, BATTLE_MS, BATTLE_STATES, MAGIC_IDLE_MS, ONE_SHOT_MS, STEP_TILES, WALK_PHASES, advanceWalk, battlePose,
+  nextAnimState, stateDuration, walkFrame, walkPose, type AnimState,
 } from './animator';
 
 const ev = (o: Partial<{ moving: boolean; idleMs: number; interacting: boolean; oneShotDone: boolean }> = {}) => ({
@@ -104,5 +104,87 @@ describe('Laufzyklus', () => {
       expect(walkPose(f, out)).toBe(out);
       expect(out).toEqual(walkPose(f));
     }
+  });
+});
+
+describe('Kampfzustände der Spielerfigur', () => {
+  it('cast, hit, victory, defeat und battle_idle sind Zustände; die Weltzustände bleiben unverändert', () => {
+    for (const s of ['cast', 'hit', 'victory', 'defeat', 'battle_idle'] as AnimState[]) expect(ANIM_STATES).toContain(s);
+    expect(BATTLE_STATES).toEqual(['battle_idle', 'cast', 'hit', 'victory', 'defeat']);
+    expect(ONE_SHOT_MS).toEqual({ interact: 900, appear: 700, teleport: 450 });
+    expect(stateDuration('interact')).toBe(900);
+    expect(stateDuration('cast')).toBe(BATTLE_MS.cast);
+    expect(stateDuration('idle')).toBeNull();
+    expect(stateDuration('battle_idle')).toBeNull();
+  });
+
+  it('cast und hit laufen bis oneShotDone, danach Kampfbereitschaft (nicht der Welt-Leerlauf)', () => {
+    for (const s of ['cast', 'hit'] as AnimState[]) {
+      expect(nextAnimState(s, ev())).toBe(s);
+      expect(nextAnimState(s, ev({ idleMs: 9000 }))).toBe(s);
+      expect(nextAnimState(s, ev({ oneShotDone: true }))).toBe('battle_idle');
+    }
+  });
+
+  it('battle_idle, victory und defeat halten; Weltereignisse (Bewegung, Ansprechen, Stillstand) greifen nicht', () => {
+    for (const s of ['battle_idle', 'victory', 'defeat'] as AnimState[]) {
+      expect(nextAnimState(s, ev({ moving: true, interacting: true, idleMs: 9000, oneShotDone: true }))).toBe(s);
+    }
+  });
+
+  it('cast hebt den Zauberstabarm weit über den magischen Leerlauf und kehrt am Ende zurück', () => {
+    const rest = battlePose('battle_idle', 0, 0, false, 'se');
+    const peak = battlePose('cast', 0.5, 0, true, 'se');
+    const end = battlePose('cast', 1, 0, true, 'se');
+    // In der Ansicht se hebt ein negativer Winkel den linken Arm (MAGIC_LIFT).
+    expect(peak.armL).toBeLessThan(-0.9);
+    expect(peak.armL).toBeLessThan(rest.armL);
+    expect(Math.abs(end.armL - rest.armL)).toBeLessThan(0.05);
+    // Auch bei reduzierter Bewegung ist das Wirken als Pose erkennbar.
+    expect(battlePose('cast', 0.5, 0, false, 'se').armL).toBeLessThan(-0.9);
+  });
+
+  it('hit: mit Bewegung Zurückweichen und Neigen, bei reduzierter Bewegung nur Aufblinken', () => {
+    const moved = battlePose('hit', 0.3, 0, true, 'se');
+    expect(moved.dx).toBeLessThan(0);
+    expect(moved.tilt).toBeLessThan(0);
+    const calm = battlePose('hit', 0.3, 0, false, 'se');
+    expect(calm.dx).toBe(0);
+    expect(calm.tilt).toBe(0);
+    expect(calm.alpha).toBeLessThan(1);
+    const end = battlePose('hit', 1, 0, true, 'se');
+    expect(end.dx).toBeCloseTo(0, 9);
+    expect(end.tilt).toBeCloseTo(0, 9);
+    expect(end.alpha).toBe(1);
+  });
+
+  it('victory hebt beide Arme und hält die Pose', () => {
+    const v = battlePose('victory', 1, 5000, true, 'se');
+    const rest = battlePose('battle_idle', 0, 0, false, 'se');
+    expect(v.armL).toBeLessThan(rest.armL - 0.8);
+    expect(Math.abs(v.armR)).toBeGreaterThan(0.8);
+    expect(battlePose('victory', 1, 9000, true, 'se').armL).toBeCloseTo(v.armL, 1);
+  });
+
+  it('defeat sinkt zusammen und blendet ab, bleibt aber sichtbar; reduziert ohne Kippen', () => {
+    const d = battlePose('defeat', 1, 0, true, 'se');
+    expect(d.tilt).toBeGreaterThan(0.2);
+    expect(d.sy).toBeLessThan(1);
+    expect(d.alpha).toBeGreaterThan(0.2);
+    expect(d.alpha).toBeLessThan(0.7);
+    const calm = battlePose('defeat', 1, 0, false, 'se');
+    expect(calm.tilt).toBe(0);
+    expect(calm.dy).toBe(0);
+    expect(calm.alpha).toBeLessThan(0.7);
+  });
+
+  it('battle_idle bei reduzierter Bewegung ist statisch, mit Bewegung schwingt der Stab leicht', () => {
+    expect(battlePose('battle_idle', 0, 0, false, 'se')).toEqual(battlePose('battle_idle', 0, 1234, false, 'se'));
+    expect(battlePose('battle_idle', 0, 0, true, 'se').armL).not.toBeCloseTo(battlePose('battle_idle', 0, 700, true, 'se').armL, 3);
+  });
+
+  it('battlePose schreibt in einen wiederverwendeten Puffer', () => {
+    const out = { armL: 0, armR: 0, tilt: 0, dx: 0, dy: 0, sy: 1, alpha: 1 };
+    expect(battlePose('cast', 0.4, 0, true, 'se', out)).toBe(out);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { StepRunner, castsOf, type StepHost } from './stepRunner';
+import { StepRunner, castsOf, eventTypesOf, type StepHost } from './stepRunner';
+import type { RigCue } from './playerBattleAnim';
 import type { PlaybackItem } from './eventPlayer';
 
 function host() {
@@ -64,5 +65,41 @@ describe('StepRunner', () => {
     h.banner = () => { throw new Error('kaputt'); };
     await expect(new StepRunner(h, { cameraShake: true }).run(item('banner', { text: 'Runde 2' }))).resolves.toBeUndefined();
     expect(calls).toEqual(['wait 300']);
+  });
+
+  it('Ereignisse lösen die Animation der Figuren aus: Wirken, Schaden, Heilung, Niederlage, Statusfarbe, Ergebnis', async () => {
+    const { h } = host();
+    const cues: RigCue[] = [];
+    h.rigCue = (c) => cues.push(c);
+    const r = new StepRunner(h, { cameraShake: true });
+    r.setEventTypes(eventTypesOf([
+      { seq: 1, type: 'cast' }, { seq: 2, type: 'damage' }, { seq: 3, type: 'status_add' }, { seq: 4, type: 'defeat' }, { seq: 5, type: 'result' },
+    ]));
+    await r.run(item('banner', { slot: 0, spell: 'inferno.funkenschlag', school: 'inferno', text: 'Funkenschlag' }, 1));
+    await r.run(item('number', { slot: 1, text: '−12', tone: 'damage', hp: 3 }, 2));
+    await r.run(item('status_icon', { slot: 1, key: 'burn', label: 'Verbrennung', change: 'add' }, 3));
+    await r.run(item('banner', { slot: 1, text: 'Besiegt' }, 4));
+    await r.run(item('banner', { text: 'Sieg', result: 'victory' }, 5));
+    expect(cues).toEqual([
+      { kind: 'anim', slot: 0, anim: 'cast' },
+      { kind: 'anim', slot: 1, anim: 'hit' },
+      { kind: 'status', slot: 1, key: 'burn', on: true },
+      { kind: 'anim', slot: 1, anim: 'defeat' },
+      { kind: 'result', result: 'victory' },
+    ]);
+  });
+
+  it('Choreografieeffekte (info = false) und Szenen ohne Rig lösen keine Animation aus', async () => {
+    const { h, calls } = host();
+    const cues: RigCue[] = [];
+    h.rigCue = (c) => cues.push(c);
+    const r = new StepRunner(h, { cameraShake: true });
+    r.setEventTypes(eventTypesOf([{ seq: 1, type: 'cast' }]));
+    await r.run({ ...item('banner', { slot: 0, text: 'x' }, 1), info: false });
+    expect(cues).toEqual([]);
+    const plain = host();
+    plain.h.rigCue = undefined;
+    await expect(new StepRunner(plain.h, { cameraShake: true }).run(item('banner', { slot: 0, text: 'x' }, 1))).resolves.toBeUndefined();
+    expect(calls.length).toBeGreaterThan(0);
   });
 });

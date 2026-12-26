@@ -19,10 +19,23 @@ function deps(over: Partial<BattleAssetDeps> = {}) {
 }
 
 describe('battleAssetKeys', () => {
-  it('Arena-Hintergrund, Boden, Kampfkreis und gemeinsame Effekte; Gegner ohne Doppelungen', () => {
+  it('Arena-Hintergrund, Boden, Kampfkreis und gemeinsame Effekte; je Gegner die Teile seines Rigs, ohne Doppelungen', () => {
     const keys = battleAssetKeys('training', ['training_dummy', 'training_dummy']);
-    expect(keys).toEqual(expect.arrayContaining(['arena:training:backdrop', 'arena:training:floor', 'arena:training:circle', 'battle:mote', 'battle:crystal', 'enemy:training_dummy']));
-    expect(keys.filter((k) => k === 'enemy:training_dummy')).toHaveLength(1);
+    expect(keys).toEqual(expect.arrayContaining(['arena:training:backdrop', 'arena:training:floor', 'arena:training:circle', 'battle:mote', 'battle:crystal', 'enemy:training_dummy:torso', 'enemy:training_dummy:head']));
+    expect(keys.filter((k) => k === 'enemy:training_dummy:torso')).toHaveLength(1);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('Teile eines Gegners laden über das Manifest (Datei enemies/<key>/<teil>.webp), fehlende werden gemalt', async () => {
+    const urls: string[] = [];
+    const res = await loadBattleAssets('training', {
+      manifest: async () => ({ version: 1, files: { 'enemy:training_dummy:head': 'enemies/training_dummy/head.webp' } }),
+      loadImage: async (url) => { urls.push(url); return { url } as unknown as HTMLImageElement; },
+      install: () => undefined, paint: () => null, report: () => undefined,
+    }, ['training_dummy']);
+    expect(urls).toEqual(['/battle/enemies/training_dummy/head.webp']);
+    expect(res.missing).toContain('enemy:training_dummy:torso');
+    expect(res.missing).not.toContain('enemy:training_dummy:head');
   });
 });
 
@@ -76,7 +89,7 @@ describe('loadBattleAssets', () => {
     const res = await loadBattleAssets('courtyard', d, ['frostling']);
     expect(res.ok).toBe(false);
     expect(report).toHaveBeenCalledWith(['battle/manifest.json']);
-    expect(res.missing).toContain('enemy:frostling');
+    expect(res.missing).toContain('enemy:frostling:body');
     expect(installed.size).toBe(battleAssetKeys('courtyard', ['frostling']).length);
   });
 

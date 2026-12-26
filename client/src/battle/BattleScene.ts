@@ -4,12 +4,13 @@
 import Phaser from 'phaser';
 import type { SchoolKey } from '@shared/data';
 import type { GraphicsProfile, ProfileParams } from '../state/graphicsProfile';
-import { RigActor } from '../game/rig/animator';
 import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { loadBattleAssets, type TextureSource } from './assets';
 import { ACTOR_BOX, slotPosition, type SlotPos } from './layout';
 import { transitionDuration, transitionTimeline, type TransitionItem } from './transition';
-import { StepRunner, castsOf, type Point, type StepHost, type Tone } from './stepRunner';
+import { StepRunner, castsOf, eventTypesOf, type Point, type StepHost, type Tone } from './stepRunner';
+import { createFighterFigure, type FighterFigure } from './participantView';
+import type { RigCue } from './playerBattleAnim';
 import { planDuration, planPlayback } from './eventPlayer';
 import { loadChoreographies } from './vfx/choreography';
 import { useCombat } from './combatStore';
@@ -47,7 +48,10 @@ interface Fighter {
   count: number;
   node: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Container;
-  rig: RigActor | null;
+  /** Rig-Figur (participantView.ts); null = schlichte Ersatzform. */
+  figure: FighterFigure | null;
+  /** Figurhöhe in Entwurfspixeln bei Maßstab 1 (Namensschild, Zahlen, Zielmarker). */
+  h: number;
   shadow: Phaser.GameObjects.Ellipse;
   cast: Phaser.GameObjects.Ellipse | null;
   plate: Phaser.GameObjects.Text;
@@ -135,7 +139,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
   }
 
   override update(_t: number, delta: number): void {
-    for (const f of this.fighters) f.rig?.update(delta, 0);
+    for (const f of this.fighters) f.figure?.update(delta);
   }
 
   /* ------------------------------------------------------------ Texturen */
@@ -259,34 +263,20 @@ export class BattleScene extends Phaser.Scene implements StepHost {
         .setAngle(away * -8);
     }
     node.add(cast ? [cast, shadow, body] : [shadow, body]);
-    const you = this.cfg.view.you?.slot;
-    let rig: RigActor | null = null;
-    if (p.team === 'player' && p.slot === you && this.textures.exists('rig:player:ne:body')) {
-      // Funken aus: der Rig setzt sie in Szenenkoordinaten, die Figur steht hier in verschachtelten Containern.
-      rig = new RigActor(this, 'player', { school: this.cfg.playerSchool, motion: this.motion, sparks: false, quality: this.cfg.profile === 'low' ? 'low' : 'high' });
-      rig.setDir('se');
-      // Die Figur misst im Rig ca. 67 Einheiten (Rahmen 280 × RIG_SCALE 0,24); in der Arena so hoch wie ACTOR_BOX.
-      rig.container.setScale((ACTOR_BOX.h * slot.scale) / 67);
-      body.add(rig.container);
-    } else {
-      const key = p.enemyKey ? `enemy:${p.enemyKey}` : '';
-      if (key && this.textures.exists(key)) {
-        const img = this.add.image(0, 0, key).setOrigin(0.5, 0.9);
-        img.setScale((ACTOR_BOX.h * slot.scale) / img.height);
-        if (team === 1 && p.enemyKey !== 'training_dummy') img.setFlipX(true);
-        body.add(img);
-        if (this.motion) this.tweens.add({ targets: img, y: -4 * slot.scale, duration: 1600 + index * 200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      } else {
-        // Ohne jede Grafik: schlichte Gestalt in der Arenafarbe (die Information steht im Namensschild).
-        body.add(this.add.ellipse(0, -ACTOR_BOX.h * 0.45 * slot.scale, ACTOR_BOX.w * 0.7 * slot.scale, ACTOR_BOX.h * 0.8 * slot.scale, hex(this.def.colors.accent), 0.8));
-      }
-    }
-    const plate = this.add.text(0, -(ACTOR_BOX.h + 14) * slot.scale, this.plateText(p), {
+    const figure = createFighterFigure(this, p, {
+      you: p.slot === this.cfg.view.you?.slot, scale: slot.scale, playerSchool: this.cfg.playerSchool, reducedMotion: this.cfg.reducedMotion,
+      quality: this.cfg.profile === 'low' ? 'low' : 'high', short: this.cfg.short,
+    });
+    if (figure) body.add(figure.root);
+    // Ohne jede Grafik: schlichte Gestalt in der Arenafarbe (die Information steht im Namensschild).
+    else body.add(this.add.ellipse(0, -ACTOR_BOX.h * 0.45 * slot.scale, ACTOR_BOX.w * 0.7 * slot.scale, ACTOR_BOX.h * 0.8 * slot.scale, hex(this.def.colors.accent), 0.8));
+    const h = figure?.height ?? ACTOR_BOX.h;
+    const plate = this.add.text(0, -(h + 14) * slot.scale, this.plateText(p), {
       fontFamily: FONT_BODY, fontSize: `${Math.round(Math.max(12 * this.dpr, 15 * slot.scale))}px`, color: '#fff1cf', align: 'center',
       stroke: '#0a0a16', strokeThickness: Math.max(2, Math.round(4 * slot.scale)),
     }).setOrigin(0.5, 1);
     node.add(plate);
-    return { p, team, index, count, node, body, rig, shadow, cast, plate, slot };
+    return { p, team, index, count, node, body, figure, h, shadow, cast, plate, slot };
   }
 
   /** Namensschild: Name und Lebenspunkte aus CombatView (profilunabhängige Information). */
@@ -301,7 +291,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     this.shade.setSize(w, h);
     // Einfach und robust: Arena neu aufbauen, Figuren direkt an ihren Plätzen (kein erneutes Gleiten).
     this.tweens.killAll();
-    for (const f of this.fighters) f.rig?.destroy();
+    for (const f of this.fighters) f.figure?.destroy();
     this.fighters = [];
     this.stage.removeAll(true);
     this.built = false;
@@ -469,6 +459,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       return !(announcedRound !== null && it.info && e?.type === 'round_start' && (typeof e.payload?.round === 'number' ? e.payload.round : e.round) === announcedRound);
     });
     this.runner.setCasts(castsOf(queue));
+    this.runner.setEventTypes(eventTypesOf(queue));
     // Klang je Ereignis: erklingt mit seinem informationstragenden Element (Wirken am Gruppenbeginn, Treffer im
     // Treffermoment). Die Choreografieschritte `sfx` bleiben bis Task 13 stumm, damit nichts doppelt klingt.
     const cues = cuesForEvents(queue, store.view);
@@ -492,7 +483,8 @@ export class BattleScene extends Phaser.Scene implements StepHost {
       if (!p) continue;
       f.p = p;
       f.plate.setText(this.plateText(p));
-      f.body.setAlpha(p.defeated ? 0.35 : 1);
+      if (f.figure) f.figure.settle(p);
+      else f.body.setAlpha(p.defeated ? 0.35 : 1);
     }
   }
 
@@ -511,7 +503,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
     const k = this.scale.width > 0 ? rect.width / this.scale.width : 1;
     return {
       x: rect.left + f.slot.x * k,
-      head: rect.top + (f.slot.y - ACTOR_BOX.h * f.slot.scale) * k,
+      head: rect.top + (f.slot.y - f.h * f.slot.scale) * k,
       foot: rect.top + f.slot.y * k,
     };
   }
@@ -526,7 +518,7 @@ export class BattleScene extends Phaser.Scene implements StepHost {
 
   slotPoint(slot: number): Point | null {
     const f = this.fighters.find((x) => x.p.slot === slot);
-    return f ? { x: f.node.x, y: f.node.y - ACTOR_BOX.h * f.slot.scale } : null;
+    return f ? { x: f.node.x, y: f.node.y - f.h * f.slot.scale } : null;
   }
 
   floatText(at: Point, text: string, tone: Tone, dur: number): void {
@@ -594,5 +586,15 @@ export class BattleScene extends Phaser.Scene implements StepHost {
 
   wait(ms: number): Promise<void> {
     return new Promise((resolve) => this.later(ms, resolve));
+  }
+
+  rigCue(cue: RigCue): void {
+    if (cue.kind === 'result') {
+      for (const f of this.fighters) if (f.team === 0 && f.p.slot === this.cfg.view.you?.slot) f.figure?.play(cue.result);
+      return;
+    }
+    const f = this.fighters.find((x) => x.p.slot === cue.slot);
+    if (cue.kind === 'anim') f?.figure?.play(cue.anim);
+    else f?.figure?.status(cue.key, cue.on);
   }
 }

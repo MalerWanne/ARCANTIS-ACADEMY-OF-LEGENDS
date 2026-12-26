@@ -1,12 +1,12 @@
 // Grafiken der Arena: Bilder aus client/public/battle/manifest.json (ab Task 14), für jedes fehlende oder nicht
 // ladbare Bild ein prozeduraler Ersatz. Der Kampf läuft immer weiter: loadBattleAssets wirft nie.
 // Gemeldet (Fehlerprotokoll) wird nur, was im Manifest steht und nicht lädt – noch nicht gelieferte Bilder sind kein Fehler.
-import type { SchoolKey } from '@shared/data';
 import { reportClientError } from '../net/clientErrors';
-import { blockCanvas, moteCanvas } from '../game/textures';
+import { moteCanvas } from '../game/textures';
 import { loadImage as loadImageFile } from '../game/sprites';
-import { schoolColor } from '../ui/palette';
 import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
+import { enemyPartTextures, enemyRigDef } from './enemyManifest';
+import { paintEnemyPart } from './enemyPaint';
 
 export const BATTLE_BASE = '/battle/';
 export const BATTLE_MANIFEST_URL = `${BATTLE_BASE}manifest.json`;
@@ -28,10 +28,10 @@ export interface BattleAssetDeps {
   timeoutMs?: number;
 }
 
-/** Schlüssel einer Arena (Hintergrund, Boden, Kampfkreis), gemeinsame Effekte und je Gegner eine Gestalt. */
+/** Schlüssel einer Arena (Hintergrund, Boden, Kampfkreis), gemeinsame Effekte und je Gegner die Teile seines Rigs (enemyManifest.ts). */
 export function battleAssetKeys(arena: ArenaKey, enemies: readonly string[] = []): string[] {
   const keys = [`arena:${arena}:backdrop`, `arena:${arena}:floor`, `arena:${arena}:circle`, 'battle:mote', 'battle:crystal'];
-  for (const e of new Set(enemies)) keys.push(`enemy:${e}`);
+  for (const e of new Set(enemies)) keys.push(...enemyPartTextures(e));
   return keys;
 }
 
@@ -129,11 +129,6 @@ function rgba(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-/** Schule je Gegner (content/enemies.json) – nur für die Farbe der Ersatzgestalt. */
-const ENEMY_SCHOOL: Record<string, SchoolKey | 'neutral'> = {
-  runaway_fire_spirit: 'inferno', book_wyrm: 'astral', shadow_spirit: 'umbra', frostling: 'frost', crystal_warden: 'celestial',
-};
-
 export function paintFallback(key: string): TextureSource | null {
   const [kind, a, b] = key.split(':');
   if (kind === 'arena' && a && Object.hasOwn(ARENAS, a)) {
@@ -145,11 +140,8 @@ export function paintFallback(key: string): TextureSource | null {
   }
   if (key === 'battle:mote') return moteCanvas();
   if (key === 'battle:crystal') return paintCrystal();
-  if (kind === 'enemy' && a) {
-    if (a === 'training_dummy') return blockCanvas('dummy', 0).canvas;
-    const school = ENEMY_SCHOOL[a];
-    return paintSpirit(school && school !== 'neutral' ? schoolColor(school) : '#b9a6e8', a.length);
-  }
+  // Teil eines Gegner-Rigs: prozedurale Silhouette nach Form und Farbe im Manifest.
+  if (kind === 'enemy' && a && b) return paintEnemyPart(enemyRigDef(a), b);
   return null;
 }
 
@@ -270,23 +262,5 @@ function paintCrystal(): HTMLCanvasElement | null {
   ctx.beginPath(); ctx.moveTo(24, 2); ctx.lineTo(42, 40); ctx.lineTo(24, 94); ctx.lineTo(6, 40); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(24, 2); ctx.lineTo(24, 94); ctx.moveTo(6, 40); ctx.lineTo(42, 40); ctx.stroke();
-  return c;
-}
-
-/** Ersatzgestalt eines Gegners ohne eigene Grafik (bis Task 12/20): schwebender Geist in der Schulfarbe. */
-function paintSpirit(color: string, seed: number): HTMLCanvasElement | null {
-  const made = canvas(160, 220);
-  if (!made) return null;
-  const [c, ctx] = made;
-  const glow = ctx.createRadialGradient(80, 100, 10, 80, 100, 80);
-  glow.addColorStop(0, rgba(color, 0.9)); glow.addColorStop(0.6, rgba(color, 0.45)); glow.addColorStop(1, rgba(color, 0));
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, 160, 220);
-  ctx.fillStyle = rgba(color, 0.95);
-  ctx.beginPath(); ctx.moveTo(80, 30); ctx.bezierCurveTo(140, 40, 130, 150, 110, 190);
-  const r = rng(seed);
-  for (let k = 0; k < 4; k++) ctx.lineTo(110 - (k + 1) * 15, 190 - (k % 2 === 0 ? 18 + r() * 6 : 0));
-  ctx.bezierCurveTo(30, 150, 20, 40, 80, 30); ctx.fill();
-  ctx.fillStyle = '#fffbe8';
-  ctx.beginPath(); ctx.ellipse(66, 88, 7, 10, 0, 0, Math.PI * 2); ctx.ellipse(94, 88, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
   return c;
 }
