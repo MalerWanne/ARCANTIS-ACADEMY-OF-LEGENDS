@@ -27,7 +27,11 @@ import type { SceneInit } from '../../game/WorldScene';
 import { HudPlate } from '../hud/HudPlate';
 import { Minimap } from '../hud/Minimap';
 import { ZoomControls } from '../hud/ZoomControls';
-import { COMBAT_PENDING_TEXT, interactionFor, interactionLabel, type Interaction } from '../hud/interact';
+import { interactionFor, interactionLabel, type Interaction } from '../hud/interact';
+import { useCombat } from '../../battle/combatStore';
+import { combatApi } from '../../battle/combatApi';
+import { arenaForParticipants } from '../../battle/arenas';
+import type { CombatView } from '../../battle/types';
 import { DiscoveryReader } from '../hud/discovery';
 import '../hud/hud.css';
 
@@ -98,18 +102,27 @@ export function WorldScreen() {
   const setArrival = useCallback((v: 'off' | 'playing' | 'dialogue') => { arrivalRef.current = v; setArrivalState(v); }, []);
   const skipRef = useRef<(() => void) | null>(null);
   const cutStepRef = useRef<CutStep['kind'] | null>(null);
+  /** Kampf läuft (Arena über der Welt): Welt-HUD weg, Welt angehalten. Ref für Tastatur und Controller-Rückrufe. */
+  const [inBattle, setInBattleState] = useState(false);
+  const inBattleRef = useRef(false);
+  const setInBattle = useCallback((v: boolean) => { inBattleRef.current = v; setInBattleState(v); }, []);
+  /** Server hat den Kampf begonnen (bzw. läuft noch nach Neuladen): Zustand übernehmen, Übergang in die Arena. */
+  const enterBattle = useCallback((view: CombatView, resume = false) => {
+    useCombat.getState().applyResponse(view);
+    setInBattle(true);
+    bus.emit('battleEnter', { view, arena: arenaForParticipants(view.participants), resume });
+  }, [setInBattle]);
 
   /** Interaktionsknopf/Taste E: Gespräch beginnen, Entdeckung lesen/untersuchen oder in den Durchgang laufen (der Server entscheidet). */
   const interact = useCallback((action: Interaction) => {
     if (action.kind === 'npc') void ctrlRef.current?.talk(action.npc);
     else if ('discovery' in action) void ctrlRef.current?.discover(action.discovery.key, action.discovery);
     else if ('enemy' in action) {
-      // Übungspuppe: Figur wendet sich ihr zu, das HUD sagt ehrlich, dass Kämpfe erst mit M3 kommen (keine Anfrage).
-      gameRef.current?.scene()?.interactAt(action.enemy.x, action.enemy.y);
-      useWorld.getState().showToast(COMBAT_PENDING_TEXT);
+      // Herausfordern: der Server entscheidet (Reichweite, Stufe, Abklingzeit); erst nach seiner Zusage folgt die Arena.
+      if (!inBattleRef.current) void ctrlRef.current?.challenge(action.enemy, (view) => enterBattle(view));
     }
     else gameRef.current?.scene()?.enterPortal(action.portal.name);
-  }, []);
+  }, [enterBattle]);
   const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
   const currentScene = useCallback(() => gameRef.current?.scene() ?? null, []);
   // Nach dem Lesen zurück auf den (neu eingehängten) Interaktionsknopf, damit Tastaturnutzer nicht neu durchs HUD tabben.
@@ -130,10 +143,13 @@ export function WorldScreen() {
   const profileRestartRef = useRef(false);
   const frozenRef = useRef(false);
   const limitRef = useRef(limit);
+  /** Einstellungen der Arena (gelesen beim Betreten): Kurze Animationen, reduzierte Bewegung. */
+  const motionRef = useRef({ short: settings.shortAnimations, reducedMotion: settings.reducedMotion });
   // Vor allen anderen Effekten: Refs tragen die Werte dieses Renderdurchgangs.
   useLayoutEffect(() => {
     graphicsRef.current = { profile: graphics.profile, params: graphics.params, pixelRatio, key: graphicsKey };
     limitRef.current = limit;
+    motionRef.current = { short: settings.shortAnimations, reducedMotion: settings.reducedMotion };
   });
   // Automatik (nur Einstellung „Automatisch“): höchstens ein Abstieg je Karte, Hinweis im HUD.
   const autoRef = useRef<AutoQuality | null>(null);
@@ -386,7 +402,13 @@ export function WorldScreen() {
         }
         appliedGraphics.current = graphicsRef.current.key;
         try {
-          gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null), limitRef.current);
+          const battleOptions = () => {
+            const st = useWorld.getState().state;
+            if (!st) return null;
+            const g = graphicsRef.current;
+            return { profile: g.profile, graphics: g.params, pixelRatio: g.pixelRatio, ...motionRef.current, playerSchool: st.character.school as SchoolKey };
+          };
+          gameRef.current = createGame(hostRef.current, { ...sceneInit(loadedState), arrival: needsArrival }, rigs, sprites.filter((x): x is WorldSprite => x !== null), limitRef.current, battleOptions);
         } catch (e) {
           firstReady.cancel();
           throw new LoadFailure('scene', 'scene', 1, errorMessage(e));
@@ -395,6 +417,15 @@ export function WorldScreen() {
         await firstReady.ready;
         if (cancelled) return;
         setLoadProgress(null);
+        // Laufender Kampf (z. B. nach Neuladen): zurück in die Arena, nur Blende, keine alten Ereignisse erneut.
+        if (!needsArrival && loadedState.combat?.status === 'in_combat') {
+          try {
+            const view = await combatApi.state();
+            if (!cancelled && view.inCombat && view.combatRef) enterBattle(view, true);
+          } catch (e) {
+            if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Der laufende Kampf konnte nicht geladen werden.');
+          }
+        }
         if (sceneReady) {
           await sceneReady;
           if (!cancelled) await playArrival(ctrl);
@@ -423,6 +454,7 @@ export function WorldScreen() {
       arrivalAbort?.abort();
       waits.forEach((w) => w());
       offs.forEach((off) => off());
+      useCombat.getState().reset();
       void ctrlRef.current?.flush();
       ctrlRef.current?.stop();
       gameRef.current?.destroy();
@@ -483,6 +515,8 @@ export function WorldScreen() {
       const w = useWorld.getState();
       // Das Lesefenster fängt seine Tasten selbst ab (BookWindow); hier zur Sicherheit nichts auslösen.
       if (w.reading) return;
+      // In der Arena gibt es keine Welt-Interaktion (Kampfsteuerung: Task 10); Escape öffnet weiter das Menü.
+      if (inBattleRef.current) { if (e.key === 'Escape') setMenu('main'); return; }
       const action = interactionFor(w.nearNpc, w.nearPortal, w.nearDiscovery, w.nearEnemy);
       if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy) {
         e.preventDefault();
@@ -496,9 +530,17 @@ export function WorldScreen() {
 
   // Menü, Gespräche und das Lesefenster halten die Figur an.
   useEffect(() => {
-    frozenRef.current = !!menu || !!world.dialogue || !!world.reading || arrival !== 'off';
+    frozenRef.current = !!menu || !!world.dialogue || !!world.reading || arrival !== 'off' || inBattle;
     gameRef.current?.scene()?.setFrozen(frozenRef.current);
-  }, [menu, world.dialogue, world.reading, arrival]);
+  }, [menu, world.dialogue, world.reading, arrival, inBattle]);
+
+  // Arena verlassen: sobald der Kampfzustand „leaving“ meldet (Ergebnis/Flucht, Task 10/25), läuft die Welt weiter.
+  useEffect(() => useCombat.subscribe((c) => {
+    if (c.ui !== 'leaving' || !inBattleRef.current) return;
+    setInBattle(false);
+    bus.emit('battleLeave');
+    useCombat.getState().reset();
+  }), [setInBattle]);
 
   // Profilwechsel wirkt sofort: Szene derselben Karte mit den neuen Werten neu aufbauen (Leinwandauflösung,
   // Lichter, Partikel, Schatten, Umgebung werden beim Aufbau festgelegt). Nicht während der Ankunftssequenz oder
@@ -506,7 +548,7 @@ export function WorldScreen() {
   const busy = world.busy;
   useEffect(() => {
     const game = gameRef.current, ctrl = ctrlRef.current;
-    if (!game || !ctrl || appliedGraphics.current === graphicsKey || arrival !== 'off' || busy) return;
+    if (!game || !ctrl || appliedGraphics.current === graphicsKey || arrival !== 'off' || busy || inBattle) return;
     appliedGraphics.current = graphicsKey;
     void ctrl.rebuild(() => {
       const scene = game.scene();
@@ -519,7 +561,7 @@ export function WorldScreen() {
       game.setPixelRatio(graphicsRef.current.pixelRatio);
       game.restart({ ...sceneInit(state), position: { ...state.position, x: pos.x, y: pos.y, dir: pos.dir }, resume: true, frozen: frozenRef.current });
     });
-  }, [graphicsKey, arrival, busy, sceneInit]);
+  }, [graphicsKey, arrival, busy, inBattle, sceneInit]);
 
   // Energiesparmodus: Welt auf 30 Bilder/s begrenzen (wirkt ohne Neuaufbau).
   useEffect(() => { gameRef.current?.setFrameLimit(limit); }, [limit]);
@@ -571,6 +613,10 @@ export function WorldScreen() {
       pagePoint: (x: number, y: number) => gameRef.current?.scene()?.pagePoint(x, y) ?? null,
       /** Seitenkoordinaten der Robenmitte der Spielfigur (Pixelprobe). */
       robePoint: () => gameRef.current?.scene()?.robePoint() ?? null,
+      /** Arena: Name, Übergang fertig, Teilnehmer (Position, sichtbar), prozedural ersetzte Grafiken; null außerhalb. */
+      battle: () => gameRef.current?.battle()?.probe() ?? null,
+      /** Zustand der Kampfoberfläche (combatStore: idle|entering|choosing|…). */
+      combatUi: () => useCombat.getState().ui,
       /** Als Textur geladene Weltgrafiken (leer = alles prozedural). */
       spriteKeys: () => gameRef.current?.spriteKeys() ?? [],
       /** Grafikprofil: Einstellung, geltendes Profil, Leinwandpixel je CSS-Pixel. */
@@ -624,7 +670,7 @@ export function WorldScreen() {
   const minimapWidth = useMinimapWidth();
   const action = interactionFor(world.nearNpc, world.nearPortal, world.nearDiscovery, world.nearEnemy);
   const reading = world.reading;
-  const playing = arrival === 'off' && !dialogue && !menu && !reading;
+  const playing = arrival === 'off' && !dialogue && !menu && !reading && !inBattle;
   const hiddenKey = map ? hiddenPortals(map, world.flags).join(',') : '';
   const minimapHidden = useMemo(() => (hiddenKey ? hiddenKey.split(',') : []), [hiddenKey]);
   const showPerf = useMemo(() => perfOverlayRequested(window.location.search), []);
@@ -653,7 +699,7 @@ export function WorldScreen() {
         </button>
       )}
 
-      {character && world.state && arrival === 'off' && (
+      {character && world.state && arrival === 'off' && !inBattle && (
         <header className="hud-top">
           <div className="hud-left">
             <HudPlate

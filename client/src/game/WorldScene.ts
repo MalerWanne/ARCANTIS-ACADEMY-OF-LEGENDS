@@ -130,6 +130,12 @@ export interface SceneHandle {
   robePoint(): { x: number; y: number } | null;
   /** Gezeichnete Bilder (gezählte Bildrate für Automatik und Messanzeige). */
   frameCount(): number;
+  /** Übergang in die Arena: Fußpunkt der Spielfigur in Leinwandpixeln (für den Runenkreis), null ohne Leinwand. */
+  battleFocus(): { x: number; y: number } | null;
+  /** Übergang in die Arena: Kamera fährt auf die Figur zu (Faktor auf den aktuellen Zoom). */
+  battleZoom(factor: number, ms: number): void;
+  /** Zurück aus der Arena: Kamerazoom wie vorher, Kamera folgt der Figur. */
+  battleRestore(): void;
   /** Lebende Partikel und Objekte der Szene (Messanzeige ?perf=1). */
   liveCounts(): { particles: number; objects: number };
 }
@@ -312,9 +318,17 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.offBus.push(
       bus.on('joystick', (v) => { this.joy = v; if (v.x || v.y) this.cancelPath(); }),
       bus.on('walkTo', (t) => { this.walkTo(t.x, t.y, t.npc); }),
+      // Herausfordern: anhalten und dem Gegner zuwenden, bis der Server antwortet (Übergang bzw. Meldung).
+      bus.on('challenge', (e) => { this.setFrozen(true); this.interactAt(e.x, e.y); }),
     );
     this.game.events.on(Phaser.Core.Events.POST_RENDER, this.syncLabels, this);
+    // Schläft die Welt unter der Arena, verschwinden auch ihre Namensschilder (DOM über der Leinwand).
+    const hideLabels = () => this.labels?.setVisible(false), showLabels = () => this.labels?.setVisible(true);
+    this.events.on(Phaser.Scenes.Events.SLEEP, hideLabels);
+    this.events.on(Phaser.Scenes.Events.WAKE, showLabels);
     const dropLabels = () => {
+      this.events.off(Phaser.Scenes.Events.SLEEP, hideLabels);
+      this.events.off(Phaser.Scenes.Events.WAKE, showLabels);
       this.game.events.off(Phaser.Core.Events.POST_RENDER, this.syncLabels, this);
       this.labels?.destroy();
       this.labels = null;
@@ -1369,5 +1383,27 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   robePoint(): { x: number; y: number } | null {
     const c = this.player.rig.partCenter('robe');
     return c ? this.worldToPage(c.x, c.y) : null;
+  }
+
+  /* ---------------------------------------------------------------- Übergang in die Arena */
+
+  battleFocus(): { x: number; y: number } | null {
+    const cam = this.cameras.main;
+    const c = this.player.rig.container;
+    if (!cam) return null;
+    return { x: (c.x - cam.worldView.x) * cam.zoom, y: (c.y - cam.worldView.y) * cam.zoom };
+  }
+
+  battleZoom(factor: number, ms: number): void {
+    const cam = this.cameras.main;
+    if (this.motion) cam.zoomTo(this.viewZoom() * factor, ms, 'Sine.easeIn', true);
+  }
+
+  battleRestore(): void {
+    const cam = this.cameras.main;
+    cam.zoomEffect.reset();
+    this.fitCamera();
+    cam.startFollow(this.player.rig.container, true, 0.14, 0.14, 0, 30);
+    cam.centerOn(this.player.rig.container.x, this.player.rig.container.y - 30);
   }
 }

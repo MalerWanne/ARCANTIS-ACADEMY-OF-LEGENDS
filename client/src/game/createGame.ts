@@ -3,6 +3,11 @@ import Phaser from 'phaser';
 import { RIGS_REGISTRY, WorldScene, type SceneHandle, type SceneInit } from './WorldScene';
 import type { RigLayouts, RigSet } from './sprites';
 import { SPRITES_REGISTRY, spriteTextureKey, type SpriteEntry, type WorldSprite } from './spriteManifest';
+import { BATTLE_SCENE_KEY, BattleScene, type BattleInit } from '../battle/BattleScene';
+import { bus, type BattleEnter } from './bus';
+
+/** Was die Arena außer dem Kampf selbst braucht (Grafikprofil, Einstellungen); liefert der Bildschirm. */
+export type BattleOptions = Omit<BattleInit, 'view' | 'arena' | 'resume' | 'focus' | 'worldZoom' | 'onCovered'>;
 
 /**
  * Legt die vorgeladenen Weltgrafiken als Texturen `sprite:<key>` an. Erst nach READY aufrufen (Phaser 4 stürzt
@@ -34,6 +39,8 @@ export interface GameHandle {
   setPixelRatio(ratio: number): void;
   /** Bildratenbegrenzung (0 = keine; Energiesparmodus 30). */
   setFrameLimit(fps: number): void;
+  /** Arena-Szene, solange sie läuft (DEV-Testschnittstelle). */
+  battle(): BattleScene | null;
   destroy(): void;
 }
 
@@ -41,7 +48,7 @@ export interface GameHandle {
  * rigs: Figuren-Teile je Besitzer (einmal geladen); sprites: vorgeladene Weltgrafiken (Ladeplan im WorldScreen).
  * Texturen entstehen erst nach READY, einmal je Figur bzw. Sprite.
  */
-export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[], sprites: WorldSprite[] = [], frameLimit = 0): GameHandle {
+export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[], sprites: WorldSprite[] = [], frameLimit = 0, battleOptions: () => BattleOptions | null = () => null): GameHandle {
   let dpr = init.pixelRatio;
   const size = () => ({ w: Math.max(1, Math.round(parent.clientWidth * dpr)), h: Math.max(1, Math.round(parent.clientHeight * dpr)) });
   const start = size();
@@ -92,6 +99,35 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
   });
   const observer = new ResizeObserver(fitCanvas);
   observer.observe(parent);
+
+  /**
+   * Übergang Welt → Arena (bus battleEnter): Arena-Szene über der Welt starten. Die Welt ist bereits angehalten
+   * (challenge); sobald die Arena den Bildschirm deckt, schläft sie (kein Zeichnen, keine Aktualisierung).
+   */
+  const enterBattle = (e: BattleEnter) => {
+    const opts = battleOptions();
+    if (destroyed || !ready || !opts) return;
+    const world = game.scene.getScene('world') as WorldScene | null;
+    const worldActive = game.scene.isActive('world');
+    const data: BattleInit = {
+      ...opts, view: e.view, arena: e.arena, resume: e.resume,
+      focus: worldActive ? world?.battleFocus() ?? null : null,
+      worldZoom: (factor, ms) => { if (game.scene.isActive('world')) world?.battleZoom(factor, ms); },
+      onCovered: () => { if (game.scene.isActive('world')) game.scene.sleep('world'); },
+    };
+    if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.stop(BATTLE_SCENE_KEY);
+    if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.start(BATTLE_SCENE_KEY, data);
+    else game.scene.add(BATTLE_SCENE_KEY, BattleScene, true, data);
+    game.scene.bringToTop(BATTLE_SCENE_KEY);
+  };
+  /** Zurück in die Welt (bus battleLeave): Arena beenden, Welt wecken, Kamera wie vorher. */
+  const leaveBattle = () => {
+    if (destroyed || !ready) return;
+    if (game.scene.getScene(BATTLE_SCENE_KEY)) game.scene.stop(BATTLE_SCENE_KEY);
+    if (game.scene.isSleeping('world')) game.scene.wake('world');
+    (game.scene.getScene('world') as WorldScene | null)?.battleRestore();
+  };
+  const offBus = [bus.on('battleEnter', enterBattle), bus.on('battleLeave', leaveBattle)];
   return {
     scene: () => (game.scene.isActive('world') ? (game.scene.getScene('world') as WorldScene) : null),
     restart: (next) => { game.scene.getScene('world')?.scene.restart(next); },
@@ -99,6 +135,7 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     spriteKeys: () => ((game.registry?.get(SPRITES_REGISTRY) as SpriteEntry[] | undefined) ?? []).map((e) => e.key),
     setPixelRatio: (ratio) => { if (ratio > 0 && ratio !== dpr) { dpr = ratio; fitCanvas(); } },
     setFrameLimit: (fps) => { if (!destroyed && game.loop.fpsLimit !== fps) game.loop.setFPSLimit(fps); },
-    destroy: () => { destroyed = true; observer.disconnect(); game.destroy(true); },
+    battle: () => (game.scene.isActive(BATTLE_SCENE_KEY) ? (game.scene.getScene(BATTLE_SCENE_KEY) as BattleScene) : null),
+    destroy: () => { destroyed = true; offBus.forEach((off) => off()); observer.disconnect(); game.destroy(true); },
   };
 }

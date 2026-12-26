@@ -1,0 +1,141 @@
+import { test, expect, type Page } from '@playwright/test';
+import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLimits } from './helpers';
+
+// Herausfordern → Übergang → Arena (M3-C Task 9). Simulierte Viewports (Browser-Emulation), keine echten Geräte.
+// Die Figur läuft über die DEV-Testschnittstelle (window.__arcantisTest) mit derselben Wegfindung wie beim Antippen.
+
+type Probe = { arena: string; arenaName: string; ready: boolean; participants: { slot: number; team: string; name: string; x: number; y: number; visible: boolean }[]; missing: string[] };
+type Hooks = {
+  position(): { map: string; x: number; y: number } | null;
+  walkTo(x: number, y: number): boolean;
+  battle(): Probe | null;
+  combatUi(): string;
+};
+const battle = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest?: Hooks }).__arcantisTest?.battle() ?? null);
+const combatUi = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.combatUi());
+
+async function walk(page: Page, x: number, y: number): Promise<void> {
+  await page.waitForFunction(() => !!(window as unknown as { __arcantisTest?: Hooks }).__arcantisTest?.position());
+  const ok = await page.evaluate(([tx, ty]) => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.walkTo(tx!, ty!), [x, y]);
+  expect(ok, `Weg nach ${x}/${y}`).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.position()), { timeout: 15_000, message: `Figur erreicht ${x}/${y}` })
+    .toMatchObject({ x: expect.closeTo(x, 1), y: expect.closeTo(y, 1) });
+}
+
+type Api = Awaited<ReturnType<typeof apiSession>>;
+async function newCharacter(api: Api, school: string): Promise<void> {
+  expect((await api.post('/api/v1/auth/register', { email: uniqueEmail('duel'), password: PASSWORD, acceptTerms: true })).ok()).toBe(true);
+  const created = await (await api.post('/api/v1/characters', { name: uniqueName('Duella'), school, appearance: APPEARANCE })).json();
+  await api.post(`/api/v1/characters/${created.data.character.id}/select`);
+  await api.post('/api/v1/world/arrival-complete');
+}
+
+/** Titel → Prolog-Brief → Welt, dann durch den Arenabogen in die Trainingsarena und neben die Puppe dummy_nw (6.5|6.5). */
+async function toDummy(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Fortsetzen/ }).click();
+  await page.locator('.envelope').click({ force: true });
+  await page.getByRole('button', { name: 'Zur Akademie reisen' }).click();
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await walk(page, 6, 2.5);
+  await page.evaluate(() => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.walkTo(6, 1.2));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.position()?.map), { timeout: 15_000 }).toBe('arcantis.arena');
+  await walk(page, 7.5, 6.5);
+  await expect(page.locator('.hud-interact')).toHaveAttribute('aria-label', 'Herausfordern: Übungspuppe');
+  await expect(page.locator('.hud-interact')).toHaveAttribute('data-kind', 'challenge');
+}
+
+/** Konsole ohne Fehler; erlaubt sind der dokumentierte 401 von auth/me und ausdrücklich erwartete Antworten. */
+function watchConsole(page: Page, allowed: RegExp[] = []): () => string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const line = `${m.text()} @ ${m.location().url ?? ''}`;
+    if (/status of 401 .* @ \S+\/api\/v1\/auth\/me$/.test(line) || allowed.some((re) => re.test(line))) return;
+    errors.push(line);
+  });
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  return () => errors;
+}
+
+test.beforeEach(() => clearRateLimits());
+
+for (const vp of [{ width: 667, height: 375, mobile: true }, { width: 1920, height: 1080, mobile: false }]) {
+  test.describe(`${vp.width}×${vp.height}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.mobile, isMobile: vp.mobile });
+
+    test('Herausfordern → Übergang → Arena mit beiden Teilnehmern', async ({ page }) => {
+      test.setTimeout(90_000);
+      const errors = watchConsole(page);
+      const api = await apiSession(page.request);
+      await newCharacter(api, 'inferno');
+      await toDummy(page);
+
+      const start = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/start') && r.request().method() === 'POST');
+      await page.locator('.hud-interact').click();
+      const res = await start;
+      expect(res.status(), 'Server startet den Kampf (201 Created)').toBe(201);
+      expect(res.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+      const body = (await res.json()).data;
+
+      // Übergang läuft, die Welt-Oberfläche verschwindet; danach steht die Arena mit beiden Seiten.
+      await expect(page.locator('.hud-top')).toHaveCount(0);
+      await expect.poll(async () => (await battle(page))?.ready ?? false, { timeout: 15_000, message: 'Übergang abgeschlossen' }).toBe(true);
+      const probe = (await battle(page))!;
+      expect(probe.arena).toBe('training');
+      expect(probe.arenaName).toBe('Akademie-Trainingsarena');
+      expect(probe.participants).toHaveLength(2);
+      for (const p of probe.participants) {
+        expect(p.visible, `${p.name} sichtbar`).toBe(true);
+        // Innerhalb der Leinwand (Leinwandpixel ≥ CSS-Pixel).
+        expect(p.x).toBeGreaterThan(0);
+        expect(p.y).toBeGreaterThan(0);
+      }
+      const you = probe.participants.find((p) => p.team === 'player')!, foe = probe.participants.find((p) => p.team === 'enemy')!;
+      expect(you.x, 'Spieler links').toBeLessThan(foe.x);
+      // Namen stammen aus der Serverantwort.
+      expect(probe.participants.map((p) => p.name).sort()).toEqual((body.participants as { name: string }[]).map((p) => p.name).sort());
+      expect(await combatUi(page)).toBe('choosing');
+      // Noch keine Arena-Bilder geliefert (Task 14): alles prozedural ersetzt, nichts schwarz.
+      expect(probe.missing).toContain('arena:training:backdrop');
+
+      // Der Server führt den Kampf.
+      const state = (await (await api.get('/api/v1/combat/state')).json()).data;
+      expect(state.inCombat).toBe(true);
+      expect(state.combatRef).toBe(body.combatRef);
+
+      // Neu laden mitten im Kampf: zurück in dieselbe Arena (nur Blende), die Welt-Oberfläche bleibt weg.
+      await page.goto('/');
+      await page.getByRole('button', { name: /Fortsetzen/ }).click();
+      await expect.poll(async () => (await battle(page))?.ready ?? false, { timeout: 20_000, message: 'Wiedereinstieg in die Arena' }).toBe(true);
+      expect((await battle(page))!.participants).toHaveLength(2);
+      await expect(page.locator('.hud-top')).toHaveCount(0);
+      expect(errors()).toEqual([]);
+    });
+
+    test('Serverfehler beim Start → Meldung, die Welt bleibt und läuft weiter', async ({ page }) => {
+      test.setTimeout(90_000);
+      const errors = watchConsole(page, [/status of 500/]);
+      const api = await apiSession(page.request);
+      await newCharacter(api, 'frost');
+      await toDummy(page);
+
+      // Simuliert nur die Netzantwort (Playwright-Abfangen), der echte Server wird nicht gefragt.
+      await page.route('**/api/v1/combat/start', (route) => route.fulfill({
+        status: 500, contentType: 'application/json',
+        body: JSON.stringify({ ok: false, error: { code: 'server_error', message: 'Der Kampf konnte gerade nicht beginnen. Bitte versuche es erneut.' } }),
+      }));
+      await page.locator('.hud-interact').click();
+      await expect(page.getByRole('status').filter({ hasText: 'Der Kampf konnte gerade nicht beginnen.' })).toBeVisible();
+      expect(await battle(page)).toBeNull();
+      expect(await combatUi(page)).toBe('idle');
+      await expect(page.locator('.hud-top')).toBeVisible();
+      await expect(page.locator('.hud-interact')).toBeEnabled();
+      // Die Welt ist nicht eingefroren: die Figur läuft weiter.
+      await walk(page, 12, 8.5);
+      const world = (await (await api.get('/api/v1/world/state')).json()).data;
+      expect(world.combat).toEqual({ status: 'idle' });
+      expect(errors()).toEqual([]);
+    });
+  });
+}

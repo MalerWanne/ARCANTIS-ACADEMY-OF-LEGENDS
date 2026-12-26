@@ -3,7 +3,7 @@ import { DISCOVERIES, ENEMY_NAMES, MAPS, NPCS } from './content';
 import { isWalkable, parseTiled, portalAt, type TiledMap } from './map';
 import { findPath } from './pathfinding';
 import { ENEMY_RANGE, NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach, enemyInReach } from './reach';
-import { COMBAT_PENDING_TEXT, INTERACT_VERBS, interactionFor, interactionLabel } from '../app/hud/interact';
+import { INTERACT_VERBS, interactionFor, interactionLabel } from '../app/hud/interact';
 
 function rectDistance(r: { x: number; y: number; w: number; h: number }, x: number, y: number): number {
   return Math.hypot(Math.max(r.x - x, 0, x - (r.x + r.w)), Math.max(r.y - y, 0, y - (r.y + r.h)));
@@ -97,19 +97,16 @@ describe('Platzierung der Übungspuppen', () => {
 describe('Interaktion mit einer Übungspuppe', () => {
   const dummy = { name: 'dummy_1', enemyKey: 'training_dummy', label: 'Übungspuppe', x: 6.5, y: 6.5 };
 
-  it('heißt „Untersuchen: Übungspuppe“ und hat Vorrang nach Gespräch und Entdeckung, vor Durchgängen', () => {
+  it('heißt „Herausfordern: Übungspuppe“ und hat Vorrang nach Gespräch und Entdeckung, vor Durchgängen', () => {
     const i = interactionFor(null, null, null, dummy);
-    expect(i).toMatchObject({ kind: 'examine', verb: INTERACT_VERBS.examine, name: 'Übungspuppe' });
-    expect(i && interactionLabel(i)).toBe('Untersuchen: Übungspuppe');
+    expect(i).toMatchObject({ kind: 'challenge', verb: INTERACT_VERBS.challenge, name: 'Übungspuppe' });
+    expect(INTERACT_VERBS.challenge).toBe('Herausfordern');
+    expect(i && interactionLabel(i)).toBe('Herausfordern: Übungspuppe');
     expect(interactionFor({ key: 'liora', name: 'Liora' }, null, null, dummy)?.kind).toBe('npc');
     const portal = { name: 'to_plaza', label: 'Akademieplatz', barrier: false, x: 12, y: 1.5 };
     expect(interactionFor(null, portal, null, dummy)).toHaveProperty('enemy');
     const disc = { key: 'arena_statue', title: 'Statue', kind: 'inscription' as const, x: 1.5, y: 5.5, found: false };
     expect(interactionFor(null, null, disc, dummy)).toHaveProperty('discovery');
-  });
-
-  it('der ehrliche Text nennt M3 und verspricht keine Belohnung', () => {
-    expect(COMBAT_PENDING_TEXT).toBe('Übungskämpfe folgen mit M3.');
   });
 
   it('Reichweite: neben der Puppe ja, zwei Felder weiter nein', () => {

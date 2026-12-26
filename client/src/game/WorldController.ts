@@ -4,6 +4,9 @@ import { Api, ApiError, type DialogueNode, type WorldPosition, type WorldState }
 import { useWorld } from '../state/world';
 import { SYNC_INTERVAL_MS } from './movement';
 import type { SceneHandle } from './WorldScene';
+import { bus, type NearEnemy } from './bus';
+import { combatApi } from '../battle/combatApi';
+import type { CombatView } from '../battle/types';
 
 export interface ControllerHooks {
   scene: () => SceneHandle | null;
@@ -145,6 +148,36 @@ export class WorldController {
         useWorld.getState().openReading(res);
       } catch (e) {
         scene.setFrozen(false);
+        this.handle(e);
+      } finally {
+        useWorld.getState().setBusy(false);
+      }
+    }).then(() => undefined);
+  }
+
+  /**
+   * Gegner herausfordern: Figur wendet sich ihm zu und die Welt hält an (bus challenge); die letzten Wegpunkte gehen
+   * zuerst an den Server (er prüft die Reichweite an seiner Position), dann POST combat/start. Erst nach der Zusage
+   * übergibt `enter` den Kampf an die Arena; bei Ablehnung erscheint die Servermeldung und die Welt läuft weiter.
+   */
+  challenge(enemy: NearEnemy, enter: (view: CombatView) => void): Promise<void> {
+    return this.enqueue(async () => {
+      const scene = this.hooks.scene();
+      const store = useWorld.getState();
+      if (!scene || store.dialogue || store.reading) return;
+      bus.emit('challenge', enemy);
+      scene.mark();
+      const move = scene.takeMove();
+      store.setBusy(true);
+      try {
+        if (move) {
+          const res = await Api.worldSync(move);
+          if (res.corrected) this.hooks.scene()?.snap(res.position);
+        }
+        const view = await combatApi.start(`${scene.position().map}:${enemy.name}`);
+        enter(view);
+      } catch (e) {
+        this.hooks.scene()?.setFrozen(false);
         this.handle(e);
       } finally {
         useWorld.getState().setBusy(false);

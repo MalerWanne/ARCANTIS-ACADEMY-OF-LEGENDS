@@ -1,5 +1,7 @@
 // Typisierter Ereigniskanal zwischen React-HUD und Phaser-Szene.
 import type { Dir } from './iso';
+import type { ArenaKey } from '../battle/arenas';
+import type { CombatView } from '../battle/types';
 
 /** Nächster Durchgang in Reichweite (Mitte der Fläche in Kacheln); barrier = versperrter Bereich ohne Zielkarte. */
 export interface NearPortal { name: string; label: string; barrier: boolean; x: number; y: number }
@@ -12,6 +14,12 @@ export interface NearDiscovery { key: string; title: string; kind: 'book' | 'ins
 /** Gegner-Startpunkt in Reichweite (in M2 nur Übungspuppen der Arena); label = Anzeigename. */
 export interface NearEnemy { name: string; enemyKey: string; label: string; x: number; y: number }
 
+/**
+ * Server hat den Kampf begonnen (POST combat/start bzw. laufender Kampf nach Neuladen): Übergang in die Arena.
+ * resume = Wiedereinstieg ohne Kamerafahrt (nur Blende), bereits erlebte Ereignisse werden nicht erneut abgespielt.
+ */
+export interface BattleEnter { view: CombatView; arena: ArenaKey; resume?: boolean }
+
 export interface BusEvents {
   /** Szene → HUD */
   nearNpc: { key: string; name: string } | null;
@@ -19,7 +27,7 @@ export interface BusEvents {
   nearPortal: NearPortal | null;
   /** Nächste Entdeckung in Reichweite (Lesen/Untersuchen). */
   nearDiscovery: NearDiscovery | null;
-  /** Nächste Übungspuppe in Reichweite (Untersuchen → ehrlicher Hinweis, kein Kampf in M2). */
+  /** Nächster Gegner-Startpunkt in Reichweite (Interaktion „Herausfordern“). */
   nearEnemy: NearEnemy | null;
   /** Zoomstufe geändert (Mausrad, Zwei-Finger-Geste oder Knöpfe). */
   zoomChanged: number;
@@ -36,6 +44,12 @@ export interface BusEvents {
   stepBack: undefined;
   freeze: boolean;
   walkTo: { x: number; y: number; npc?: string };
+  /** Herausforderung abgeschickt: Figur wendet sich dem Gegner zu, die Welt hält an, bis der Server antwortet. */
+  challenge: NearEnemy;
+  /** Bildschirm → Spiel: Übergang Welt → Arena (BattleScene). */
+  battleEnter: BattleEnter;
+  /** Bildschirm → Spiel: Arena schließen, die Welt läuft weiter. */
+  battleLeave: undefined;
 }
 
 type Handler<T> = (payload: T) => void;
