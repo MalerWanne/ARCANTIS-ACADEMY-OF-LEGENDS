@@ -373,12 +373,12 @@ Prüfung Archiv (26.12.2026): Siegel an den Schriftrollen zeigen nur Punkte und 
 
 Die übrigen 21 Kartenillustrationen (zusammen mit den drei Gate-Karten aus Task 14 alle 24 Zauber aus `content/spells`), Stil „Arkane Buchmalerei“ wie das freigegebene Gate-Set. Ausgeliefert unter `client/public/battle/cards/<Zauberschlüssel>.webp`; die Liste der gelieferten Karten schreibt die Pipeline in `client/src/battle/battleArt.json` (gelesen von `client/src/battle/ui/cardArt.ts`). Ohne Bild oder wenn es nicht lädt, zeigt die Karte weiter das Schulsymbol (Code).
 
-- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3) nach der Gate-Freigabe, ein Versuch je Bild, 21 Aufrufe (Figma-AI-Credits, keine ForgeGUI-Credits, kein anderer Generator). Geliefert 1024×1024.
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3) nach der Gate-Freigabe, ein Versuch je Bild, bei „Auge des Sturms“ zwei, zusammen 22 Aufrufe (Figma-AI-Credits, keine ForgeGUI-Credits, kein anderer Generator). Geliefert 1024×1024.
 - **Datum:** 26.12.2026
 - **Rohbilder:** `.superpowers/series-assets/raw/cards/<Zauberschlüssel>.png` (gitignored); Versuchsprotokoll und Prompts daneben (`attempts.md`, `prompts.json`, Schlüssel `card_<Zauberschlüssel>`).
 - **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge in `cards` mit `"raw": "series"` in `tools/assets/battle/battle.config.json`): wie die Gate-Karten nur auf 512×512 verkleinert (Lanczos3), deckend, WebP q80. Keine Retusche, kein Übermalen, kein Beschnitt (den Ausschnitt ≈ 1,44 : 1 macht die Karte per CSS).
 - **Prompt-Aufbau:** Stilblock (wörtlich wie im Abschnitt „Kampf-Gate-Assets“) + Leerzeichen + Motiv; je Karte geprüft, dass der gespeicherte Prompt genau `Stilblock + " " + Motiv` ist.
-- **Prüfung (26.12.2026):** alle 21 Bilder als Kontaktbogen (256 px), die vier mit den feinsten Details (Zeitimpuls, Zeitgefängnis, Zerbrochene Ewigkeit, Fluch der Finsternis) in 512 px, dazu alle in der Kartenübersicht (`client/cards.html`, nur Dev) gesichtet: keine Schrift, keine Ziffern, keine schriftähnlichen Zeichen (Uhrzifferblatt in „Zerbrochene Ewigkeit“ nur mit Strichen, Bodenkreis in „Fluch der Finsternis“ nur mit Sternornamenten), kein Rahmen. „Auge des Sturms“ (Tempest) und „Kosmische Verzerrung“ (Astral) sind beide Spiralen in Violett; unterscheidbar über Farbe der Schule (Rahmenakzent, Schulsymbol), Name und Effektsymbole, die Bilder selbst sind sich ähnlich (siehe `docs/KNOWN_ISSUES.md`).
+- **Prüfung (26.12.2026):** alle 21 Bilder als Kontaktbogen (256 px), die vier mit den feinsten Details (Zeitimpuls, Zeitgefängnis, Zerbrochene Ewigkeit, Fluch der Finsternis) in 512 px, dazu alle in der Kartenübersicht (`client/cards.html`, nur Dev) gesichtet: keine Schrift, keine Ziffern, keine schriftähnlichen Zeichen (Uhrzifferblatt in „Zerbrochene Ewigkeit“ nur mit Strichen, Bodenkreis in „Fluch der Finsternis“ nur mit Sternornamenten), kein Rahmen. „Auge des Sturms“ war in Versuch 1 eine violette Spirale wie „Kosmische Verzerrung“ (Astral) und wurde deshalb neu erzeugt (Versuch 2: Magierin auf einer Klippe in einer Windsäule, umgeben von Blitzen; in 512 px geprüft, keine Schrift, klar unterscheidbar).
 
 | Ausgabe (`client/public/battle/`) | Rohbild (`.superpowers/series-assets/raw/`) | Figma-Knoten | Versuche | Prompt | Verarbeitung |
 |---|---|---|---|---|---|
@@ -387,7 +387,7 @@ Die übrigen 21 Kartenillustrationen (zusammen mit den drei Gate-Karten aus Task
 | `cards/frost.zorn_des_frosttitans.webp` | cards/frost.zorn_des_frosttitans.png | 3:12 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
 | `cards/tempest.blitzschlag.webp` | cards/tempest.blitzschlag.png | 3:17 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
 | `cards/tempest.donnerkette.webp` | cards/tempest.donnerkette.png | 3:18 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
-| `cards/tempest.auge_des_sturms.webp` | cards/tempest.auge_des_sturms.png | 3:19 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/tempest.auge_des_sturms.webp` | cards/tempest.auge_des_sturms.png (v2) | 4:2 (v1: 3:19, verworfen) | 2 | Stilblock + Motiv | 1024² → 512², WebP q80 |
 | `cards/nature.lebensfunke.webp` | cards/nature.lebensfunke.png | 3:14 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
 | `cards/nature.heilende_wurzeln.webp` | cards/nature.heilende_wurzeln.png | 3:15 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
 | `cards/nature.waechter_des_weltenbaums.webp` | cards/nature.waechter_des_weltenbaums.png | 3:16 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
@@ -436,10 +436,16 @@ Card illustration, square. A single bright jagged bolt of electric blue lightnin
 Card illustration, square. A forked chain of electric blue lightning arcing between three floating storm crystals in a dark sky, crackling sparks along each arc, electric blue and pale yellow accents on deep midnight blue background, motif centered.
 ```
 
-*card_tempest.auge_des_sturms* – Karte Auge des Sturms
+*card_tempest.auge_des_sturms* – Karte Auge des Sturms – Versuch 1 (Knoten 3:19, verworfen: violette Spirale, zu ähnlich zu „Kosmische Verzerrung“)
 
 ```text
 Card illustration, square. A huge spiralling storm cloud seen from slightly below with a calm bright circular eye at its center, lightning flickering along the spiral arms, wind-swept rain streaks, electric blue and silver accents on deep violet night sky, motif centered.
+```
+
+*card_tempest.auge_des_sturms* – Versuch 2 (ausgeliefert, Knoten 4:2; Prompt = Stilblock + Motiv, wörtlich laut `prompts.json`)
+
+```text
+Card illustration, square. Side view of a young mage standing calm on a windswept cliff top inside a tall vertical column of whirling wind, with several bright electric blue lightning bolts striking the ground all around the column, robes and hair blown upward, storm clouds above, electric blue and white accents on deep midnight blue night sky, no spiral galaxy, figure in the lower center.
 ```
 
 *card_nature.lebensfunke* – Karte Lebensfunke
