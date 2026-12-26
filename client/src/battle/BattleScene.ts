@@ -125,7 +125,9 @@ export class BattleScene extends Phaser.Scene {
       cameraShake: this.cfg.graphics.cameraShake, particleBudget: Math.min(48, Math.floor(this.cfg.graphics.particles / 4)), mirror: this.mirror,
     });
     const enemies = (this.cfg.view.participants ?? []).flatMap((p) => (p.team === 'enemy' && p.enemyKey ? [p.enemyKey] : []));
-    this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies)
+    // Feuerwyrm-Teile nur für Inferno-Magier (einzige Schule mit „Ruf des Feuerwyrms“); Choreografie ab Task 15.
+    const summons = this.cfg.playerSchool === 'inferno' ? ['feuerwyrm'] : [];
+    this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies, summons)
       .then((res) => { this.missing = res.missing; })
       .catch(() => undefined)
       .then(() => { if (this.sys.isActive()) this.build(); });
@@ -196,17 +198,21 @@ export class BattleScene extends Phaser.Scene {
     const c = this.def.colors;
     const d = this.dpr;
     const s = slotPosition(0, 0, 1, w / d, h / d).scale * d;
-    const bg = this.textures.exists(`arena:${this.def.key}:backdrop`) ? this.add.image(w / 2, h / 2, `arena:${this.def.key}:backdrop`) : null;
+    const backdropKey = `arena:${this.def.key}:backdrop`;
+    const bg = this.textures.exists(backdropKey) ? this.add.image(w / 2, h / 2, backdropKey) : null;
     if (bg) bg.setScale(Math.max(w / bg.width, h / bg.height));
     else this.stage.add(this.add.rectangle(0, 0, w, h, hex(c.skyBottom)).setOrigin(0));
     if (bg) this.stage.add(bg);
+    // Gemalter Hintergrund (nicht der prozedurale Ersatz) bringt seinen eigenen, bewusst schlichten Steinboden mit:
+    // dann keine Ersatz-Bodenscheibe darüber, nur der Kampfkreis.
+    const painted = !!bg && !this.missing.includes(backdropKey);
 
     const floorKey = `arena:${this.def.key}:floor`;
-    if (this.textures.exists(floorKey)) {
+    if (!painted && this.textures.exists(floorKey)) {
       const floor = this.add.image(w / 2, h * 0.6, floorKey);
       floor.setScale((w * 1.08) / floor.width);
       this.stage.add(floor);
-    } else {
+    } else if (!painted) {
       this.stage.add(this.add.ellipse(w / 2, h * 0.6, w * 1.0, h * 0.42, hex(c.floor)));
     }
 
@@ -241,6 +247,13 @@ export class BattleScene extends Phaser.Scene {
       ordered.forEach((p, i) => this.fighters.push(this.makeFighter(p, t as 0 | 1, i, ordered.length)));
     });
     this.fighters.sort((a, b) => a.slot.y - b.slot.y).forEach((f) => this.stage.add(f.node));
+    // Vordergrund (Säulen links/rechts) vor den Figuren, deckungsgleich mit dem Hintergrund skaliert; Schilder darüber.
+    const frontKey = `arena:${this.def.key}:foreground`;
+    if (painted && this.textures.exists(frontKey)) {
+      const front = this.add.image(w / 2, h / 2, frontKey);
+      front.setScale(Math.max(w / front.width, h / front.height));
+      this.stage.add(front);
+    }
     // Gedeckelte Schilder benachbarter Figuren nicht übereinander, sondern untereinander.
     const ys = unstackPlates(this.fighters.map((f) => ({ x: f.slot.x, y: f.slot.y + f.plateDy, w: f.plate.width, h: f.plate.height })));
     this.fighters.forEach((f, i) => { f.plateDy = ys[i]! - f.slot.y; });

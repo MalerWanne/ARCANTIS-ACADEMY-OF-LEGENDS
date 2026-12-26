@@ -65,6 +65,24 @@ annähernd 1:1 (Motiv zentriert, wird oben in der Karte beschnitten).
 Abwesenheit von Text-Artefakten und „KI-Look“ (verschmolzene Finger, unsinnige Architektur).
 Danach farblich auf die Palette nachkorrigieren.
 
+## 3a · Kampf-Stilregeln (ab M3-C, Gate-Set Task 14)
+
+Gelten zusätzlich zu §1–3 für alles, was in der Kampfarena erscheint (Arena, Gegner, Beschwörungen,
+Kartenillustrationen, Effekte). Wortlaut der verwendeten Prompts: `docs/ASSET_LICENSES.md`,
+Abschnitt „Kampf-Gate-Assets“.
+
+| Regel | Vorgabe |
+|---|---|
+| Licht | **Eine Hauptquelle von oben links** (Mond/Magielicht), dazu weiches Randlicht. Alle Figuren und Arenen gleich beleuchtet, damit Teile verschiedener Bilder zusammenpassen. Im Prompt: „Light from the upper left, soft rim light“. |
+| Palette | Stilbibel §1 (Nachtblau, Königsviolett, Arkanviolett, Gold, Kerzenlicht); Schulfarbe nur als Akzent der Figur bzw. des Effekts (Inferno orange/gold, Frost eisblau/blassblau). |
+| Konturen | Gemalte, weiche Konturen („painted outlines, not hard vector lines“); klare, lesbare Silhouette auch bei 120 px Figurenhöhe. |
+| Kein Text | Keine Buchstaben, Zahlen, Schrift, keine schriftähnlichen Runen, keine Logos/Signaturen (§2). Runenkreise zeichnet der Code. |
+| Figuren | Einzeln, ganzer Körper, Seitenansicht, mittig mit Rand, auf flachem `#FF00FF`-Magenta ohne Bodenschatten. **Gegner blicken nach links** (zur Spielfigur), **Beschwörungen des Spielers nach rechts**. Gliedmaßen, Kopf, Flügel, Schweif deutlich voneinander getrennt („clearly separated parts“), damit die Pipeline sie in 4–6 Rig-Teile zerlegen kann. Altersfreigabe ab 12: unheimlich statt grausam. |
+| Arena | Zwei Ebenen 16:9: **Hintergrund** (Architektur hinten, vorne ein ruhiger, schlichter Steinboden ohne Kreise – den Kampfkreis zeichnet der Code; unteres Drittel ruhig und dunkel für die Kartenhand) und **Vordergrund** (Rahmung nur am linken/rechten Rand, Mitte Magenta), deckungsgleich skaliert. |
+| Kartenillustration | Quadratisch, Motiv zentriert; die Karte zeigt einen Ausschnitt ≈ 1,44 : 1 (oben/unten beschnitten). Kein Rahmen im Bild (Rahmen, Kosten, Werte macht der Code). |
+| Effekte | Ein Element, mittig, auf reinem Schwarz `#000000`, leuchtend; die Pipeline rechnet Schwarz in Transparenz um (für ADD- und NORMAL-Mischung). Gekürzter Stilblock mit Akzentfarben der Schule. |
+| Auflösung | Hintergrund ≤ 1920 px breit; Figurenteile ≈ Bildschirmgröße bei 1920×1080 × 2 (Feuergeist 4 px, Feuerwyrm 6 px je Rig-Einheit); Karten 512²; Effekte ≤ 512 px. Gate-Set zusammen ≤ 2,5 MB. |
+
 ## 4 · Hybrid-Pipeline (Plan §13)
 
 KI-Bilder dort, wo sie stark sind; eigene Code-/Vektorkunst dort, wo Konsistenz über viele Frames
@@ -102,6 +120,13 @@ php tools/assets/build-art.php
 
 **Namenskonvention:** `<typ>-<motiv>.png` in Kleinbuchstaben mit Bindestrich, z. B.
 `portrait-ignara-vesk.png`, `card-frost-eiswall.png`.
+
+**Kampfgrafiken (ab M3-C Task 14):** `node tools/assets/battle/build-battle-assets.mjs [--raw=<ordner>]
+[--preview=<ordner>]` – Hintergrund/Vordergrund, Freistellen und Zerlegen der Figuren in Rig-Teile,
+Karten und Effekte nach `client/public/battle/` (+ `manifest.json`), Teilegeometrie nach
+`client/src/battle/battleArt.json`; Parameter in `tools/assets/battle/battle.config.json`,
+`--preview` schreibt Kontaktbögen (zusammengesetzt, mit gedrehten Gelenken, Teile einzeln auf hellem
+und dunklem Grund). Freistell-Werkzeuge teilt sie mit der Welt-Pipeline (`tools/assets/lib/keying.mjs`).
 
 **Geplant (noch nicht implementiert):** AVIF-Varianten, Hash-Dateinamen, Atlas-Packing für Tiles
 und Props, Asset-Manifest für Lazy Loading je Gebiet, automatische Herkunftseinträge.

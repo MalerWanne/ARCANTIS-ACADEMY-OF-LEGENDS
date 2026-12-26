@@ -1,14 +1,38 @@
 // Rig-Manifest der Gegner: je Gegnerschlüssel aus content/enemies.json ein EnemyRigDef (Teile, Drehpunkte,
 // Hierarchie, Keyframes) mit eigener, gut lesbarer Silhouette. Texturen heißen `enemy:<key>:<teil>`; gelieferte
-// Bilder trägt Task 14 in client/public/battle/manifest.json ein (Datei `enemies/<key>/<teil>.webp`), bis dahin malt
-// assets.ts jedes Teil prozedural (enemyPaint.ts). Eigene Entwürfe, keine Vorlagen aus anderen Spielen.
+// Bilder stehen in client/public/battle/manifest.json (Datei `enemies/<key>/<teil>.webp`), sonst malt assets.ts jedes
+// Teil prozedural (enemyPaint.ts). Gemalte Gegner (ab Task 14: Feuergeist) übernehmen Drehpunkt, Größe und Lage
+// ihrer Teile aus battleArt.json, das die Kampf-Pipeline (tools/assets/battle) beim Zerlegen schreibt; Form und Farbe
+// bleiben für den prozeduralen Ersatz. Eigene Entwürfe, keine Vorlagen aus anderen Spielen.
 import type { SchoolKey } from '@shared/data';
+import battleArt from './battleArt.json';
 import { ROOT, type EnemyAnim, type EnemyPartDef, type EnemyRigDef, type Keyframe } from './enemyRig';
 
-type Part = Omit<EnemyPartDef, 'texture'>;
+export type Part = Omit<EnemyPartDef, 'texture'>;
+
+interface CutGeometry { pivot: [number, number]; size: [number, number]; at: [number, number] }
+const pair = (v: unknown): [number, number] | null =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? [v[0] as number, v[1] as number] : null;
+
+/** Geometrie eines Teils aus battleArt.json; unvollständige Einträge gelten als fehlend. */
+function cutGeometry(rigName: string, id: string): CutGeometry | null {
+  const rigs: Record<string, Record<string, { pivot?: unknown; size?: unknown; at?: unknown }>> = battleArt.rigs;
+  const g = Object.hasOwn(rigs, rigName) && Object.hasOwn(rigs[rigName]!, id) ? rigs[rigName]![id]! : null;
+  const pivot = pair(g?.pivot), size = pair(g?.size), at = pair(g?.at);
+  return pivot && size && at ? { pivot, size, at } : null;
+}
+
+/**
+ * Teil eines zerlegten Bildes: Drehpunkt, Größe und Lage aus battleArt.json, dazu z, Elternteil und Ersatzform.
+ * Fehlt die Geometrie (Pipeline nicht gelaufen), gilt der Ersatz `fallback`, damit die Figur nie verschwindet.
+ */
+export function cutPart(rigName: string, part: Omit<Part, 'pivot' | 'at' | 'size'>, fallback: Pick<Part, 'pivot' | 'at' | 'size'>): Part {
+  const g = cutGeometry(rigName, part.id);
+  return g ? { ...part, pivot: g.pivot, size: g.size, at: g.at } : { ...part, ...fallback };
+}
 
 /** Bewegungsprofil eines Gegners; daraus entstehen die sechs Animationen. */
-interface Motion {
+export interface Motion {
   /** Schwebehöhe im Leerlauf (Rig-Einheiten), 0 = steht am Boden. */
   hover?: number;
   /** Periode des Leerlaufs in ms. */
@@ -31,7 +55,7 @@ interface Motion {
   fall: 'topple' | 'crumble' | 'dissolve';
 }
 
-function anims(m: Motion): Record<EnemyAnim, Keyframe[]> {
+export function rigAnims(m: Motion): Record<EnemyAnim, Keyframe[]> {
   const k = m.heavy ? 1.35 : 1;
   const T = (ms: number) => Math.round(ms * k);
   const P = m.period ?? 2000;
@@ -67,7 +91,7 @@ function anims(m: Motion): Record<EnemyAnim, Keyframe[]> {
 }
 
 function rig(key: string, school: SchoolKey | 'neutral', scale: number, parts: Part[], motion: Motion): EnemyRigDef {
-  return { key, school, scale, parts: parts.map((p) => ({ ...p, texture: enemyPartTexture(key, p.id) })), anims: anims(motion) };
+  return { key, school, scale, parts: parts.map((p) => ({ ...p, texture: enemyPartTexture(key, p.id) })), anims: rigAnims(motion) };
 }
 
 export function enemyPartTexture(key: string, part: string): string {
@@ -105,15 +129,19 @@ export const ENEMY_RIGS: Record<string, EnemyRigDef> = {
     { id: 'dustR', pivot: [0.5, 0.5], parent: 'bristles', z: 0, at: [14, 30], size: [10, 6], shape: 'ellipse', color: '#c8bfae', minProfile: 'high', deco: ['aura'] },
   ], { hover: 4, period: 1700, sway: [['handle', 0.08]], strike: [['handle', -0.7]], lunge: 12, raise: [['handle', -0.35]], fall: 'topple' }),
 
-  // Feuergeist: Flammenleib mit hellem Kern und Flammenarmen, Lichtschein.
+  // Feuergeist (gemalt, Task 14): Flammenkopf mit Gesicht, Leib, schwebende Vorderflamme, Seitenflamme, Flammenschweif;
+  // dahinter ein prozeduraler Lichtschein. Teile und Gelenke aus dem Zerlegen von fire_spirit.png (battleArt.json).
   runaway_fire_spirit: rig('runaway_fire_spirit', 'inferno', 0.9, [
-    { id: 'glow', pivot: [0.5, 0.5], z: 0, at: [0, -46], size: [74, 74], shape: 'ellipse', color: 'school', deco: ['aura'], minProfile: 'high' },
-    { id: 'armL', pivot: [0.5, 0.9], parent: 'body', z: 1, at: [-17, -30], rot: -0.9, size: [13, 24], shape: 'flame', color: 'school2' },
-    { id: 'armR', pivot: [0.5, 0.9], parent: 'body', z: 1, at: [17, -30], rot: 0.9, size: [13, 24], shape: 'flame', color: 'school2' },
-    { id: 'body', pivot: [0.5, 0.85], z: 2, at: [0, -16], size: [44, 70], shape: 'flame', color: 'school' },
-    { id: 'core', pivot: [0.5, 0.85], parent: 'body', z: 3, at: [0, -2], size: [24, 40], shape: 'flame', color: '#ffd27a', deco: ['eyes'] },
-    { id: 'ember', pivot: [0.5, 0.5], parent: 'body', z: 1, at: [0, 6], size: [9, 9], shape: 'diamond', color: '#ffb347', minProfile: 'high', deco: ['glow'] },
-  ], { hover: 5, period: 1500, breathe: 'body', sway: [['armL', 0.25], ['armR', -0.25]], strike: [['armL', -0.9]], lunge: 12, raise: [['armL', -0.6], ['armR', 0.6]], fall: 'dissolve' }),
+    { id: 'glow', pivot: [0.5, 0.5], z: 0, at: [-2, -46], size: [86, 86], shape: 'ellipse', color: 'school', deco: ['aura'], minProfile: 'high' },
+    cutPart('runaway_fire_spirit', { id: 'tail', parent: 'body', z: 1, shape: 'wedge', color: 'school2' }, { pivot: [0.1, 0.75], at: [12, -12], size: [37, 46] }),
+    cutPart('runaway_fire_spirit', { id: 'armR', parent: 'body', z: 1, shape: 'flame', color: 'school2' }, { pivot: [0.2, 0.5], at: [0, -26], size: [19, 23] }),
+    cutPart('runaway_fire_spirit', { id: 'body', z: 2, shape: 'flame', color: 'school' }, { pivot: [0.5, 0.9], at: [0, -3], size: [27, 37] }),
+    cutPart('runaway_fire_spirit', { id: 'head', parent: 'body', z: 3, shape: 'flame', color: 'school', deco: ['eyes'] }, { pivot: [0.48, 0.98], at: [-8, -29], size: [35, 59] }),
+    cutPart('runaway_fire_spirit', { id: 'armL', parent: 'body', z: 4, shape: 'flame', color: 'school2' }, { pivot: [0.85, 0.82], at: [-18, -16], size: [12, 19] }),
+  ], {
+    hover: 5, period: 1500, breathe: 'body', sway: [['armL', 0.2], ['armR', -0.18], ['tail', 0.1], ['head', 0.04]],
+    strike: [['armL', -0.9], ['head', -0.12]], lunge: 12, raise: [['armL', -0.6], ['armR', 0.5], ['head', 0.08]], fall: 'dissolve',
+  }),
 
   // Bücherwurm: drei Leibsegmente mit Schwanz, blasser Kopf unter einem aufgeschlagenen Buch als Haube.
   book_wyrm: rig('book_wyrm', 'astral', 1.0, [

@@ -1,0 +1,325 @@
+// Kampf-Pipeline (M3-C Task 14): Rohbilder des Gate-Sets → client/public/battle/** (WebP) + manifest.json und die
+// Teilegeometrie der Rigs (client/src/battle/battleArt.json: Rig-Teile für enemyManifest.ts / summonManifest.ts, Kartenliste für SpellCard).
+//
+// Hintergrund:  auf höchstens maxW verkleinern, WebP (deckend).
+// Vordergrund:  Magenta freistellen wie die Welt-Pipeline (lib/keying.mjs: Toleranz-Key, Despill, Inseln, weiche Kante),
+//               volles Bildformat behalten (deckungsgleich mit dem Hintergrund skaliert).
+// Rigs:         freistellen, dann jedes deckende Pixel per Polygon (Prioritätsreihenfolge) genau einem Teil zuordnen.
+//               Teile mit kleinerem z (liegen unten) bekommen zusätzlich die Pixel höherer Teile im Abstand ≤ underlap
+//               („Unterlappung“, deckt Fugen beim Drehen); höhere Teile blenden an der Grenze zu tieferen über feather
+//               Pixel weich ein. Danach je Teil zuschneiden, auf res Ausgabepixel je Rig-Einheit skalieren, WebP.
+//               Gelenk (pivot) und Lage (at, relativ zum Elternteil bzw. Fußpunkt) in Rig-Einheiten → battleArt.json.
+// Karten:       auf cardSize² verkleinern, WebP (deckend) → cards/<spellKey>.webp.
+// Effekte:      schwarzer Grund → Alpha: a = max(R, G, B), Farbe = RGB / a (entmultipliert). Mit ADD-Mischung ergibt
+//               das exakt das Original auf Schwarz, mit NORMAL-Mischung einen freigestellten Effekt; danach zuschneiden.
+//
+// Aufruf: node tools/assets/battle/build-battle-assets.mjs [--raw=<ordner>] [--preview=<ordner>]
+//         Standard-Rohordner: .superpowers/gate-assets/raw/ (gitignored, Figma-Exporte).
+import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { KEY, bbox, chromaKey, clamp, despill, dropIslands, readRgba, softenEdges } from '../lib/keying.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..', '..', '..');
+const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const RAW = arg('raw') ?? join(ROOT, '.superpowers', 'gate-assets', 'raw');
+const PREVIEW = arg('preview');
+const OUT = join(ROOT, 'client', 'public', 'battle');
+const CUTOUTS = join(ROOT, 'client', 'src', 'battle', 'battleArt.json');
+const config = JSON.parse(readFileSync(join(HERE, 'battle.config.json'), 'utf8'));
+const r2 = (v) => Math.round(v * 100) / 100;
+const r4 = (v) => Math.round(v * 10000) / 10000;
+
+const files = {};
+const written = [];
+function outFile(rel) {
+  const p = join(OUT, rel);
+  mkdirSync(dirname(p), { recursive: true });
+  written.push(p);
+  return p;
+}
+
+/** Freistellen wie die Welt-Pipeline; liefert Bild (RGB entmischt) und Alpha 0..1. */
+async function keyed(src, def) {
+  const img = await readRgba(join(RAW, src));
+  const alpha = chromaKey(img, def.keyTol ?? [60, 120], def.despill);
+  dropIslands(alpha, img.w, img.h, def.minIsland ?? 60);
+  const soft = softenEdges(alpha, img.w, img.h);
+  despill(img, soft);
+  if (def.unmixPink) unmixPink(img, soft);
+  return { img, alpha: soft };
+}
+
+/**
+ * Durchscheinende Flammenhaut: Der Generator hat Magenta durch halbtransparente Flügelpartien gemalt (helles Rosa im
+ * Inneren, vom Rand-Key nicht erreicht). Helle Pixel mit Magenta-Stich (Rot und Blau hoch, Grün tiefer) werden als
+ * Mischung aus Schlüsselfarbe und hellem Flammenton gelesen: Anteil t = (min(R, B) − G) / 250, Alpha × (1 − t),
+ * Farbe entmischt. Dunkle Violett-Schuppen (R < 180) und Orange (B niedrig) bleiben unberührt.
+ */
+function unmixPink(img, alpha) {
+  const { data, w, h } = img;
+  let n = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (alpha[i] <= 0) continue;
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const spill = Math.min(r, b) - g;
+    if (r < 180 || b < 140 || spill < 25) continue;
+    const t = Math.min(0.85, spill / 250);
+    data[i * 4] = clamp(Math.round((r - t * KEY[0]) / (1 - t)), 0, 255);
+    data[i * 4 + 1] = clamp(Math.round((g - t * KEY[1]) / (1 - t)), 0, 255);
+    data[i * 4 + 2] = clamp(Math.round((b - t * KEY[2]) / (1 - t)), 0, 255);
+    alpha[i] *= 1 - t;
+    n++;
+  }
+  console.log(`rosa   ${n} Pixel entmischt`);
+}
+
+/* ------------------------------------------------------------------ Hintergrund, Vordergrund */
+
+async function buildBackdrop(def) {
+  const meta = await sharp(join(RAW, def.src)).metadata();
+  const w = Math.min(def.maxW ?? 1920, meta.width);
+  await sharp(join(RAW, def.src)).resize(w).removeAlpha().webp({ quality: def.quality ?? 80, effort: 6 }).toFile(outFile(def.out));
+  files[def.key] = def.out;
+}
+
+async function buildOverlay(def) {
+  const { img, alpha } = await keyed(def.src, def);
+  for (let i = 0; i < img.w * img.h; i++) img.data[i * 4 + 3] = Math.round(alpha[i] * 255);
+  await sharp(img.data, { raw: { width: img.w, height: img.h, channels: 4 } })
+    .webp({ quality: def.quality ?? 82, alphaQuality: 90, effort: 6 }).toFile(outFile(def.out));
+  files[def.key] = def.out;
+  if (PREVIEW) await onChecker(img.data, img.w, img.h, join(PREVIEW, `${def.key.replace(/:/g, '_')}.png`));
+}
+
+/* ------------------------------------------------------------------ Rigs */
+
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Chamfer-Abstand (3-4, ≈ Pixel) jedes Pixels zur nächsten Zelle mit seed[i] = 1. */
+function distance(seed, w, h) {
+  const INF = 1e9, d = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) d[i] = seed[i] ? 0 : INF;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    let v = d[i];
+    if (x > 0) v = Math.min(v, d[i - 1] + 3);
+    if (y > 0) {
+      v = Math.min(v, d[i - w] + 3);
+      if (x > 0) v = Math.min(v, d[i - w - 1] + 4);
+      if (x < w - 1) v = Math.min(v, d[i - w + 1] + 4);
+    }
+    d[i] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x;
+    let v = d[i];
+    if (x < w - 1) v = Math.min(v, d[i + 1] + 3);
+    if (y < h - 1) {
+      v = Math.min(v, d[i + w] + 3);
+      if (x < w - 1) v = Math.min(v, d[i + w + 1] + 4);
+      if (x > 0) v = Math.min(v, d[i + w - 1] + 4);
+    }
+    d[i] = v;
+  }
+  for (let i = 0; i < w * h; i++) d[i] /= 3;
+  return d;
+}
+
+async function buildRig(def) {
+  const { img, alpha } = await keyed(def.src, def);
+  const { w, h } = img;
+  const parts = def.parts;
+  // Besitzer je deckendem Pixel.
+  const owner = new Int8Array(w * h).fill(-1);
+  const restIdx = parts.findIndex((p) => p.rest);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (alpha[i] <= 0) continue;
+    let o = restIdx;
+    for (let k = 0; k < parts.length; k++) if (parts[k].poly && inPoly(x + 0.5, y + 0.5, parts[k].poly)) { o = k; break; }
+    owner[i] = o;
+  }
+  const geometry = {};
+  const pieces = [];
+  const k = def.res * def.unitsPerPx; // Ausgabepixel je Rohpixel
+  for (let pi = 0; pi < parts.length; pi++) {
+    const part = parts[pi];
+    const own = new Uint8Array(w * h), lower = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      if (owner[i] === pi) own[i] = 1;
+      else if (owner[i] >= 0 && parts[owner[i]].z < part.z) lower[i] = 1;
+    }
+    const dOwn = distance(own, w, h), dLower = distance(lower, w, h);
+    const a = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      if (owner[i] < 0) continue;
+      if (owner[i] === pi) {
+        const t = clamp(dLower[i] / def.feather, 0, 1);
+        a[i] = alpha[i] * t * t * (3 - 2 * t);
+      } else if (parts[owner[i]].z > part.z && dOwn[i] <= def.underlap) a[i] = alpha[i];
+    }
+    const box = bbox(a, w, h);
+    const pad = 2;
+    const x0 = Math.max(0, box.x0 - pad), y0 = Math.max(0, box.y0 - pad);
+    const cw = Math.min(w, box.x1 + pad + 1) - x0, ch = Math.min(h, box.y1 + pad + 1) - y0;
+    const rgba = Buffer.alloc(cw * ch * 4);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const s = (y + y0) * w + (x + x0), o = (y * cw + x) * 4;
+      rgba[o] = img.data[s * 4]; rgba[o + 1] = img.data[s * 4 + 1]; rgba[o + 2] = img.data[s * 4 + 2];
+      rgba[o + 3] = Math.round(a[s] * 255);
+    }
+    const ow = Math.max(1, Math.round(cw * k)), oh = Math.max(1, Math.round(ch * k));
+    const out = await sharp(rgba, { raw: { width: cw, height: ch, channels: 4 } }).resize(ow, oh, { kernel: 'lanczos3' }).raw().toBuffer();
+    const rel = `${def.dir}/${part.id}.webp`;
+    await sharp(out, { raw: { width: ow, height: oh, channels: 4 } }).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(outFile(rel));
+    files[`${def.keyPrefix}${part.id}`] = rel;
+    const [px, py] = part.pivot;
+    const ref = part.parent ? parts.find((p) => p.id === part.parent).pivot : def.foot;
+    geometry[part.id] = {
+      pivot: [r4((px - x0) / cw), r4((py - y0) / ch)],
+      size: [r2(cw * def.unitsPerPx), r2(ch * def.unitsPerPx)],
+      at: [r2((px - ref[0]) * def.unitsPerPx), r2((py - ref[1]) * def.unitsPerPx)],
+    };
+    pieces.push({ id: part.id, z: part.z, x0, y0, cw, ch, rgba, out, ow, oh, pivot: [px, py] });
+    console.log(`teil   ${(def.name + ':' + part.id).padEnd(32)} ${ow}×${oh}`);
+  }
+  if (PREVIEW) await rigSheet(def, pieces, w, h);
+  return geometry;
+}
+
+/* ------------------------------------------------------------------ Karten, Effekte */
+
+async function buildCard(def) {
+  const rel = `cards/${def.spell}.webp`;
+  const s = config.cardSize ?? 512;
+  await sharp(join(RAW, def.src)).resize(s, s, { kernel: 'lanczos3' }).removeAlpha().webp({ quality: 80, effort: 6 }).toFile(outFile(rel));
+  return rel;
+}
+
+async function buildFx(def) {
+  const img = await readRgba(join(RAW, def.src));
+  const { data, w, h } = img;
+  const alpha = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const m = Math.max(r, g, b);
+    // Rauschen des Schwarzgrunds (≤ 6) zählt nicht.
+    const av = m <= 6 ? 0 : m / 255;
+    alpha[i] = av;
+    if (av > 0) { data[i * 4] = clamp(Math.round(r / av), 0, 255); data[i * 4 + 1] = clamp(Math.round(g / av), 0, 255); data[i * 4 + 2] = clamp(Math.round(b / av), 0, 255); }
+    data[i * 4 + 3] = Math.round(av * 255);
+  }
+  const box = bbox(alpha, w, h);
+  const pad = 4;
+  const x0 = Math.max(0, box.x0 - pad), y0 = Math.max(0, box.y0 - pad);
+  const cw = Math.min(w, box.x1 + pad + 1) - x0, ch = Math.min(h, box.y1 + pad + 1) - y0;
+  const scale = Math.min(1, def.maxDim / Math.max(cw, ch));
+  await sharp(data, { raw: { width: w, height: h, channels: 4 } }).extract({ left: x0, top: y0, width: cw, height: ch })
+    .resize(Math.round(cw * scale), Math.round(ch * scale), { kernel: 'lanczos3' })
+    .webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(outFile(def.out));
+  files[def.key] = def.out;
+}
+
+/* ------------------------------------------------------------------ Prüfbilder */
+
+async function onChecker(rgba, w, h, file) {
+  mkdirSync(dirname(file), { recursive: true });
+  const tile = 16;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><pattern id="c" width="${tile * 2}" height="${tile * 2}" patternUnits="userSpaceOnUse"><rect width="${tile * 2}" height="${tile * 2}" fill="#1b1630"/><rect width="${tile}" height="${tile}" fill="#3a3550"/><rect x="${tile}" y="${tile}" width="${tile}" height="${tile}" fill="#3a3550"/></pattern></defs><rect width="100%" height="100%" fill="url(#c)"/></svg>`;
+  const top = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
+  await sharp(Buffer.from(svg)).composite([{ input: top }]).png().toFile(file);
+}
+
+/**
+ * Kontaktbogen eines Rigs: links zusammengesetzt (Teile in z-Reihenfolge, wie im Spiel), daneben zusammengesetzt mit
+ * je Teil leicht gedrehten Gelenken (zeigt Fugen), darunter jedes Teil einzeln mit Gelenk (gelb) auf hellem und dunklem
+ * Grund (zeigt Magenta-Säume).
+ */
+async function rigSheet(def, pieces, w, h) {
+  mkdirSync(PREVIEW, { recursive: true });
+  const sorted = [...pieces].sort((a, b) => a.z - b.z);
+  const scale = 0.5;
+  const W = Math.round(w * scale), H = Math.round(h * scale);
+  const panel = async (bg, rotate) => {
+    const comps = [];
+    for (const p of sorted) {
+      let buf = sharp(p.rgba, { raw: { width: p.cw, height: p.ch, channels: 4 } }).resize(Math.round(p.cw * scale), Math.round(p.ch * scale));
+      let left = Math.round(p.x0 * scale), top = Math.round(p.y0 * scale);
+      if (rotate && def.parts.find((q) => q.id === p.id).parent) {
+        // Drehung um das Gelenk: Bild auf doppelte Größe um das Gelenk zentrieren, drehen, zurücksetzen.
+        const angle = 8;
+        const pw = Math.round(p.cw * scale), ph = Math.round(p.ch * scale);
+        const gx = (p.pivot[0] - p.x0) * scale, gy = (p.pivot[1] - p.y0) * scale;
+        const R = Math.ceil(Math.hypot(Math.max(gx, pw - gx), Math.max(gy, ph - gy)));
+        const canvas = sharp({ create: { width: 2 * R, height: 2 * R, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+          .composite([{ input: await buf.png().toBuffer(), left: Math.round(R - gx), top: Math.round(R - gy) }]);
+        const rot = await sharp(await canvas.png().toBuffer()).rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+        const m = await sharp(rot).metadata();
+        buf = sharp(rot);
+        left = Math.round(p.pivot[0] * scale - m.width / 2); top = Math.round(p.pivot[1] * scale - m.height / 2);
+      }
+      // Auf die Tafel beschneiden (gedrehte Teile können über den Rand ragen).
+      const png = await buf.png().toBuffer();
+      const m = await sharp(png).metadata();
+      const cl = Math.max(0, -left), ct = Math.max(0, -top);
+      const cw = Math.min(m.width - cl, W - Math.max(0, left)), ch = Math.min(m.height - ct, H - Math.max(0, top));
+      if (cw <= 0 || ch <= 0) continue;
+      comps.push({ input: await sharp(png).extract({ left: cl, top: ct, width: cw, height: ch }).png().toBuffer(), left: Math.max(0, left), top: Math.max(0, top) });
+    }
+    return sharp({ create: { width: W, height: H, channels: 4, background: bg } }).composite(comps).png().toBuffer();
+  };
+  const dark = { r: 22, g: 18, b: 40, alpha: 1 }, light = { r: 214, g: 208, b: 196, alpha: 1 };
+  const rows = [[await panel(dark, false), await panel(dark, true)]];
+  const cell = 260;
+  const singles = [];
+  for (const p of pieces) {
+    for (const bg of [dark, light]) {
+      const s = Math.min((cell - 20) / p.ow, (cell - 20) / p.oh, 1);
+      const iw = Math.max(1, Math.round(p.ow * s)), ih = Math.max(1, Math.round(p.oh * s));
+      const img = await sharp(p.out, { raw: { width: p.ow, height: p.oh, channels: 4 } }).resize(iw, ih).png().toBuffer();
+      const gx = 10 + ((p.pivot[0] - p.x0) / p.cw) * iw, gy = 10 + ((p.pivot[1] - p.y0) / p.ch) * ih;
+      const mark = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cell}" height="${cell}"><circle cx="${gx}" cy="${gy}" r="4" fill="yellow" stroke="black"/><text x="6" y="${cell - 6}" font-size="14" fill="${bg === dark ? '#fff' : '#000'}">${p.id} ${p.ow}×${p.oh}</text></svg>`);
+      singles.push(await sharp({ create: { width: cell, height: cell, channels: 4, background: bg } }).composite([{ input: img, left: 10, top: 10 }, { input: mark }]).png().toBuffer());
+    }
+  }
+  const perRow = Math.max(1, Math.floor((W * 2) / cell));
+  const sRows = Math.ceil(singles.length / perRow);
+  const SW = W * 2, SH = H + sRows * cell;
+  const comps = [{ input: rows[0][0], left: 0, top: 0 }, { input: rows[0][1], left: W, top: 0 }];
+  singles.forEach((s, i) => comps.push({ input: s, left: (i % perRow) * cell, top: H + Math.floor(i / perRow) * cell }));
+  await sharp({ create: { width: SW, height: SH, channels: 4, background: '#000' } }).composite(comps).png().toFile(join(PREVIEW, `rig_${def.name}.png`));
+}
+
+/* ------------------------------------------------------------------ Ablauf */
+
+if (!existsSync(RAW)) { console.error(`Rohordner fehlt: ${RAW}`); process.exit(2); }
+// Alte Ausgabe (außer manifest.json) entfernen, damit verwaiste Dateien nicht liegen bleiben.
+for (const d of readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory()) rmSync(join(OUT, d.name), { recursive: true });
+for (const def of config.backdrops) await buildBackdrop(def);
+for (const def of config.overlays) await buildOverlay(def);
+const cutouts = {};
+for (const def of config.rigs) cutouts[def.name] = await buildRig(def);
+const cards = [];
+for (const def of config.cards) { await buildCard(def); cards.push(def.spell); }
+for (const def of config.fx) await buildFx(def);
+
+const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
+writeFileSync(join(OUT, 'manifest.json'), JSON.stringify({ version: 1, generatedBy: 'tools/assets/battle/build-battle-assets.mjs', files: sorted }, null, 1) + '\n');
+// Zahlenpaare einzeilig (lesbare Diffs).
+const art = JSON.stringify({ generatedBy: 'tools/assets/battle/build-battle-assets.mjs', rigs: cutouts, cards }, null, 1)
+  .replace(/\[\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\]/g, '[$1, $2]');
+writeFileSync(CUTOUTS, art + '\n');
+
+let total = 0;
+for (const p of written) { const s = statSync(p).size; total += s; console.log(`${String(s).padStart(8)}  ${relative(ROOT, p)}`); }
+console.log(`${String(total).padStart(8)}  gesamt (${written.length} Dateien, ohne manifest.json)`);

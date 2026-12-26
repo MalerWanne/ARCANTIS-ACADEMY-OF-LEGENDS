@@ -1,11 +1,12 @@
 // Zauberkarte der Kampfhand (Direktive 05): Illustrationsfläche, Schulsymbol, Seltenheitsrahmen, Name, Essenz- und
 // Manakosten, Wert, Trefferchance, Zielart, Effektsymbole; Detailtext in CardDetail. Rahmen als SVG im Stil
 // „Arkane Buchmalerei“ mit Seltenheitsgravur (Signatur schimmert ab Profil „Hoch“). Alle Zahlen stammen aus CardDef.
-import type { CSSProperties, ReactElement } from 'react';
+import { useState, type CSSProperties, type ReactElement } from 'react';
 import { schoolByKey, type SchoolKey } from '@shared/data';
 import { SCHOOL_GLYPHS } from '../../ui/glyphs';
 import { effectIcon, RARITY_LABELS, schoolLabel, targetLabel, valueText } from '../labels';
 import type { CardDef, CardEffect } from '../types';
+import { cardArtUrl } from './cardArt';
 
 const ICONS: Record<string, ReactElement> = {
   damage: <path d="M4 20 L15 9 M13 5 L19 11 M15 3 L21 9 L19 11 L13 5 Z M4 20 L3 21 M6 14 L10 18" />,
@@ -92,13 +93,19 @@ export function SpellCardFace({ card, blocked, selected = false, compact = false
   const school = schoolByKey(card.school);
   const value = valueText(card);
   const glyph = SCHOOL_GLYPHS[card.school as SchoolKey];
+  // Gemalte Illustration, falls geliefert; lädt sie nicht, bleibt das Schulsymbol (kein leeres Feld).
+  const artUrl = cardArtUrl(card.key);
+  const [artFailed, setArtFailed] = useState<string | null>(null);
+  const showArt = artUrl !== null && artFailed !== artUrl;
   return (
     <div
       className={`sc sc--${card.rarity} ${compact ? 'sc--compact' : ''} ${selected ? 'is-selected' : ''} ${blocked ? 'is-blocked' : ''} ${shimmer && card.rarity === 'signature' ? 'has-shimmer' : ''} ${className}`}
       style={{ '--school-a': school.colors[0], '--school-b': school.colors[1], ...style } as CSSProperties}
     >
-      <div className="sc-art" aria-hidden="true">
-        {glyph && <svg className="sc-art-glyph" viewBox="0 0 24 24" fill="currentColor" color="currentColor">{glyph}</svg>}
+      <div className={`sc-art ${showArt ? 'has-img' : ''}`} aria-hidden="true">
+        {showArt
+          ? <img className="sc-art-img" src={artUrl} alt="" decoding="async" draggable={false} onError={() => setArtFailed(artUrl)} />
+          : glyph && <svg className="sc-art-glyph" viewBox="0 0 24 24" fill="currentColor" color="currentColor">{glyph}</svg>}
       </div>
       <CardFrame rarity={card.rarity} />
       <Corners rarity={card.rarity} />

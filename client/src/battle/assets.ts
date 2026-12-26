@@ -1,11 +1,13 @@
-// Grafiken der Arena: Bilder aus client/public/battle/manifest.json (ab Task 14), für jedes fehlende oder nicht
-// ladbare Bild ein prozeduraler Ersatz. Der Kampf läuft immer weiter: loadBattleAssets wirft nie.
+// Grafiken der Arena: Bilder aus client/public/battle/manifest.json (Kampf-Pipeline tools/assets/battle, ab Task 14),
+// für jedes fehlende oder nicht ladbare Bild ein prozeduraler Ersatz (der Vordergrund hat keinen: ohne Bild entfällt
+// er). Der Kampf läuft immer weiter: loadBattleAssets wirft nie.
 // Gemeldet (Fehlerprotokoll) wird nur, was im Manifest steht und nicht lädt – noch nicht gelieferte Bilder sind kein Fehler.
 import { reportClientError } from '../net/clientErrors';
 import { moteCanvas } from '../game/textures';
 import { loadImage as loadImageFile } from '../game/sprites';
 import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { enemyPartTextures, enemyRigDef } from './enemyManifest';
+import { summonPartTextures, summonRigDef } from './summonManifest';
 import { paintEnemyPart } from './enemyPaint';
 
 export const BATTLE_BASE = '/battle/';
@@ -28,10 +30,17 @@ export interface BattleAssetDeps {
   timeoutMs?: number;
 }
 
-/** Schlüssel einer Arena (Hintergrund, Boden, Kampfkreis), gemeinsame Effekte und je Gegner die Teile seines Rigs (enemyManifest.ts). */
-export function battleAssetKeys(arena: ArenaKey, enemies: readonly string[] = []): string[] {
-  const keys = [`arena:${arena}:backdrop`, `arena:${arena}:floor`, `arena:${arena}:circle`, 'battle:mote', 'battle:crystal'];
+/** Effekttexturen für die Choreografien (Task 15): Flammenzunge, Glut, Eissplitter. */
+export const FX_TEXTURES = ['fx:flame_tongue', 'fx:ember', 'fx:ice_shard'] as const;
+
+/**
+ * Schlüssel einer Arena (Hintergrund, Vordergrund, Boden, Kampfkreis), gemeinsame Effekte und Effekttexturen, je
+ * Gegner die Teile seines Rigs (enemyManifest.ts), je Beschwörung die ihres (summonManifest.ts).
+ */
+export function battleAssetKeys(arena: ArenaKey, enemies: readonly string[] = [], summons: readonly string[] = []): string[] {
+  const keys = [`arena:${arena}:backdrop`, `arena:${arena}:foreground`, `arena:${arena}:floor`, `arena:${arena}:circle`, 'battle:mote', 'battle:crystal', ...FX_TEXTURES];
   for (const e of new Set(enemies)) keys.push(...enemyPartTextures(e));
+  for (const s of new Set(summons)) keys.push(...summonPartTextures(s));
   return keys;
 }
 
@@ -65,8 +74,8 @@ function defaultReport(failed: string[]): void {
   void reportClientError({ kind: 'http', asset: failed.length === 1 ? failed[0]! : `${failed[0]} (+${failed.length - 1})`, message: `Kampfgrafik ersetzt: ${failed.join(', ')}`.slice(0, 500) });
 }
 
-export async function loadBattleAssets(arena: ArenaKey, deps: BattleAssetDeps = {}, enemies: readonly string[] = []): Promise<{ ok: boolean; missing: string[] }> {
-  const keys = battleAssetKeys(arena, enemies);
+export async function loadBattleAssets(arena: ArenaKey, deps: BattleAssetDeps = {}, enemies: readonly string[] = [], summons: readonly string[] = []): Promise<{ ok: boolean; missing: string[] }> {
+  const keys = battleAssetKeys(arena, enemies, summons);
   const report = deps.report ?? defaultReport;
   const paint = deps.paint ?? ((key: string) => paintFallback(key));
   const install = deps.install ?? (() => undefined);
@@ -136,13 +145,31 @@ export function paintFallback(key: string): TextureSource | null {
     if (b === 'backdrop') return paintBackdrop(def);
     if (b === 'floor') return paintFloor(def);
     if (b === 'circle') return paintCircle(def);
+    // foreground: kein Ersatz – ohne gemalte Rahmung bleibt die Arena offen.
     return null;
   }
-  if (key === 'battle:mote') return moteCanvas();
-  if (key === 'battle:crystal') return paintCrystal();
+  if (key === 'battle:mote' || key === 'fx:ember') return moteCanvas();
+  if (key === 'battle:crystal' || key === 'fx:ice_shard') return paintCrystal();
+  if (key === 'fx:flame_tongue') return paintFlameTongue();
   // Teil eines Gegner-Rigs: prozedurale Silhouette nach Form und Farbe im Manifest.
   if (kind === 'enemy' && a && b) return paintEnemyPart(enemyRigDef(a), b);
+  if (kind === 'summon' && a && b) {
+    const def = summonRigDef(a);
+    return def ? paintEnemyPart(def, b) : null;
+  }
   return null;
+}
+
+/** Flammenzunge 256×96 (Ersatz für fx:flame_tongue): waagerechter Flammenstoß, hell im Kern, nach rechts auslaufend. */
+function paintFlameTongue(): HTMLCanvasElement | null {
+  const made = canvas(256, 96);
+  if (!made) return null;
+  const [c, ctx] = made;
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, 'rgba(255,241,207,0.95)'); g.addColorStop(0.35, 'rgba(255,170,60,0.85)'); g.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(8, 48); ctx.quadraticCurveTo(90, 6, 250, 30); ctx.quadraticCurveTo(150, 48, 250, 70); ctx.quadraticCurveTo(90, 90, 8, 48); ctx.fill();
+  return c;
 }
 
 /** Hintergrund 1280×720: Verlauf, Lichtschein, Silhouetten je Arena, Vignette. */

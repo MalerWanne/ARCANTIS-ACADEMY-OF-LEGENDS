@@ -1,6 +1,6 @@
 # Asset-Lizenzen und Herkunft
 
-> Status: gepflegt – Stand M3-A (17.12.2026; ForgeGUI-Abschnitt ergänzt, Stand M2 Quality Task 10 sonst). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
+> Status: gepflegt – Stand M3-C Task 14 (26.12.2026; Kampf-Gate-Assets ergänzt; ForgeGUI-Abschnitt 17.12.2026, sonst Stand M2 Quality Task 10). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
 
 ## Grundsätze
 
@@ -183,6 +183,125 @@ Painterly digital fantasy texture, soft visible brushwork, storybook style. Pale
 
 Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt nicht auf den 4×2-Fußabdruck), `props/dais_long.png` (Verhältnis ≈ 5:1 statt 2:1). Ersetzt durch `props/dais_domino.png`.
 
+## Kampf-Gate-Assets (Figma, `generate_image`) – M3-C Task 14
+
+Qualitäts-Gate-Set des Kampfes: Trainingsarena (Hinter- und Vordergrund), Feuergeist (Gegner, zerlegt), Feuerwyrm (Beschwörung aus „Ruf des Feuerwyrms“, zerlegt), drei Kartenillustrationen, drei Effekttexturen. Ausgeliefert unter `client/public/battle/` mit `manifest.json`; Teilegeometrie und Kartenliste in `client/src/battle/battleArt.json`.
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3), 11 Aufrufe (Figma-AI-Credits, keine ForgeGUI-Credits).
+- **Datum:** 26.12.2026
+- **Rohbilder:** `.superpowers/gate-assets/raw/` (gitignored); Versuchsprotokoll und Prompt-Bausteine daneben (`attempts.md`, `prompts.json`).
+- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (sharp; Parameter in `tools/assets/battle/battle.config.json`): Freistellen mit den Werkzeugen der Welt-Pipeline (`tools/assets/lib/keying.mjs`: Toleranz-Key auf ≈(250, 2, 252) mit weichem Übergang 60–120, nur randverbundener Hintergrund, Despill durch Entmischen an Kanten, 1-px-Kantenaufweichung, Entfernen kleiner Inseln); zusätzlich „Rosa-Entmischung“ für vom Generator durch halbtransparente Flammen-/Glaspartien gemaltes Magenta (helle Pixel mit min(R, B) − G ≥ 25: Anteil t = (min(R, B) − G)/250, Alpha × (1 − t), Farbe entmischt; Feuerwyrm, Vordergrund). Zerlegen per Polygon je Teil mit Unterlappung der tieferen Teile (24/28 px) und weicher Kante der höheren (6/8 px). Effekte: schwarzer Grund in Alpha umgerechnet (a = max(R, G, B), Farbe entmultipliert; mit ADD-Mischung identisch zum Original auf Schwarz). Keine Retusche, kein Übermalen.
+- **Prompt-Aufbau:** Bausteine wörtlich unten, zusammengesetzt in der Reihenfolge der Spalte „Prompt“ (durch Leerzeichen getrennt).
+
+| Ausgabe (`client/public/battle/`) | Rohbild | Figma-Knoten | Versuche | Prompt | Verarbeitung |
+|---|---|---|---|---|---|
+| `training/backdrop.webp` | arena_back.png | 1:2 | 1 | Stilblock + Motiv | 1536×864, deckend, WebP q86 |
+| `training/foreground.webp` | arena_front.png | 1:5 | 1 | Stilblock + Motiv | 1536×864, Magenta freigestellt (Toleranz-Key, Despill, Rosa-Entmischung), WebP q82/α90 |
+| `enemies/runaway_fire_spirit/{head,body,armL,armR,tail}.webp` | fire_spirit.png | 1:3 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 5 Teile zerlegt, 4 px je Rig-Einheit |
+| `summons/feuerwyrm/{head,neck,body,wingNear,wingFar,tail}.webp` | fire_wyrm.png | 1:4 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, Rosa-Entmischung, in 6 Teile zerlegt, 6 px je Rig-Einheit |
+| `cards/inferno.glutfunke.webp` | card_glutfunke.png | 1:6 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/frost.kristallschild.webp` | card_kristallschild.png | 1:7 | 1 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `cards/inferno.ruf_des_feuerwyrms.webp` | card_ruf_des_feuerwyrms.png (v2) | 1:12 (v1: 1:8, verworfen) | 2 | Stilblock + Motiv | 1024² → 512², WebP q80 |
+| `fx/flame_tongue.webp` | fx_flame_tongue.png | 1:9 | 1 | FX-Stilblock (Feuer) + FX-Block + Motiv | Schwarz → Alpha, zugeschnitten, ≤ 512 px |
+| `fx/ember.webp` | fx_ember.png | 1:10 | 1 | FX-Stilblock (Feuer) + FX-Block + Motiv | Schwarz → Alpha, zugeschnitten, ≤ 256 px |
+| `fx/ice_shard.webp` | fx_ice_shard.png | 1:11 | 1 | FX-Stilblock (Eis) + FX-Block + Motiv | Schwarz → Alpha, zugeschnitten, ≤ 512 px |
+
+**Stilblock (wörtlich):**
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork, warm storybook atmosphere, night scene. Palette: deep midnight blue (#0B1020), royal violet (#33245E), glowing arcane violet (#8056CC), burnished gold accents (#DDB66B), warm candlelight (#FFF1CF). Light from the upper left, soft rim light, painted outlines (not hard vector lines). Original design. No text, no letters, no numbers, no writing, no runes that look like script, no logo, no watermark, no signature, no frame, no border, no UI. Not in the style of any existing game, film or artist. No gore, no blood.
+```
+
+**Sprite-Block (wörtlich):**
+
+```text
+Single isolated character, full body, side view, centered with generous margin, plain flat #FF00FF magenta background, no ground shadow, no other objects.
+```
+
+**FX-Block (wörtlich):**
+
+```text
+Single isolated magic effect element, centered, on pure flat black #000000 background, glowing, no other objects.
+```
+
+**FX-Stilblock Feuer (Flammenzunge, Glut; wörtlich):**
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork. Palette accents: orange, burnished gold (#DDB66B), warm candlelight (#FFF1CF). Original design. No text, no letters, no logo, no watermark, no frame, no border, no UI. Not in the style of any existing game, film or artist.
+```
+
+**FX-Stilblock Eis (Eissplitter; wörtlich):**
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork. Palette accents: ice blue, pale cyan, white highlights. Original design. No text, no letters, no logo, no watermark, no frame, no border, no UI. Not in the style of any existing game, film or artist.
+```
+
+**Motive (wörtlich):**
+
+*arena_back* – Arena-Hintergrund
+
+```text
+Background for a battle screen, 16:9 wide. An empty circular open-air magic training arena of a fantasy academy at night, seen from a slightly elevated front view. Back half: curved colonnade of slender violet-grey stone arches with gold trim, tall academy towers with warm lit windows behind, starry sky with a large pale moon upper left, light mist. Front half: wide, smooth, plain worn stone floor, flat and evenly lit, empty, no circle markings, calm so game figures can stand on it. Bottom 30% calm and dark.
+```
+
+*arena_front* – Arena-Vordergrund
+
+```text
+Foreground framing elements for a battle screen, 16:9 wide: on the far left edge a tall dark stone pillar with a hanging violet banner and a softly glowing gold lantern, on the far right edge a similar pillar with a brazier with warm flame; everything between them is plain flat #FF00FF magenta background, no ground, no shadow.
+```
+
+*fire_spirit* – Feuergeist
+
+```text
+A small mischievous runaway fire spirit creature, facing left: a teardrop-shaped body of living orange and gold flame with a darker ember core, two big friendly but sly glowing eyes and a small grin, two separate small flame arms on the sides, a flickering flame tail curling behind, clearly separated parts, readable silhouette, slightly eerie but not scary, age 12 friendly.
+```
+
+*fire_wyrm* – Feuerwyrm
+
+```text
+A majestic summoned fire wyrm made of living flame and glowing embers, facing right, rearing up in profile: long serpentine neck, horned head with bright golden eyes, slender body, two large bat-like wings spread wide made of translucent orange flame, clearly separated head, neck, body and wings, heroic not frightening.
+```
+
+*card_glutfunke* – Karte Glutfunke
+
+```text
+Card illustration, square. A single bright ember spark of fire magic leaping from a mage's open hand, trailing small glowing embers in a curved arc, warm orange accents on a deep violet night background, motif centered.
+```
+
+*card_kristallschild* – Karte Kristallschild
+
+```text
+Card illustration, square. A protective hexagonal ward of translucent ice-blue crystal shards forming a glowing shield in front of a silhouetted young mage, frost particles in the air, ice-blue accents on deep midnight blue background, motif centered.
+```
+
+*card_ruf_des_feuerwyrms* – Karte Ruf des Feuerwyrms – Versuch 1 (verworfen: wirkt wie Vogel/Phönix)
+
+```text
+Card illustration, square. A great fire wyrm made of living flame rising from a glowing summoning circle of plain gold light rings (no symbols), wings spread, embers swirling upward, orange and gold accents on deep violet night sky, motif centered.
+```
+
+*fx_flame_tongue* – Flammenzunge
+
+```text
+A single curling tongue of orange-gold fire, elongated horizontally like a flame jet, soft painterly edges.
+```
+
+*fx_ember* – Glut
+
+```text
+A small cluster of glowing orange embers and sparks, round, soft glow.
+```
+
+*fx_ice_shard* – Eissplitter
+
+```text
+A single sharp translucent ice-blue crystal shard, elongated horizontally, frosty glow, soft painterly edges.
+```
+
+*card_ruf_des_feuerwyrms* – Versuch 2 (ausgeliefert, Knoten 1:12): Motiv aus Versuch 1, laut Versuchsprotokoll umgeschrieben auf eine schlangenförmige Gestalt („serpentine … NOT a bird, NOT a phoenix, no feathers … coiling upward … on a stone floor … head in the upper center“). **Der vollständige Wortlaut von Versuch 2 ist im Versuchsprotokoll nicht erhalten** (nur diese Auszüge); er steht im Figma-Knoten 1:12 und wird hier nachgetragen, sobald er übertragen ist.
+
+Bekannte Schwächen (Prüfung 26.12.2026): Laterne im Vordergrund mit rosa Glas und leichtem Lichthof-Saum (Magenta im Glühen, nur teilweise entmischt); Flügel des Wyrms an den Spitzen mit lachsrosa Ton (gemalter Farbton, Magenta-Taschen entmischt); Unterlappungs-Zonen der Teile sind in Ruhe verdeckt, werden aber bei großen Drehwinkeln (> ≈ 15°) sichtbar.
+
 ## Eigene Grafiken (im Code erstellt)
 
 | Asset | Datei | Lizenz |
@@ -197,6 +316,7 @@ Verworfen (nicht ausgeliefert): `props/dais.png` (quadratisches Podest, passt ni
 | Übungspuppe der Trainingsarena (Blockkachel `dummy`: Holzsockel, Pfahl, Querholz mit Strohbüscheln, Strohsack mit Zielscheibe; prozedural im Canvas gezeichnet, eigener Code, kein KI-Werkzeug, 2026-12-14) | `client/src/game/textures.ts` | wie Code |
 | App-Icon | `client/public/icons/icon.svg` (+ gerenderte PNGs) | wie Code |
 | Statussymbole des Kampfes (20 SVG-Strichzeichnungen: ein Symbol je Status aus `content/statuses.json`, Runenschild, allgemeiner Effekt; von Hand als Pfade geschrieben, kein KI-Werkzeug, 26.12.2026); Fluchtsymbol (Torbogen mit Pfeil) | `client/src/battle/icons/*.svg`, `client/src/battle/ui/SpellCard.tsx` | wie Code |
+| Ersatztexturen der Kampfgrafik (Arena-Hintergrund, Boden, Kampfkreis, Kristall, Flammenzunge; Gegner- und Beschwörungsteile als Silhouetten) – gezeichnet, wenn ein Bild fehlt oder nicht lädt | `client/src/battle/assets.ts`, `client/src/battle/enemyPaint.ts` | wie Code |
 | Kampfeffekte der Choreografie-Engine (Runenkreis, Geschoss, Strahl, Fläche, Portal, Beschwörungssäule, Bodeneffekt, Blitz; Phaser-Grafikprimitive) | `client/src/battle/arenaFx.ts` | wie Code |
 
 ## Audio

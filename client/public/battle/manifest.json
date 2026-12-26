@@ -1,4 +1,22 @@
 {
-  "version": 1,
-  "files": {}
+ "version": 1,
+ "generatedBy": "tools/assets/battle/build-battle-assets.mjs",
+ "files": {
+  "arena:training:backdrop": "training/backdrop.webp",
+  "arena:training:foreground": "training/foreground.webp",
+  "enemy:runaway_fire_spirit:armL": "enemies/runaway_fire_spirit/armL.webp",
+  "enemy:runaway_fire_spirit:armR": "enemies/runaway_fire_spirit/armR.webp",
+  "enemy:runaway_fire_spirit:body": "enemies/runaway_fire_spirit/body.webp",
+  "enemy:runaway_fire_spirit:head": "enemies/runaway_fire_spirit/head.webp",
+  "enemy:runaway_fire_spirit:tail": "enemies/runaway_fire_spirit/tail.webp",
+  "fx:ember": "fx/ember.webp",
+  "fx:flame_tongue": "fx/flame_tongue.webp",
+  "fx:ice_shard": "fx/ice_shard.webp",
+  "summon:feuerwyrm:body": "summons/feuerwyrm/body.webp",
+  "summon:feuerwyrm:head": "summons/feuerwyrm/head.webp",
+  "summon:feuerwyrm:neck": "summons/feuerwyrm/neck.webp",
+  "summon:feuerwyrm:tail": "summons/feuerwyrm/tail.webp",
+  "summon:feuerwyrm:wingFar": "summons/feuerwyrm/wingFar.webp",
+  "summon:feuerwyrm:wingNear": "summons/feuerwyrm/wingNear.webp"
+ }
 }

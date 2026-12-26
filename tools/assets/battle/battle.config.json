@@ -1,0 +1,45 @@
+{
+ "comment": "Kampf-Gate-Assets (Task 14). Koordinaten in Pixeln des Rohbilds. Teile: Polygone in Prioritätsreihenfolge (erstes Polygon, das ein Pixel enthält, besitzt es; rest = alles Übrige). pivot = Gelenk im Rohbild, foot = Fußpunkt der Figur, unitsPerPx = Rig-Einheiten je Rohpixel, res = Ausgabepixel je Rig-Einheit.",
+ "backdrops": [
+  { "key": "arena:training:backdrop", "src": "arena_back.png", "out": "training/backdrop.webp", "maxW": 1920, "quality": 86 }
+ ],
+ "overlays": [
+  { "key": "arena:training:foreground", "src": "arena_front.png", "out": "training/foreground.webp", "keyTol": [60, 120], "minIsland": 200, "unmixPink": true, "quality": 82 }
+ ],
+ "rigs": [
+  {
+   "name": "runaway_fire_spirit", "src": "fire_spirit.png", "dir": "enemies/runaway_fire_spirit", "keyPrefix": "enemy:runaway_fire_spirit:",
+   "keyTol": [60, 120], "minIsland": 40, "unitsPerPx": 0.0947, "res": 4, "foot": [470, 975], "underlap": 24, "feather": 6,
+   "parts": [
+    { "id": "armL", "z": 4, "parent": "body", "pivot": [285, 775], "poly": [[150, 612], [290, 612], [325, 650], [325, 830], [150, 830]] },
+    { "id": "head", "z": 3, "parent": "body", "pivot": [390, 630], "poly": [[150, 0], [660, 0], [660, 540], [560, 555], [470, 600], [440, 640], [330, 640], [150, 610]] },
+    { "id": "tail", "z": 1, "parent": "body", "pivot": [600, 810], "poly": [[640, 420], [1024, 420], [1024, 900], [590, 900], [560, 850], [575, 790], [640, 770]] },
+    { "id": "armR", "z": 1, "parent": "body", "pivot": [475, 665], "poly": [[455, 640], [470, 600], [560, 555], [660, 540], [660, 770], [640, 770], [520, 760], [470, 700]] },
+    { "id": "body", "z": 2, "pivot": [470, 940], "rest": true }
+   ]
+  },
+  {
+   "name": "feuerwyrm", "src": "fire_wyrm.png", "dir": "summons/feuerwyrm", "keyPrefix": "summon:feuerwyrm:",
+   "keyTol": [60, 120], "minIsland": 60, "unmixPink": true, "unitsPerPx": 0.1047, "res": 6, "foot": [850, 990], "underlap": 28, "feather": 8,
+   "parts": [
+    { "id": "head", "z": 4, "parent": "neck", "pivot": [965, 305], "poly": [[780, 0], [1160, 0], [1160, 250], [1060, 290], [1010, 305], [965, 330], [900, 300], [830, 270], [790, 160]] },
+    { "id": "wingFar", "z": 0, "parent": "body", "pivot": [1110, 420], "poly": [[1100, 190], [1536, 190], [1536, 720], [1180, 720], [1140, 620], [1110, 520], [1098, 420], [1095, 300]] },
+    { "id": "neck", "z": 3, "parent": "body", "pivot": [990, 500], "poly": [[815, 260], [900, 300], [965, 330], [1010, 305], [1100, 320], [1100, 520], [990, 520], [900, 480], [850, 440], [815, 330]] },
+    { "id": "wingNear", "z": 1, "parent": "body", "pivot": [830, 460], "poly": [[0, 0], [770, 0], [780, 160], [815, 330], [850, 440], [900, 480], [880, 540], [800, 580], [700, 610], [640, 680], [560, 620], [500, 575], [0, 575]] },
+    { "id": "tail", "z": 1, "parent": "body", "pivot": [705, 800], "poly": [[0, 575], [500, 575], [560, 620], [640, 690], [700, 740], [720, 800], [690, 860], [670, 1024], [0, 1024]] },
+    { "id": "body", "z": 2, "pivot": [850, 980], "rest": true }
+   ]
+  }
+ ],
+ "cards": [
+  { "spell": "inferno.glutfunke", "src": "card_glutfunke.png" },
+  { "spell": "frost.kristallschild", "src": "card_kristallschild.png" },
+  { "spell": "inferno.ruf_des_feuerwyrms", "src": "card_ruf_des_feuerwyrms.png" }
+ ],
+ "cardSize": 512,
+ "fx": [
+  { "key": "fx:flame_tongue", "src": "fx_flame_tongue.png", "out": "fx/flame_tongue.webp", "maxDim": 512 },
+  { "key": "fx:ember", "src": "fx_ember.png", "out": "fx/ember.webp", "maxDim": 256 },
+  { "key": "fx:ice_shard", "src": "fx_ice_shard.png", "out": "fx/ice_shard.webp", "maxDim": 512 }
+ ]
+}

@@ -96,8 +96,10 @@ for (const vp of [{ width: 667, height: 375, mobile: true }, { width: 1920, heig
       // Namen stammen aus der Serverantwort.
       expect(probe.participants.map((p) => p.name).sort()).toEqual((body.participants as { name: string }[]).map((p) => p.name).sort());
       expect(await combatUi(page)).toBe('choosing');
-      // Noch keine Arena-Bilder geliefert (Task 14): alles prozedural ersetzt, nichts schwarz.
-      expect(probe.missing).toContain('arena:training:backdrop');
+      // Gemalte Trainingsarena (Task 14) geladen; die Puppe hat noch keine Bilder und steht prozedural da.
+      expect(probe.missing).not.toContain('arena:training:backdrop');
+      expect(probe.missing).not.toContain('arena:training:foreground');
+      expect(probe.missing).toContain('enemy:training_dummy:torso');
 
       // Der Server führt den Kampf.
       const state = (await (await api.get('/api/v1/combat/state')).json()).data;
