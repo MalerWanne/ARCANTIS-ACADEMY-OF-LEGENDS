@@ -122,6 +122,8 @@ Alle Welt-Endpunkte arbeiten auf dem **ausgewählten Charakter** des angemeldete
 
 **Bewegungsformat** (`MovePayload`, in `sync`, `portal`, `talk`, `discover`): `{ "map": string, "path": [[x, y], …], "dir": "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw" }`. `path` sind höchstens 40 Wegpunkte in Kachelkoordinaten seit der letzten Meldung. Der Server prüft jeden Abschnitt gegen das Begehbarkeitsraster (Abtastung alle 0,25 Kacheln) und gegen die **Bewegungsuhr**: erlaubt sind 4,725 Kacheln/s (der Client läuft 3,2 Kacheln/s; der Rest ist Toleranz für ungleichmäßige Bildraten und Netzlaufzeiten), angesparte Zeit höchstens 2,5 s. Bei einem Verstoß bleibt die Figur am letzten gültigen Punkt stehen, die Antwort meldet `corrected: true`, und ein Eintrag in `anti_cheat_events` entsteht (nur Meldung, keine automatische Sperre). Fehler: `400 invalid_path` (kein Array, > 40 Punkte, kein Zahlenpaar), `409 wrong_map` (Client nennt eine andere Karte als der Server).
 
+**Ausstehende Kampfbelohnung (M3-C, E1):** Ist die Figur frei und steht aus einem vom Cron gewonnenen Kampf noch eine Belohnung aus, zahlt jede der schreibenden Weltanfragen oben sie in ihrer Transaktion aus; genau diese Antwort trägt zusätzlich `rewardsGranted` (Form und Regeln unter „Kampf“ → „Ausstehende Belohnung“). Ohne ausstehende Belohnung fehlt das Feld.
+
 `Position`: `{ "map", "x", "y", "dir" }` (3 Nachkommastellen). `Tutorial`: `{ "current": string|null, "done": [string] }`. `Dialogue`: `{ "npc", "speaker", "title", "node", "text", "choices": [{ "id", "text", "ends" }] }` – nur Antworten, deren Bedingung erfüllt ist; Platzhalter `{name}`, `{school}`, `{teacher}` ersetzt der Server.
 
 #### `GET /api/v1/world/state` – Auth: ja · CSRF: nein
@@ -192,9 +194,16 @@ Serverautoritativer Solo-PvE-Kampf (`CombatController` → `CombatService`, Rout
                      "enemyKey"?, "announce"?: { "spell", "round" } }],
   "boss"?: { "phase", "shieldSchool", "judgmentIn" },
   "events": [{ "seq", "round", "type", "payload" }], "lastSeq": 11,
-  "result"?: "victory"|"defeat"|"fled"|"aborted", "rewards"?: { "xp", "gold", "levelUp", "unlocks", "milestones" } }
+  "result"?: "victory"|"defeat"|"fled"|"aborted", "rewards"?: { "xp", "gold", "levelUp", "unlocks", "milestones" },
+  "rewardPending"?: true, "rewardsGranted"?: RewardsGranted }
 ```
 `deadlineAt` (Epoch-ms, nur in `SELECT_ACTION`) = Rundenöffnung + Abspielzugabe (≤ 12 s) + 30 s. `events` sind die Ereignisse dieser Anfrage (bei `GET state` die seit `since`). **Nie enthalten:** Seed, KI-Gedächtnis, Zufallszähler, Inhalts-Snapshot, Hände/Stapel der Gegner, Reihenfolge des eigenen Ziehstapels. Beendete Sitzung ohne lesbaren Zustand: `{ "inCombat": false, "combatRef", "status", "result" }`.
+
+**Ausstehende Belohnung (M3-C, Entscheidung E1):** Wird ein Kampf ohne Anfrage des Spielers gewonnen (der Cron holt verpasste Runden nach und der Gegner fällt, z. B. an Verbrennung oder Gift, während der Spieler offline ist), endet er als `victory`, die Recovery schreibt aber **keine** Belohnung, sondern markiert die Sitzung `reward_pending`. Ebenso, wenn im eigenen POST der Belohnungsschritt eines entschiedenen Sieges an einem Programm-/Datenfehler scheitert: dann trägt die Antwort `result: "victory"`, **kein** `rewards`, dafür `rewardPending: true`. Die **nächste eigene schreibende Anfrage** des Spielers – jeder Kampf-POST (`start`, `tutorial/start`, `tutorial/skip`, `action`, `exchange`, `flee`, `resume`, `abandon`) und jede schreibende Weltanfrage (`sync`, `portal`, `talk`, `choose`, `discover`, `prolog-complete`, `arrival-complete`) – zahlt sie über den normalen Belohnungsdienst **genau einmal** aus (`combat_rewards` UNIQUE, Journal `combat:<ref>` UNIQUE; parallele Anfragen reihen sich an der Kampfzeile auf). `GET combat/state` und `GET world/state` vergeben nichts. Genau die Antwort, die vergeben hat, trägt:
+```json
+"rewardsGranted": { "combatRefs": ["uuid"], "xp": 30, "gold": 6, "unlocked": ["frost.…"], "levelUp": false, "milestones": [] }
+```
+(Summe, falls mehrere Kämpfe ausstanden; `levelUp` = mindestens ein Stufenaufstieg). Ort: bei `CombatView`-Antworten in der Sicht selbst, bei abgelehnten Kampfaufrufen in `error.details.state` (z. B. `resume` nach einem Netzabbruch oder eine veraltete Aktion auf den inzwischen vom Cron gewonnenen Kampf → `409 not_in_combat`, `state.status = "victory"`, `state.rewardsGranted`; ein abgebrochener Kampf antwortet dort mit `state.status = "aborted"` ohne Belohnung – so unterscheidet der Client Sieg und Abbruch), bei `tutorial/skip`, `abandon` und Weltanfragen auf der obersten Ebene von `data`. Endet die Anfrage mit einem Fehler (geworfene 4xx), wird die Vergabe mit zurückgerollt und bleibt ausstehend. Eine Wiederholung mit demselben `Idempotency-Key` liefert die gespeicherte Antwort (also dieselbe `rewardsGranted`), ohne erneut zu vergeben. Scheitert die Vergabe selbst weiter, läuft die Anfrage ohne `rewardsGranted` normal weiter (kein `500`), die Belohnung bleibt ausstehend (Logzeile `combat_reward_pending_failed`, KNOWN_ISSUES Nr. 60). Abgebrochene Kämpfe (`aborted`) werden nie belohnt und nie markiert.
 
 **Abgelehnte Kampfaufrufe mit Zustand:** Lehnt der Server eine Aktion **nach** dem Laden der Sitzung ab, kommt der übliche Fehlerumschlag mit dem aktuellen Kampfzustand in `error.details.state` (einschließlich in dieser Anfrage nachgeholter Runden):
 ```json
@@ -235,7 +244,7 @@ Body `{ "combatRef" }`. Wiederverbinden/Fortsetzen: holt abgelaufene Runden nach
 Body `{ "combatRef", "round", "expectedVersion", "cardInstance" }`. Karte tauschen (vor der Aktion, verbraucht sie nicht, ressourcenneutral). Antwort `CombatView`.
 
 #### `POST /api/v1/combat/action` – Auth: ja · CSRF: ja
-Body `{ "combatRef", "round", "expectedVersion", "action": "cast"|"pass"|"flee", "cardInstance"?, "targetSlot"? }`. Eine verbindliche Aktion je Runde; Solo löst sofort auf (Gegnerzug, Statuseffekte, nächste Runde). Bei Sieg enthält die Antwort `result` und `rewards` (Belohnung genau einmal), bei Niederlage/Flucht `result`. Antwort `CombatView`.
+Body `{ "combatRef", "round", "expectedVersion", "action": "cast"|"pass"|"flee", "cardInstance"?, "targetSlot"? }`. Eine verbindliche Aktion je Runde; Solo löst sofort auf (Gegnerzug, Statuseffekte, nächste Runde). Bei Sieg enthält die Antwort `result` und `rewards` (Belohnung genau einmal) – scheitert der Belohnungsschritt an einem Programmfehler, stattdessen `rewardPending: true` (siehe „Ausstehende Belohnung“) –, bei Niederlage/Flucht `result`. Antwort `CombatView`.
 
 #### `POST /api/v1/combat/flee` – Auth: ja · CSRF: ja
 Body `{ "combatRef", "expectedVersion" }`. Sofortige Flucht ohne Belohnung und Strafe (auch pausiert; nicht im Tutorial → `409 flee_forbidden`). Antwort `CombatView` mit `result: "fled"`.

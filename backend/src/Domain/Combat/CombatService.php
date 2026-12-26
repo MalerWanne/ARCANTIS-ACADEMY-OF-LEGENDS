@@ -52,6 +52,16 @@ use Arcantis\Kernel\HttpException;
  * JsonException beim Kodieren, ValueError, TypeError), rollt bis zum Savepoint zurück (kein halb gespeicherter Zustand,
  * keine halbe Belohnung) und beendet den Kampf über CombatRecovery::abortInvalid mit engine_error = 1 – Antwort 409
  * not_in_combat statt 500. Infrastrukturfehler (mustPropagate, auch verschachtelt) bleiben ein 500 mit vollem Rollback.
+ * Ausnahme seit M3-C Task 3 (Controller-Ruling 5): Scheitert nur der Belohnungsschritt eines schon entschiedenen Sieges,
+ * springt allein er zum inneren SAVEPOINT combat_reward zurück; der Kampf bleibt victory mit reward_pending = 1
+ * (Antwortfeld rewardPending: true, Logzeile combat_reward_failed) statt als combat_invalid ohne Belohnung zu enden.
+ *
+ * Ausstehende Belohnung (Entscheidung E1, M3-C Task 3): Jeder Kampf-POST (start, tutorial/start, tutorial/skip, action,
+ * exchange, flee, resume, abandon) zahlt innerhalb von IdempotencyStore::once, nach der Positionssperre, zuerst die
+ * ausstehenden Siegbelohnungen der Figur aus (grantPendingRewards; reward_pending gesetzt vom Cron-Sieg oder von einem
+ * gescheiterten Belohnungsschritt, Controller-Ruling 5); die Antwort trägt sie als rewardsGranted. Wirft die Anfrage
+ * danach eine HttpException, rollt die Vergabe mit zurück und bleibt ausstehend. Schreibende Weltanfragen nutzen
+ * denselben Weg über den Haken in WorldService::lockWorld (App). GET state vergibt nichts.
  *
  * Notausgang abandon() (Entscheidung E2): beendet nur einen Kampf, den der Server selbst als nicht ladbar/nicht
  * fortsetzbar erkennt (Laden oder Aufbau der Sicht scheitert) oder der engine_error = 1 trägt; sonst 409 not_abandonable.
@@ -158,7 +168,14 @@ final class CombatService
             $accountId,
             $spawnKey,
             $idemKey,
-            fn (array $char, array $spawn, array $zone): array => $this->createSession($char, $spawn, $zone, $seed),
+            function (array $char, array $spawn, array $zone) use ($seed): array {
+                $granted = $this->grantPendingRewards((int) $char['id']);
+                $session = $this->createSession($char, $spawn, $zone, $seed);
+                if ($granted !== null) {
+                    $session['body']['rewardsGranted'] = $granted;
+                }
+                return $session;
+            },
         );
     }
 
@@ -185,7 +202,12 @@ final class CombatService
                 if ($pos['map'] !== self::TUTORIAL_MAP) {
                     throw HttpException::conflict('wrong_map', 'Das Kampftraining findet in der Trainingsarena statt.');
                 }
-                return $this->createTutorialSession($char, $seed);
+                $granted = $this->grantPendingRewards($char['id']);
+                $session = $this->createTutorialSession($char, $seed);
+                if ($granted !== null) {
+                    $session['body']['rewardsGranted'] = $granted;
+                }
+                return $session;
             },
         );
     }
@@ -207,11 +229,12 @@ final class CombatService
                 if ($current['status'] === 'in_combat') {
                     throw HttpException::conflict('in_combat', 'Du befindest dich gerade in einem Kampf.');
                 }
+                $granted = $this->grantPendingRewards($char['id']);
                 $done = $this->rewards->skipTutorial($char['id'])
                     ?? throw HttpException::conflict('already_done', 'Das Kampftraining ist bereits abgeschlossen.');
-                return ['status' => 200, 'body' => [
+                return self::withGrant(['status' => 200, 'body' => [
                     'skipped' => true, 'milestone' => RewardService::TUTORIAL_MILESTONE, 'xp' => 0, 'unlocks' => $done['unlocks'],
-                ]];
+                ]], $granted);
             });
             return ['status' => $result['status'], 'body' => $result['body']];
         });
@@ -336,39 +359,50 @@ final class CombatService
             $result = $this->idempotency->once($char['id'], self::ENDPOINT_ABANDON, $idemKey, ['combatRef' => $combatRef],
                 function () use ($accountId, $char, $combatRef): array {
                     $this->world->lockPosition($char);
-                    $row = $this->repo->lockSession($char['id'], $combatRef);
-                    if (!in_array($row['status'], CombatRepository::ACTIVE, true)) {
-                        return self::reject(409, 'not_in_combat', self::VIOLATIONS['not_in_combat'][1], CombatView::ended($combatRef, (string) $row['status']));
-                    }
-                    $cause = null;
-                    $view = null;
-                    try {
-                        $state = $this->repo->loadState($row);
-                        $view = CombatView::for($state, (int) $row['viewer_slot'], $row, [], $this->nowMs());
-                    } catch (\Throwable $e) {
-                        if (CombatRecovery::mustPropagate($e)) {
-                            throw $e;
-                        }
-                        $cause = $e;
-                    }
-                    if ($cause === null && (int) $row['engine_error'] === 1) {
-                        $cause = new CorruptStateException('Sitzung ist als engine_error markiert');
-                    }
-                    if ($cause === null) {
-                        /** @var array<string, mixed> $view */
-                        return self::reject(409, 'not_abandonable',
-                            'Dieser Kampf läuft fehlerfrei und kann nicht abgebrochen werden. Du kannst fliehen.', $view);
-                    }
-                    $this->recovery->abortInvalid($char['id'], $row, $cause, ['via' => 'abandon']);
-                    $this->audit->record($accountId, 'combat.abandon', 'character', (string) $char['id'], null, [
-                        'combatRef' => $combatRef, 'cause' => $cause::class . ': ' . $cause->getMessage(),
-                    ]);
-                    return ['status' => 200, 'body' => [
-                        'inCombat' => false, 'combatRef' => $combatRef, 'status' => 'aborted', 'reason' => 'combat_invalid',
-                    ]];
+                    $granted = $this->grantPendingRewards($char['id']);
+                    return self::withGrant($this->abandonLocked($accountId, $char, $combatRef), $granted);
                 });
             return ['status' => $result['status'], 'body' => $result['body']];
         });
+    }
+
+    /**
+     * Wirkung von abandon() unter Kampf- und Positionssperre (innerhalb von IdempotencyStore::once).
+     * @param array{id: int} $char
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private function abandonLocked(int $accountId, array $char, string $combatRef): array
+    {
+        $row = $this->repo->lockSession($char['id'], $combatRef);
+        if (!in_array($row['status'], CombatRepository::ACTIVE, true)) {
+            return self::reject(409, 'not_in_combat', self::VIOLATIONS['not_in_combat'][1], CombatView::ended($combatRef, (string) $row['status']));
+        }
+        $cause = null;
+        $view = null;
+        try {
+            $state = $this->repo->loadState($row);
+            $view = CombatView::for($state, (int) $row['viewer_slot'], $row, [], $this->nowMs());
+        } catch (\Throwable $e) {
+            if (CombatRecovery::mustPropagate($e)) {
+                throw $e;
+            }
+            $cause = $e;
+        }
+        if ($cause === null && (int) $row['engine_error'] === 1) {
+            $cause = new CorruptStateException('Sitzung ist als engine_error markiert');
+        }
+        if ($cause === null) {
+            /** @var array<string, mixed> $view */
+            return self::reject(409, 'not_abandonable',
+                'Dieser Kampf läuft fehlerfrei und kann nicht abgebrochen werden. Du kannst fliehen.', $view);
+        }
+        $this->recovery->abortInvalid($char['id'], $row, $cause, ['via' => 'abandon']);
+        $this->audit->record($accountId, 'combat.abandon', 'character', (string) $char['id'], null, [
+            'combatRef' => $combatRef, 'cause' => $cause::class . ': ' . $cause->getMessage(),
+        ]);
+        return ['status' => 200, 'body' => [
+            'inCombat' => false, 'combatRef' => $combatRef, 'status' => 'aborted', 'reason' => 'combat_invalid',
+        ]];
     }
 
     /**
@@ -499,11 +533,14 @@ final class CombatService
             $this->lock->acquire($char['id']);
             $result = $this->idempotency->once($char['id'], $endpoint, $idemKey, $payload, function () use ($char, $endpoint, $combatRef, $step): array {
                 $this->world->lockPosition($char);
+                // E1: zuerst eine ausstehende Belohnung früherer Kämpfe (auch dieses, falls der Cron ihn gewonnen hat).
+                $granted = $this->grantPendingRewards($char['id']);
                 $row = $this->repo->lockSession($char['id'], $combatRef);
                 if (!in_array($row['status'], CombatRepository::ACTIVE, true)) {
-                    return self::reject(409, 'not_in_combat', self::VIOLATIONS['not_in_combat'][1], CombatView::ended($combatRef, (string) $row['status']));
+                    return self::withGrant(self::reject(409, 'not_in_combat', self::VIOLATIONS['not_in_combat'][1],
+                        CombatView::ended($combatRef, (string) $row['status'])), $granted);
                 }
-                return $this->run($char['id'], $endpoint, $row, $step);
+                return self::withGrant($this->run($char['id'], $endpoint, $row, $step), $granted);
             });
             return ['status' => $result['status'], 'body' => $result['body']];
         });
@@ -555,8 +592,11 @@ final class CombatService
             if ($events !== []) {
                 $this->repo->save((int) $row['id'], $state, $events, null, $actions);
             }
-            $rewards = $this->finishIfDecided($characterId, $row, $state, true);
-            $view = CombatView::for($state, $slot, $row, $events, $nowMs, $rewards);
+            $rewards = $this->finishIfDecided($characterId, $row, $state);
+            $view = CombatView::for($state, $slot, $row, $events, $nowMs, $rewards === false ? null : $rewards);
+            if ($rewards === false) {
+                $view['rewardPending'] = true;
+            }
         } catch (\Throwable $e) {
             if (CombatRecovery::mustPropagate($e)) {
                 throw $e;
@@ -643,23 +683,161 @@ final class CombatService
     }
 
     /**
-     * Kampfende nach einem Engine-Aufruf: Charakter zurück in die Welt (CombatGate::finish) und – nur wenn
-     * $grantRewards (eigener POST des Spielers, Ruling 22) – Siegbelohnung. Die Recovery (Task 11) nutzt nur
-     * CombatGate::conclude und kennt den Belohnungsdienst nicht.
+     * Kampfende nach einem Engine-Aufruf im eigenen POST des Spielers: Charakter zurück in die Welt (CombatGate::finish)
+     * und bei Sieg die Belohnung. Die Recovery (Task 11) nutzt nur CombatGate::conclude und kennt den Belohnungsdienst
+     * nicht (Sieg beim Nachholen → reward_pending, Entscheidung E1).
+     *
+     * Controller-Ruling 5 (M3-C Task 3): Der Belohnungsschritt läuft hinter einem eigenen SAVEPOINT combat_reward.
+     * Wirft er eine Ausnahme, die nicht unter mustPropagate fällt (Programm-/Inhaltsfehler), springt nur er zurück –
+     * keine halb geschriebene Belohnung –, der Kampf bleibt `victory` und wird mit reward_pending = 1 markiert
+     * (Logzeile combat_reward_failed); die nächste eigene Anfrage zahlt ihn über grantPendingRewards genau einmal aus.
+     * Datenbankfehler verlassen die Methode (500 mit vollem Rollback, wie bisher).
      * @param array<string, mixed> $row
-     * @return array<string, mixed>|null Belohnung bei Sieg
+     * @return array<string, mixed>|false|null Belohnung bei Sieg, false = Sieg mit ausstehender Belohnung, null = kein Sieg
      */
-    private function finishIfDecided(int $characterId, array $row, BattleState $state, bool $grantRewards): ?array
+    private function finishIfDecided(int $characterId, array $row, BattleState $state): array|false|null
     {
-        $result = $this->gate->conclude($characterId, $row, $state);
-        if ($result !== 'victory' || !$grantRewards) {
+        if ($this->gate->conclude($characterId, $row, $state) !== 'victory') {
             return null;
         }
+        $this->db->run('SAVEPOINT combat_reward');
+        try {
+            $rewards = $this->grant($characterId, (int) $row['id'], (string) $row['ref'], $state);
+        } catch (\Throwable $e) {
+            if (CombatRecovery::mustPropagate($e)) {
+                throw $e;
+            }
+            $this->db->run('ROLLBACK TO SAVEPOINT combat_reward');
+            $this->db->run('RELEASE SAVEPOINT combat_reward');
+            $this->repo->markRewardPending((int) $row['id']);
+            $this->logger?->error('combat_reward_failed', ['combatRef' => (string) $row['ref'], 'type' => $e::class,
+                'msg' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
+            return false;
+        }
+        $this->db->run('RELEASE SAVEPOINT combat_reward');
+        return $rewards;
+    }
+
+    /**
+     * Siegbelohnung über den Belohnungsdienst (Tutorial oder regulär), genau einmal durch dessen Tore.
+     * @return array<string, mixed>
+     */
+    private function grant(int $characterId, int $combatId, string $combatRef, BattleState $state): array
+    {
         $enemy = CombatGate::primaryEnemy($state);
         if ($state->kind === 'tutorial') {
-            return $this->rewards->grantTutorial($characterId, (int) $row['id'], (string) $row['ref'], $enemy);
+            return $this->rewards->grantTutorial($characterId, $combatId, $combatRef, $enemy);
         }
-        return $this->rewards->grantVictory($characterId, (int) $row['id'], (string) $row['ref'], $enemy, $state->kind);
+        return $this->rewards->grantVictory($characterId, $combatId, $combatRef, $enemy, $state->kind);
+    }
+
+    /**
+     * Entscheidung E1 (M3-C Task 3): ausstehende Siegbelohnungen der Figur auszahlen – im Kontext und in der Transaktion
+     * einer EIGENEN Anfrage des Spielers (jeder Kampf-POST außer GET combat/state, jede schreibende Weltanfrage über den
+     * Haken in WorldService::lockWorld). Voraussetzung: Kampfzeile der Figur in dieser Transaktion gesperrt.
+     *
+     * Sperrreihenfolge: character_combat_state (Aufrufer) → character_positions → combat_sessions (FOR UPDATE, erneut
+     * reward_pending = 1 und status victory geprüft) → characters → Belohnungstabellen (RewardService). Alle Anfragen
+     * derselben Figur reihen sich an der Kampfzeile auf; eine zweite parallele Anfrage findet danach reward_pending = 0
+     * und vergibt nichts (zusätzlich schützt combat_rewards bzw. der Tutorial-Meilenstein als UNIQUE-Tor).
+     *
+     * Scheitert eine Vergabe an einer Ausnahme außerhalb von mustPropagate (z. B. unlesbarer Zustand, Inhaltsfehler),
+     * springt nur sie zum SAVEPOINT combat_pending zurück, reward_pending bleibt 1, Logzeile combat_reward_pending_failed,
+     * und die Anfrage des Spielers läuft normal weiter (kein dauerhafter 500, KNOWN_ISSUES). Datenbankfehler verlassen
+     * die Methode.
+     * @return array{combatRefs: list<string>, xp: int, gold: int, unlocked: list<string>, levelUp: bool, milestones: list<string>}|null
+     *         Summe der in DIESER Anfrage vergebenen Belohnungen, null = nichts vergeben
+     */
+    public function grantPendingRewards(int $characterId): ?array
+    {
+        $ids = CombatRepository::pendingRewardIds($this->db, $characterId);
+        if ($ids === []) {
+            return null;
+        }
+        CombatLock::assertHeld($this->db, $characterId);
+        $this->db->one('SELECT character_id FROM character_positions WHERE character_id = ? FOR UPDATE', [$characterId]);
+        $granted = null;
+        foreach ($ids as $id) {
+            $this->db->run('SAVEPOINT combat_pending');
+            try {
+                $reward = $this->grantPending($characterId, $id);
+            } catch (\Throwable $e) {
+                if (CombatRecovery::mustPropagate($e)) {
+                    throw $e;
+                }
+                $this->db->run('ROLLBACK TO SAVEPOINT combat_pending');
+                $this->db->run('RELEASE SAVEPOINT combat_pending');
+                $this->logger?->error('combat_reward_pending_failed', ['combatId' => $id, 'characterId' => $characterId,
+                    'type' => $e::class, 'msg' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
+                continue;
+            }
+            $this->db->run('RELEASE SAVEPOINT combat_pending');
+            if ($reward === null) {
+                continue;
+            }
+            $granted ??= ['combatRefs' => [], 'xp' => 0, 'gold' => 0, 'unlocked' => [], 'levelUp' => false, 'milestones' => []];
+            $granted['combatRefs'][] = $reward['combatRef'];
+            $granted['xp'] += $reward['xp'];
+            $granted['gold'] += $reward['gold'];
+            $granted['unlocked'] = [...$granted['unlocked'], ...$reward['unlocks']];
+            $granted['levelUp'] = $granted['levelUp'] || $reward['levelUp'] !== null;
+            $granted['milestones'] = [...$granted['milestones'], ...$reward['milestones']];
+        }
+        return $granted;
+    }
+
+    /**
+     * Eine ausstehende Belohnung (Sitzung $id) unter Sitzungssperre auszahlen und die Markierung entfernen.
+     * @return array{combatRef: string, xp: int, gold: int, unlocks: list<string>, levelUp: ?int, milestones: list<string>}|null
+     *         null = nichts (mehr) zu vergeben (parallel schon ausgezahlt oder durch das Tor als erledigt erkannt)
+     */
+    private function grantPending(int $characterId, int $id): ?array
+    {
+        $row = $this->db->one('SELECT * FROM combat_sessions WHERE id = ? FOR UPDATE', [$id]);
+        if ($row === null || (int) $row['reward_pending'] !== 1) {
+            return null;
+        }
+        if ($row['status'] !== 'victory') {
+            $this->repo->clearRewardPending($id); // nur ein Sieg trägt eine Belohnung
+            return null;
+        }
+        $state = $this->repo->loadState($row);
+        $reward = $this->grant($characterId, $id, (string) $row['ref'], $state);
+        $this->repo->clearRewardPending($id);
+        if (($reward['alreadyDone'] ?? false) === true) {
+            return null;
+        }
+        $unlocks = is_array($reward['unlocks'] ?? null) ? array_values(array_map(strval(...), $reward['unlocks'])) : [];
+        $milestones = is_array($reward['milestones'] ?? null) ? array_values(array_map(strval(...), $reward['milestones'])) : [];
+        $levelUp = $reward['levelUp'] ?? null;
+        return [
+            'combatRef' => (string) $row['ref'],
+            'xp' => is_int($reward['xp'] ?? null) ? $reward['xp'] : 0,
+            'gold' => is_int($reward['gold'] ?? null) ? $reward['gold'] : 0,
+            'unlocks' => $unlocks,
+            'levelUp' => is_int($levelUp) ? $levelUp : null,
+            'milestones' => $milestones,
+        ];
+    }
+
+    /**
+     * Hängt eine in dieser Anfrage vergebene ausstehende Belohnung an die Antwort: in die CombatView (Erfolg) bzw. in
+     * `state` (fachliche Ablehnung {error, state}), sonst auf die oberste Ebene des Körpers.
+     * @param array{status: int, body: array<string, mixed>} $result
+     * @param array<string, mixed>|null $granted
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private static function withGrant(array $result, ?array $granted): array
+    {
+        if ($granted === null) {
+            return $result;
+        }
+        if (isset($result['body']['error']) && is_array($result['body']['state'] ?? null)) {
+            $result['body']['state']['rewardsGranted'] = $granted;
+        } else {
+            $result['body']['rewardsGranted'] = $granted;
+        }
+        return $result;
     }
 
     private function seed(?string $testSeed): string

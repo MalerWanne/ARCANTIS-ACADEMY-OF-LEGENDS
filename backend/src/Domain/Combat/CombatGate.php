@@ -180,8 +180,9 @@ final class CombatGate
 
     /**
      * Kampfende nach einem Engine-Aufruf (M3-B): ist der Kampf entschieden, kehrt die Figur über finish() in die Welt
-     * zurück (Sieg: Abklingzeit nach combat.json im Snapshot). Vergibt KEINE Belohnungen – die schreibt nur der eigene
-     * POST des Spielers (CombatService, Ruling 22); die Recovery (Task 11) ruft nur dies. Gibt das Ergebnis zurück.
+     * zurück (Sieg: Abklingzeit nach combat.json im Snapshot). Vergibt KEINE Belohnungen – die schreibt nur eine eigene
+     * Anfrage des Spielers (CombatService: im POST, der den Sieg entscheidet, oder später als ausstehende Belohnung,
+     * Entscheidung E1); die Recovery (Task 11) ruft nur dies. Gibt das Ergebnis zurück.
      * @param array<string, mixed> $row Sitzungszeile (ref, spawn_key)
      */
     public function conclude(int $characterId, array $row, BattleState $state): ?string

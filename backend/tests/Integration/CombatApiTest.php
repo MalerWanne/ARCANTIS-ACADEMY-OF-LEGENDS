@@ -702,4 +702,128 @@ final class CombatApiTest extends DbTestCase
         self::assertTrue($done['skipped']);
         self::assertSame('already_done', self::data($this->call('POST', 'tutorial/skip', []), 409)['code']);
     }
+
+    // ------------------------------------------------------------------ M3-C Task 3 / Controller-Ruling 5
+
+    /** @return array{status: int, data: array<string, mixed>} schreibende Weltanfrage (Bewegung ohne Wegpunkte) */
+    private function worldSync(): array
+    {
+        $this->clock->advance(1.0);
+        $res = $this->request('POST', '/api/v1/world/sync', ['map' => 'arcantis.arena', 'path' => [], 'dir' => 's'], ['arc_sid' => $this->sid]);
+        $body = self::body($res);
+        return ['status' => $res->status, 'data' => (array) ($body['data'] ?? $body['error'] ?? [])];
+    }
+
+    /** @return array<string, int> Belohnungszeilen und Fortschritt der Figur */
+    private function grantState(): array
+    {
+        $db = self::connection();
+        return [
+            'combat_rewards' => $this->rows('combat_rewards'),
+            'ledger' => $this->rows('character_wallet_ledger'),
+            'milestones' => $this->rows('character_milestones'),
+            'flags_done' => (int) $db->scalar("SELECT COUNT(*) FROM character_flags WHERE flag_key = 'tutorial.combat_done'"),
+            'spells' => $this->rows('character_spells'),
+            'xp' => (int) $db->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]),
+            'gold' => (int) ($db->scalar('SELECT gold FROM character_wallets WHERE character_id = ?', [$this->charId]) ?? 0),
+            'pending' => (int) $db->scalar('SELECT COALESCE(SUM(reward_pending), 0) FROM combat_sessions'),
+        ];
+    }
+
+    private function logSince(int $offset): string
+    {
+        clearstatcache();
+        $log = ARCANTIS_ROOT . '/storage/logs/app-' . gmdate('Y-m-d') . '.log';
+        return is_file($log) ? (string) file_get_contents($log, false, null, $offset) : '';
+    }
+
+    private function logSize(): int
+    {
+        clearstatcache();
+        $log = ARCANTIS_ROOT . '/storage/logs/app-' . gmdate('Y-m-d') . '.log';
+        return is_file($log) ? (int) filesize($log) : 0;
+    }
+
+    /**
+     * Controller-Ruling 5: Ein im eigenen POST entschiedener Sieg, dessen Belohnungsschritt an einem Programm-/Datenfehler
+     * scheitert, endet als victory mit reward_pending = 1 – nicht als combat_invalid ohne Belohnung. Teilweise
+     * geschriebene Belohnungszeilen springen zum Savepoint zurück. Solange die Vergabe weiter scheitert, laufen die
+     * Anfragen des Spielers normal (kein 500); die erste gelingende Anfrage zahlt genau einmal aus.
+     *
+     * Deterministischer Fehler ohne Test-Haken im Produktionscode: Die Figur trägt (per SQL, nach dem Kampfbeginn) eine
+     * Schule, die es nicht gibt. grantTutorial schreibt Meilenstein, combat_rewards, Journal (10 Gold) und EP und scheitert
+     * danach in completeTutorial → DeckBuilder::tutorialUnlocks mit UnexpectedValueException („Keine Partnerschule“).
+     */
+    public function testRewardStepFailureKeepsVictoryWithPendingReward(): void
+    {
+        $this->player();
+        self::connection()->run("INSERT INTO character_flags (character_id, flag_key, set_at) VALUES (?, 'riddle_solved', UTC_TIMESTAMP(3))", [$this->charId]);
+        $view = self::data($this->call('POST', 'tutorial/start', [], null, ['x-arcantis-test-seed' => self::SEED]), 201);
+        $this->patchState(static function (array $s): array {
+            $s['participants'][1]['hp'] = 1;
+            $s['participants'][1]['statuses'][] = ['key' => 'poison', 'turns' => 3, 'stacks' => 1, 'sourceSlot' => 0, 'order' => 900,
+                'value' => 50, 'school' => null, 'ticks' => 0];
+            return $s;
+        });
+        self::connection()->run("UPDATE characters SET school = 'nullschule' WHERE id = ?", [$this->charId]);
+        $before = $this->grantState();
+        $offset = $this->logSize();
+
+        // (a) Sieg im eigenen POST, Belohnungsschritt scheitert → victory, reward_pending = 1, keine Belohnungszeile.
+        $this->clock->advance(1.0);
+        $won = self::data($this->act($view, ['action' => 'pass']));
+        self::assertSame(['victory', 'victory', false, true], [$won['status'], $won['result'], $won['inCombat'], $won['rewardPending']]);
+        self::assertArrayNotHasKey('rewards', $won);
+        self::assertArrayNotHasKey('rewardsGranted', $won);
+        $session = (array) self::connection()->one('SELECT status, reward_pending, engine_error FROM combat_sessions WHERE ref = ?', [$view['combatRef']]);
+        self::assertSame(['victory', 1, 0], [$session['status'], (int) $session['reward_pending'], (int) $session['engine_error']]);
+        self::assertSame(array_merge($before, ['pending' => 1]), $this->grantState());
+        self::assertSame(0, $this->rows('combat_rewards'));
+        self::assertSame(0, $this->rows('character_wallet_ledger'));
+        self::assertSame(0, $this->rows('character_milestones'));
+        self::assertSame(0, $this->reports('combat_invalid'));
+        self::assertSame('idle', self::connection()->scalar('SELECT status FROM character_combat_state WHERE character_id = ?', [$this->charId]));
+        $log = $this->logSince($offset);
+        self::assertStringContainsString('"msg":"combat_reward_failed"', $log);
+        self::assertStringContainsString('"type":"UnexpectedValueException"', $log);
+
+        // Die Vergabe scheitert weiter: die Anfrage läuft trotzdem (200), nichts halb geschrieben, Markierung bleibt.
+        $offset = $this->logSize();
+        $sync = $this->worldSync();
+        self::assertSame(200, $sync['status'], json_encode($sync, JSON_THROW_ON_ERROR));
+        self::assertArrayNotHasKey('rewardsGranted', $sync['data']);
+        self::assertSame(array_merge($before, ['pending' => 1]), $this->grantState());
+        self::assertStringContainsString('"msg":"combat_reward_pending_failed"', $this->logSince($offset));
+
+        // (b) Ursache behoben → die nächste eigene Anfrage zahlt genau einmal aus, über denselben Belohnungsdienst.
+        self::connection()->run("UPDATE characters SET school = 'frost' WHERE id = ?", [$this->charId]);
+        $reward = self::tutorialReward();
+        $sync = $this->worldSync();
+        self::assertSame(200, $sync['status']);
+        $granted = $sync['data']['rewardsGranted'];
+        self::assertSame([[$view['combatRef']], $reward['xp'], $reward['gold'], ['tutorial.combat']],
+            [$granted['combatRefs'], $granted['xp'], $granted['gold'], $granted['milestones']]);
+        self::assertCount(3, $granted['unlocked']);
+        $after = $this->grantState();
+        self::assertSame([1, 1, 1, 1, $reward['xp'], $reward['gold'], 0],
+            [$after['combat_rewards'], $after['ledger'], $after['milestones'], $after['flags_done'], $after['xp'], $after['gold'], $after['pending']]);
+
+        // Genau einmal: weitere Anfragen (Welt und Kampf-POST) vergeben nichts mehr.
+        self::assertArrayNotHasKey('rewardsGranted', $this->worldSync()['data']);
+        $skip = self::data($this->call('POST', 'tutorial/skip', []), 409);
+        self::assertSame('already_done', $skip['code']);
+        self::assertSame($after, $this->grantState());
+    }
+
+    /** @return array{xp: int, gold: int} Tutorialbelohnung der Trainingspuppe laut content/enemies.json */
+    private static function tutorialReward(): array
+    {
+        $enemies = json_decode((string) file_get_contents(ARCANTIS_ROOT . '/content/enemies.json'), true, 64, JSON_THROW_ON_ERROR);
+        foreach ($enemies['enemies'] as $e) {
+            if ($e['key'] === 'training_dummy') {
+                return ['xp' => (int) $e['tutorialReward']['xp'], 'gold' => (int) $e['tutorialReward']['gold']];
+            }
+        }
+        self::fail('Trainingspuppe fehlt');
+    }
 }

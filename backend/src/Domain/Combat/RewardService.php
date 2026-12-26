@@ -13,7 +13,10 @@ use Arcantis\Infra\Database;
 
 /**
  * Siegbelohnung genau einmal (Spec 14.5/14.8). Nur CombatService hält eine Referenz (Test per Quelltextsuche); die
- * Recovery (Task 11) beendet Kämpfe ohne diesen Dienst.
+ * Recovery (Task 11) beendet Kämpfe ohne diesen Dienst. Zwei Aufrufwege, beide in der Transaktion einer EIGENEN
+ * Anfrage des Spielers: das Kampfende im Kampf-POST (CombatService::finishIfDecided) und – Entscheidung E1, M3-C Task 3 –
+ * die ausstehende Belohnung eines vom Cron gewonnenen bzw. mit gescheitertem Belohnungsschritt beendeten Kampfes
+ * (combat_sessions.reward_pending, CombatService::grantPendingRewards). Die Tore unten machen beide Wege genau-einmal.
  *
  * Genau-einmal-Tore (Fix-Welle M3-B, I-4 / Ruling 50): `INSERT … ON DUPLICATE KEY UPDATE <pk> = <pk>` und rowCount()
  * – 1 = neu eingefügt, 0 = schon vorhanden (MariaDB meldet ohne CLIENT_FOUND_ROWS für eine unveränderte Zeile 0;

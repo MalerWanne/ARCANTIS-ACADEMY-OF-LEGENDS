@@ -43,6 +43,8 @@ final class WorldService
     public const DISCOVERY_PREFIX = 'discovered:';
 
     private readonly CombatLock $combatLock;
+    /** @var array<string, mixed>|null in der laufenden Anfrage ausgezahlte ausstehende Kampfbelohnung (E1), siehe withGrant() */
+    private ?array $granted = null;
 
     /**
      * @param \Closure(int): void|null $afterLock Nur für Tests: Haltepunkt direkt nach der Kampfsperre jeder
@@ -50,6 +52,10 @@ final class WorldService
      * @param \Closure(int): void|null $recoverCombat Kampf-Recovery (CombatRecovery::checkCharacter, M3-B Task 11): wird
      *        gerufen, wenn die Figur einer schreibenden Weltanfrage im Kampf ist; gibt verwaiste/ungültige/beendete Kämpfe
      *        frei. Als Closure, weil CombatRecovery selbst auf der Welt aufbaut (kein Konstruktorzyklus).
+     * @param \Closure(int): (array<string, mixed>|null)|null $grantPendingRewards Entscheidung E1 (M3-C Task 3,
+     *        CombatService::grantPendingRewards): zahlt in der Transaktion einer schreibenden Weltanfrage einer freien Figur
+     *        ausstehende Siegbelohnungen aus (Sieg beim Cron-Nachholen bzw. gescheiterter Belohnungsschritt); das Ergebnis
+     *        erscheint als `rewardsGranted` in genau dieser Antwort. Als Closure, damit der Kampfdienst nur bei Bedarf entsteht.
      */
     public function __construct(
         private readonly Database $db,
@@ -58,6 +64,7 @@ final class WorldService
         private readonly CombatState $combat,
         private readonly ?\Closure $afterLock = null,
         private readonly ?\Closure $recoverCombat = null,
+        private readonly ?\Closure $grantPendingRewards = null,
     ) {
         $this->combatLock = new CombatLock($db);
     }
@@ -72,9 +79,16 @@ final class WorldService
      * Ist die Figur im Kampf, prüft zuerst die Kampf-Recovery (Ruling 24) in DIESER Transaktion: ein verwaister,
      * beendeter, beschädigter oder seit 24 h pausierter Kampf wird freigegeben und die Anfrage läuft normal weiter; ein
      * gültiger laufender Kampf bleibt unverändert (409 in_combat, die Recovery hat dann nichts geschrieben).
+     *
+     * Ist die Figur frei und $grant gesetzt (Haupttransaktion der Anfrage, nicht moveFirst), zahlt der Haken
+     * $grantPendingRewards ausstehende Siegbelohnungen in DIESER Transaktion aus (E1): scheitert die Anfrage danach, rollt
+     * die Vergabe mit zurück und bleibt ausstehend; gelingt sie, trägt ihre Antwort `rewardsGranted` (withGrant()).
      */
-    private function lockWorld(int $characterId): void
+    private function lockWorld(int $characterId, bool $grant = true): void
     {
+        if ($grant) {
+            $this->granted = null;
+        }
         $status = $this->combatLock->acquire($characterId)['status'];
         if ($status === 'in_combat' && $this->recoverCombat !== null) {
             ($this->recoverCombat)($characterId);
@@ -82,6 +96,9 @@ final class WorldService
         }
         if ($status === 'in_combat') {
             throw HttpException::conflict('in_combat', 'Du befindest dich gerade in einem Kampf.');
+        }
+        if ($grant && $this->grantPendingRewards !== null) {
+            $this->granted = ($this->grantPendingRewards)($characterId);
         }
         if ($this->afterLock !== null) {
             ($this->afterLock)($characterId);
@@ -158,12 +175,12 @@ final class WorldService
     public function sync(int $accountId, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
-        return $this->db->transaction(function () use ($char, $mapKey, $path, $dir): array {
+        return $this->withGrant($this->db->transaction(function () use ($char, $mapKey, $path, $dir): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $result = $this->applyMove($char, $pos, $mapKey, $path, $dir);
             return ['position' => self::presentPos($result['pos']), 'corrected' => $result['corrected']];
-        });
+        }));
     }
 
     /**
@@ -200,7 +217,7 @@ final class WorldService
             return $new;
         });
         $char['map_key'] = $pos['map'];
-        return $this->snapshot($char, $pos);
+        return $this->withGrant($this->snapshot($char, $pos));
     }
 
     /**
@@ -211,7 +228,7 @@ final class WorldService
     {
         $char = $this->selectedCharacter($accountId);
         $this->moveFirst($char, $mapKey, $path, $dir);
-        return $this->db->transaction(function () use ($char, $npcKey): array {
+        return $this->withGrant($this->db->transaction(function () use ($char, $npcKey): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::TALK_RANGE);
@@ -229,14 +246,14 @@ final class WorldService
             }
             $this->storeDialogue($char['id'], $npcKey, $nodeKey);
             return ['dialogue' => $this->presentNode($char, $npc, $dialogue, $nodeKey, $flags), 'position' => self::presentPos($pos)];
-        });
+        }));
     }
 
     /** @return array<string, mixed> */
     public function choose(int $accountId, string $npcKey, string $nodeKey, int $choice): array
     {
         $char = $this->selectedCharacter($accountId);
-        return $this->db->transaction(function () use ($char, $npcKey, $nodeKey, $choice): array {
+        return $this->withGrant($this->db->transaction(function () use ($char, $npcKey, $nodeKey, $choice): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::DIALOGUE_RANGE);
@@ -272,7 +289,7 @@ final class WorldService
                 $dialogueOut = $this->presentNode($char, $npc, $dialogue, $next, $flags);
             }
             return ['dialogue' => $dialogueOut, 'flags' => $flags, 'tutorial' => $this->tutorialState($flags)];
-        });
+        }));
     }
 
     /** @return array<string, mixed> */
@@ -283,7 +300,7 @@ final class WorldService
             $this->lockWorld($char['id']);
             $this->setFlag($char['id'], 'prolog_seen');
         });
-        return ['flags' => $this->flags($char['id'])];
+        return $this->withGrant(['flags' => $this->flags($char['id'])]);
     }
 
     /**
@@ -297,7 +314,7 @@ final class WorldService
             $this->lockWorld($char['id']);
             $this->setFlag($char['id'], self::ARRIVAL_FLAG);
         });
-        return ['flags' => $this->flags($char['id'])];
+        return $this->withGrant(['flags' => $this->flags($char['id'])]);
     }
 
     /**
@@ -305,14 +322,14 @@ final class WorldService
      * dann Karte und Abstand (≤ range) zur gespeicherten Position prüfen. Setzt discovered:<key> (INSERT IGNORE);
      * wiederholtes Lesen liefert den Text erneut mit firstTime = false. Keine Belohnung (kein Gold, keine XP).
      * @param mixed $path
-     * @return array{discovery: array{key: string, title: string, text: string, kind: string}, firstTime: bool, count: int}
+     * @return array<string, mixed> {discovery: {key, title, text, kind}, firstTime: bool, count: int, rewardsGranted?}
      */
     public function discover(int $accountId, string $key, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
         $found = $this->content->discovery($key) ?? throw HttpException::notFound('Hier gibt es nichts zu entdecken.');
         $this->moveFirst($char, $mapKey, $path, $dir);
-        return $this->db->transaction(function () use ($char, $found): array {
+        return $this->withGrant($this->db->transaction(function () use ($char, $found): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             if ($found['map'] !== $pos['map']) {
@@ -330,7 +347,7 @@ final class WorldService
                 'firstTime' => $inserted === 1,
                 'count' => $this->discoveryProgress($this->flags($char['id']))['found'],
             ];
-        });
+        }));
     }
 
     /**
@@ -364,7 +381,7 @@ final class WorldService
             return;
         }
         $this->db->transaction(function () use ($char, $mapKey, $path, $dir): void {
-            $this->lockWorld($char['id']);
+            $this->lockWorld($char['id'], false);
             $this->applyMove($char, $this->lockPosition($char), $mapKey, $path, $dir);
         });
     }
@@ -425,6 +442,21 @@ final class WorldService
             $this->report($char['id'], $violation + ['map' => $pos['map'], 'from' => [$pos['x'], $pos['y']], 'stoppedAt' => [$x, $y]]);
         }
         return ['pos' => $new, 'corrected' => $violation !== null];
+    }
+
+    /**
+     * Antwort einer schreibenden Weltanfrage um die in ihr ausgezahlte ausstehende Kampfbelohnung ergänzen
+     * (`rewardsGranted`, nur in der Anfrage, die vergeben hat) und den Merker leeren.
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private function withGrant(array $result): array
+    {
+        if ($this->granted !== null) {
+            $result['rewardsGranted'] = $this->granted;
+        }
+        $this->granted = null;
+        return $result;
     }
 
     /**

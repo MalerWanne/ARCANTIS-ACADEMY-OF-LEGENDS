@@ -180,6 +180,13 @@ final class CombatRecoveryTest extends DbTestCase
         ];
     }
 
+    /** E1: Der Cron-Sieg trägt reward_pending = 1; Markierung für eine nachfolgende Gegenprobe entfernen (nur Testaufbau). */
+    private function dropPending(string $ref): void
+    {
+        self::assertSame(1, (int) $this->session($ref)['reward_pending']);
+        self::connection()->run('UPDATE combat_sessions SET reward_pending = 0 WHERE ref = ?', [$ref]);
+    }
+
     private function console(): Console
     {
         $out = fopen('php://memory', 'w+');
@@ -638,6 +645,10 @@ final class CombatRecoveryTest extends DbTestCase
         self::assertSame(0, $this->rows('character_wallet_ledger'));
         self::assertSame(0, $this->rows('character_milestones', "milestone_key = '" . RewardService::BOSS_MILESTONE . "'"));
         self::assertSame(0, $this->rows('character_flags', "flag_key = '" . RewardService::BOSS_FLAG . "'"));
+        // E1 (M3-C Task 3): statt Verlust nur die Markierung; die Auszahlung durch die nächste eigene Anfrage prüfen
+        // testNextPlayerRequestGrantsPendingReward und testPendingRewardGrantedOnceByCombatStart. Hier wird die Markierung
+        // entfernt, damit die Gegenprobe unten (Erstsieg im eigenen POST) unverändert den Bossmeilenstein misst.
+        $this->dropPending((string) $boss['combatRef']);
 
         // Gegenprobe: derselbe Aufbau, aber der Sieg entsteht im eigenen POST des Spielers → es WIRD belohnt.
         $this->clock->advance(601); // Boss-Abklingzeit 600 s (auch nach einem Sieg ohne Belohnung)
@@ -667,6 +678,7 @@ final class CombatRecoveryTest extends DbTestCase
         self::assertSame('victory', $this->session($ref)['status']);
         self::assertSame('idle', $this->combatRow()['status']);
         self::assertSame($before, $this->rewardSnapshot());
+        $this->dropPending($ref); // E1: siehe oben – die folgenden Kampfbeginne sollen nur die Recovery-Pfade messen
 
         // Pause → 24 h → Abbruch.
         $this->start();
@@ -691,5 +703,162 @@ final class CombatRecoveryTest extends DbTestCase
 
         self::assertSame($before, $this->rewardSnapshot());
         self::assertSame(0, $this->rows('combat_sessions', "status IN ('active', 'paused')"));
+    }
+
+    // ------------------------------------------------------------------ M3-C Task 3: ausstehende Belohnung (E1)
+
+    /**
+     * Kampf gegen den Verzauberten Besen (30 EP, 6 Gold), dessen Gegner beim nächsten Rundenbeginn am Gift stirbt; die
+     * Frist läuft ab und cron:run (sweep) entscheidet den Kampf als Sieg – ohne eine Anfrage des Spielers.
+     * @return string Kampfreferenz
+     */
+    private function cronVictory(): string
+    {
+        $root = CombatFixture::contentRoot();
+        $view = $this->start(null, 'arcantis.arena:test_enchanted_broom', $root);
+        $ref = (string) $view['combatRef'];
+        $this->patchState($ref, static function (array $s): array {
+            $s['participants'][1]['hp'] = 1;
+            $s['participants'][1]['statuses'][] = ['key' => 'poison', 'turns' => 3, 'stacks' => 1, 'sourceSlot' => 0, 'order' => 900,
+                'value' => 50, 'school' => null, 'ticks' => 0];
+            return $s;
+        });
+        $this->clock->advance(3600);
+        self::assertSame(['caughtUp' => 1, 'paused' => 0, 'aborted' => 0, 'released' => 1], $this->recovery($root)->sweep());
+        self::assertSame('victory', $this->session($ref)['status']);
+        self::assertSame('idle', $this->combatRow()['status']);
+        return $ref;
+    }
+
+    /** @return array{status: int, data: array<string, mixed>} schreibende Weltanfrage über den echten Router (Bewegung ohne Wegpunkte) */
+    private function worldSync(): array
+    {
+        $this->clock->advance(1.0);
+        $res = $this->request('POST', '/api/v1/world/sync', ['map' => 'arcantis.arena', 'path' => [], 'dir' => 's'], ['arc_sid' => $this->sid]);
+        $body = self::body($res);
+        return ['status' => $res->status, 'data' => (array) ($body['data'] ?? $body['error'] ?? [])];
+    }
+
+    /** @return array{rewards: int, ledger: int, pending: int} */
+    private function grantRows(string $ref): array
+    {
+        $id = (int) $this->session($ref)['id'];
+        return [
+            'rewards' => $this->rows('combat_rewards', 'combat_id = ' . $id),
+            'ledger' => (int) self::connection()->scalar('SELECT COUNT(*) FROM character_wallet_ledger WHERE ref = ?', ['combat:' . $ref]),
+            'pending' => (int) $this->session($ref)['reward_pending'],
+        ];
+    }
+
+    public function testCronVictoryLeavesRewardPending(): void
+    {
+        $this->player();
+        $before = $this->rewardSnapshot();
+        $ref = $this->cronVictory();
+        // Recovery schreibt nie Belohnungen: Journal, Geldbörse, Meilensteine, Flags, Zauber, EP unverändert …
+        self::assertSame($before, $this->rewardSnapshot());
+        // … aber der Sieg ist als ausstehend markiert (kein engine_error, kein Abbruch).
+        $session = $this->session($ref);
+        self::assertSame([1, 0], [(int) $session['reward_pending'], (int) $session['engine_error']]);
+        self::assertSame(['rewards' => 0, 'ledger' => 0, 'pending' => 1], $this->grantRows($ref));
+        // Ein zweiter Lauf ändert daran nichts.
+        $this->recovery(CombatFixture::contentRoot())->sweep();
+        self::assertSame($before, $this->rewardSnapshot());
+        self::assertSame(1, (int) $this->session($ref)['reward_pending']);
+    }
+
+    public function testNextPlayerRequestGrantsPendingReward(): void
+    {
+        $this->player();
+        $ref = $this->cronVictory();
+        $xpBefore = (int) self::connection()->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]);
+
+        // Nächste eigene Anfrage (schreibende Weltanfrage): vergibt genau einmal, die Antwort trägt rewardsGranted.
+        $first = $this->worldSync();
+        self::assertSame(200, $first['status'], json_encode($first, JSON_THROW_ON_ERROR));
+        self::assertSame(['combatRefs' => [$ref], 'xp' => 30, 'gold' => 6, 'unlocked' => [], 'levelUp' => false, 'milestones' => []],
+            $first['data']['rewardsGranted']);
+        self::assertSame(['rewards' => 1, 'ledger' => 1, 'pending' => 0], $this->grantRows($ref));
+        self::assertSame($xpBefore + 30, (int) self::connection()->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]));
+        self::assertSame(6, (int) self::connection()->scalar('SELECT gold FROM character_wallets WHERE character_id = ?', [$this->charId]));
+        $after = $this->rewardSnapshot();
+
+        // Jede weitere Anfrage: nichts mehr, kein rewardsGranted.
+        $second = $this->worldSync();
+        self::assertSame(200, $second['status']);
+        self::assertArrayNotHasKey('rewardsGranted', $second['data']);
+        $this->clock->advance(61);
+        $fight = $this->start();
+        self::assertArrayNotHasKey('rewardsGranted', $fight);
+        self::assertSame($after, $this->rewardSnapshot());
+        self::assertSame(['rewards' => 1, 'ledger' => 1, 'pending' => 0], $this->grantRows($ref));
+    }
+
+    /**
+     * Auch ein Kampf-POST vergibt: hier eine veraltete Aktion auf den inzwischen vom Cron gewonnenen Kampf (typisch nach
+     * einem Netzabbruch) – 409 not_in_combat, der Zustand des beendeten Kampfes trägt rewardsGranted; danach vergibt der
+     * nächste Kampfbeginn nichts mehr.
+     */
+    public function testPendingRewardGrantedOnceByCombatPost(): void
+    {
+        $this->player();
+        $root = CombatFixture::contentRoot();
+        $view = $this->start(null, 'arcantis.arena:test_enchanted_broom', $root);
+        $ref = (string) $view['combatRef'];
+        $this->patchState($ref, static function (array $s): array {
+            $s['participants'][1]['hp'] = 1;
+            $s['participants'][1]['statuses'][] = ['key' => 'poison', 'turns' => 3, 'stacks' => 1, 'sourceSlot' => 0, 'order' => 900,
+                'value' => 50, 'school' => null, 'ticks' => 0];
+            return $s;
+        });
+        $this->clock->advance(3600);
+        $this->recovery($root)->sweep();
+        self::assertSame(1, (int) $this->session($ref)['reward_pending']);
+
+        $stale = $this->service($root)->action($this->accountId, $ref, (int) $view['round'], (int) $view['stateVersion'], ['action' => 'pass'], self::key());
+        self::assertSame(409, $stale['status']);
+        self::assertSame('not_in_combat', $stale['body']['error']['code']);
+        self::assertSame('victory', $stale['body']['state']['status']);
+        self::assertSame([$ref], $stale['body']['state']['rewardsGranted']['combatRefs']);
+        self::assertSame([30, 6], [$stale['body']['state']['rewardsGranted']['xp'], $stale['body']['state']['rewardsGranted']['gold']]);
+        self::assertSame(['rewards' => 1, 'ledger' => 1, 'pending' => 0], $this->grantRows($ref));
+
+        $this->clock->advance(61);
+        $next = $this->start(null, 'arcantis.arena:test_enchanted_broom', $root);
+        self::assertArrayNotHasKey('rewardsGranted', $next);
+        self::assertSame(['rewards' => 1, 'ledger' => 1, 'pending' => 0], $this->grantRows($ref));
+        self::assertSame(1, $this->rows('character_wallet_ledger'));
+    }
+
+    /** Abgebrochene Kämpfe (Pause 24 h, beschädigt, checkCharacter, Betreiber) tragen nie reward_pending und zahlen nie aus. */
+    public function testAbortedNeverPending(): void
+    {
+        $this->player();
+        $before = $this->rewardSnapshot();
+        // Pause → 24 h → Abbruch durch den Sweep.
+        $this->start();
+        $this->clock->advance(3600);
+        $this->recovery()->sweep();
+        $this->clock->advance(25 * 3600);
+        $this->recovery()->sweep();
+        // Beschädigt (Sweep).
+        $view = $this->start();
+        self::connection()->run("UPDATE combat_sessions SET state = '{}' WHERE ref = ?", [$view['combatRef']]);
+        $this->clock->advance(3600);
+        $this->recovery()->sweep();
+        // Beschädigt (checkCharacter vor dem nächsten Kampf-POST).
+        $view = $this->start();
+        self::connection()->run("UPDATE combat_sessions SET state = '{}' WHERE ref = ?", [$view['combatRef']]);
+        $this->recovery()->checkCharacter($this->charId);
+        // Betreiber-Freigabe.
+        $this->start();
+        self::assertSame(0, $this->console()->run(['combat:release', (string) $this->charId]));
+
+        self::assertSame(4, $this->rows('combat_sessions', "status = 'aborted'"));
+        self::assertSame(0, $this->rows('combat_sessions', 'reward_pending = 1'));
+        $sync = $this->worldSync();
+        self::assertSame(200, $sync['status']);
+        self::assertArrayNotHasKey('rewardsGranted', $sync['data']);
+        self::assertSame($before, $this->rewardSnapshot());
     }
 }

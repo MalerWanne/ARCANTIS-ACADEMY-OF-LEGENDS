@@ -14,6 +14,11 @@ use Arcantis\Domain\Combat\Engine\Phase;
  * eigenen Ziehstapels, Snapshot-Definitionen. Gegner zeigen nur öffentliche Werte; eine Ankündigung (`announce`) erscheint
  * nur, weil sie bereits als Ereignis `announce` öffentlich ist (Zauber und Runde, ohne Karteninstanz).
  *
+ * Belohnungsfelder (CombatService ergänzt sie an der Sicht): `rewards` = Belohnung des in dieser Antwort entschiedenen
+ * Sieges; `rewardPending: true` = Sieg, dessen Belohnungsschritt gescheitert ist (folgt mit der nächsten eigenen Anfrage);
+ * `rewardsGranted` = in DIESER Anfrage ausgezahlte ausstehende Belohnung früherer Kämpfe (Entscheidung E1, nur in der
+ * Antwort, die vergeben hat; bei einer Ablehnung in `state`).
+ *
  * @phpstan-import-type Event from CombatEngine
  */
 final class CombatView

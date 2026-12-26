@@ -41,9 +41,12 @@ use Arcantis\Kernel\HttpException;
  * Teilnehmer/Aktionen/Ereignisse → characters (CombatGate::finish) → character_spawn_cooldowns. Ein Kampf einer hart gelöschten Figur hat keine Kampfzeile; dann wird nur die Sitzung
  * gesperrt.
  *
- * Recovery schreibt NIE Belohnungen (Ruling 22): ein beim Nachholen erreichter Sieg wird als Ergebnis gespeichert und die
+ * Recovery schreibt NIE Belohnungen (Spec 14.5): ein beim Nachholen erreichter Sieg wird als Ergebnis gespeichert und die
  * Figur kehrt zurück (Abklingzeit wie bei einem normalen Ende, CombatGate::conclude), aber ohne combat_rewards, EP,
  * Gold, Journal oder Meilensteine. Diese Klasse hat bewusst keinen Zugriff auf den Belohnungsdienst.
+ * Entscheidung E1 (M3-C Task 3, ersetzt Ruling 22): Statt die Belohnung verfallen zu lassen, markiert sweep() die
+ * Sitzung mit reward_pending = 1; die nächste EIGENE Anfrage des Spielers (Kampf-POST oder schreibende Weltanfrage)
+ * zahlt sie in ihrer Transaktion über CombatService::grantPendingRewards aus. Abbrüche (aborted) werden nie markiert.
  */
 final class CombatRecovery
 {
@@ -336,6 +339,11 @@ final class CombatRecovery
                 $counts['paused']++;
             }
             // Ende beim Nachholen (z. B. Gegner fällt an einem Schadensstatus): Ergebnis und Rückkehr, KEINE Belohnung.
+            // Entscheidung E1: ein Sieg wird als reward_pending markiert; die nächste eigene Anfrage des Spielers zahlt
+            // ihn über den normalen Belohnungsdienst genau einmal aus (CombatService::grantPendingRewards).
+            if (CombatEngine::result($state) === 'victory') {
+                $this->repo->markRewardPending($id);
+            }
             if (CombatEngine::result($state) !== null && $this->currentRef($characterId) === $ref
                 && $this->gate->conclude($characterId, $row, $state) !== null) {
                 $counts['released']++;

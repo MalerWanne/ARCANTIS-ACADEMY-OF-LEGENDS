@@ -9,7 +9,7 @@
 
 | Prüfung | Ergebnis |
 |---|---|
-| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **599 Tests, 64 528 Assertions, 1 absichtlich übersprungen** (Lauf vom 26.12.2026, M3-C Task 1 Notausgang/Fehlerpolitik beim Speichern, 3:40 min; davor 588 Tests, 63 699 Assertions (18.12.2026, Abschlussreview-Welle M3-B, 3:23 min; `unit` 322 + `integration` 257 + `http-race` 9; Paketabschluss davor: 580 Tests, 64 075 Assertions – die Assertionszahl schwankt mit den Wiederholungsschleifen der Wettlauftests; vorher M3-A-Fix-Welle: 203 Tests, 8310 Assertions, 1:24 min)) |
+| PHPUnit 11 (Unit + Integration gegen MariaDB) | OK – **615 Tests, 63 523 Assertions, 1 absichtlich übersprungen** (Lauf vom 26.12.2026, M3-C Task 3 ausstehende Belohnung, 3:51 min; davor 599 Tests, 64 528 Assertions (M3-C Task 1 Notausgang/Fehlerpolitik beim Speichern, 3:40 min); davor 588 Tests, 63 699 Assertions (18.12.2026, Abschlussreview-Welle M3-B, 3:23 min; `unit` 322 + `integration` 257 + `http-race` 9; Paketabschluss davor: 580 Tests, 64 075 Assertions – die Assertionszahl schwankt mit den Wiederholungsschleifen der Wettlauftests; vorher M3-A-Fix-Welle: 203 Tests, 8310 Assertions, 1:24 min)) |
 | PHPStan Level 8 (`backend/src`, `bin/arcantis`) | 0 Fehler (Lauf vom 18.12.2026, Paketabschluss M3-B: „[OK] No errors“, 68 Dateien) |
 | TypeScript `tsc --noEmit` (strict) | 0 Fehler (Lauf vom 18.12.2026) |
 | ESLint | 0 Fehler (Lauf vom 18.12.2026) |

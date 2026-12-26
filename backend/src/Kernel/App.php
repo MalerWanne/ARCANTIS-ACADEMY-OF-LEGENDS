@@ -14,6 +14,7 @@ use Arcantis\Domain\Security\SessionManager;
 use Arcantis\Domain\System\Audit;
 use Arcantis\Domain\System\Settings;
 use Arcantis\Domain\Combat\CombatRecovery;
+use Arcantis\Domain\Combat\CombatRepository;
 use Arcantis\Domain\Combat\CombatService;
 use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\Combat\Content\CombatContent;
@@ -78,7 +79,8 @@ final class App
         $this->characters = new CharacterService($this->db, $this->settings);
         $this->contentRoot = $config->string('paths.content', ARCANTIS_ROOT . '/content');
         $this->world = new WorldService($this->db, $this->clock, new ContentRepository($this->contentRoot), new CombatState($this->db), null,
-            fn (int $characterId) => $this->combatRecovery()->checkCharacter($characterId));
+            fn (int $characterId) => $this->combatRecovery()->checkCharacter($characterId),
+            $this->grantPendingRewards(...));
         /** @var list<string> $origins */
         $origins = (array) $config->get('app.allowed_origins', []);
         $this->csrf = new Csrf($origins);
@@ -108,6 +110,30 @@ final class App
     public function combatRecovery(): CombatRecovery
     {
         return $this->combatRecovery ??= new CombatRecovery($this->db, $this->clock, $this->crypto, new ContentRepository($this->contentRoot), $this->logger);
+    }
+
+    /**
+     * Haken der Welt für ausstehende Kampfbelohnungen (Entscheidung E1, M3-C Task 3): ohne ausstehende Belohnung nur eine
+     * ungesperrte Abfrage, der Kampfdienst (lädt die Kampfinhalte) entsteht erst bei Bedarf. Scheitert schon sein Aufbau
+     * (z. B. Kampfinhalte nicht ladbar), wird das geloggt und die Weltanfrage läuft ohne Vergabe weiter – die Belohnung
+     * bleibt ausstehend, der Spieler wird nicht mit 500 blockiert. Datenbankfehler bleiben Fehler.
+     * @return array<string, mixed>|null
+     */
+    private function grantPendingRewards(int $characterId): ?array
+    {
+        if (CombatRepository::pendingRewardIds($this->db, $characterId) === []) {
+            return null;
+        }
+        try {
+            $combat = $this->combat();
+        } catch (\Throwable $e) {
+            if (CombatRecovery::mustPropagate($e)) {
+                throw $e;
+            }
+            $this->logger->error('combat_reward_pending_failed', ['characterId' => $characterId, 'type' => $e::class, 'msg' => $e->getMessage()]);
+            return null;
+        }
+        return $combat->grantPendingRewards($characterId);
     }
 
     /** @return list<string> Methode und Pfadmuster aller registrierten Routen. */

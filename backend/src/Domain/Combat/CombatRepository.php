@@ -181,6 +181,37 @@ final class CombatRepository
     }
 
     /**
+     * Entscheidung E1 (M3-C Task 3): Sieg ohne ausgezahlte Belohnung markieren (combat_sessions.reward_pending = 1,
+     * Migration 0008) – nach einem Sieg beim Cron-Nachholen oder wenn der Belohnungsschritt im Kampf-POST an einem
+     * Programmfehler scheitert. Nur Sitzungen mit Status victory; schreibt selbst keine Belohnung.
+     */
+    public function markRewardPending(int $id): void
+    {
+        $this->db->run("UPDATE combat_sessions SET reward_pending = 1 WHERE id = ? AND status = 'victory'", [$id]);
+    }
+
+    /** Markierung reward_pending nach der Vergabe (oder wenn nichts mehr zu vergeben ist) entfernen. */
+    public function clearRewardPending(int $id): void
+    {
+        $this->db->run('UPDATE combat_sessions SET reward_pending = 0 WHERE id = ?', [$id]);
+    }
+
+    /**
+     * Ungesperrt: Sitzungen der Figur mit ausstehender Belohnung (älteste zuerst). Statisch und ohne Krypto, damit der
+     * Haken in WorldService::lockWorld ohne den Kampfdienst (Inhalte laden) prüfen kann, ob es etwas zu tun gibt.
+     * @return list<int> combat_sessions.id
+     */
+    public static function pendingRewardIds(Database $db, int $characterId): array
+    {
+        return array_map(static fn (array $r): int => (int) $r['id'], $db->all(
+            "SELECT s.id FROM combat_participants p JOIN combat_sessions s ON s.id = p.combat_id
+              WHERE p.character_id = ? AND p.kind = 'character' AND s.reward_pending = 1
+              ORDER BY s.id",
+            [$characterId],
+        ));
+    }
+
+    /**
      * Ereignisse mit seq > $sinceSeq in Reihenfolge.
      * @return list<Event>
      */

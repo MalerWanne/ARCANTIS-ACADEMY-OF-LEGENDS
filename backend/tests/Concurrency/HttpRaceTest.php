@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Arcantis\Tests\Concurrency;
 
+use Arcantis\Domain\Combat\CombatRecovery;
+use Arcantis\Domain\World\ContentRepository;
 use Arcantis\Tests\Integration\DbTestCase;
 use Arcantis\Tests\Support\CombatFixture;
 use Arcantis\Tests\Support\FakeClock;
@@ -454,6 +456,73 @@ final class HttpRaceTest extends DbTestCase
                 $this->tally(__FUNCTION__, '2× 200, identische Antwort');
             }
         }
+        $this->assertOverlap(__FUNCTION__, true);
+    }
+
+    // ------------------------------------------------------------------ Szenario: ausstehende Belohnung (M3-C Task 3, E1)
+
+    /**
+     * Ein vom Cron gewonnener Kampf (reward_pending = 1) und zwei gleichzeitige eigene Anfragen des Spielers – eine
+     * schreibende Weltanfrage (Sync ohne Wegpunkte) und ein Kampfbeginn an der Puppe (ohne Abklingzeit): genau eine der
+     * beiden zahlt aus und trägt `rewardsGranted`, combat_rewards und Journal genau einmal, die Markierung ist danach 0.
+     * Startet der Kampf zuerst, antwortet die Welt 409 in_combat (und vergibt nichts); sonst vergibt die Welt und der
+     * Kampfbeginn findet nichts mehr.
+     *
+     * Testaufbau ohne HTTP-Server (Ausnahme von der Regel „Kämpfe nur über HTTP“, nur Vorbereitung): Der Besenkampf
+     * läuft über CombatFixture (echte App im Testprozess mit FakeClock), sein Gegner bekommt per SQL 1 LP und Gift, die
+     * Uhr springt 1 h vor und CombatRecovery::sweep (der echte cron-Pfad) entscheidet den Sieg – genau der Zustand, den
+     * cron:run in Produktion hinterlässt. Das Rennen selbst geht über den HTTP-Server.
+     */
+    public function testPendingRewardIsGrantedOnceUnderRace(): void
+    {
+        $fx = new CombatFixture(self::connection(), $this->clock);
+        $char = $fx->player('inferno', 1, ['inferno.glutfunke']);
+        $p = ['sid' => $fx->sessionId(), 'char' => $char];
+        $recovery = new CombatRecovery(self::connection(), $this->clock, $fx->app->crypto, new ContentRepository(CombatFixture::contentRoot()));
+        $granted = 0;
+        for ($i = 0; $i < self::REPETITIONS; $i++) {
+            $this->resetPosition($char, self::AT_SPAWNS);
+            $this->clock->advance(61); // Abklingzeit des Besens nach dem Cron-Sieg der vorigen Wiederholung (60 s, Fixture-Uhr)
+            $ref = (string) $fx->startFight('enchanted_broom', (string) ($i + 1))['combatRef'];
+            $row = $this->db()->one('SELECT id, state FROM combat_sessions WHERE ref = ?', [$ref]);
+            self::assertNotNull($row);
+            $state = json_decode((string) $row['state'], true, 512, JSON_THROW_ON_ERROR);
+            $state['participants'][1]['hp'] = 1;
+            $state['participants'][1]['statuses'][] = ['key' => 'poison', 'turns' => 3, 'stacks' => 1, 'sourceSlot' => 0, 'order' => 900,
+                'value' => 50, 'school' => null, 'ticks' => 0];
+            $this->db()->run('UPDATE combat_sessions SET state = ? WHERE id = ?', [json_encode($state, JSON_THROW_ON_ERROR), $row['id']]);
+            $this->clock->advance(3600);
+            $recovery->sweep();
+            self::assertSame(['victory', 1], [(string) $this->db()->scalar('SELECT status FROM combat_sessions WHERE ref = ?', [$ref]),
+                (int) $this->db()->scalar('SELECT reward_pending FROM combat_sessions WHERE ref = ?', [$ref])]);
+            $this->assertRewards($char, $ref, 0);
+            $this->resetPosition($char, self::AT_SPAWNS);
+
+            $deadlocks = $this->counters();
+            [$sync, $start] = $this->race($p, [
+                ['POST', '/api/v1/world/sync', ['map' => self::ARENA, 'path' => [], 'dir' => 's'], []],
+                $this->startRequest('test_training_dummy', (string) ($i + 1)),
+            ], [[200, 409], [201]], [self::worldOffsetMs($i), 0]);
+            $this->tallyCounters(__FUNCTION__, $deadlocks);
+            $carriers = array_values(array_filter([$sync, $start], static fn (array $r): bool => is_array($r['data']['rewardsGranted'] ?? null)));
+            self::assertCount(1, $carriers, 'genau eine Antwort trägt rewardsGranted: ' . self::dump([$sync, $start]));
+            self::assertSame([$ref], $carriers[0]['data']['rewardsGranted']['combatRefs'], self::dump($carriers));
+            self::assertSame([30, 6], [$carriers[0]['data']['rewardsGranted']['xp'], $carriers[0]['data']['rewardsGranted']['gold']]);
+            if ($sync['status'] === 409) {
+                self::assertSame('in_combat', $sync['code'], self::dump([$sync]));
+                self::assertSame($start, $carriers[0]);
+                $this->tally(__FUNCTION__, 'Kampfbeginn vergibt (Welt 409 in_combat)');
+            } else {
+                $this->tally(__FUNCTION__, $carriers[0] === $sync ? 'Welt vergibt (Kampf 201)' : 'Kampfbeginn vergibt (Welt 200)');
+            }
+            $this->assertRewards($char, $ref, 1);
+            self::assertSame(0, (int) $this->db()->scalar('SELECT reward_pending FROM combat_sessions WHERE ref = ?', [$ref]));
+            $granted++;
+            $this->flee($p, $start['data']);
+            $this->assertConsistent($char, self::AT_SPAWNS, 0);
+        }
+        self::assertSame(self::REPETITIONS, (int) $this->db()->scalar('SELECT COUNT(*) FROM combat_rewards WHERE character_id = ?', [$char]));
+        self::assertSame(self::REPETITIONS, $granted);
         $this->assertOverlap(__FUNCTION__, true);
     }
 
