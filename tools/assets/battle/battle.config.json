@@ -1,5 +1,5 @@
 {
- "comment": "Kampf-Gate-Assets (Task 14). Koordinaten in Pixeln des Rohbilds. Teile: Polygone in Prioritätsreihenfolge (erstes Polygon, das ein Pixel enthält, besitzt es; rest = alles Übrige). pivot = Gelenk im Rohbild, foot = Fußpunkt der Figur, unitsPerPx = Rig-Einheiten je Rohpixel, res = Ausgabepixel je Rig-Einheit.",
+ "comment": "Kampf-Gate-Assets (Task 14). Koordinaten in Pixeln des Rohbilds. free = schwebendes Teil ohne Unterlappung/weiche Kante (berührt Nachbarn höchstens punktuell, darf frei schwingen). Teile: Polygone in Prioritätsreihenfolge (erstes Polygon, das ein Pixel enthält, besitzt es; rest = alles Übrige). pivot = Gelenk im Rohbild, foot = Fußpunkt der Figur, unitsPerPx = Rig-Einheiten je Rohpixel, res = Ausgabepixel je Rig-Einheit.",
  "backdrops": [
   { "key": "arena:training:backdrop", "src": "arena_back.png", "out": "training/backdrop.webp", "maxW": 1920, "quality": 86 }
  ],
@@ -11,7 +11,7 @@
    "name": "runaway_fire_spirit", "src": "fire_spirit.png", "dir": "enemies/runaway_fire_spirit", "keyPrefix": "enemy:runaway_fire_spirit:",
    "keyTol": [60, 120], "minIsland": 40, "unitsPerPx": 0.0947, "res": 4, "foot": [470, 975], "underlap": 24, "feather": 6,
    "parts": [
-    { "id": "armL", "z": 4, "parent": "body", "pivot": [285, 775], "poly": [[150, 612], [290, 612], [325, 650], [325, 830], [150, 830]] },
+    { "id": "armL", "z": 4, "parent": "body", "free": true, "pivot": [285, 775], "poly": [[150, 612], [290, 612], [325, 650], [325, 830], [150, 830]] },
     { "id": "head", "z": 3, "parent": "body", "pivot": [390, 630], "poly": [[150, 0], [660, 0], [660, 540], [560, 555], [470, 600], [440, 640], [330, 640], [150, 610]] },
     { "id": "tail", "z": 1, "parent": "body", "pivot": [600, 810], "poly": [[640, 420], [1024, 420], [1024, 900], [590, 900], [560, 850], [575, 790], [640, 770]] },
     { "id": "armR", "z": 1, "parent": "body", "pivot": [475, 665], "poly": [[455, 640], [470, 600], [560, 555], [660, 540], [660, 770], [640, 770], [520, 760], [470, 700]] },

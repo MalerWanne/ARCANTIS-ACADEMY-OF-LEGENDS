@@ -29,8 +29,9 @@ export const SUMMON_RIGS: Record<string, EnemyRigDef> = {
     cutPart('feuerwyrm', { id: 'neck', parent: 'body', z: 3, shape: 'capsule', color: 'school2' }, { pivot: [0.59, 0.92], at: [15, -50], size: [29, 28] }),
     cutPart('feuerwyrm', { id: 'head', parent: 'neck', z: 4, shape: 'ellipse', color: 'school', deco: ['glowEyes'] }, { pivot: [0.53, 0.91], at: [-3, -20], size: [34, 31] }),
   ], {
+    // Winkel an Nähten ≤ SEAM_ROT_LIMIT (battleArt.test.ts): Kopf gegen Leib = Hals + Kopf.
     period: 2400, breathe: 'body', sway: [['wingNear', 0.07], ['wingFar', -0.09], ['tail', 0.05], ['head', 0.03]],
-    strike: [['neck', -0.18], ['head', -0.22]], lunge: -10, raise: [['wingNear', 0.25], ['wingFar', -0.25], ['head', -0.15]], fall: 'dissolve',
+    strike: [['neck', -0.1], ['head', -0.14]], lunge: -10, raise: [['wingNear', 0.22], ['wingFar', -0.22], ['head', -0.15]], fall: 'dissolve',
   }),
 };
 

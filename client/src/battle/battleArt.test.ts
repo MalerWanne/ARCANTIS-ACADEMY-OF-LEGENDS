@@ -6,8 +6,8 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { battleAssetKeys, FX_TEXTURES, paintFallback, parseBattleManifest } from './assets';
 import battleArt from './battleArt.json';
-import { ENEMY_RIGS, enemyPartFile, enemyPartTexture } from './enemyManifest';
-import { composeRig, rigTop, sampleAnim, type EnemyRigDef } from './enemyRig';
+import { ENEMY_RIGS, enemyPartFile, enemyPartTexture, rigSeams, SEAM_ROT_LIMIT } from './enemyManifest';
+import { animDuration, composeRig, ENEMY_ANIMS, rigTop, sampleAnim, type EnemyRigDef } from './enemyRig';
 import { SUMMON_RIGS, summonPartFile, summonPartTextures, summonRigDef } from './summonManifest';
 import { cardArtUrl } from './ui/cardArt';
 
@@ -69,7 +69,7 @@ describe('Feuergeist (gemalt, zerlegt)', () => {
     const painted = d.parts.filter((p) => Object.hasOwn(files, p.texture)).map((p) => p.id).sort();
     expect(painted).toEqual(['armL', 'armR', 'body', 'head', 'tail']);
     expect(Object.hasOwn(files, enemyPartTexture('runaway_fire_spirit', 'glow'))).toBe(false);
-    const cut = battleArt.rigs.runaway_fire_spirit;
+    const cut = battleArt.rigs.runaway_fire_spirit.parts;
     for (const id of painted) {
       const p = d.parts.find((x) => x.id === id)!;
       expect({ pivot: p.pivot, size: p.size, at: p.at }).toEqual(cut[id as keyof typeof cut]);
@@ -112,6 +112,42 @@ describe('Feuerwyrm (Beschwörung, zerlegt)', () => {
     expect(summonRigDef('unbekannt')).toBeNull();
     expect(summonPartTextures('unbekannt')).toEqual([]);
   });
+});
+
+/** Größte Relativdrehung je Naht über alle Animationen (Keyframe-Zeiten und 10-ms-Raster, Weltpose ohne Wurzel). */
+function maxSeamAngles(d: EnemyRigDef, seams: [string, string][]): Map<string, number> {
+  const out = new Map<string, number>(seams.map(([a, b]) => [`${a}|${b}`, 0]));
+  for (const anim of ENEMY_ANIMS) {
+    const dur = animDuration(d, anim);
+    const times = new Set<number>(d.anims[anim].map((k) => k.t));
+    for (let t = 0; t <= dur; t += 10) times.add(t);
+    for (const t of times) {
+      const w = composeRig(d, sampleAnim(d, anim, t));
+      for (const [a, b] of seams) {
+        const pa = w.get(a), pb = w.get(b);
+        if (!pa || !pb) continue;
+        const k = `${a}|${b}`;
+        out.set(k, Math.max(out.get(k)!, Math.abs(pa.rot - pb.rot)));
+      }
+    }
+  }
+  return out;
+}
+
+describe('Nähte der zerlegten Teile', () => {
+  it('Pipeline meldet Nähte für Feuergeist und Feuerwyrm; die frei schwebende Vorderflamme hat keine', () => {
+    expect(rigSeams('runaway_fire_spirit').length).toBeGreaterThanOrEqual(3);
+    expect(rigSeams('runaway_fire_spirit').flat()).not.toContain('armL');
+    expect(rigSeams('feuerwyrm')).toEqual(expect.arrayContaining([['head', 'neck'], ['body', 'neck'], ['body', 'wingNear']]));
+    expect(rigSeams('unbekannt')).toEqual([]);
+  });
+
+  it.each([['runaway_fire_spirit', ENEMY_RIGS.runaway_fire_spirit!], ['feuerwyrm', SUMMON_RIGS.feuerwyrm!]] as const)(
+    '%s: jede Naht dreht in allen Animationen höchstens SEAM_ROT_LIMIT (≈ 15°)', (name, d) => {
+      const seams = rigSeams(name);
+      for (const [a, b] of seams) for (const id of [a, b]) expect(d.parts.some((p) => p.id === id), `${name}.${id}`).toBe(true);
+      for (const [seam, rot] of maxSeamAngles(d, seams)) expect(rot, `${name} ${seam}`).toBeLessThanOrEqual(SEAM_ROT_LIMIT + 1e-9);
+    });
 });
 
 describe('Ladeliste und Ersatz', () => {

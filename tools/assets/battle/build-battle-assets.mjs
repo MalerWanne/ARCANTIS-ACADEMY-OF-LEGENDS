@@ -6,6 +6,7 @@
 //               volles Bildformat behalten (deckungsgleich mit dem Hintergrund skaliert).
 // Rigs:         freistellen, dann jedes deckende Pixel per Polygon (Prioritätsreihenfolge) genau einem Teil zuordnen.
 //               Teile mit kleinerem z (liegen unten) bekommen zusätzlich die Pixel höherer Teile im Abstand ≤ underlap
+//               mit weichem Auslauf (voll deckend bis 40 % von underlap, dann smoothstep auf 0 – keine harte Kante)
 //               („Unterlappung“, deckt Fugen beim Drehen); höhere Teile blenden an der Grenze zu tieferen über feather
 //               Pixel weich ein. Danach je Teil zuschneiden, auf res Ausgabepixel je Rig-Einheit skalieren, WebP.
 //               Gelenk (pivot) und Lage (at, relativ zum Elternteil bzw. Fußpunkt) in Rig-Einheiten → battleArt.json.
@@ -150,14 +151,16 @@ async function buildRig(def) {
     owner[i] = o;
   }
   const geometry = {};
+  const seams = new Set();
   const pieces = [];
   const k = def.res * def.unitsPerPx; // Ausgabepixel je Rohpixel
   for (let pi = 0; pi < parts.length; pi++) {
     const part = parts[pi];
     const own = new Uint8Array(w * h), lower = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) {
+      // Freie Teile (free: schwebend, nur punktuell berührend) bekommen und geben weder Unterlappung noch weiche Kante.
       if (owner[i] === pi) own[i] = 1;
-      else if (owner[i] >= 0 && parts[owner[i]].z < part.z) lower[i] = 1;
+      else if (owner[i] >= 0 && !part.free && !parts[owner[i]].free && parts[owner[i]].z < part.z) lower[i] = 1;
     }
     const dOwn = distance(own, w, h), dLower = distance(lower, w, h);
     const a = new Float32Array(w * h);
@@ -166,7 +169,15 @@ async function buildRig(def) {
       if (owner[i] === pi) {
         const t = clamp(dLower[i] / def.feather, 0, 1);
         a[i] = alpha[i] * t * t * (3 - 2 * t);
-      } else if (parts[owner[i]].z > part.z && dOwn[i] <= def.underlap) a[i] = alpha[i];
+      } else if (!part.free && !parts[owner[i]].free && parts[owner[i]].z > part.z && dOwn[i] <= def.underlap) {
+        // Unterlappung mit weichem Auslauf: deckend, solange das obere Teil an der Naht noch einblendet
+        // (feather < 40 % underlap), danach weich auf 0 – ragt sie beim Drehen hervor, endet sie nicht als harte Kante.
+        const full = def.underlap * 0.4;
+        const u = clamp((dOwn[i] - full) / (def.underlap - full), 0, 1);
+        a[i] = alpha[i] * (1 - u * u * (3 - 2 * u));
+      }
+      // Naht: ein fremdes Teil berührt dieses (≤ 3 px) – Paar für die Winkelprüfung (battleArt.json seams).
+      if (owner[i] !== pi && !part.free && !parts[owner[i]].free && dOwn[i] <= 3) seams.add([part.id, parts[owner[i]].id].sort().join('|'));
     }
     const box = bbox(a, w, h);
     const pad = 2;
@@ -194,7 +205,7 @@ async function buildRig(def) {
     console.log(`teil   ${(def.name + ':' + part.id).padEnd(32)} ${ow}×${oh}`);
   }
   if (PREVIEW) await rigSheet(def, pieces, w, h);
-  return geometry;
+  return { parts: geometry, seams: [...seams].sort().map((s) => s.split('|')) };
 }
 
 /* ------------------------------------------------------------------ Karten, Effekte */
@@ -317,7 +328,8 @@ const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.loc
 writeFileSync(join(OUT, 'manifest.json'), JSON.stringify({ version: 1, generatedBy: 'tools/assets/battle/build-battle-assets.mjs', files: sorted }, null, 1) + '\n');
 // Zahlenpaare einzeilig (lesbare Diffs).
 const art = JSON.stringify({ generatedBy: 'tools/assets/battle/build-battle-assets.mjs', rigs: cutouts, cards }, null, 1)
-  .replace(/\[\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\]/g, '[$1, $2]');
+  .replace(/\[\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\]/g, '[$1, $2]')
+  .replace(/\[\s*("\w+"),\s*("\w+")\s*\]/g, '[$1, $2]');
 writeFileSync(CUTOUTS, art + '\n');
 
 let total = 0;

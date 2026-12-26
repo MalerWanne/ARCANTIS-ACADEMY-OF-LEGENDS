@@ -126,7 +126,8 @@ php tools/assets/build-art.php
 Karten und Effekte nach `client/public/battle/` (+ `manifest.json`), Teilegeometrie nach
 `client/src/battle/battleArt.json`; Parameter in `tools/assets/battle/battle.config.json`,
 `--preview` schreibt Kontaktbögen (zusammengesetzt, mit gedrehten Gelenken, Teile einzeln auf hellem
-und dunklem Grund). Freistell-Werkzeuge teilt sie mit der Welt-Pipeline (`tools/assets/lib/keying.mjs`).
+und dunklem Grund). An Nähten (sich berührende Teile, `seams` in `battleArt.json`) darf keine Animation
+mehr als ≈ 15° Relativdrehung erzeugen (`SEAM_ROT_LIMIT`, geprüft in `battleArt.test.ts`). Freistell-Werkzeuge teilt sie mit der Welt-Pipeline (`tools/assets/lib/keying.mjs`).
 
 **Geplant (noch nicht implementiert):** AVIF-Varianten, Hash-Dateinamen, Atlas-Packing für Tiles
 und Props, Asset-Manifest für Lazy Loading je Gebiet, automatische Herkunftseinträge.

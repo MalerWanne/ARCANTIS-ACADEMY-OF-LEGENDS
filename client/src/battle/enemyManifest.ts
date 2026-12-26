@@ -14,12 +14,29 @@ interface CutGeometry { pivot: [number, number]; size: [number, number]; at: [nu
 const pair = (v: unknown): [number, number] | null =>
   Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? [v[0] as number, v[1] as number] : null;
 
+type RawRig = { parts?: Record<string, { pivot?: unknown; size?: unknown; at?: unknown }>; seams?: unknown };
+const RAW_RIGS: Record<string, RawRig> = battleArt.rigs;
+
 /** Geometrie eines Teils aus battleArt.json; unvollständige Einträge gelten als fehlend. */
 function cutGeometry(rigName: string, id: string): CutGeometry | null {
-  const rigs: Record<string, Record<string, { pivot?: unknown; size?: unknown; at?: unknown }>> = battleArt.rigs;
-  const g = Object.hasOwn(rigs, rigName) && Object.hasOwn(rigs[rigName]!, id) ? rigs[rigName]![id]! : null;
+  const parts = Object.hasOwn(RAW_RIGS, rigName) ? RAW_RIGS[rigName]!.parts : undefined;
+  const g = parts && Object.hasOwn(parts, id) ? parts[id]! : null;
   const pivot = pair(g?.pivot), size = pair(g?.size), at = pair(g?.at);
   return pivot && size && at ? { pivot, size, at } : null;
+}
+
+/**
+ * Größter Drehwinkel (rad, ≈ 15°) zwischen zwei Teilen, die sich im zerlegten Bild berühren („Naht“). Bis dahin
+ * deckt die Unterlappung der Pipeline (weich auslaufend) die Fuge; jede Animation und Choreografie muss darunter
+ * bleiben. Schwebende Teile ohne Naht (Pipeline: free, z. B. die Vorderflamme des Feuergeists) dürfen frei schwingen.
+ */
+export const SEAM_ROT_LIMIT = 0.26;
+
+/** Nähte eines zerlegten Rigs (Teilepaare, die sich berühren) aus battleArt.json. */
+export function rigSeams(rigName: string): [string, string][] {
+  const raw = Object.hasOwn(RAW_RIGS, rigName) ? RAW_RIGS[rigName]!.seams : undefined;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((p: unknown) => (Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && typeof p[1] === 'string' ? [[p[0], p[1]] as [string, string]] : []));
 }
 
 /**
@@ -139,8 +156,9 @@ export const ENEMY_RIGS: Record<string, EnemyRigDef> = {
     cutPart('runaway_fire_spirit', { id: 'head', parent: 'body', z: 3, shape: 'flame', color: 'school', deco: ['eyes'] }, { pivot: [0.48, 0.98], at: [-8, -29], size: [35, 59] }),
     cutPart('runaway_fire_spirit', { id: 'armL', parent: 'body', z: 4, shape: 'flame', color: 'school2' }, { pivot: [0.85, 0.82], at: [-18, -16], size: [12, 19] }),
   ], {
+    // Winkel an Nähten ≤ SEAM_ROT_LIMIT (battleArt.test.ts); die Vorderflamme schwebt frei und darf weiter ausholen.
     hover: 5, period: 1500, breathe: 'body', sway: [['armL', 0.2], ['armR', -0.18], ['tail', 0.1], ['head', 0.04]],
-    strike: [['armL', -0.9], ['head', -0.12]], lunge: 12, raise: [['armL', -0.6], ['armR', 0.5], ['head', 0.08]], fall: 'dissolve',
+    strike: [['armL', -0.9], ['head', -0.12]], lunge: 12, raise: [['armL', -0.6], ['armR', 0.22], ['head', 0.08]], fall: 'dissolve',
   }),
 
   // Bücherwurm: drei Leibsegmente mit Schwanz, blasser Kopf unter einem aufgeschlagenen Buch als Haube.
