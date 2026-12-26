@@ -421,7 +421,7 @@ final class CombatService
         }
         try {
             $state = $this->repo->loadState($row);
-            return CombatView::for($state, (int) $row['viewer_slot'], $row, $this->repo->events((int) $row['id'], $sinceSeq), $this->nowMs());
+            return CombatView::for($state, (int) $row['viewer_slot'], $row, $this->repo->events((int) $row['id'], $sinceSeq), $this->nowMs(), null, $sinceSeq === 0);
         } catch (\Throwable $e) {
             // Lesen repariert nichts: ein schreibender Kampfaufruf, der auf denselben Fehler trifft (Laden, Nachholen,
             // Engine, Speichern oder Aufbau der Sicht), bricht die Sitzung als combat_invalid ab; POST combat/abandon

@@ -517,6 +517,81 @@ final class CombatApiTest extends DbTestCase
         self::assertStringNotContainsString(self::SEED, (string) json_encode($state));
     }
 
+    public function testStateCarriesFrozenCardDefinitions(): void
+    {
+        // Eigene Inhaltswurzel (Kopie von content/), damit sich ein Wert nach dem Kampfstart ändern lässt.
+        $root = sys_get_temp_dir() . '/arcantis-cards-' . bin2hex(random_bytes(4));
+        mkdir($root, 0700, true);
+        exec('cp -r ' . escapeshellarg(ARCANTIS_ROOT . '/content') . ' ' . escapeshellarg($root . '/content'), $out, $code);
+        self::assertSame(0, $code);
+        try {
+            $this->app = new App(new Config([
+                'app' => ['env' => 'testing', 'key' => base64_encode(str_repeat('k', 32)), 'allowed_origins' => ['http://arcantis.test']],
+                'session' => ['secure' => false],
+                'paths' => ['content' => $root . '/content'],
+            ]), self::connection(), $this->clock);
+            $this->player();
+            $start = $this->start();
+
+            $deck = [];
+            foreach (['hand'] as $k) {
+                foreach ($start['you'][$k] as $c) {
+                    $deck[$c['spell']] = true;
+                }
+            }
+            self::assertArrayHasKey('cards', $start);
+            self::assertArrayHasKey('frost.eissplitter', $start['cards']);
+            foreach (array_keys($deck) as $spell) {
+                self::assertArrayHasKey($spell, $start['cards']);
+            }
+            $card = $start['cards']['frost.eissplitter'];
+            foreach (['key', 'name', 'school', 'rarity', 'essence', 'mana', 'accuracy', 'target', 'speed', 'value', 'effects', 'text'] as $field) {
+                self::assertArrayHasKey($field, $card);
+            }
+            self::assertSame('Eissplitter', $card['name']);
+            self::assertSame('damage', $card['value']['kind']);
+            self::assertSame(1, $card['essence']);
+            self::assertSame(24, $card['value']['amount']);
+            self::assertSame([['kind' => 'status', 'status' => 'chilled', 'turns' => 2, 'amount' => 3]], $card['effects']);
+            self::assertSame('', $card['text']);
+            $before = $card['value']['amount'];
+            self::assertGreaterThan(0, $before);
+
+            // Gegner-KI und Decks erscheinen nirgends.
+            $json = (string) json_encode($start['cards']);
+            self::assertStringNotContainsString('"ai"', $json);
+            self::assertArrayNotHasKey('ai', $start);
+
+            // Inhalt ändern, nachdem der Kampf läuft: der eingefrorene Snapshot gewinnt.
+            $file = $root . '/content/spells/frost.json';
+            $data = json_decode((string) file_get_contents($file), true, 64, JSON_THROW_ON_ERROR);
+            foreach ($data['spells'] as &$sp) {
+                if ($sp['key'] === 'frost.eissplitter') {
+                    foreach ($sp['effects'] as &$e) {
+                        if ($e['type'] === 'damage') {
+                            $e['base'] = $before + 500;
+                        }
+                    }
+                    unset($e);
+                    $sp['name'] = 'Geänderter Name';
+                }
+            }
+            unset($sp);
+            file_put_contents($file, json_encode($data, JSON_THROW_ON_ERROR));
+
+            $state = self::data($this->call('GET', 'state'));
+            self::assertSame($before, $state['cards']['frost.eissplitter']['value']['amount']);
+            self::assertSame('Eissplitter', $state['cards']['frost.eissplitter']['name']);
+            self::assertEqualsCanonicalizing(array_keys($start['cards']), array_keys($state['cards']));
+
+            // Delta (since > 0): keine Kartendaten.
+            $delta = self::data($this->call('GET', 'state', null, null, [], ['since' => '1']));
+            self::assertArrayNotHasKey('cards', $delta);
+        } finally {
+            exec('rm -rf ' . escapeshellarg($root));
+        }
+    }
+
     public function testEngineErrorAbortsWithReportAndLogLine(): void
     {
         $this->player();
