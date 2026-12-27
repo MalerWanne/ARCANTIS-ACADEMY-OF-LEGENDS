@@ -364,8 +364,11 @@ Aus der fertigen Server-Engine wird ein spielbarer, inszenierter Kampf im Browse
 | 27 | End-to-End-Suite nach Direktive 12 | Getestet (simuliert) | `7892ced` … `9179ef7`; `battle-suite.spec.ts`, Abdeckungsmatrix `TESTING.md` |
 | 28 | Leistungsmessung | Gemessen – **nur simuliert, Ziele verfehlt** | `f25d4cb` … `d9f036d`; `PERFORMANCE.md`, KNOWN_ISSUES Nr. 99 |
 | 29 | Regression, Doku, Abschlussbericht (dieser Abschnitt) | – | Tabelle „Letzte Testläufe“ oben, `docs/reviews/2026-12-M3C-final.md` |
+| – | Fix-Durchgang nach dem Abschlussreview (0 kritisch, 2 wichtig, 9 geringfügig – alle bearbeitet) | Getestet (simuliert) | `cc7e7ef` … (Fix-Durchgang); Befund → Behebung: `docs/reviews/2026-12-M3C-rulings.md` §3 |
 
-### Entscheidungen und Festlegungen (vom Nutzer bestätigt bzw. im Ledger festgehalten)
+### Entscheidungen und Festlegungen (vom Nutzer bestätigt bzw. im Ausführungsprotokoll festgehalten)
+
+Ruling-Nummern (M3-C) mit Inhalt, Begründung und Kosten sowie alle zurückgestellten Kleinbefunde mit ihrem Stand: `docs/reviews/2026-12-M3C-rulings.md`.
 
 - **E1–E5** (Plan, freigegeben 26.12.2026): ausstehende Belohnung statt Verlust; kontrollierter Notausgang; sieben reguläre Gegner in der Welt, Runengolem und Boss bis M3-D nur über die Test-Inhaltswurzel (`paths.content`); Grafik über Figma `generate_image`, keine ForgeGUI-Credits; Halt am Qualitäts-Gate.
 - **Gate-Freigabe (26.12.2026):** Stil „Arkane Buchmalerei“ gilt für Teil D; **Kristallschild bleibt bei 125 % des Kartenbudgets**; Spielfigur bleibt im bisherigen Stil; Asset-Säume über Farbkorrektur in der Pipeline statt Neuerzeugung; keine ForgeGUI-Generierung (Teil 2 braucht erneute Freigabe, neue Klänge prozedural).
@@ -378,10 +381,10 @@ Aus der fertigen Server-Engine wird ein spielbarer, inszenierter Kampf im Browse
 
 | # | Bedingung (Spec §10 / Direktive) | Stand | Beleg / offen |
 |---|---|---|---|
-| 2 | Spieler können Gegner herausfordern | **erfüllt für die sieben regulären Gegner** | `battle-enter`, `battle-result` (Gegner in der Welt, 4 Viewports); Runengolem und Boss erst mit M3-D in der Welt |
+| 2 | Spieler können Gegner herausfordern | **erfüllt für die sieben regulären Gegner (simuliert)** | Herausforderung aus der regulären Welt je Gegner: **alle sieben** in `battle-enter` („alle sieben regulären Gegner“, 844×390: Kristallwächter, Frostling, Übungspuppe, Verzauberter Besen, Entlaufener Feuergeist, Magischer Bücherwurm, Schattengeist – Arena mit genau diesem Gegner laut Server und Szene, Flucht zurück); zusätzlich Übungspuppe in `battle-enter` (667×375, 1920×1080), Besen und Übungspuppe in `battle-result` (4 Viewports, dort auch Leerlauf von Platz- und Arenagegnern); über den Gate-Testinhalt Feuergeist (`battle-gate`), Bücherwurm und Frostling (`battle-arenas`). Runengolem und Boss nur über den Testinhalt (`battle-arenas`, `battle-boss`), in der Welt erst mit M3-D |
 | 3 | Übergang in die Kampfarena | **erfüllt (simuliert)** | `battle-enter`, `battle-arenas` (4 Arenen × 3 Profile × 4 Viewports) |
 | 4 | Rundenbasiertes Kampfsystem vollständig | erfüllt (Server M3-B, Bedienung M3-C) | `battle-cards` (6 Viewports) |
-| 5 | Mindestens 24 Zauber nutzbar | **erfüllt** | `battle-signatures` (8), `battle-reactions` (14 Grund-/Zweitzauber), `SpellCoverageTest`; jede Karte mit Illustration und eigener Choreografie |
+| 5 | Mindestens 24 Zauber nutzbar | **erfüllt** | `battle-signatures` (7 Signaturzauber), `battle-gate` (Ruf des Feuerwyrms sowie Glutfunke und Kristallschild), `battle-reactions` (14 Grund-/Zweitzauber), `SpellCoverageTest`; jede Karte mit Illustration und eigener Choreografie |
 | 6 | Signaturzauber je Schule | **erfüllt (simuliert)** | `battle-signatures.spec.ts`, `signatures.test.ts` |
 | 9 | Statuseffekte zuverlässig sichtbar | **erfüllt (simuliert)** | `battle-feedback`, `eventCoverage.test.ts` (jeder Ereignistyp mit profilunabhängiger Darstellung) |
 | – | Elementarreaktionen je ein Lauf (Spec §14.3) | **erfüllt (simuliert)** | `battle-reactions`: vier Kämpfe mit festem Seed bis zum Sieg |

@@ -1,6 +1,6 @@
 # Roadmap
 
-> Status: Grundfassung aus dem freigegebenen Gesamtplan – Stand M1. M0 und M1 sind **implementiert**, aber noch nicht auf echten Geräten und nicht auf dem Hetzner-Tarif verifiziert. Alle übrigen Meilensteine sind **geplant**.
+> Status: Grundfassung aus dem freigegebenen Gesamtplan, Stand 27.12.2026 (nach Paketabschluss M3-C). M0–M2 sind **implementiert** und lokal getestet; M3 ist **in Entwicklung** (M3-A, M3-B, M3-C abgeschlossen, M3-D offen). Nichts davon ist auf echten Geräten oder auf dem Hetzner-Tarif verifiziert. Ab M4 ist alles **geplant**. Aktueller Stand im Detail: `PROGRESS.md`.
 
 ## Übersicht
 
