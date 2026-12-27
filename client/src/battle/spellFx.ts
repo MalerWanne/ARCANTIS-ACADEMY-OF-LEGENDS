@@ -44,7 +44,8 @@ export class MinorSpellFx extends SigPart {
 
   /* ------------------------------------------------------------ Hilfen */
 
-  private get s(): number { return this.k.fxUnit(); }
+  /** Maßstab: Effektmaßstab etwas vergrößert (Bildstreifen-Sichtung: Formen auf 844×390 sonst zu klein). */
+  private get s(): number { return this.k.fxUnit() * 1.3; }
   private c(style: FxStyle, fallback: string): number { return this.k.color(style, fallback); }
   private over<T extends Phaser.GameObjects.GameObject>(o: T): T { return this.k.track(o, this.k.overlay); }
 
@@ -60,7 +61,8 @@ export class MinorSpellFx extends SigPart {
   private mote(x: number, y: number, r: number, color: number): Phaser.GameObjects.Image | Phaser.GameObjects.Arc {
     const scene = this.k.scene;
     if (scene.textures.exists('battle:mote')) {
-      return this.over(scene.add.image(x, y, 'battle:mote').setTint(color).setScale(r / 8).setBlendMode(Phaser.BlendModes.ADD));
+      // Weicher 16-px-Lichtpunkt: sichtbarer Kern etwa ein Drittel des Bildes – daher deutlich größer skaliert.
+      return this.over(scene.add.image(x, y, 'battle:mote').setTint(color).setScale((r * 2.6) / 8).setBlendMode(Phaser.BlendModes.ADD));
     }
     return this.over(scene.add.circle(x, y, r, color, 0.9).setBlendMode(Phaser.BlendModes.ADD));
   }
@@ -95,8 +97,9 @@ export class MinorSpellFx extends SigPart {
     hops.forEach(([a, b], i) => this.k.later(i * leg * 0.8, () => {
       const g = this.over(this.k.scene.add.graphics()).setBlendMode(Phaser.BlendModes.ADD);
       const main = jagged(a, b, 5, Math.max(14, Math.hypot(b.x - a.x, b.y - a.y) * 0.12), r);
-      g.lineStyle(8 * this.s, color, 0.35).strokePoints(V(main));
-      g.lineStyle(2.6 * this.s, BOLT, 1).strokePoints(V(main));
+      g.lineStyle(12 * this.s, color, 0.3).strokePoints(V(main));
+      g.lineStyle(5 * this.s, color, 0.7).strokePoints(V(main));
+      g.lineStyle(2.4 * this.s, BOLT, 1).strokePoints(V(main));
       for (let f = 0; f < Math.max(0, fx.count - 1); f++) {
         const from = main[2 + Math.floor(r() * Math.max(1, main.length - 4))] ?? a;
         const tip = { x: from.x + (r() - 0.3) * 60 * this.s, y: from.y + (r() - 0.5) * 50 * this.s };
@@ -194,10 +197,13 @@ export class MinorSpellFx extends SigPart {
   private glyph(fx: MinorFx): void {
     const color = this.c(fx.style, '#f3d891');
     const R = 22 * this.s * fx.size;
-    for (const head of fx.heads) {
-      const g = this.over(this.k.scene.add.graphics({ x: head.x, y: head.y - R * 1.3 })).setBlendMode(Phaser.BlendModes.ADD);
-      g.lineStyle(2.2 * this.s, color, 0.9).strokeCircle(0, 0, R * 1.25);
-      g.lineStyle(2.4 * this.s, WHITE, 0.95);
+    for (let n = 0; n < fx.heads.length; n++) {
+      // Auf dem Oberkörper (Mal auf der Figur), nicht über dem Kopf: dort stehen Name und LP.
+      const head = fx.heads[n]!, body = fx.targets[n] ?? head;
+      const g = this.over(this.k.scene.add.graphics({ x: body.x, y: (body.y * 2 + head.y) / 3 })).setBlendMode(Phaser.BlendModes.ADD);
+      g.fillStyle(color, 0.18).fillCircle(0, 0, R * 1.3);
+      g.lineStyle(2.4 * this.s, color, 0.95).strokeCircle(0, 0, R * 1.25);
+      g.lineStyle(2.6 * this.s, WHITE, 0.95);
       drawSigil(g, fx.mode ?? 'spark', R, color);
       g.setScale(this.k.motion ? 0.4 : 1);
       if (this.k.motion) {
@@ -212,12 +218,15 @@ export class MinorSpellFx extends SigPart {
   private ripple(fx: MinorFx): void {
     const color = this.c(fx.style, '#b89cff');
     for (const at of fx.targets) {
-      const lens = this.over(this.k.scene.add.ellipse(at.x, at.y, 90 * this.s * fx.size, 110 * this.s * fx.size, 0x120a2a, 0.45));
-      this.pulse(lens, fx.dur, 0.5);
+      const lens = this.over(this.k.scene.add.ellipse(at.x, at.y, 90 * this.s * fx.size, 110 * this.s * fx.size, 0x120a2a, 0.55));
+      this.pulse(lens, fx.dur, 0.6);
+      const halo = this.over(this.k.scene.add.ellipse(at.x, at.y, 130 * this.s * fx.size, 150 * this.s * fx.size, color, 0.35)).setBlendMode(Phaser.BlendModes.ADD);
+      this.pulse(halo, fx.dur, 0.5);
       for (let i = 0; i < fx.count; i++) {
         this.k.later((i * fx.dur) / (fx.count + 1.5), () => {
           const ring = this.over(this.k.scene.add.graphics({ x: at.x, y: at.y })).setBlendMode(Phaser.BlendModes.ADD);
-          ring.lineStyle(3 * this.s, i % 2 ? STAR : color, 0.9).strokeEllipse(0, 0, 100 * this.s * fx.size, 120 * this.s * fx.size);
+          ring.lineStyle(9 * this.s, color, 0.3).strokeEllipse(0, 0, 100 * this.s * fx.size, 120 * this.s * fx.size);
+          ring.lineStyle(3.2 * this.s, i % 2 ? STAR : WHITE, 0.95).strokeEllipse(0, 0, 100 * this.s * fx.size, 120 * this.s * fx.size);
           ring.setScale(this.k.motion ? 0.2 : 0.8);
           const t = Math.max(140, fx.dur * 0.55);
           this.tw({ targets: ring, scale: this.k.motion ? 1.5 : 0.8, alpha: { from: 1, to: 0 }, duration: t, ease: 'Sine.easeOut', onComplete: () => ring.destroy() });
@@ -323,18 +332,20 @@ export class MinorSpellFx extends SigPart {
         for (let i = 0; i < fx.count; i++) {
           const side = i % 2 ? 1 : -1;
           const x0 = foot.x + side * (14 + r() * 30) * this.s;
-          const hgt = (foot.y - top.y) * (0.35 + r() * 0.35);
+          const hgt = (foot.y - top.y) * (0.55 + r() * 0.35);
           const pts: Point[] = [];
           for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push({ x: x0 + Math.sin(u * 5 + i) * 10 * this.s * u - side * u * 12 * this.s, y: foot.y - hgt * u }); }
-          const g = this.k.ground(this.k.scene.add.graphics());
+          // Abwechselnd hinter und vor der Figur: die Ranken umschließen sie.
+          const g = i % 2 ? this.over(this.k.scene.add.graphics()) : this.k.ground(this.k.scene.add.graphics());
           const grow = { n: 1 };
           const paint = () => {
             g.clear();
             const part = pts.slice(0, Math.max(2, Math.round(grow.n)));
-            g.lineStyle(3.2 * this.s, 0x3a7a2a, 1).strokePoints(V(part));
-            g.lineStyle(1.4 * this.s, color, 1).strokePoints(V(part));
+            g.lineStyle(5 * this.s, 0x2f6a22, 1).strokePoints(V(part));
+            g.lineStyle(2 * this.s, color, 1).strokePoints(V(part));
+            for (let q = 3; q < part.length; q += 3) { const p = part[q]!; g.fillStyle(color, 0.95).fillEllipse(p.x + (q % 2 ? 6 : -6) * this.s, p.y, 11 * this.s, 5 * this.s); }
             const tip = part[part.length - 1]!;
-            g.fillStyle(color, 1).fillEllipse(tip.x + side * 5 * this.s, tip.y, 10 * this.s, 5 * this.s);
+            g.fillStyle(0xc8ffb0, 1).fillEllipse(tip.x + side * 5 * this.s, tip.y, 13 * this.s, 6 * this.s);
           };
           if (this.k.motion) this.tw({ targets: grow, n: pts.length, duration: Math.max(80, fx.dur * 0.45), delay: i * 40, onUpdate: paint, onStart: paint });
           else { grow.n = pts.length; paint(); }
@@ -343,7 +354,7 @@ export class MinorSpellFx extends SigPart {
         return;
       }
       for (let i = 0; i < fx.count; i++) {
-        const leaf = this.over(this.k.scene.add.ellipse(foot.x, foot.y, 12 * this.s, 5 * this.s, i % 3 === 0 ? 0xc8ffb0 : color, 0.95)).setBlendMode(Phaser.BlendModes.ADD);
+        const leaf = this.over(this.k.scene.add.ellipse(foot.x, foot.y, 16 * this.s, 7 * this.s, i % 3 === 0 ? 0xc8ffb0 : color, 0.95)).setBlendMode(Phaser.BlendModes.ADD);
         const a0 = (i / fx.count) * Math.PI * 2;
         const life = Math.max(140, fx.dur * 0.75);
         if (!this.k.motion) { leaf.setPosition(foot.x + Math.cos(a0) * 30 * this.s, (foot.y + top.y) / 2 + Math.sin(a0) * 20 * this.s); this.pulse(leaf, life); continue; }
@@ -376,8 +387,8 @@ export class MinorSpellFx extends SigPart {
       const ex = to.x - Math.sin(ang) * off * 0.25, ey = to.y + Math.cos(ang) * off * 0.25;
       this.k.later((i / fx.count) * (fx.dur - travel), () => {
         const o = tex
-          ? scene.add.image(sx, sy, tex).setScale((34 * this.s) / Math.max(1, scene.textures.getFrame(tex)?.width ?? 512))
-          : scene.add.ellipse(sx, sy, 26 * this.s, 7 * this.s, color, 0.95);
+          ? scene.add.image(sx, sy, tex).setScale((48 * this.s) / Math.max(1, scene.textures.getFrame(tex)?.width ?? 512))
+          : scene.add.ellipse(sx, sy, 32 * this.s, 9 * this.s, color, 0.95);
         o.setRotation(Math.atan2(ey - sy, ex - sx)).setBlendMode(Phaser.BlendModes.ADD);
         this.over(o);
         if (this.k.motion) this.tw({ targets: o, x: ex, y: ey, duration: travel, ease: 'Quad.easeIn', onComplete: () => { o.destroy(); this.burst({ x: ex, y: ey }, 18 * this.s, color, 220); } });
@@ -419,7 +430,23 @@ export class MinorSpellFx extends SigPart {
     if (!origin) return;
     const scene = this.k.scene;
     this.burst(origin, 60 * this.s, FIRE, fx.dur * 0.4);
-    this.flames({ x: origin.x, y: origin.y + 50 * this.s }, 4, fx.dur * 0.5);
+    const base = fx.feet.find((_f, i) => fx.targets[i]?.x === origin.x) ?? { x: origin.x, y: origin.y + 50 * this.s };
+    this.flames(base, 4, fx.dur * 0.5);
+    // Feuerring läuft am Boden vom Ziel nach außen (über alle Gegner hinweg): die Glut breitet sich aus.
+    const reach = Math.max(170 * this.s, ...fx.feet.map((f) => Math.abs(f.x - base.x) + 80 * this.s));
+    const ringN = this.k.low ? 8 : 16;
+    for (let i = 0; i < ringN; i++) {
+      const a = (i / ringN) * Math.PI * 2;
+      const tongue = scene.textures.exists('fx:flame_tongue')
+        ? scene.add.image(base.x, base.y, 'fx:flame_tongue').setOrigin(0.9, 0.5).setRotation(-Math.PI / 2).setScale((46 * this.s) / 256, (30 * this.s) / 96)
+        : scene.add.ellipse(base.x, base.y, 12 * this.s, 34 * this.s, FIRE, 0.85).setOrigin(0.5, 1);
+      tongue.setBlendMode(Phaser.BlendModes.ADD);
+      this.k.ground(tongue);
+      const tx = base.x + Math.cos(a) * reach, ty = base.y + Math.sin(a) * reach * 0.22;
+      if (this.k.motion) this.tw({ targets: tongue, x: tx, y: ty, duration: fx.dur * 0.55, delay: fx.dur * 0.1, ease: 'Cubic.easeOut' });
+      else tongue.setPosition((base.x + tx) / 2, (base.y + ty) / 2);
+      this.pulse(tongue, fx.dur * 0.75, 0.9, 0.15);
+    }
     const travel = Math.max(120, fx.dur * 0.35);
     fx.feet.forEach((foot, n) => {
       const dest = fx.targets[n] ?? foot;
@@ -452,7 +479,7 @@ export class MinorSpellFx extends SigPart {
     const r = this.seed(fx, 41);
     for (let n = 0; n < fx.targets.length; n++) {
       const at = fx.targets[n]!, foot = fx.feet[n] ?? at;
-      const h = Math.max(70 * this.s, (foot.y - at.y) * 2.4), w = h * 0.62;
+      const h = Math.max(80 * this.s, (foot.y - at.y) * 2.9), w = h * 0.62;
       const shell = this.over(scene.add.graphics({ x: at.x, y: at.y }));
       const facets: Point[] = [{ x: 0, y: -h / 2 }, { x: w / 2, y: -h * 0.22 }, { x: w * 0.44, y: h * 0.3 }, { x: 0, y: h / 2 }, { x: -w * 0.44, y: h * 0.3 }, { x: -w / 2, y: -h * 0.22 }];
       shell.fillStyle(ICE, 0.28).fillPoints(V(facets), true);
@@ -498,7 +525,8 @@ export class MinorSpellFx extends SigPart {
   private stunStars(fx: MinorFx): void {
     const color = this.c(fx.style, '#fff1a8');
     for (const head of fx.heads) {
-      const root = this.over(this.k.scene.add.container(head.x, head.y - 8 * this.s));
+      // Auf Kopfhöhe, unter dem Namensschild (das über dem Kopfpunkt beginnt).
+      const root = this.over(this.k.scene.add.container(head.x, head.y + 14 * this.s));
       const stars: Phaser.GameObjects.Graphics[] = [];
       for (let i = 0; i < fx.count; i++) {
         const g = this.k.scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
@@ -507,10 +535,10 @@ export class MinorSpellFx extends SigPart {
         stars.push(g);
       }
       const ring = this.k.scene.add.graphics();
-      ring.lineStyle(1.4 * this.s, color, 0.5).strokeEllipse(0, 0, 70 * this.s, 20 * this.s);
+      ring.lineStyle(1.4 * this.s, color, 0.5).strokeEllipse(0, 0, 70 * this.s, 16 * this.s);
       root.addAt(ring, 0);
       const st = { a: 0 };
-      const place = () => stars.forEach((g, i) => { const a = st.a + (i / stars.length) * Math.PI * 2; g.setPosition(Math.cos(a) * 35 * this.s, Math.sin(a) * 10 * this.s).setScale(0.75 + 0.25 * Math.sin(a)); });
+      const place = () => stars.forEach((g, i) => { const a = st.a + (i / stars.length) * Math.PI * 2; g.setPosition(Math.cos(a) * 35 * this.s, Math.sin(a) * 8 * this.s).setScale(0.75 + 0.25 * Math.sin(a)); });
       place();
       if (this.k.motion) this.tw({ targets: st, a: Math.PI * 4, duration: fx.dur, onUpdate: place });
       this.pulse(root, fx.dur, 1, 0.15);
@@ -525,8 +553,9 @@ export class MinorSpellFx extends SigPart {
     const scene = this.k.scene;
     for (let n = 0; n < fx.heads.length; n++) {
       const head = fx.heads[n]!, body = fx.targets[n] ?? head;
-      const R = 34 * this.s * fx.size;
-      const cx = head.x, cy = head.y - R * 1.2;
+      // Die schwarze Sonne schiebt sich vor den Oberkörper des Ziels (nicht über Namensschild und LP).
+      const R = Math.max(26 * this.s, Math.min(60 * this.s, (body.y - head.y) * 0.55)) * fx.size;
+      const cx = body.x, cy = (body.y + head.y) / 2;
       const corona = this.over(scene.add.circle(cx, cy, R * 1.45, GOLD, 0.55).setBlendMode(Phaser.BlendModes.ADD));
       const disc = this.over(scene.add.circle(cx, cy, R, SHADOW, 1));
       const rim = this.over(scene.add.graphics({ x: cx, y: cy })).setBlendMode(Phaser.BlendModes.ADD);
@@ -554,6 +583,20 @@ export class MinorSpellFx extends SigPart {
     if (!fx.from || !fx.to) return;
     const a = fx.to, b = fx.from;
     const travel = Math.max(140, fx.dur * 0.5);
+    // Zwei sich umwindende Bänder (Schatten und Licht) zeigen die Bahn, die Lichtpunkte strömen darauf zum Wirker.
+    const len0 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const nx0 = -(b.y - a.y) / len0, ny0 = (b.x - a.x) / len0;
+    const ribbon = this.over(this.k.scene.add.graphics()).setBlendMode(Phaser.BlendModes.ADD);
+    for (const [strand, col] of [[0, VIOLET], [1, GOLD]] as const) {
+      const pts: Point[] = [];
+      for (let k = 0; k <= 32; k++) {
+        const u = k / 32, w = Math.sin(u * Math.PI * 3 + (strand ? Math.PI : 0)) * 18 * this.s * Math.sin(u * Math.PI);
+        pts.push({ x: a.x + (b.x - a.x) * u + nx0 * w, y: a.y + (b.y - a.y) * u + ny0 * w - Math.sin(u * Math.PI) * 30 * this.s });
+      }
+      ribbon.lineStyle(6 * this.s, col, 0.25).strokePoints(V(pts));
+      ribbon.lineStyle(2 * this.s, col, 0.8).strokePoints(V(pts));
+    }
+    this.pulse(ribbon, fx.dur, 0.9, 0.25);
     for (let i = 0; i < fx.count; i++) {
       const strand = i % 2;
       this.k.later((i / fx.count) * (fx.dur - travel), () => {
@@ -585,13 +628,23 @@ export class MinorSpellFx extends SigPart {
     for (const at of fx.targets) {
       const H = 120 * this.s * fx.size, W = 40 * this.s * fx.size;
       const root = this.over(scene.add.container(at.x, at.y));
-      const lens: Point[] = [];
-      for (let k = 0; k <= 24; k++) { const u = (k / 24) * Math.PI * 2; lens.push({ x: Math.sin(u) * W * (0.8 + 0.2 * Math.sin(u * 5)), y: -Math.cos(u) * H / 2 }); }
+      // Linse mit gezackten Rändern: rechts und links je eine Bruchkante von Spitze zu Spitze.
+      const topP = { x: 0, y: -H / 2 }, botP = { x: 0, y: H / 2 };
+      const right = jagged(topP, botP, 3, 8 * this.s, r).map((p, i, arr) => ({ x: p.x + Math.sin((i / (arr.length - 1)) * Math.PI) * W, y: p.y }));
+      const left = jagged(botP, topP, 3, 8 * this.s, r).map((p, i, arr) => ({ x: p.x - Math.sin((i / (arr.length - 1)) * Math.PI) * W, y: p.y }));
+      const lens = [...right, ...left.slice(1)];
       const g = scene.add.graphics();
-      g.fillStyle(0x0a0618, 0.95).fillPoints(V(lens), true);
-      g.lineStyle(3 * this.s, TEAL, 1).strokePoints(V(lens), true);
-      g.lineStyle(1.6 * this.s, STAR, 0.9).strokePoints(V(lens.map((p) => ({ x: p.x * 1.25, y: p.y * 1.08 }))), true);
+      g.fillStyle(0x0a0618, 0.85).fillPoints(V(lens), true);
+      g.lineStyle(6 * this.s, TEAL, 0.3).strokePoints(V(lens), true);
+      g.lineStyle(2.4 * this.s, 0xcff6ff, 1).strokePoints(V(lens), true);
       root.add(g);
+      // Zifferring um den Spalt: zwölf Striche, pulsiert im Takt (Zeit) – außen, damit die Figur sichtbar bleibt.
+      const dial = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+      // Nicht höher als der Spalt selbst: darüber stehen Name und LP des Ziels.
+      dial.lineStyle(1.6 * this.s, STAR, 0.8).strokeEllipse(0, 0, W * 3.2, H * 0.92);
+      for (let k = 0; k < 12; k++) { const u = (k / 12) * Math.PI * 2; dial.lineStyle(2.4 * this.s, k % 3 ? STAR : WHITE, 0.95).lineBetween(Math.cos(u) * W * 1.6, Math.sin(u) * H * 0.46, Math.cos(u) * W * 1.38, Math.sin(u) * H * 0.4); }
+      root.addAt(dial, 0);
+      if (this.k.motion) this.tw({ targets: dial, scale: { from: 0.85, to: 1.12 }, duration: fx.dur * 0.18, yoyo: true, repeat: 1, ease: 'Stepped', easeParams: [3] });
       const stars = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
       for (let i = 0; i < fx.count * 2; i++) stars.fillStyle(i % 3 ? WHITE : STAR, 0.9).fillCircle((r() - 0.5) * W * 1.1, (r() - 0.5) * H * 0.8, (0.8 + r() * 1.6) * this.s);
       root.add(stars);
