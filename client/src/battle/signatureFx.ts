@@ -10,82 +10,38 @@ import { puffTexture, vignetteTexture } from './softTextures';
 import { LIGHT_BEHAVIOUR } from './vfx/choreography';
 import type { CameraMove, FxStyle, HitStyle, LightMood, Point, ShakePattern } from './stepRunner';
 import type { FxFighter } from './arenaFx';
+import { jagged, rng, SigPart, V, type SigKit } from './sigKit';
+import { CelestialFx } from './signatureCelestial';
+import { AstralFx } from './signatureAstral';
+import { ChronosFx } from './signatureChronos';
 
-type Layer = Phaser.GameObjects.Container;
-
-/** Was ArenaFx der Signatur-Effektschicht bereitstellt. */
-export interface SigKit {
-  scene: Phaser.Scene;
-  overlay: Layer;
-  stage: () => Layer;
-  unit: () => number;
-  /** Maßstab kleiner Effekte (auf kleinen Querformaten größer). */
-  fxUnit: () => number;
-  hudBottom: () => number;
-  fighter: (slot: number) => FxFighter | null;
-  color: (style: FxStyle, fallback: string) => number;
-  track: <T extends Phaser.GameObjects.GameObject>(o: T, layer: Layer) => T;
-  /** Auf die Bühne, direkt unter die Figuren (über Hintergrund und Boden): Licht der Arena, Bodeneffekte. */
-  ground: <T extends Phaser.GameObjects.GameObject>(o: T) => T;
-  later: (ms: number, fn: () => void) => void;
-  motion: boolean;
-  low: boolean;
-  /** Startet einen Kamerafokus (Zähler gegen überlappende Fokusse) und löst die Grenzen danach. */
-  cameraBounds: (releaseAfter: number) => void;
-}
+export { jagged, type SigKit } from './sigKit';
 
 const ICE = 0xbfe8ff, ICE_DEEP = 0x6ac4f0, FROST_WHITE = 0xeef9ff;
 const STORM = 0x1c2233, STORM_LIT = 0xa8c0ff, BOLT = 0xe8f0ff;
 const BARK = 0x5a3a1e, LEAF = 0x6fe07a, LIFE = 0x9dffa8;
 const VOID = 0x120818, VIOLET_DEEP = 0x4a1f7a;
 
-/** Phaser erwartet Vector2[], liest aber nur x/y. */
-const V = (pts: readonly Point[]): Phaser.Math.Vector2[] => pts as unknown as Phaser.Math.Vector2[];
+export class SignatureFx extends SigPart {
+  /** Himmlisch, Astral, Chronos (Task 22): je Schule ein eigenes Modul. */
+  readonly celestial: CelestialFx;
+  readonly astral: AstralFx;
+  readonly chronos: ChronosFx;
 
-/** Fester Zufall (gleiches Bild bei gleicher Eingabe: Aufnahmen und Tests bleiben vergleichbar). */
-function rng(seed: number): () => number {
-  let s = (Math.floor(seed) ^ 0x9e3779b9) >>> 0;
-  return () => {
-    s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5) >>> 0;
-    return (s >>> 8) / 16777216;
-  };
-}
-
-/** Gezackte Linie von a nach b (Mittelpunktverschiebung), für Blitze und Risse. */
-export function jagged(a: Point, b: Point, depth: number, spread: number, r: () => number): Point[] {
-  let pts = [a, b];
-  let amp = spread;
-  for (let d = 0; d < depth; d++) {
-    const next: Point[] = [pts[0]!];
-    for (let i = 1; i < pts.length; i++) {
-      const p = pts[i - 1]!, q = pts[i]!;
-      const dx = q.x - p.x, dy = q.y - p.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const off = (r() - 0.5) * 2 * amp;
-      next.push({ x: (p.x + q.x) / 2 + (-dy / len) * off, y: (p.y + q.y) / 2 + (dx / len) * off }, q);
-    }
-    pts = next;
-    amp *= 0.55;
-  }
-  return pts;
-}
-
-export class SignatureFx {
-  constructor(private readonly k: SigKit) {}
-
-  private tw(cfg: Phaser.Types.Tweens.TweenBuilderConfig): void {
-    this.k.scene.tweens.add(cfg);
-  }
-
-  /** Blendet ein Objekt am Ende aus und räumt es ab. */
-  private fadeOut(o: Phaser.GameObjects.GameObject & { alpha: number }, dur: number, share = 0.25): void {
-    const t = Math.max(60, dur * share);
-    this.tw({ targets: o, alpha: 0, delay: Math.max(0, dur - t), duration: t, onComplete: () => o.destroy() });
+  constructor(k: SigKit) {
+    super(k);
+    this.celestial = new CelestialFx(k);
+    this.astral = new AstralFx(k);
+    this.chronos = new ChronosFx(k);
   }
 
   /* ------------------------------------------------------------ Licht und Kamera */
 
   light(mood: LightMood, dur: number, strength: number): void {
+    // Task 22: eigene Abläufe je Schule (Strahlen von oben, kosmischer Blitz und Dunkel, Zeitstillstand im Takt).
+    if (mood === 'radiant') { this.celestial.light(dur, strength); return; }
+    if (mood === 'cosmic') { this.astral.light(dur, strength); return; }
+    if (mood === 'stasis') { this.chronos.light(dur, strength); return; }
     const { scene } = this.k;
     const { width: w, height: h } = scene.scale;
     const { curve } = LIGHT_BEHAVIOUR[mood];
@@ -147,6 +103,9 @@ export class SignatureFx {
 
   cameraPath(move: CameraMove, at: Point, dur: number): void {
     if (!this.k.motion) return;
+    if (move === 'sky_descend') { this.celestial.cameraPath(at, dur); return; }
+    if (move === 'rift_pullback') { this.astral.cameraPath(at, dur); return; }
+    if (move === 'tick_push') { this.chronos.cameraPath(at, dur); return; }
     const cam = this.k.scene.cameras.main;
     const { width: w, height: h } = this.k.scene.scale;
     const clampX = (x: number, z: number) => Math.min(w - w / (2 * z), Math.max(w / (2 * z), x));
@@ -187,6 +146,9 @@ export class SignatureFx {
 
   shake(dur: number, intensity: number, pattern: ShakePattern): void {
     if (!this.k.motion) return;
+    if (pattern === 'flare') { this.celestial.shake(dur, intensity); return; }
+    if (pattern === 'barrage') { this.astral.shake(dur, intensity); return; }
+    if (pattern === 'shatter') { this.chronos.shake(dur, intensity); return; }
     const cam = this.k.scene.cameras.main;
     const vec = (x: number, y: number) => ({ x, y }) as unknown as Phaser.Math.Vector2;
     if (pattern === 'quake') cam.shake(dur, vec(intensity * 0.35, intensity), true);
@@ -210,6 +172,9 @@ export class SignatureFx {
       this.tw({ targets: body, alpha: a0 * (style === 'wither' ? 0.45 : 0.6), duration: Math.max(30, dur / 2), yoyo: true, onComplete: restore });
       return;
     }
+    if (style === 'sear') { this.celestial.hitReact(f, dur, restore); return; }
+    if (style === 'stagger') { this.astral.hitReact(f, dur, restore); return; }
+    if (style === 'stutter') { this.chronos.hitReact(f, dur, restore); return; }
     const dir = f.team === 0 ? -1 : 1;
     if (style === 'freeze') {
       // Erstarren: kein Zurückweichen, nur ein feines Zittern vor Kälte, Figur zieht sich zusammen.

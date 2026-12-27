@@ -8,9 +8,10 @@ export type SchoolCue = 'inferno' | 'frost' | 'tempest' | 'nature' | 'umbra' | '
 export type UiCue = 'draw' | 'select' | 'confirm' | 'essence_gain' | 'essence_spend' | 'exchange';
 export type MusicCue = 'battle' | 'boss' | 'victory' | 'defeat' | 'tutorial';
 /** Klänge einer Beschwörung aus einem Spielerzauber (Choreografie-Schritt `sfx`, z. B. Brüllen des Feuerwyrms). */
-export type SummonSound = 'roar' | 'breath' | 'smash' | 'rise' | 'lash' | 'grasp';
+export type SummonSound = 'roar' | 'breath' | 'smash' | 'rise' | 'lash' | 'grasp' | 'cry' | 'dive' | 'tick' | 'toll';
 /** Prozedurale Effektklänge der Signaturzauber ohne Beschwörung bzw. für Arenaeffekte (Choreografie-Schritt `sfx`). */
-export type SpellFxSound = 'frost.freeze' | 'frost.shatter' | 'tempest.thunder' | 'tempest.wind' | 'nature.roots' | 'nature.bloom' | 'umbra.rift' | 'umbra.curse';
+export type SpellFxSound = 'frost.freeze' | 'frost.shatter' | 'tempest.thunder' | 'tempest.wind' | 'nature.roots' | 'nature.bloom' | 'umbra.rift' | 'umbra.curse'
+  | 'celestial.choir' | 'astral.rift' | 'astral.impact' | 'chronos.freeze' | 'chronos.shatter';
 
 export type CueKey =
   | `spell.${string}.cast` | `spell.${string}.hit`
@@ -73,8 +74,8 @@ export const ENEMIES = [
 /** Reaktionsschlüssel (content/reactions.json). */
 export const REACTIONS = ['wildfire', 'crystal_discharge', 'arcane_eclipse', 'spacetime_rift'] as const;
 
-/** Beschwörungen (summonManifest.ts) mit prozeduralen Klängen (noch keine Dateien, siehe ASSET_LICENSES). */
-export const SUMMONS = ['feuerwyrm', 'frost_titan', 'world_tree_guardian', 'shadow_hand'] as const;
+/** Beschwörungen (summonManifest.ts) mit prozeduralen Klängen (keine Dateien, Ruling 14: prozedural, siehe ASSET_LICENSES). */
+export const SUMMONS = ['feuerwyrm', 'frost_titan', 'world_tree_guardian', 'shadow_hand', 'sun_phoenix', 'giant_clock'] as const;
 
 const SUMMON_PROC: Record<(typeof SUMMONS)[number], Partial<Record<SummonSound, ProceduralSpec>>> = {
   // Tiefes, abfallendes Grollen (Brüllen) und ein rauschender Feuerstoß (Atem).
@@ -97,6 +98,16 @@ const SUMMON_PROC: Record<(typeof SUMMONS)[number], Partial<Record<SummonSound, 
     rise: { wave: 'sine', freq: 55, freqEnd: 110, dur: 1.2, gain: 0.2, filter: 400 },
     grasp: { wave: 'sawtooth', freq: 160, freqEnd: 50, dur: 0.6, gain: 0.18, filter: 900 },
   },
+  // Sonnenphönix: heller, steigender Schrei (Dreieck, Tonfolge aufwärts) und ein rauschender Sturzflug (hell, fallend).
+  sun_phoenix: {
+    cry: { wave: 'triangle', freq: 880, freqEnd: 1320, dur: 0.35, gain: 0.1, filter: 5000, notes: [0, 5, 12], step: 0.11 },
+    dive: { wave: 'noise', freq: 2400, freqEnd: 700, dur: 0.8, gain: 0.13, filter: 5200 },
+  },
+  // Riesige Uhr: trockenes Ticken (kurze, hohe Rechtecktöne im Takt) und ein tiefer Glockenschlag (Sinus, lang).
+  giant_clock: {
+    tick: { wave: 'square', freq: 1760, dur: 0.03, gain: 0.07, filter: 4000, notes: [0, 0, 0, 0, 0, 0], step: 0.25 },
+    toll: { wave: 'sine', freq: 98, dur: 2.0, gain: 0.22, filter: 1200, notes: [0, 12], step: 0.04 },
+  },
 };
 
 const SPELLFX_PROC: Record<SpellFxSound, ProceduralSpec> = {
@@ -112,6 +123,14 @@ const SPELLFX_PROC: Record<SpellFxSound, ProceduralSpec> = {
   // Riss der Finsternis (sehr tiefer, fallender Sägezahn) und Fluch (dissonante, tiefe Töne).
   'umbra.rift': { wave: 'sawtooth', freq: 70, freqEnd: 30, dur: 1.5, gain: 0.18, filter: 450 },
   'umbra.curse': { wave: 'sawtooth', freq: 110, dur: 0.7, gain: 0.12, filter: 800, notes: [0, 1, 6], step: 0.15 },
+  // Himmlischer Chor (weicher Sinus-Dur-Akkord, Töne nacheinander, lang ausklingend).
+  'celestial.choir': { wave: 'sine', freq: 523, dur: 1.2, gain: 0.08, filter: 4000, notes: [0, 4, 7, 12], step: 0.18 },
+  // Kosmischer Riss (Sinus, von sehr hoch nach tief gleitend) und Einschlag der Sternenfragmente (tiefes Rauschen, kurz).
+  'astral.rift': { wave: 'sine', freq: 1800, freqEnd: 60, dur: 1.4, gain: 0.14, filter: 6000 },
+  'astral.impact': { wave: 'noise', freq: 160, dur: 0.45, gain: 0.22, filter: 900, notes: [0, 0, 0], step: 0.16 },
+  // Zeitstillstand (Sinus, Tonhöhe fällt fast auf null – die Zeit dehnt sich) und zerspringendes Zifferblatt (Glas, abwärts).
+  'chronos.freeze': { wave: 'sine', freq: 440, freqEnd: 110, dur: 1.6, gain: 0.1, filter: 2000 },
+  'chronos.shatter': { wave: 'square', freq: 2637, dur: 0.12, gain: 0.08, filter: 7000, notes: [0, -2, -7, -3, -12, -14], step: 0.045 },
 };
 
 /** Klangfarbe je Schule für den prozeduralen Rückfall. */

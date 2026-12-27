@@ -34,18 +34,22 @@ export interface SummonSpec {
   rise: number;
   /** Blickrichtung: 1 = nach rechts (Rig-Vorgabe), −1 = gespiegelt (Wirker steht rechts). */
   facing: 1 | -1;
-  /** Art des Erscheinens: rise (Gate, aus dem Bodenportal), ascend (aus dem Eis empor), grow (aus Wurzeln wachsen), reach (aus dem Riss schnellen). */
-  emerge?: 'rise' | 'ascend' | 'grow' | 'reach';
+  /**
+   * Art des Erscheinens: rise (Gate, aus dem Bodenportal), ascend (aus dem Eis empor), grow (aus Wurzeln wachsen), reach
+   * (aus dem Riss schnellen), descend (gleitet aus dem Himmel herab, Phönix), unfold (klappt aus einer Linie auf, Uhr).
+   */
+  emerge?: SummonEmerge;
 }
 
+export type SummonEmerge = 'rise' | 'ascend' | 'grow' | 'reach' | 'descend' | 'unfold';
 /** Licht der Arena während eines Signaturzaubers (STEP_VARIANTS light.mood). */
-export type LightMood = 'frost' | 'storm' | 'verdant' | 'eclipse';
+export type LightMood = 'frost' | 'storm' | 'verdant' | 'eclipse' | 'radiant' | 'cosmic' | 'stasis';
 /** Kamerafahrt (camera_path.move). */
-export type CameraMove = 'crane_up' | 'storm_sway' | 'dolly_in' | 'dutch_tilt';
+export type CameraMove = 'crane_up' | 'storm_sway' | 'dolly_in' | 'dutch_tilt' | 'sky_descend' | 'rift_pullback' | 'tick_push';
 /** Beben (shake.pattern); ohne Angabe das gleichmäßige Wackeln der Gate-Zauber. */
-export type ShakePattern = 'quake' | 'thunder' | 'rumble' | 'throb';
+export type ShakePattern = 'quake' | 'thunder' | 'rumble' | 'throb' | 'flare' | 'barrage' | 'shatter';
 /** Trefferreaktion (hit_react.style); ohne Angabe das Zurückweichen der Gate-Zauber. */
-export type HitStyle = 'freeze' | 'jolt' | 'entangle' | 'wither';
+export type HitStyle = 'freeze' | 'jolt' | 'entangle' | 'wither' | 'sear' | 'stagger' | 'stutter';
 
 /** Was die Szene zum Zeichnen anbietet (arenaFx.ts; in Tests ein Protokoll). */
 export interface StepHost {
@@ -110,6 +114,29 @@ export interface StepHost {
   voidRift(at: Point, dur: number, scale: number, style: FxStyle): void;
   /** Schattenranken von `from` zu den Zielen, die sie in dunkle Magie hüllen. */
   shadowTendrils(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void;
+  /* Signaturzauber (Task 22) */
+  /** Lichtstrahlen fallen schräg von oben auf `at` und in die Arena (`count` Strahlenbündel). */
+  sunRays(at: Point, count: number, dur: number, style: FxStyle): void;
+  /** Magische Federn wirbeln spiralförmig um `at` empor und sinken dann schaukelnd herab. */
+  featherStorm(at: Point, count: number, dur: number, style: FxStyle): void;
+  /** Sturzflug des Phönix: goldene Feuerspur im Bogen von `from` nach `to`, Sonnenstoß und Federn am Ziel. */
+  sunDive(from: Point, to: Point, dur: number, width: number, style: FxStyle): void;
+  /** Sonnenring senkt sich auf die Figur (`slot`) und legt sich um sie (Heilung/Schild des Wirkers). */
+  sunHalo(slot: number, dur: number, style: FxStyle): void;
+  /** Kosmischer Riss am Himmel über `at`: Sternenfeld im Spalt, Nebelschein. */
+  cosmicRift(at: Point, dur: number, scale: number, style: FxStyle): void;
+  /** Sternbild: Sterne über den Zielen, durch Linien verbunden (markiert die Einschlagpunkte). */
+  constellation(points: Point[], dur: number, style: FxStyle): void;
+  /** Sternenfragmente stürzen aus dem Riss (`from`) in die Ziele, dazu `count` freie Einschläge in der Arena. */
+  starFall(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void;
+  /** Druckwelle magischer Energie an jedem Einschlag. */
+  novaRing(points: Point[], radius: number, dur: number, style: FxStyle): void;
+  /** Zahnräder schweben drehend durch die Arena (`count`). */
+  gearDrift(dur: number, count: number, style: FxStyle): void;
+  /** Zeitfragmente: drift = schweben langsam durch die Arena, burst = schießen von `from` auf `to`. */
+  timeShards(mode: 'drift' | 'burst', from: Point, to: Point | null, count: number, dur: number, style: FxStyle): void;
+  /** Sprünge laufen über das Zifferblatt bei `at` (Radius in Einheiten), bis es zerbricht. */
+  dialCrack(at: Point, radius: number, dur: number, style: FxStyle): void;
   /** Plätze derselben Seite wie `slot` (Flächenzauber: alle Gegner); ohne Angabe nur `slot`. */
   teamSlots?(slot: number): number[];
   wait(ms: number): Promise<void>;
@@ -134,6 +161,7 @@ interface RunCtx {
   actor: number | null;
   target: number | null;
   cameraShake: boolean;
+  slowMotion: boolean;
   particleBudget: number;
 }
 
@@ -164,7 +192,7 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
       const b = c.target === null ? null : c.host.slotPoint(c.target, 'foot');
       const at = between(c, num(c.p.toward) ?? 0.3);
       const facing: 1 | -1 = a && b && b.x < a.x ? -1 : 1;
-      const emerge = c.p.emerge === 'ascend' || c.p.emerge === 'grow' || c.p.emerge === 'reach' ? c.p.emerge : 'rise';
+      const emerge = variant<SummonEmerge>(c.p.emerge, EMERGES) ?? 'rise';
       c.host.summonRig(c.item.seq, at, c.item.dur, {
         rig: c.p.rig, scale: clamp(num(c.p.scale) ?? 1, 0.3, 3), rise: clamp(num(c.p.rise) ?? 0, 0, c.item.dur), facing, emerge,
       }, c.style);
@@ -181,7 +209,8 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
   },
   ground_effect: (c) => { const at = c.at('at', 'target', 'foot'); if (at) c.host.groundEffect(at, clamp(num(c.p.radius) ?? 70, 20, 400), c.item.dur, c.style); },
   shake: (c) => { if (c.cameraShake) c.host.shake(c.item.dur, clamp(num(c.p.intensity) ?? 0.004, 0, 0.03), variant<ShakePattern>(c.p.pattern, SHAKES)); },
-  slowmo: (c) => c.host.slowmo(c.item.dur, clamp(num(c.p.factor) ?? 0.5, 0.2, 1)),
+  // Zeitlupe nur, wo das Grafikprofil sie erlaubt (Ultra; profileParams.slowMotion) – sie ist reine Inszenierung.
+  slowmo: (c) => { if (c.slowMotion) c.host.slowmo(c.item.dur, clamp(num(c.p.factor) ?? 0.5, 0.2, 1)); },
   flash: (c) => c.host.flash(c.item.dur, clamp(num(c.p.alpha) ?? 0.3, 0, 0.6), c.style),
   darken: (c) => c.host.darken(c.item.dur, clamp(num(c.p.alpha) ?? 0.4, 0, 0.7)),
   sfx: (c) => { if (typeof c.p.sound === 'string' && c.p.sound !== '') c.host.sfx(c.p.sound, c.item.seq); },
@@ -241,6 +270,49 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
     const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'center'); return p ? [p] : []; });
     if (from && pts.length > 0) c.host.shadowTendrils(from, pts, Math.min(c.particleBudget, Math.max(1, Math.floor(num(c.p.count) ?? 5))), c.item.dur, c.style);
   },
+  sun_rays: (c) => {
+    const at = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('at', 'actor', 'foot');
+    if (at) c.host.sunRays(at, budget(c, c.p.count, 5, 2), c.item.dur, c.style);
+  },
+  feather_storm: (c) => {
+    const at = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('at', 'actor', 'center');
+    if (at) c.host.featherStorm(at, budget(c, c.p.count, 18, 3), c.item.dur, c.style);
+  },
+  sun_dive: (c) => { const a = c.at('from', 'actor', 'center'), b = c.at('to', 'target', 'center'); if (a && b) c.host.sunDive(a, b, c.item.dur, clamp(num(c.p.width) ?? 22, 4, 80), c.style); },
+  sun_halo: (c) => { const slot = c.p.on === 'target' ? c.target : c.actor; if (slot !== null) c.host.sunHalo(slot, c.item.dur, c.style); },
+  cosmic_rift: (c) => {
+    // Riss am Himmel: über dem Punkt zwischen Wirker und Ziel (toward), in Höhe `lift` × Bühnenhöhe über dem Boden.
+    const base = between(c, num(c.p.toward) ?? 0.6);
+    const sky = c.host.center();
+    const lift = clamp(num(c.p.lift) ?? 0.5, 0, 1);
+    c.host.cosmicRift({ x: base.x, y: base.y + (sky.y - base.y) * (1 + lift) }, c.item.dur, clamp(num(c.p.scale) ?? 1, 0.2, 4), c.style);
+  },
+  constellation: (c) => {
+    const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'head'); return p ? [p] : []; });
+    if (pts.length > 0) c.host.constellation(pts, c.item.dur, c.style);
+  },
+  star_fall: (c) => {
+    const base = between(c, num(c.p.toward) ?? 0.6);
+    const sky = c.host.center();
+    const from = { x: base.x, y: base.y + (sky.y - base.y) * (1 + clamp(num(c.p.lift) ?? 0.5, 0, 1)) };
+    const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'center'); return p ? [p] : []; });
+    c.host.starFall(from, pts, budget(c, c.p.extra, 6, 0), c.item.dur, c.style);
+  },
+  nova_ring: (c) => {
+    const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'foot'); return p ? [p] : []; });
+    if (pts.length > 0) c.host.novaRing(pts, clamp(num(c.p.radius) ?? 120, 30, 400), c.item.dur, c.style);
+  },
+  gear_drift: (c) => c.host.gearDrift(c.item.dur, budget(c, c.p.count, 8, 2), c.style),
+  time_shards: (c) => {
+    const count = budget(c, c.p.count, 10, 2);
+    if (c.p.mode === 'burst') {
+      const from = c.at('from', 'actor', 'center'), to = c.at('to', 'target', 'center');
+      if (from && to) c.host.timeShards('burst', from, to, count, c.item.dur, c.style);
+      return;
+    }
+    c.host.timeShards('drift', c.host.center(), null, count, c.item.dur, c.style);
+  },
+  dial_crack: (c) => { const at = c.at('at', 'actor', 'center'); if (at) c.host.dialCrack(at, clamp(num(c.p.radius) ?? 60, 10, 300), c.item.dur, c.style); },
   number: (c) => feedback(c),
   status_icon: (c) => feedback(c),
   banner: (c) => {
@@ -254,10 +326,20 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
   },
 };
 
-const SHAKES: readonly ShakePattern[] = ['quake', 'thunder', 'rumble', 'throb'];
-const HITS: readonly HitStyle[] = ['freeze', 'jolt', 'entangle', 'wither'];
-const MOODS: readonly LightMood[] = ['frost', 'storm', 'verdant', 'eclipse'];
-const MOVES: readonly CameraMove[] = ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt'];
+const SHAKES: readonly ShakePattern[] = ['quake', 'thunder', 'rumble', 'throb', 'flare', 'barrage', 'shatter'];
+const HITS: readonly HitStyle[] = ['freeze', 'jolt', 'entangle', 'wither', 'sear', 'stagger', 'stutter'];
+const MOODS: readonly LightMood[] = ['frost', 'storm', 'verdant', 'eclipse', 'radiant', 'cosmic', 'stasis'];
+const MOVES: readonly CameraMove[] = ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt', 'sky_descend', 'rift_pullback', 'tick_push'];
+const EMERGES: readonly SummonEmerge[] = ['rise', 'ascend', 'grow', 'reach', 'descend', 'unfold'];
+
+/**
+ * Anzahl der Teile eines Signaturschritts: `params[name]` (Vorgabe `fallback`), gedeckelt durch das Partikelbudget des
+ * Grafikprofils (BattleScene: min(48, particles / 4) → Niedrig 3, Hoch 15, Ultra 30), aber nie unter `floor` – bei
+ * reduzierter Bewegung ist das Budget 0, die Formen sollen dann still eingeblendet trotzdem erscheinen.
+ */
+function budget(c: RunCtx, v: unknown, fallback: number, floor: number): number {
+  return Math.max(floor, Math.min(c.particleBudget, Math.max(0, Math.floor(num(v) ?? fallback))));
+}
 
 /** Benannte Spielart aus den Parametern (vom Parser geprüft); unbekannt → undefined. */
 function variant<T extends string>(v: unknown, allowed: readonly T[]): T | undefined {
@@ -289,6 +371,8 @@ function feedback(c: RunCtx): void {
 
 export interface StepRunnerOptions {
   cameraShake: boolean;
+  /** Zeitlupe erlaubt (Grafikprofil, profileParams.slowMotion); ohne Angabe ja. */
+  slowMotion?: boolean;
   /** Obergrenze für Partikel je Schritt (Grafikprofil); Standard 48. */
   particleBudget?: number;
   /** DOM-Spiegel der Rückmeldungen (Tests, Bildschirmleser). */
@@ -338,6 +422,7 @@ export class StepRunner {
         texture: typeof p.texture === 'string' && (FX_TEXTURE_NAMES as readonly string[]).includes(p.texture) ? `fx:${p.texture}` : null,
       },
       cameraShake: this.opts.cameraShake,
+      slowMotion: this.opts.slowMotion ?? true,
       particleBudget: Math.max(0, Math.floor(this.opts.particleBudget ?? 48)),
       at: (name, fallback, anchor = 'center') => {
         const which = p[name] === 'actor' || p[name] === 'target' || p[name] === 'center' || p[name] === 'summon' ? p[name] : fallback;

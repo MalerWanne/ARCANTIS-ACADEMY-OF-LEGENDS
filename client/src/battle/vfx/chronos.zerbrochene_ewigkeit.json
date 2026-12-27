@@ -1,0 +1,36 @@
+{
+  "key": "chronos.zerbrochene_ewigkeit",
+  "signature": true,
+  "full": [
+    { "kind": "light", "at": 0, "dur": 5600, "params": { "mood": "stasis", "strength": 0.5 } },
+    { "kind": "rune_circle", "at": 0, "dur": 800, "params": { "at": "actor", "scale": 1, "color": "#5fe0d2" } },
+    { "kind": "sfx", "at": 200, "dur": 0, "params": { "sound": "spellfx.chronos.freeze" } },
+    { "kind": "summon", "at": 500, "dur": 4600, "params": { "rig": "giant_clock", "toward": 0.4, "scale": 1.1, "rise": 900, "emerge": "unfold" } },
+    { "kind": "sfx", "at": 600, "dur": 0, "params": { "sound": "summon.giant_clock.tick" } },
+    { "kind": "gear_drift", "at": 900, "dur": 4000, "params": { "count": 8 } },
+    { "kind": "camera_path", "at": 1000, "dur": 3000, "params": { "move": "tick_push", "on": "target" } },
+    { "kind": "time_shards", "at": 1300, "dur": 2600, "params": { "mode": "drift", "count": 10 } },
+    { "kind": "summon_anim", "at": 1800, "dur": 850, "params": { "anim": "cast" } },
+    { "kind": "dial_crack", "at": 2400, "dur": 1400, "params": { "at": "summon", "radius": 74 } },
+    { "kind": "sfx", "at": 2400, "dur": 0, "params": { "sound": "summon.giant_clock.toll" } },
+    { "kind": "sfx", "at": 3250, "dur": 0, "params": { "sound": "spellfx.chronos.shatter" } },
+    { "kind": "slowmo", "at": 3250, "dur": 500, "params": { "factor": 0.4 } },
+    { "kind": "shake", "at": 3250, "dur": 800, "params": { "pattern": "shatter", "intensity": 0.009 } },
+    { "kind": "summon_anim", "at": 3250, "dur": 650, "params": { "anim": "attack" } },
+    { "kind": "time_shards", "at": 3250, "dur": 900, "params": { "mode": "burst", "from": "summon", "to": "target", "count": 12 } },
+    { "kind": "wait_for_event", "at": 3650, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 3650, "dur": 900, "params": { "style": "stutter" } },
+    { "kind": "summon_anim", "at": 4400, "dur": 700, "params": { "anim": "defeat" } }
+  ],
+  "short": [
+    { "kind": "light", "at": 0, "dur": 2400, "params": { "mood": "stasis", "strength": 0.4 } },
+    { "kind": "summon", "at": 0, "dur": 2300, "params": { "rig": "giant_clock", "toward": 0.4, "scale": 1.1, "rise": 400, "emerge": "unfold" } },
+    { "kind": "sfx", "at": 0, "dur": 0, "params": { "sound": "summon.giant_clock.tick" } },
+    { "kind": "gear_drift", "at": 200, "dur": 2000, "params": { "count": 4 } },
+    { "kind": "dial_crack", "at": 500, "dur": 800, "params": { "at": "summon", "radius": 74 } },
+    { "kind": "time_shards", "at": 1000, "dur": 600, "params": { "mode": "burst", "from": "summon", "to": "target", "count": 6 } },
+    { "kind": "wait_for_event", "at": 1300, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 1300, "dur": 500, "params": { "style": "stutter" } },
+    { "kind": "summon_anim", "at": 1800, "dur": 450, "params": { "anim": "defeat" } }
+  ]
+}

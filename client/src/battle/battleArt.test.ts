@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { battleAssetKeys, FX_TEXTURES, paintFallback, parseBattleManifest } from './assets';
+import { battleAssetKeys, FX_TEXTURES, fxForSchool, paintFallback, parseBattleManifest, SCHOOL_FX } from './assets';
 import battleArt from './battleArt.json';
 import { ENEMY_RIGS, enemyPartFile, enemyPartTexture, rigSeams, SEAM_ROT_LIMIT } from './enemyManifest';
 import { animDuration, composeRig, ENEMY_ANIMS, ROOT as ROOT_PART, rigTop, sampleAnim, type EnemyRigDef } from './enemyRig';
@@ -34,15 +34,16 @@ describe('Kampfmanifest', () => {
   });
 
   // Ruling 16 (M3-C Task 21): Budget je Kampf statt für alle Kampfgrafiken zusammen. Ein Kampf lädt nur seine Arena,
-  // die Gegner dieser Arena und die Beschwörungen der eigenen Schule (BattleScene → loadBattleAssets); Effekte immer.
-  it('Größenbudget je Kampf: Arena + ihre möglichen Gegner + Beschwörungen einer Schule + Effekte ≤ 2,5 MB', () => {
+  // die Gegner dieser Arena und die Beschwörungen der eigenen Schule (BattleScene → loadBattleAssets); Effekte immer,
+  // ab Task 22 dazu die Schuleffekte (Lichtfeder, Sternenfragment) nur für ihre Schule. Geprüft über alle acht Schulen.
+  it('Größenbudget je Kampf: Arena + ihre möglichen Gegner + Beschwörungen und Effekte einer Schule + Effekte ≤ 2,5 MB', () => {
     const size = (key: string) => (Object.hasOwn(files, key) ? statSync(join(PUBLIC, files[key]!)).size : 0);
     const enemies = Object.keys(ENEMY_RIGS);
     let worst = 0;
     for (const arena of ARENA_KEYS) {
       const own = enemies.filter((e) => arenaForEnemy(e) === arena);
-      for (const school of [null, ...Object.keys(SCHOOL_SUMMONS)]) {
-        const keys = new Set(battleAssetKeys(arena, own, summonsForSchool(school)));
+      for (const school of [null, ...SCHOOLS]) {
+        const keys = new Set(battleAssetKeys(arena, own, summonsForSchool(school), fxForSchool(school)));
         const bytes = [...keys].reduce((n, k) => n + size(k), 0);
         worst = Math.max(worst, bytes);
         expect(bytes, `${arena} / ${school ?? 'ohne Beschwörung'}`).toBeLessThanOrEqual(2.5 * 1024 * 1024);
@@ -59,13 +60,16 @@ describe('Kampfmanifest', () => {
   it('Hintergrund höchstens 1920 px breit, Effekte höchstens 512 px', async () => {
     const bg = await sharp(join(PUBLIC, files['arena:training:backdrop']!)).metadata();
     expect(bg.width).toBeLessThanOrEqual(1920);
-    for (const fx of FX_TEXTURES) {
+    for (const fx of [...FX_TEXTURES, ...Object.values(SCHOOL_FX).flat()]) {
       const m = await sharp(join(PUBLIC, files[fx]!)).metadata();
       expect(Math.max(m.width ?? 0, m.height ?? 0), fx).toBeLessThanOrEqual(512);
       expect(m.hasAlpha, `${fx} hat Alpha (Schwarz → Transparenz)`).toBe(true);
     }
   });
 });
+
+/** Alle acht Schulen (shared/data/schools.json). */
+const SCHOOLS = ['inferno', 'frost', 'tempest', 'nature', 'umbra', 'celestial', 'astral', 'chronos'] as const;
 
 /** Teile mit Bild: Seitenverhältnis des Bildes = Seitenverhältnis von size (sonst verzerrt das Rig). */
 async function expectPartsMatch(def: EnemyRigDef, fileOf: (part: string) => string): Promise<void> {
@@ -285,13 +289,38 @@ describe.each(SIG_SUMMONS)('Beschwörung %s (gemalt, zerlegt, Task 21)', (key) =
 });
 
 describe('Beschwörungen je Schule (Ruling 16: je Kampf geladen)', () => {
-  it('Signaturzauber mit Beschwörung: Inferno, Frost, Natur, Finsternis; Sturm ohne (prozedural); Unbekanntes leer', () => {
+  it('Signaturzauber mit Beschwörung: Inferno, Frost, Natur, Finsternis, Himmlisch, Chronos; Sturm und Astral ohne; Unbekanntes leer', () => {
     expect(summonsForSchool('inferno')).toEqual(['feuerwyrm']);
     expect(summonsForSchool('frost')).toEqual(['frost_titan']);
     expect(summonsForSchool('nature')).toEqual(['world_tree_guardian']);
     expect(summonsForSchool('umbra')).toEqual(['shadow_hand']);
-    for (const s of ['tempest', 'celestial', 'astral', 'chronos', 'gibtsnicht', null]) expect(summonsForSchool(s)).toEqual([]);
+    expect(summonsForSchool('celestial')).toEqual(['sun_phoenix']);
+    expect(summonsForSchool('chronos')).toEqual(['giant_clock']);
+    for (const s of ['tempest', 'astral', 'gibtsnicht', null]) expect(summonsForSchool(s)).toEqual([]);
     for (const list of Object.values(SCHOOL_SUMMONS)) for (const k of list ?? []) expect(summonRigDef(k), k).not.toBeNull();
+  });
+
+  it('Schuleffekte (Task 22): Lichtfeder nur für Himmlisch, Sternenfragment nur für Astral – gemalt, mit Alpha, im Manifest', () => {
+    expect(fxForSchool('celestial')).toEqual(['fx:light_feather']);
+    expect(fxForSchool('astral')).toEqual(['fx:star_fragment']);
+    for (const s of ['inferno', 'frost', 'tempest', 'nature', 'umbra', 'chronos', 'gibtsnicht', null]) expect(fxForSchool(s)).toEqual([]);
+    for (const k of Object.values(SCHOOL_FX).flat()) {
+      expect(files[k], k).toMatch(/^fx\/.+\.webp$/);
+      expect((FX_TEXTURES as readonly string[]).includes(k), `${k} nicht in jedem Kampf`).toBe(false);
+    }
+    const plain = battleAssetKeys('training', [], [], fxForSchool('celestial'));
+    expect(plain).toContain('fx:light_feather');
+    expect(plain).not.toContain('fx:star_fragment');
+  });
+
+  it('Uhr: Zeiger drehen frei (ohne Naht) über dem Zifferblatt, Phönix-Teile alle am Leib', () => {
+    const clock = summonRigDef('giant_clock')!;
+    const byId = Object.fromEntries(clock.parts.map((p) => [p.id, p]));
+    expect(byId.handMinute!.parent).toBe('dial');
+    expect(byId.handHour!.parent).toBe('dial');
+    expect(byId.handMinute!.z).toBeGreaterThan(byId.dial!.z);
+    const phoenix = summonRigDef('sun_phoenix')!;
+    for (const p of phoenix.parts) if (p.id !== 'body') expect(p.parent, p.id).toBe('body');
   });
 
   it('Ladeliste einer Frost-Figur enthält nur die Teile des Frosttitans, keine fremden Beschwörungen', () => {

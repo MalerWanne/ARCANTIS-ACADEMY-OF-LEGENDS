@@ -2,6 +2,7 @@
 // für jedes fehlende oder nicht ladbare Bild ein prozeduraler Ersatz (der Vordergrund hat keinen: ohne Bild entfällt
 // er). Der Kampf läuft immer weiter: loadBattleAssets wirft nie.
 // Gemeldet (Fehlerprotokoll) wird nur, was im Manifest steht und nicht lädt – noch nicht gelieferte Bilder sind kein Fehler.
+import type { SchoolKey } from '@shared/data';
 import { reportClientError } from '../net/clientErrors';
 import { moteCanvas } from '../game/textures';
 import { loadImage as loadImageFile } from '../game/sprites';
@@ -33,17 +34,31 @@ export interface BattleAssetDeps {
   timeoutMs?: number;
 }
 
-/** Effekttexturen für die Choreografien (Task 15): Flammenzunge, Glut, Eissplitter. */
+/** Effekttexturen für die Choreografien (Task 15), in jedem Kampf geladen: Flammenzunge, Glut, Eissplitter. */
 export const FX_TEXTURES = ['fx:flame_tongue', 'fx:ember', 'fx:ice_shard'] as const;
 
 /**
- * Schlüssel einer Arena (Hintergrund, Vordergrund, Boden, Kampfkreis), gemeinsame Effekte und Effekttexturen, je
- * Gegner die Teile seines Rigs (enemyManifest.ts), je Beschwörung die ihres (summonManifest.ts).
+ * Gemalte Effekte, die nur ein Signaturzauber braucht (Task 22): geladen nur in Kämpfen einer Figur dieser Schule
+ * (Ruling 16, je Kampf statt alles vorab) – Lichtfeder (Ruf des Sonnenphönix), Sternenfragment (Sternenkatastrophe).
  */
-export function battleAssetKeys(arena: ArenaKey, enemies: readonly string[] = [], summons: readonly string[] = []): string[] {
+export const SCHOOL_FX: Readonly<Partial<Record<SchoolKey, readonly string[]>>> = {
+  celestial: ['fx:light_feather'], astral: ['fx:star_fragment'],
+};
+
+export function fxForSchool(school: string | null | undefined): string[] {
+  return school && Object.hasOwn(SCHOOL_FX, school) ? [...SCHOOL_FX[school as SchoolKey]!] : [];
+}
+
+/**
+ * Schlüssel einer Arena (Hintergrund, Vordergrund, Boden, Kampfkreis), gemeinsame Effekte und Effekttexturen, je
+ * Gegner die Teile seines Rigs (enemyManifest.ts), je Beschwörung die ihres (summonManifest.ts), dazu die
+ * Schuleffekte (`fx`, SCHOOL_FX).
+ */
+export function battleAssetKeys(arena: ArenaKey, enemies: readonly string[] = [], summons: readonly string[] = [], fx: readonly string[] = []): string[] {
   const keys = [`arena:${arena}:backdrop`, `arena:${arena}:foreground`, `arena:${arena}:floor`, `arena:${arena}:circle`, 'battle:mote', 'battle:crystal', ...FX_TEXTURES];
   for (const e of new Set(enemies)) keys.push(...enemyPartTextures(e));
   for (const s of new Set(summons)) keys.push(...summonPartTextures(s));
+  for (const f of new Set(fx)) if (!keys.includes(f)) keys.push(f);
   return keys;
 }
 
@@ -77,8 +92,8 @@ function defaultReport(failed: string[]): void {
   void reportClientError({ kind: 'http', asset: failed.length === 1 ? failed[0]! : `${failed[0]} (+${failed.length - 1})`, message: `Kampfgrafik ersetzt: ${failed.join(', ')}`.slice(0, 500) });
 }
 
-export async function loadBattleAssets(arena: ArenaKey, deps: BattleAssetDeps = {}, enemies: readonly string[] = [], summons: readonly string[] = []): Promise<{ ok: boolean; missing: string[] }> {
-  const keys = battleAssetKeys(arena, enemies, summons);
+export async function loadBattleAssets(arena: ArenaKey, deps: BattleAssetDeps = {}, enemies: readonly string[] = [], summons: readonly string[] = [], fx: readonly string[] = []): Promise<{ ok: boolean; missing: string[] }> {
+  const keys = battleAssetKeys(arena, enemies, summons, fx);
   const report = deps.report ?? defaultReport;
   const paint = deps.paint ?? ((key: string) => paintFallback(key));
   const install = deps.install ?? (() => undefined);

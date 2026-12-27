@@ -1,0 +1,36 @@
+{
+  "key": "celestial.ruf_des_sonnenphoenix",
+  "signature": true,
+  "full": [
+    { "kind": "light", "at": 0, "dur": 5600, "params": { "mood": "radiant", "strength": 0.5 } },
+    { "kind": "rune_circle", "at": 0, "dur": 800, "params": { "at": "actor", "scale": 1.15, "color": "#ffd36a" } },
+    { "kind": "sfx", "at": 200, "dur": 0, "params": { "sound": "spellfx.celestial.choir" } },
+    { "kind": "sun_rays", "at": 300, "dur": 4800, "params": { "toward": 0.36, "count": 5 } },
+    { "kind": "camera_path", "at": 400, "dur": 3400, "params": { "move": "sky_descend", "on": "target" } },
+    { "kind": "feather_storm", "at": 700, "dur": 3200, "params": { "toward": 0.36, "count": 18 } },
+    { "kind": "summon", "at": 1000, "dur": 4300, "params": { "rig": "sun_phoenix", "toward": 0.36, "scale": 1, "rise": 800, "emerge": "descend" } },
+    { "kind": "sfx", "at": 1100, "dur": 0, "params": { "sound": "summon.sun_phoenix.cry" } },
+    { "kind": "summon_anim", "at": 2000, "dur": 850, "params": { "anim": "cast" } },
+    { "kind": "shake", "at": 2100, "dur": 500, "params": { "pattern": "flare", "intensity": 0.005 } },
+    { "kind": "summon_anim", "at": 2900, "dur": 650, "params": { "anim": "attack" } },
+    { "kind": "sfx", "at": 2950, "dur": 0, "params": { "sound": "summon.sun_phoenix.dive" } },
+    { "kind": "sun_dive", "at": 2950, "dur": 900, "params": { "from": "summon", "to": "target", "width": 24 } },
+    { "kind": "wait_for_event", "at": 3400, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 3400, "dur": 800, "params": { "style": "sear" } },
+    { "kind": "sun_halo", "at": 3700, "dur": 1500, "params": { "on": "actor" } },
+    { "kind": "summon_anim", "at": 4500, "dur": 800, "params": { "anim": "defeat" } }
+  ],
+  "short": [
+    { "kind": "light", "at": 0, "dur": 2400, "params": { "mood": "radiant", "strength": 0.4 } },
+    { "kind": "sun_rays", "at": 0, "dur": 2200, "params": { "toward": 0.36, "count": 3 } },
+    { "kind": "summon", "at": 150, "dur": 2200, "params": { "rig": "sun_phoenix", "toward": 0.36, "scale": 1, "rise": 400, "emerge": "descend" } },
+    { "kind": "sfx", "at": 150, "dur": 0, "params": { "sound": "summon.sun_phoenix.cry" } },
+    { "kind": "feather_storm", "at": 200, "dur": 1600, "params": { "toward": 0.36, "count": 8 } },
+    { "kind": "summon_anim", "at": 900, "dur": 450, "params": { "anim": "attack" } },
+    { "kind": "sun_dive", "at": 950, "dur": 450, "params": { "from": "summon", "to": "target", "width": 20 } },
+    { "kind": "wait_for_event", "at": 1350, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 1350, "dur": 500, "params": { "style": "sear" } },
+    { "kind": "sun_halo", "at": 1500, "dur": 800, "params": { "on": "actor" } },
+    { "kind": "summon_anim", "at": 1900, "dur": 450, "params": { "anim": "defeat" } }
+  ]
+}

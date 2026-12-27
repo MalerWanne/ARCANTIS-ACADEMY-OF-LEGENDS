@@ -7,6 +7,7 @@ import type { GraphicsProfile, ProfileParams } from '../state/graphicsProfile';
 import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { loadBattleAssets, type TextureSource } from './assets';
 import { summonsForSchool } from './summonManifest';
+import { fxForSchool } from './assets';
 import { ACTOR_BOX, fitFigure, hudBand, slotPosition, unstackPlates, type SlotPos } from './layout';
 import { transitionDuration, transitionTimeline, type TransitionItem } from './transition';
 import { StepRunner, castsOf, eventTypesOf, type Point } from './stepRunner';
@@ -138,12 +139,13 @@ export class BattleScene extends Phaser.Scene {
     this.effects.loadIcons();
     this.mirror = new FeedbackMirror(this.game.canvas.parentElement ?? document.body);
     this.runner = new StepRunner(this.effects, {
-      cameraShake: this.cfg.graphics.cameraShake, particleBudget: Math.min(48, Math.floor(this.cfg.graphics.particles / 4)), mirror: this.mirror,
+      cameraShake: this.cfg.graphics.cameraShake, slowMotion: this.cfg.graphics.slowMotion, particleBudget: Math.min(48, Math.floor(this.cfg.graphics.particles / 4)), mirror: this.mirror,
     });
     const enemies = (this.cfg.view.participants ?? []).flatMap((p) => (p.team === 'enemy' && p.enemyKey ? [p.enemyKey] : []));
     // Beschwörungen nur für die Schule der eigenen Figur (ihr Signaturzauber): je Kampf geladen, nicht alle vorab (Ruling 16).
+    // Dazu die gemalten Effekte, die nur der Signaturzauber dieser Schule braucht (Lichtfeder, Sternenfragment).
     const summons = summonsForSchool(this.cfg.playerSchool);
-    this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies, summons)
+    this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies, summons, fxForSchool(this.cfg.playerSchool))
       .then((res) => { this.missing = res.missing; })
       .catch(() => undefined)
       .then(() => { if (this.sys.isActive()) this.build(); });

@@ -1,6 +1,8 @@
 // Rig-Manifest der Beschwörungen aus Spielerzaubern (reine Darstellung, kein Kampfteilnehmer): der Feuerwyrm aus
 // „Ruf des Feuerwyrms“ (Gate), ab Task 21 der Frosttitan („Zorn des Frosttitans“), der Wächter des Weltenbaums und die
-// Schattenhand („Fluch der Finsternis“); „Auge des Sturms“ hat keine Beschwörung (Wolken und Blitze sind prozedural). Gleiches Format wie die Gegner (EnemyRigDef, abspielbar mit createEnemyRig); Texturen heißen
+// Schattenhand („Fluch der Finsternis“), ab Task 22 der Sonnenphönix („Ruf des Sonnenphönix“) und die riesige Uhr
+// („Zerbrochene Ewigkeit“); „Auge des Sturms“ und „Sternenkatastrophe“ haben keine Beschwörung (Wolken, Blitze, Riss und
+// Sternenfragmente sind Effekte). Gleiches Format wie die Gegner (EnemyRigDef, abspielbar mit createEnemyRig); Texturen heißen
 // `summon:<key>:<teil>`, Dateien `summons/<key>/<teil>.webp` im Kampfmanifest. Teile und Gelenke stammen aus dem
 // Zerlegen von fire_wyrm.png (tools/assets/battle → battleArt.json). Die Choreografie (Task 15) entscheidet, wann und
 // wo die Beschwörung erscheint; die Grundanimationen hier sind nur ihr Bewegungsvorrat. Blickrichtung: nach rechts
@@ -71,6 +73,40 @@ export const SUMMON_RIGS: Record<string, EnemyRigDef> = {
     strike: [['fingers', 0.25], ['thumb', 0.22], ['palm', 0.1]], lunge: -16,
     raise: [['fingers', -0.16], ['thumb', -0.2]], fall: 'dissolve',
   }, 'umbra'),
+  // Sonnenphönix (Task 22): Leib mit Krallen, Kopf mit Hals und Federkrone, weiter vorderer und schmaler hinterer Flügel,
+  // langer Flammenschweif. Schwebt mit Flügelschlag; Angriff = Kopf stößt vor, Flügel schlagen. Blick nach rechts.
+  sun_phoenix: summonRig('sun_phoenix', 2.0, [
+    cutPart('sun_phoenix', { id: 'wingFar', parent: 'body', z: 0, shape: 'wedge', color: '#ffd36a' }, { pivot: [0.16, 0.68], at: [11, -19], size: [28, 41] }),
+    cutPart('sun_phoenix', { id: 'tail', parent: 'body', z: 1, shape: 'wedge', color: '#ffe9a8' }, { pivot: [0.95, 0.14], at: [-7, -2], size: [58, 50] }),
+    cutPart('sun_phoenix', { id: 'body', z: 2, shape: 'roundRect', color: '#ffd36a' }, { pivot: [0.55, 0.72], at: [10, -41], size: [29, 39] }),
+    cutPart('sun_phoenix', { id: 'wingNear', parent: 'body', z: 3, shape: 'wedge', color: '#ffe08a' }, { pivot: [0.9, 0.78], at: [-4, -18], size: [64, 57] }),
+    cutPart('sun_phoenix', { id: 'head', parent: 'body', z: 4, shape: 'ellipse', color: '#fff1cf', deco: ['glowEyes'] }, { pivot: [0.69, 0.93], at: [4, -23], size: [20, 27] }),
+  ], {
+    // Nähte (battleArt.json): Leib mit allen Teilen, vorderer Flügel mit Kopf und Schweif – Summen ≤ SEAM_ROT_LIMIT.
+    period: 1800, hover: 6, breathe: 'body', sway: [['wingNear', 0.1], ['wingFar', -0.12], ['tail', 0.06], ['head', 0.04]],
+    strike: [['head', -0.12], ['wingNear', 0.12], ['wingFar', -0.18]], lunge: -14,
+    raise: [['wingNear', -0.2], ['wingFar', 0.14], ['head', -0.1]], fall: 'dissolve',
+  }, 'celestial'),
+  // Riesige magische Uhr (Task 22): Zahnradring mit Turmspitze, Zifferblatt aus Glas, zwei frei drehbare Zeiger
+  // (Pipeline: free, das Zifferblatt darunter übermalt), Pendel. Im Leerlauf läuft der Minutenzeiger rückwärts, das
+  // Pendel schwingt; Wirken = Stundenzeiger dreht zurück, Angriff = Zeiger schnellen vor.
+  giant_clock: summonRig('giant_clock', 2.1, [
+    cutPart('giant_clock', { id: 'pendant', parent: 'ring', z: 1, shape: 'capsule', color: '#c9a050' }, { pivot: [0.5, 0.13], at: [0, 29], size: [15, 38] }),
+    cutPart('giant_clock', { id: 'ring', z: 2, shape: 'ellipse', color: '#c9a050' }, { pivot: [0.5, 0.58], at: [0, -61], size: [62, 69] }),
+    cutPart('giant_clock', { id: 'dial', parent: 'ring', z: 3, shape: 'ellipse', color: '#1f6f78' }, { pivot: [0.5, 0.5], at: [0, 0], size: [45, 45] }),
+    cutPart('giant_clock', { id: 'handHour', parent: 'dial', z: 4, shape: 'capsule', color: '#e0b860' }, { pivot: [1.05, 1.06], at: [0, 0], size: [12, 9] }),
+    cutPart('giant_clock', { id: 'handMinute', parent: 'dial', z: 5, shape: 'capsule', color: '#e0b860' }, { pivot: [0.15, 0.82], at: [0, 0], size: [21, 17] }),
+  ], {
+    period: 1600, hover: 5, breathe: 'dial', sway: [['pendant', 0.14], ['handHour', 0.05]],
+    strike: [['pendant', 0.2]], lunge: -4, raise: [['pendant', -0.16]], fall: 'dissolve',
+    extra: {
+      idle: [{ t: 0, part: 'handMinute', rot: 0 }, { t: 1600, part: 'handMinute', rot: -Math.PI * 2 }],
+      cast: [{ t: 0, part: 'handHour', rot: 0 }, { t: 300, part: 'handHour', rot: -Math.PI }, { t: 600, part: 'handHour', rot: -Math.PI }, { t: 850, part: 'handHour', rot: 0 },
+        { t: 0, part: 'handMinute', rot: 0 }, { t: 425, part: 'handMinute', rot: -Math.PI }, { t: 850, part: 'handMinute', rot: 0 }],
+      attack: [{ t: 0, part: 'handMinute', rot: 0 }, { t: 330, part: 'handMinute', rot: Math.PI }, { t: 650, part: 'handMinute', rot: 0 },
+        { t: 0, part: 'handHour', rot: 0 }, { t: 330, part: 'handHour', rot: Math.PI / 2 }, { t: 650, part: 'handHour', rot: 0 }],
+    },
+  }, 'chronos'),
 };
 
 /**
@@ -83,6 +119,8 @@ const SUMMON_EMIT: Record<string, Record<'head' | 'body', { part: string; at: [n
   frost_titan: { head: { part: 'armR', at: [22, 14] }, body: { part: 'torso', at: [0, -25] } },
   world_tree_guardian: { head: { part: 'armR', at: [5, 29] }, body: { part: 'torso', at: [0, -21] } },
   shadow_hand: { head: { part: 'palm', at: [4, -15] }, body: { part: 'palm', at: [0, -10] } },
+  sun_phoenix: { head: { part: 'head', at: [5, -14] }, body: { part: 'body', at: [2, -14] } },
+  giant_clock: { head: { part: 'dial', at: [0, 0] }, body: { part: 'dial', at: [0, 0] } },
 };
 
 export function summonEmitPoint(key: string, which: 'head' | 'body'): { part: string; at: [number, number] } {
@@ -95,6 +133,7 @@ export function summonEmitPoint(key: string, which: 'head' | 'body'): { part: st
  */
 export const SCHOOL_SUMMONS: Readonly<Partial<Record<SchoolKey, readonly string[]>>> = {
   inferno: ['feuerwyrm'], frost: ['frost_titan'], nature: ['world_tree_guardian'], umbra: ['shadow_hand'],
+  celestial: ['sun_phoenix'], chronos: ['giant_clock'],
 };
 
 export function summonsForSchool(school: string | null | undefined): string[] {

@@ -9,19 +9,17 @@ export const STEP_KINDS = [
   // Signaturzauber Teil D (Task 21): eigene Licht-, Kamera- und Effektschritte je Zauber.
   'light', 'camera_path', 'ice_floor', 'crystal_spikes', 'encase', 'storm_clouds', 'lightning', 'vortex', 'roots',
   'life_bloom', 'void_rift', 'shadow_tendrils',
+  // Signaturzauber Teil D (Task 22): Himmlisch, Astral, Chronos.
+  'sun_rays', 'feather_storm', 'sun_dive', 'sun_halo', 'cosmic_rift', 'constellation', 'star_fall', 'nova_ring',
+  'gear_drift', 'time_shards', 'dial_crack',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** Gemalte Effekttexturen (Kampfmanifest `fx:<name>`), die Schritte über `params.texture` wählen dürfen. */
-export const FX_TEXTURE_NAMES = ['ember', 'flame_tongue', 'ice_shard'] as const;
+export const FX_TEXTURE_NAMES = ['ember', 'flame_tongue', 'ice_shard', 'star_fragment', 'light_feather'] as const;
 /** Bewegungsvorrat einer Beschwörung (Rig-Animationen, enemyRig.ts ENEMY_ANIMS) für `summon_anim`. */
 export const SUMMON_ANIMS = ['idle', 'attack', 'cast', 'hit', 'heal', 'defeat'] as const;
 
-/**
- * Benannte Spielarten einzelner Schritte (Feld je Schrittart → erlaubte Werte). Jede Signatur-Choreografie hat ihr
- * eigenes Licht (light.mood), ihre eigene Kamerafahrt (camera_path.move), ihr eigenes Beben (shake.pattern) und ihre
- * eigene Trefferreaktion (hit_react.style); ohne Angabe gelten die Gate-Formen (Wackeln, Zurückweichen).
- */
 /**
  * Einordnung jeder Schrittart (Ruling 17): `drawn` = setzt eigenes Sichtbares ins Bild (Runenkreis, Geschoss, Eisboden,
  * Blitze, Wurzeln …) – zwei Signaturzauber dürfen davon nur den Runenkreis teilen. `infrastructure` = allgemeine
@@ -34,6 +32,8 @@ export const STEP_CLASS: Readonly<Record<StepKind, 'drawn' | 'infrastructure'>> 
   ground_effect: 'drawn', flash: 'drawn', darken: 'drawn', breath: 'drawn', converge: 'drawn',
   ice_floor: 'drawn', crystal_spikes: 'drawn', encase: 'drawn', storm_clouds: 'drawn', lightning: 'drawn', vortex: 'drawn',
   roots: 'drawn', life_bloom: 'drawn', void_rift: 'drawn', shadow_tendrils: 'drawn',
+  sun_rays: 'drawn', feather_storm: 'drawn', sun_dive: 'drawn', sun_halo: 'drawn', cosmic_rift: 'drawn', constellation: 'drawn',
+  star_fall: 'drawn', nova_ring: 'drawn', gear_drift: 'drawn', time_shards: 'drawn', dial_crack: 'drawn',
   light: 'infrastructure', camera_path: 'infrastructure', camera_focus: 'infrastructure', camera_zoom: 'infrastructure',
   shake: 'infrastructure', slowmo: 'infrastructure', hit_react: 'infrastructure', summon: 'infrastructure',
   summon_anim: 'infrastructure', sfx: 'infrastructure', wait_for_event: 'infrastructure',
@@ -47,22 +47,34 @@ export const STEP_CLASS: Readonly<Record<StepKind, 'drawn' | 'infrastructure'>> 
  * - flicker: Dunkel unter der Wolkendecke, Wetterleuchten hellt es kurz auf (höchstens etwa 1,5 je Sekunde; Sturm).
  * - swell: Lebensenergie steigt vom Boden auf und atmet langsam (Natur).
  * - close: Finsternis zieht sich von den Rändern zusammen (Finsternis).
+ * - beams: warmes Licht fällt in schrägen Strahlenbündeln von oben in die Arena, die langsam wandern (Himmlisch).
+ * - flash_dark: kosmischer Blitz aus dem Riss, danach versinkt die Arena im Dunkel des Alls, Sterne glimmen (Astral).
+ * - tick: die Zeit gefriert – die Farbe weicht aus der Arena, im Takt der Uhr pulsiert sie stufenweise (Chronos).
  */
 export const LIGHT_BEHAVIOUR = {
   frost: { curve: 'creep', from: 'top' },
   storm: { curve: 'flicker', from: 'sky' },
   verdant: { curve: 'swell', from: 'floor' },
   eclipse: { curve: 'close', from: 'edges' },
+  radiant: { curve: 'beams', from: 'above' },
+  cosmic: { curve: 'flash_dark', from: 'rift' },
+  stasis: { curve: 'tick', from: 'center' },
 } as const;
 
+/**
+ * Benannte Spielarten einzelner Schritte (Feld je Schrittart → erlaubte Werte). Jede Signatur-Choreografie hat ihr
+ * eigenes Licht (light.mood), ihre eigene Kamerafahrt (camera_path.move), ihr eigenes Beben (shake.pattern) und ihre
+ * eigene Trefferreaktion (hit_react.style); ohne Angabe gelten die Gate-Formen (Wackeln, Zurückweichen).
+ */
 export const STEP_VARIANTS: Partial<Record<StepKind, { field: string; values: readonly string[]; required: boolean }>> = {
-  light: { field: 'mood', values: ['frost', 'storm', 'verdant', 'eclipse'], required: true },
-  camera_path: { field: 'move', values: ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt'], required: true },
-  shake: { field: 'pattern', values: ['quake', 'thunder', 'rumble', 'throb'], required: false },
-  hit_react: { field: 'style', values: ['freeze', 'jolt', 'entangle', 'wither'], required: false },
+  light: { field: 'mood', values: ['frost', 'storm', 'verdant', 'eclipse', 'radiant', 'cosmic', 'stasis'], required: true },
+  camera_path: { field: 'move', values: ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt', 'sky_descend', 'rift_pullback', 'tick_push'], required: true },
+  shake: { field: 'pattern', values: ['quake', 'thunder', 'rumble', 'throb', 'flare', 'barrage', 'shatter'], required: false },
+  hit_react: { field: 'style', values: ['freeze', 'jolt', 'entangle', 'wither', 'sear', 'stagger', 'stutter'], required: false },
   crystal_spikes: { field: 'mode', values: ['erupt', 'wave'], required: true },
   roots: { field: 'mode', values: ['weave', 'bind'], required: true },
-  summon: { field: 'emerge', values: ['rise', 'ascend', 'grow', 'reach'], required: false },
+  summon: { field: 'emerge', values: ['rise', 'ascend', 'grow', 'reach', 'descend', 'unfold'], required: false },
+  time_shards: { field: 'mode', values: ['drift', 'burst'], required: true },
 };
 
 export interface Step {

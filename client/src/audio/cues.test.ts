@@ -23,8 +23,9 @@ describe('Klang-Hinweise (CUES)', () => {
   it('jeder CueKey hat einen prozeduralen Rückfall mit hörbarer, begrenzter Hüllkurve', () => {
     const keys = Object.keys(CUES) as CueKey[];
     // 24 Zauber × 2 + 10 Gegner × 3 + 4 Reaktionen + 6 Oberfläche + 5 Musik + Stufenaufstieg + Übergang
-    // + Feuerwyrm (Brüllen, Atem) + Frosttitan, Wächter, Schattenhand (je 2) + 8 Effektklänge der Signaturzauber = 111
-    expect(keys.length).toBe(111);
+    // + Feuerwyrm (Brüllen, Atem) + Frosttitan, Wächter, Schattenhand (je 2) + 8 Effektklänge der Signaturzauber
+    // + Task 22: Sonnenphönix, Uhr (je 2) + 5 Effektklänge (Chor, Riss, Einschlag, Zeitstillstand, Zerspringen) = 120
+    expect(keys.length).toBe(120);
     for (const k of keys) {
       const p = CUES[k]!.procedural;
       expect(p, k).toBeDefined();
@@ -62,7 +63,9 @@ describe('Klang-Hinweise (CUES)', () => {
       'summon.feuerwyrm.roar', 'summon.feuerwyrm.breath', 'summon.frost_titan.roar', 'summon.frost_titan.smash',
       'summon.world_tree_guardian.rise', 'summon.world_tree_guardian.lash', 'summon.shadow_hand.rise', 'summon.shadow_hand.grasp',
       'spellfx.frost.freeze', 'spellfx.frost.shatter', 'spellfx.tempest.thunder', 'spellfx.tempest.wind', 'spellfx.nature.roots',
-      'spellfx.nature.bloom', 'spellfx.umbra.rift', 'spellfx.umbra.curse']) {
+      'spellfx.nature.bloom', 'spellfx.umbra.rift', 'spellfx.umbra.curse',
+      'summon.sun_phoenix.cry', 'summon.sun_phoenix.dive', 'summon.giant_clock.tick', 'summon.giant_clock.toll',
+      'spellfx.celestial.choir', 'spellfx.astral.rift', 'spellfx.astral.impact', 'spellfx.chronos.freeze', 'spellfx.chronos.shatter']) {
       expect(isCueKey(k), k).toBe(true);
     }
     expect(isCueKey('spell.inferno.gibtsnicht.cast')).toBe(false);

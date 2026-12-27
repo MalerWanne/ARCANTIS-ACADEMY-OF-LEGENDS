@@ -514,7 +514,8 @@ export class ArenaFx implements StepHost {
     this.summons.set(seq, live);
     // Erscheinen (reduzierte Bewegung: nur Einblenden). rise: aus dem Bodenportal, von flach zu voller Größe (Wyrm);
     // ascend: schwer aus dem Eis empor, von unten heraufgeschoben (Titan); grow: aus den Wurzeln von klein zu groß
-    // gewachsen, mit leichtem Wiegen (Wächter); reach: schnellt gestreckt aus dem Riss und federt zurück (Schattenhand).
+    // gewachsen, mit leichtem Wiegen (Wächter); reach: schnellt gestreckt aus dem Riss und federt zurück (Schattenhand);
+    // descend: gleitet vom Himmel herab (Sonnenphönix); unfold: klappt im Takt aus einer Linie auf (Uhr).
     const rise = Math.max(0, spec.rise);
     if (rise > 0) {
       holder.setAlpha(0);
@@ -532,6 +533,18 @@ export class ArenaFx implements StepHost {
         scene.tweens.add({ targets: holder, scaleX: 1, scaleY: 1, duration: rise, ease: 'Sine.easeOut' });
         holder.setRotation(-0.04 * spec.facing);
         scene.tweens.add({ targets: holder, rotation: 0.03 * spec.facing, duration: rise * 0.5, yoyo: true, ease: 'Sine.easeInOut', onComplete: () => holder.setRotation(0) });
+      } else if (emerge === 'descend') {
+        // Gleitet aus dem Himmel herab und fängt sich mit einem Flügelschlag (Phönix).
+        const top = rigTop(def, this.d.quality ?? 'high') * k;
+        holder.setY(at.y - Math.max(top, room * 0.6)).setRotation(0.12 * spec.facing).setScale(0.85);
+        scene.tweens.add({ targets: holder, alpha: 1, duration: rise * 0.3 });
+        scene.tweens.add({ targets: holder, y: at.y, scaleX: 1, scaleY: 1, rotation: 0, duration: rise, ease: 'Back.easeOut', easeParams: [1.2] });
+      } else if (emerge === 'unfold') {
+        // Klappt aus einer waagerechten Linie auf und rastet im Takt ein (Uhr): drei harte Stufen statt Gleiten.
+        holder.setScale(1, 0.04);
+        scene.tweens.add({ targets: holder, alpha: 1, duration: rise * 0.2 });
+        scene.tweens.add({ targets: holder, scaleY: 1, duration: rise, ease: 'Stepped', easeParams: [4] });
+        scene.tweens.add({ targets: holder, scaleX: 1.06, duration: rise / 8, delay: rise, yoyo: true });
       } else if (emerge === 'reach') {
         holder.setScale(0.6, 0.05).setY(at.y + 12 * s);
         scene.tweens.add({ targets: holder, alpha: 1, duration: rise * 0.2 });
@@ -828,6 +841,17 @@ export class ArenaFx implements StepHost {
   lifeBloom(dur: number, count: number, style: FxStyle): void { this.sig.lifeBloom(dur, count, style); }
   voidRift(at: Point, dur: number, scale: number, style: FxStyle): void { this.sig.voidRift(at, dur, scale, style); }
   shadowTendrils(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void { this.sig.shadowTendrils(from, targets, count, dur, style); }
+  sunRays(at: Point, count: number, dur: number, style: FxStyle): void { this.sig.celestial.sunRays(at, count, dur, style); }
+  featherStorm(at: Point, count: number, dur: number, style: FxStyle): void { this.sig.celestial.featherStorm(at, count, dur, style); }
+  sunDive(from: Point, to: Point, dur: number, width: number, style: FxStyle): void { this.sig.celestial.sunDive(from, to, dur, width, style); }
+  sunHalo(slot: number, dur: number, style: FxStyle): void { this.sig.celestial.sunHalo(slot, dur, style); }
+  cosmicRift(at: Point, dur: number, scale: number, style: FxStyle): void { this.sig.astral.cosmicRift(at, dur, scale, style); }
+  constellation(points: Point[], dur: number, style: FxStyle): void { this.sig.astral.constellation(points, dur, style); }
+  starFall(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void { this.sig.astral.starFall(from, targets, count, dur, style); }
+  novaRing(points: Point[], radius: number, dur: number, style: FxStyle): void { this.sig.astral.novaRing(points, radius, dur, style); }
+  gearDrift(dur: number, count: number, style: FxStyle): void { this.sig.chronos.gearDrift(dur, count, style); }
+  timeShards(mode: 'drift' | 'burst', from: Point, to: Point | null, count: number, dur: number, style: FxStyle): void { this.sig.chronos.timeShards(mode, from, to, count, dur, style); }
+  dialCrack(at: Point, radius: number, dur: number, style: FxStyle): void { this.sig.chronos.dialCrack(at, radius, dur, style); }
 
   /** Lebende Figuren derselben Seite wie `slot` (für Flächenzauber). */
   teamSlots(slot: number): number[] {

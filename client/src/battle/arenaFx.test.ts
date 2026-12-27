@@ -9,6 +9,9 @@ import type { Feedback } from './feedback';
 /** Minimales Spielobjekt: merkt Lage, Kinder, Zerstörung. */
 class Obj {
   x: number; y: number; alpha = 1; destroyed = false; active = true; width = 40; height = 24; children: Obj[] = [];
+  rotation = 0; scaleX = 1; scaleY = 1;
+  setRotation(r: number) { this.rotation = r; return this; }
+  setStrokeStyle() { return this; }
   private handlers: (() => void)[] = [];
   constructor(x = 0, y = 0) { this.x = x; this.y = y; }
   setOrigin() { return this; } setBlendMode() { return this; } setAlpha(a: number) { this.alpha = a; return this; }
@@ -246,8 +249,43 @@ describe('ArenaFx: Licht der Signaturzauber hat je Stimmung eigenes Verhalten', 
     expect(eclipse.pending).toHaveLength(0);
   });
 
+  it('Task 22: Himmlisch fällt in wandernden Strahlen von oben, Astral blitzt und versinkt im All, Chronos springt im Uhrtakt', () => {
+    const run = (mood: 'radiant' | 'cosmic' | 'stasis') => {
+      const pending: (() => void)[] = [];
+      const t = fx({ later: (_ms, fn) => { pending.push(fn); } });
+      t.scene.textures.exists = (k: string) => k === 'battle:shaft';
+      t.fx.light(mood, 5000, 0.5);
+      return { t, pending, kids: t.stage.children };
+    };
+    // Strahlen: Lichtbahnen (Bilder) senken sich von oben (scaleY wächst) und wandern danach (Drehung, x).
+    const radiant = run('radiant');
+    const beams = radiant.kids.filter((o) => radiant.t.tweens.configs.some((c) => c.targets === o && 'rotation' in c));
+    expect(beams.length).toBe(3);
+    for (const b of beams) {
+      expect(b.y).toBeLessThanOrEqual(0);
+      expect(tweensOf(radiant.t, b).some((c) => 'scaleY' in c)).toBe(true);
+    }
+    expect(radiant.pending).toHaveLength(0);
+    // Kosmischer Blitz (kurz, hin und zurück), danach verzögert das Dunkel des Alls, Sterne glimmen.
+    const cosmic = run('cosmic');
+    const [dark, flash] = cosmic.kids;
+    expect(tweensOf(cosmic.t, flash).some((c) => c.yoyo === true && (c.duration as number) < 150)).toBe(true);
+    expect(tweensOf(cosmic.t, dark).some((c) => (c.delay as number) > 0 && (c.alpha as number) > 0.5)).toBe(true);
+    expect(cosmic.kids.filter((o) => tweensOf(cosmic.t, o).some((c) => c.yoyo === true && c.repeat !== undefined)).length).toBeGreaterThanOrEqual(14);
+    // Zeitstillstand: grauer Schleier, im Takt (alle 500 ms) springt er ohne Übergang, je Schlag ein Ring.
+    const stasis = run('stasis');
+    const grey = stasis.kids[0]!;
+    expect(tweensOf(stasis.t, grey).some((c) => 'scaleY' in c || c.yoyo === true)).toBe(false);
+    expect(stasis.pending).toHaveLength(8);
+    const before = stasis.kids.length;
+    const alphas: number[] = [];
+    for (const fn of stasis.pending) { fn(); alphas.push(grey.alpha); }
+    expect(new Set(alphas).size).toBe(2);
+    expect(stasis.kids.length - before).toBe(8);
+  });
+
   it('ohne Bewegung: kein Flackern, kein Wachsen – nur Ein- und Ausblenden', () => {
-    for (const mood of ['frost', 'storm', 'verdant', 'eclipse'] as const) {
+    for (const mood of ['frost', 'storm', 'verdant', 'eclipse', 'radiant', 'cosmic', 'stasis'] as const) {
       const pending: (() => void)[] = [];
       const t = fx({ motion: false, later: (_ms, fn) => { pending.push(fn); } });
       t.fx.light(mood, 5000, 0.5);

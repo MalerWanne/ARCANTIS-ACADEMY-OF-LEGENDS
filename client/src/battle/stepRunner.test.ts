@@ -45,6 +45,17 @@ function host() {
     lifeBloom: (_d, n) => calls.push(`bloom ${n}`),
     voidRift: (at, _d, k) => calls.push(`rift ${at.x},${at.y} ${k}`),
     shadowTendrils: (from, pts, n) => calls.push(`tendrils ${from.x} ${pts.map((p) => p.x).join('+')} ${n}`),
+    sunRays: (at, n) => calls.push(`rays ${at.x},${at.y} ${n}`),
+    featherStorm: (at, n) => calls.push(`feathers ${at.x},${at.y} ${n}`),
+    sunDive: (a, b) => calls.push(`dive ${a.x}->${b.x}`),
+    sunHalo: (slot) => calls.push(`halo ${slot}`),
+    cosmicRift: (at, _d, k) => calls.push(`cosmic ${at.x},${at.y} ${k}`),
+    constellation: (pts) => calls.push(`constellation ${pts.map((p) => p.x).join('+')}`),
+    starFall: (from, pts, n) => calls.push(`starfall ${from.x},${from.y} ${pts.map((p) => p.x).join('+')} ${n}`),
+    novaRing: (pts, r) => calls.push(`nova ${pts.map((p) => p.x).join('+')} ${r}`),
+    gearDrift: (_d, n) => calls.push(`gears ${n}`),
+    timeShards: (mode, from, to, n) => calls.push(`shards ${mode} ${from.x}${to ? `->${to.x}` : ''} ${n}`),
+    dialCrack: (at, r) => calls.push(`crack ${at.x},${at.y} ${r}`),
     wait: (ms) => { calls.push(`wait ${ms}`); return Promise.resolve(); },
   };
   return { h, calls };
@@ -66,6 +77,7 @@ describe('StepRunner', () => {
       status_icon: { slot: 1, key: 'burn', label: 'Verbrennung', change: 'add' }, banner: { text: 'Runde 2' },
       summon_anim: { anim: 'cast' },
       light: { mood: 'frost' }, camera_path: { move: 'crane_up' }, crystal_spikes: { mode: 'erupt' }, roots: { mode: 'bind' },
+      time_shards: { mode: 'drift' },
     };
     for (const kind of STEP_KINDS) {
       const { h, calls } = host();
@@ -131,6 +143,58 @@ describe('StepRunner', () => {
     r0.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 1 } }]));
     await r0.run({ seq: 5, group: 0, at: 0, dur: 100, kind: 'particles', params: { burst: 12 }, info: false });
     expect(none.calls).toEqual(['wait 100']);
+  });
+
+  it('Signaturzauber Task 22: Teile je Grafikprofil gedeckelt (Niedrig 3, Hoch 15, Ultra 30), reduziert nie unter die Mindestform', async () => {
+    // Budget wie in BattleScene: min(48, particles / 4); reduzierte Bewegung → 0.
+    const counts = async (budget: number) => {
+      const { h, calls } = host();
+      const r = new StepRunner(h, { cameraShake: true, particleBudget: budget });
+      r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 2 } }]));
+      const run = (kind: StepKind, params: Record<string, unknown>) => r.run({ seq: 5, group: 0, at: 0, dur: 100, kind, params, info: false });
+      await run('sun_rays', { count: 5 });
+      await run('feather_storm', { count: 18 });
+      await run('star_fall', { extra: 6 });
+      await run('gear_drift', { count: 8 });
+      await run('time_shards', { mode: 'drift', count: 10 });
+      await run('time_shards', { mode: 'burst', count: 12 });
+      return calls.filter((c) => !c.startsWith('wait')).map((c) => Number(c.split(' ').at(-1)));
+    };
+    expect(await counts(0)).toEqual([2, 3, 0, 2, 2, 2]);
+    expect(await counts(3)).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(await counts(15)).toEqual([5, 15, 6, 8, 10, 12]);
+    expect(await counts(30)).toEqual([5, 18, 6, 8, 10, 12]);
+  });
+
+  it('Signaturzauber Task 22: Punkte – Riss am Himmel über dem Ziel, Sternbild über allen Gegnern, Uhr als Ausgangspunkt', async () => {
+    const { h, calls } = host();
+    h.teamSlots = () => [2, 3];
+    const r = new StepRunner(h, { cameraShake: true, particleBudget: 30 });
+    r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 2 } }]));
+    const run = (kind: StepKind, params: Record<string, unknown>) => r.run({ seq: 5, group: 0, at: 0, dur: 100, kind, params, info: false });
+    await run('cosmic_rift', { toward: 0.5, lift: 0.5, scale: 9 });
+    await run('constellation', { all: true });
+    await run('nova_ring', { all: true, radius: 140 });
+    await run('sun_halo', { on: 'actor' });
+    await run('sun_dive', { from: 'summon' });
+    await run('dial_crack', { at: 'summon', radius: 74 });
+    await run('time_shards', { mode: 'burst', from: 'summon', count: 4 });
+    expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([
+      // Bodenpunkt zwischen Wirker und Ziel (100,200), über die Bühnenmitte hinaus verlängert (lift 0,5):
+      // 200 + (300 − 200) × 1,5 = 350 (im Test-Host liegt die Mitte unter dem Boden); Maßstab gedeckelt auf 4.
+      'cosmic 100,350 4', 'constellation 200+300', 'nova 200+300 140', 'halo 0',
+      // Beschwörung des Casts: Kopf (Austritt) für Sturzflug und Splitter, Leibmitte (Zifferblatt) für die Sprünge.
+      'dive 77->200', 'crack 70,10 74', 'shards burst 77->200 4',
+    ]);
+  });
+
+  it('Zeitlupe nur, wo das Grafikprofil sie erlaubt (slowMotion)', async () => {
+    const off = host();
+    await new StepRunner(off.h, { cameraShake: true, slowMotion: false }).run(item('slowmo', { factor: 0.4 }));
+    expect(off.calls).toEqual(['wait 300']);
+    const on = host();
+    await new StepRunner(on.h, { cameraShake: true, slowMotion: true }).run(item('slowmo', { factor: 0.4 }));
+    expect(on.calls).toEqual(['slowmo 0.4', 'wait 300']);
   });
 
   it('eine Choreografie erfindet keine Zahlen: number/status_icon ohne Ereignis (info = false) zeigen nichts', async () => {
