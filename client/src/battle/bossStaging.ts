@@ -1,6 +1,7 @@
 // Inszenierung des Bosskampfs (M3-C Task 24) als reine Abbildung: Serverereignis → Boss-Hinweis (BossCue) und
 // angezeigter Bossstand (BossShown). Keine Phaser-Aufrufe, keine Regeln: jede Schule, jede Phase, jeder Kristall und
 // jeder Rundenzähler stammt aus einer Payload oder aus CombatView.boss. bossFx.ts zeichnet nur, was hier steht.
+import enemiesJson from '@content/enemies.json';
 import type { CombatEvent, CombatParticipant, CombatView } from './types';
 
 /** Urteils-Zauber je Boss (Zauberschlüssel wie in content/enemies.json, Fähigkeit mit Tag `announce`). */
@@ -13,13 +14,36 @@ export const BOSS_SUMMONS: Readonly<Record<string, readonly string[]>> = {
   forgotten_guardian: ['arcane_crystal'],
 };
 
+/**
+ * Phasen je Boss aus dem statischen Inhalt (content/enemies.json `boss.phases`: Nummer, Schlüssel, Anzeigename). Der
+ * Server nennt den Namen nur im Ereignis `phase_change`; Phase 1 („Versiegelt“) hat keins, und nach dem Neuladen fehlt
+ * das Ereignis. Der Name wird deshalb nach der Phasennummer (CombatView.boss.phase) nachgeschlagen – nichts erfunden.
+ */
+export const BOSS_PHASES: Readonly<Record<string, Readonly<Record<number, { key: string; name: string }>>>> = (() => {
+  const out: Record<string, Record<number, { key: string; name: string }>> = {};
+  const list = (enemiesJson as { enemies?: { key?: unknown; boss?: { phases?: unknown } }[] }).enemies ?? [];
+  for (const e of list) {
+    const phases = Array.isArray(e.boss?.phases) ? (e.boss.phases as { phase?: unknown; key?: unknown; name?: unknown }[]) : [];
+    for (const ph of phases) {
+      if (typeof e.key !== 'string' || typeof ph.phase !== 'number' || typeof ph.key !== 'string' || typeof ph.name !== 'string') continue;
+      (out[e.key] ??= {})[ph.phase] = { key: ph.key, name: ph.name };
+    }
+  }
+  return out;
+})();
+
+/** Schlüssel und Anzeigename einer Bossphase laut Inhalt; null = unbekannt. */
+export function bossPhaseOf(enemyKey: string, phase: number): { key: string; name: string } | null {
+  return (Object.hasOwn(BOSS_PHASES, enemyKey) ? BOSS_PHASES[enemyKey]![phase] : undefined) ?? null;
+}
+
 /** Angezeigter Bossstand bis zum zuletzt abgespielten Ereignis. */
 export interface BossShown {
   slot: number;
   enemyKey: string;
   /** Phase 1–3 (CombatView.boss.phase, phase_change.to). */
   phase: number;
-  /** Anzeigename der Phase aus dem letzten phase_change (CombatView nennt ihn nicht). */
+  /** Anzeigename der Phase: aus dem letzten phase_change, sonst nach Phasennummer aus dem Inhalt (bossPhaseOf). */
   phaseName: string | null;
   phaseKey: string | null;
   /** Schule des Runenschilds (announce mechanic rune_shield, CombatView.boss.shieldSchool); null = kein Schild. */
@@ -63,13 +87,14 @@ export function bossShownOf(view: CombatView | null | undefined, prev: BossShown
   const phase = num(view.boss.phase) ?? 1;
   const round = num(view.round);
   const inRounds = num(view.boss.judgmentIn);
-  const keepName = prev !== null && prev.slot === boss.slot && prev.phase === phase;
+  const keepName = prev !== null && prev.slot === boss.slot && prev.phase === phase && prev.phaseName !== null;
+  const known = bossPhaseOf(boss.enemyKey ?? '', phase);
   return {
     slot: boss.slot,
     enemyKey: boss.enemyKey ?? '',
     phase,
-    phaseName: keepName ? prev.phaseName : null,
-    phaseKey: keepName ? prev.phaseKey : null,
+    phaseName: keepName ? prev.phaseName : known?.name ?? null,
+    phaseKey: keepName ? prev.phaseKey : known?.key ?? null,
     shieldSchool: str(view.boss.shieldSchool),
     judgementRound: inRounds !== null && round !== null ? round + inRounds : null,
     round,
@@ -89,7 +114,11 @@ export function bossBefore(view: CombatView | null | undefined, events: readonly
   let b = end;
   const mine = (v: unknown) => num(v) === end.slot;
   const firstPhase = events.find((e) => e.type === 'phase_change' && mine(e.payload?.slot));
-  if (firstPhase) b = { ...b, phase: num(firstPhase.payload?.from) ?? b.phase };
+  if (firstPhase) {
+    const phase = num(firstPhase.payload?.from) ?? b.phase;
+    const known = bossPhaseOf(b.enemyKey, phase);
+    b = { ...b, phase, phaseName: known?.name ?? null, phaseKey: known?.key ?? null };
+  }
   if (events.some((e) => e.type === 'announce' && mine(e.payload?.actor) && str(e.payload?.mechanic) === 'rune_shield')) b = { ...b, shieldSchool: null };
   if (events.some((e) => e.type === 'announce' && mine(e.payload?.actor) && num(e.payload?.inRounds) !== null) || firstPhase) b = { ...b, judgementRound: null };
   const summoned = new Set(events.filter((e) => e.type === 'summon' && mine(e.payload?.actor)).map((e) => num(e.payload?.slot)));
@@ -167,7 +196,10 @@ export function applyBossCue(b: BossShown, cue: BossCue): BossShown {
     case 'shield': return { ...b, shieldSchool: cue.school };
     case 'phase':
       // Der Runenschild gehört zu Phase 1; der Server löscht die Schule mit dem Wechsel (BossRules::check).
-      return { ...b, phase: cue.to, phaseName: cue.name, phaseKey: cue.key, shieldSchool: cue.to > 1 ? null : b.shieldSchool };
+      return {
+        ...b, phase: cue.to, phaseName: cue.name ?? bossPhaseOf(b.enemyKey, cue.to)?.name ?? null, phaseKey: cue.key ?? bossPhaseOf(b.enemyKey, cue.to)?.key ?? null,
+        shieldSchool: cue.to > 1 ? null : b.shieldSchool,
+      };
     case 'summon': return b.crystals.includes(cue.slot) ? b : { ...b, crystals: [...b.crystals, cue.slot].sort((x, y) => x - y) };
     case 'crystal_down': return { ...b, crystals: b.crystals.filter((s) => s !== cue.slot) };
     case 'judgement_announce': return { ...b, judgementRound: cue.due ?? (b.round !== null ? b.round + cue.inRounds : null) };

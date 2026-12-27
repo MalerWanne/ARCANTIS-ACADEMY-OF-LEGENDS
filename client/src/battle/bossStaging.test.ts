@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  applyBossCue, BOSS_HOLD, BOSS_SUMMONS, bossBefore, bossCueOf, bossHold, bossParticipant, bossShownOf, introDuration, JUDGEMENT_SPELLS, judgmentIn,
+  applyBossCue, BOSS_HOLD, BOSS_PHASES, bossPhaseOf, BOSS_SUMMONS, bossBefore, bossCueOf, bossHold, bossParticipant, bossShownOf, introDuration, JUDGEMENT_SPELLS, judgmentIn,
   SHIELD_SIGIL, type BossShown,
 } from './bossStaging';
 import { planDuration, planPlayback } from './eventPlayer';
@@ -38,10 +38,28 @@ describe('bossStaging: Bossstand aus CombatView', () => {
   it('übernimmt Phase, Schildschule, Urteil (Runde + judgmentIn) und stehende Kristalle; Phasenname bleibt bei gleicher Phase', () => {
     const v = view({ round: 9, boss: { phase: 3, shieldSchool: null, judgmentIn: 2 }, participants: [part(0), part(1), crystal(2, { defeated: true }), crystal(3)] });
     const b = bossShownOf(v)!;
-    expect(b).toMatchObject({ slot: 1, phase: 3, shieldSchool: null, judgementRound: 11, round: 9, crystals: [3], defeated: false, phaseName: null });
+    expect(b).toMatchObject({ slot: 1, phase: 3, shieldSchool: null, judgementRound: 11, round: 9, crystals: [3], defeated: false, phaseName: 'Zorn des Archivs' });
     expect(judgmentIn(b)).toBe(2);
     expect(bossShownOf(v, { ...b, phaseName: 'Zorn des Archivs' })!.phaseName).toBe('Zorn des Archivs');
-    expect(bossShownOf(v, { ...b, phase: 2, phaseName: 'Erwacht' })!.phaseName).toBeNull();
+    // Anderer Phasenname im alten Stand (andere Phase): gilt nicht, der Name kommt nach Phasennummer aus dem Inhalt.
+    expect(bossShownOf(v, { ...b, phase: 2, phaseName: 'Erwacht' })!.phaseName).toBe('Zorn des Archivs');
+  });
+
+  it('Phasenname nach Nummer aus content/enemies.json: Phase 1 „Versiegelt“ ab Kampfbeginn, nach Neuladen erhalten (Task 26)', () => {
+    const g = (enemiesJson as { enemies: { key: string; boss?: { phases: { phase: number; key: string; name: string }[] } }[] }).enemies.find((e) => e.key === 'forgotten_guardian')!;
+    for (const ph of g.boss!.phases) expect(bossPhaseOf('forgotten_guardian', ph.phase)).toEqual({ key: ph.key, name: ph.name });
+    expect(Object.keys(BOSS_PHASES)).toEqual(['forgotten_guardian']);
+    expect(bossPhaseOf('forgotten_guardian', 9)).toBeNull();
+    expect(bossPhaseOf('training_dummy', 1)).toBeNull();
+    // Kampfbeginn: Phase 1 trägt ihren Namen, obwohl es kein phase_change gab.
+    expect(bossShownOf(view({ round: 1 }))).toMatchObject({ phase: 1, phaseName: 'Versiegelt', phaseKey: 'sealed' });
+    // Neuladen in Phase 2 (kein Ereignis mehr in der Antwort): Name trotzdem da.
+    expect(bossShownOf(view({ boss: { phase: 2, shieldSchool: null, judgmentIn: null } }))).toMatchObject({ phase: 2, phaseName: 'Erwacht' });
+    // Vor einem noch abzuspielenden Phasenwechsel zeigt der Stand die alte Phase mit ihrem Namen.
+    const later = view({ boss: { phase: 2, shieldSchool: null, judgmentIn: null } });
+    expect(bossBefore(later, [ev(5, 'phase_change', { slot: 1, from: 1, to: 2 })])).toMatchObject({ phase: 1, phaseName: 'Versiegelt' });
+    // Ein phase_change ohne Namen in der Payload fällt ebenfalls auf den Inhalt zurück.
+    expect(applyBossCue(B(), { kind: 'phase', from: 1, to: 3, name: null, key: null })).toMatchObject({ phase: 3, phaseName: 'Zorn des Archivs', phaseKey: 'wrath' });
   });
 
   it('vor den Ereignissen der Startantwort steht noch nichts, was erst angekündigt wird', () => {
