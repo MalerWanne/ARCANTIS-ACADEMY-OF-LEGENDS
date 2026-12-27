@@ -364,6 +364,8 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
     // „Besiegt“ (anchored) steht über der besiegten Figur statt in der Mitte – dort läge es z. B. auf dem Kopf des
     // sich auflösenden Feuerwyrms.
     if (typeof c.p.text !== 'string' || c.p.text === '') return;
+    // Von der Bossbühne gezeichnet (Phasenband, bossFx.ts): kein zweites, kleines Banner darüber.
+    if (c.item.info && c.p.staged === true) return;
     const slot = c.item.info && c.p.anchored === true ? num(c.p.slot) : null;
     const at = slot === null ? null : c.host.slotPoint(slot, 'foot');
     c.host.banner(c.p.text, c.item.dur, at ? at.x : null);

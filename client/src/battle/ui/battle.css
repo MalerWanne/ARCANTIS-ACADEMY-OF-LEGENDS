@@ -55,6 +55,24 @@
 .bt .rbar--mana .rbar-text { font-size: 0.62rem; }
 .bt-foes { display: grid; gap: 6px; justify-items: end; min-width: 0; }
 
+/* ---------- Bosskampf (Task 24): Zustandszeile des Bosses, Kristalle als schmale Leisten ---------- */
+.bt-plate--boss { border-color: var(--c-gold); box-shadow: inset 0 0 0 2px rgba(14, 20, 40, 0.9), inset 0 0 0 3px rgba(221, 182, 107, 0.45), 0 6px 18px rgba(128, 86, 204, 0.35); }
+.bt-boss-chips { list-style: none; margin: 1px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+.bt-boss-chip {
+  padding: 1px 6px; font-size: 0.68rem; line-height: 1.25; color: var(--c-light); white-space: nowrap;
+  background: rgba(51, 36, 94, 0.9); border: 1px solid var(--c-line-faint); border-radius: 2px;
+}
+.bt-boss-chip--phase[data-phase="2"] { background: rgba(96, 60, 170, 0.9); }
+.bt-boss-chip--phase[data-phase="3"] { background: rgba(150, 52, 32, 0.9); color: #ffe2cf; }
+.bt-boss-chip--shield { border-color: rgba(221, 182, 107, 0.6); }
+.bt-boss-chip--judgement { background: rgba(120, 86, 20, 0.92); border-color: var(--c-gold); color: #ffe7a8; font-weight: 600; }
+.bt-boss-chip--judgement[data-in="0"] { background: rgba(170, 60, 30, 0.95); color: #fff1cf; }
+.bt-minions { display: flex; gap: 6px; justify-content: flex-end; width: min(100%, 250px); }
+.bt-plate--minor { width: auto; flex: 1 1 0; min-width: 0; padding: 3px 7px 4px; gap: 2px; }
+.bt-plate--minor .bt-plate-name { font-size: 0.7rem; }
+.bt-plate--minor .rbar { height: 12px; }
+.bt-plate--minor .rbar-text { font-size: 0.6rem; }
+
 .bt-statuses { list-style: none; margin: 1px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .bt-status {
   display: inline-flex; align-items: center; gap: 4px;
@@ -482,6 +500,9 @@
 /* ---------- Große Bildschirme ---------- */
 @media (min-height: 700px) and (min-width: 1100px) {
   .bt-plate { width: min(100%, 320px); padding: 7px 12px 8px; }
+  .bt-boss-chip { font-size: 0.78rem; }
+  .bt-minions { width: min(100%, 320px); }
+  .bt-plate--minor .bt-plate-name { font-size: 0.82rem; }
   .bt-plate-name { font-size: 0.98rem; }
   .bt-plate-level { font-size: 0.8rem; }
   .bt .rbar { height: 18px; }
@@ -497,6 +518,11 @@
 /* ---------- Kleine Querformate (≤ 430 px Höhe) ---------- */
 @media (max-height: 430px) {
   .bt-plate { width: min(100%, 196px); padding: 3px 7px 4px; gap: 2px; }
+  .bt-boss-chip { font-size: 0.58rem; padding: 0 4px; }
+  .bt-minions { width: min(100%, 196px); gap: 4px; }
+  .bt-plate--minor { padding: 2px 5px 3px; }
+  .bt-plate--minor .bt-plate-name { font-size: 0.6rem; }
+  .bt-plate--minor .rbar { height: 10px; }
   .bt-plate-name { font-size: 0.72rem; }
   .bt .rbar { height: 13px; }
   .bt .rbar-text { font-size: 0.66rem; }

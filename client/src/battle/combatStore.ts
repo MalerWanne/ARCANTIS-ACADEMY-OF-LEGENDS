@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { ApiError } from '../net/api';
-import type { CardDef, CombatEvent, CombatUi, CombatView } from './types';
+import { applyBossCue, bossBefore, bossCueOf, bossShownOf, type BossShown } from './bossStaging';
+import type { CardDef, CombatEvent, CombatParticipant, CombatUi, CombatView } from './types';
 
 /** Was der Spieler gerade an den Server geschickt hat. */
 export type PendingAction = 'cast' | 'pass' | 'flee' | 'exchange' | 'resume';
@@ -12,6 +13,11 @@ interface CombatStore {
    * (playbackDone). So springen LP-Leisten und Hand nicht vor der Choreografie auf den neuen Wert.
    */
   shown: CombatView | null;
+  /**
+   * Angezeigter Bossstand (bossStaging.ts) zu `shown`: Phase, Runenschild, Urteil, stehende Kristalle. Folgt den
+   * Bossereignissen der Wiedergabe (markPlayed) und nach der Wiedergabe CombatView.boss. null = kein Bosskampf.
+   */
+  boss: BossShown | null;
   /** Noch nicht abgespielte Ereignisse, in Reihenfolge von `seq`. */
   queue: CombatEvent[];
   /** Höchste `seq`, die der Client je übernommen hat (Grundlage für `GET state?since=`). */
@@ -61,7 +67,7 @@ interface CombatStore {
 }
 
 const initial = {
-  view: null, shown: null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, handRevealed: false, selectedCard: null, selectedTarget: null,
+  view: null, shown: null, boss: null as BossShown | null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, handRevealed: false, selectedCard: null, selectedTarget: null,
   pending: null as PendingAction | null, error: null as string | null,
 };
 
@@ -73,6 +79,59 @@ const asNames = (v: unknown): Record<string, string> => {
 
 /** Ereignisse, die einen Statuschip setzen (status_add) oder wegnehmen. */
 const STATUS_EVENTS: ReadonlySet<string> = new Set(['status_add', 'shield_break', 'status_expire']);
+
+/**
+ * Bossereignis abgespielt: Bossstand fortschreiben; eine Beschwörung des Bosses erscheint mit Name und LP aus der
+ * `summon`-Payload in `shown` (Stufe und Schule erst mit dem Serverstand nach der Wiedergabe), eine Niederlage
+ * (Kristall zerfällt, Boss fällt) markiert den Teilnehmer als besiegt. null = kein Bossereignis.
+ */
+function playBoss(s: Pick<CombatStore, 'shown' | 'boss'>, e: CombatEvent): Partial<CombatStore> | null {
+  const cue = bossCueOf(e, s.boss);
+  if (!cue || !s.boss) return null;
+  const boss = applyBossCue(s.boss, cue);
+  if (!s.shown) return { boss };
+  let participants = s.shown.participants ?? [];
+  const p = e.payload ?? {};
+  if (cue.kind === 'summon' && !participants.some((x) => x.slot === cue.slot)) {
+    const hp = typeof p.hp === 'number' ? p.hp : 0, hpMax = typeof p.hpMax === 'number' ? p.hpMax : hp;
+    const add: CombatParticipant = {
+      slot: cue.slot, team: p.team === 'player' ? 'player' : 'enemy', kind: 'summon', name: cue.name ?? 'Beschwörung', school: '', level: 0,
+      hp, hpMax, defeated: false, statuses: [], ...(cue.enemyKey ? { enemyKey: cue.enemyKey } : {}),
+    };
+    participants = [...participants, add];
+  }
+  if (cue.kind === 'crystal_down' || cue.kind === 'boss_defeat') {
+    const slot = cue.kind === 'boss_defeat' ? s.boss.slot : cue.slot;
+    participants = participants.map((x) => (x.slot === slot ? { ...x, hp: 0, defeated: true, statuses: [] } : x));
+  }
+  return { boss, shown: { ...s.shown, participants } };
+}
+
+/** LP-Stand (damage, heal, status_tick) und Statuschips aus der Payload eines abgespielten Ereignisses in `shown`. */
+function playValues(s: Pick<CombatStore, 'shown'>, e: CombatEvent | undefined): Partial<CombatStore> {
+  const slot = e?.payload?.target, value = e?.payload?.hp;
+  if (s.shown && e && typeof slot === 'number' && STATUS_EVENTS.has(e.type)) {
+    const key = e.payload?.key;
+    if (typeof key !== 'string' || key === '') return {};
+    const turns = e.payload?.turns, stacks = e.payload?.stacks;
+    const add = e.type === 'status_add';
+    if (add && (typeof turns !== 'number' || typeof stacks !== 'number')) return {};
+    const participants = (s.shown.participants ?? []).map((p) => {
+      if (p.slot !== slot) return p;
+      const rest = p.statuses.filter((x) => x.key !== key);
+      const at = p.statuses.findIndex((x) => x.key === key);
+      if (!add) return at < 0 ? p : { ...p, statuses: rest };
+      const next = { key, turns: turns as number, stacks: stacks as number };
+      return { ...p, statuses: at < 0 ? [...p.statuses, next] : p.statuses.map((x) => (x.key === key ? next : x)) };
+    });
+    return { shown: { ...s.shown, participants } };
+  }
+  if (!s.shown || !e || !['damage', 'heal', 'status_tick'].includes(e.type)) return {};
+  if (typeof slot !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) return {};
+  const participants = (s.shown.participants ?? []).map((p) => (p.slot === slot ? { ...p, hp: value } : p));
+  const you = s.shown.you && s.shown.you.slot === slot ? { ...s.shown.you, hp: value } : s.shown.you;
+  return { shown: { ...s.shown, participants, ...(you ? { you } : {}) } };
+}
 
 const inHand = (v: CombatView | null, id: string | null) => id !== null && (v?.you?.hand ?? []).some((c) => c.id === id);
 
@@ -100,7 +159,7 @@ export const useCombat = create<CombatStore>((set, get) => ({
       const names = { ...(sameCombat ? asNames(s.view?.spellNames) : {}), ...asNames(v.spellNames) };
       const view: CombatView = { ...v, ...(cards ? { cards } : {}), spellNames: names };
       if (!sameCombat) {
-        return { ...initial, view, shown: view, queue: fresh, lastSeq: newest, ui: 'entering' as CombatUi };
+        return { ...initial, view, shown: view, boss: bossBefore(view, fresh), queue: fresh, lastSeq: newest, ui: 'entering' as CombatUi };
       }
       return { view, queue: [...s.queue, ...fresh], lastSeq: newest };
     }),
@@ -121,7 +180,7 @@ export const useCombat = create<CombatStore>((set, get) => ({
     // Abgelehnte Aktion: ohne verpasste Ereignisse und ohne Ende zurück zur Auswahl, sonst erst abspielen.
     if (after.queue.length === queued && after.view?.result === undefined) {
       set({
-        ui: 'choosing', pending: null, error: e.message, shown: after.view,
+        ui: 'choosing', pending: null, error: e.message, shown: after.view, boss: bossShownOf(after.view, after.boss),
         selectedCard: inHand(after.view, after.selectedCard) ? after.selectedCard : null,
       });
     } else {
@@ -145,35 +204,16 @@ export const useCombat = create<CombatStore>((set, get) => ({
       if (ended) ui = 'result';
       else if (queue.length === 0 && (ui === 'entering' || ui === 'resolving')) ui = 'choosing';
       return {
-        queue, ui, shown: s.view, handRevealed: false,
+        queue, ui, shown: s.view, boss: bossShownOf(s.view, s.boss), handRevealed: false,
         selectedCard: inHand(s.view, s.selectedCard) ? s.selectedCard : null,
       };
     }),
   markPlayed: (seq) =>
-    set((s) => {
-      const e = s.queue.find((x) => x.seq === seq);
-      const slot = e?.payload?.target, value = e?.payload?.hp;
-      if (s.shown && e && typeof slot === 'number' && STATUS_EVENTS.has(e.type)) {
-        const key = e.payload?.key;
-        if (typeof key !== 'string' || key === '') return {};
-        const turns = e.payload?.turns, stacks = e.payload?.stacks;
-        const add = e.type === 'status_add';
-        if (add && (typeof turns !== 'number' || typeof stacks !== 'number')) return {};
-        const participants = (s.shown.participants ?? []).map((p) => {
-          if (p.slot !== slot) return p;
-          const rest = p.statuses.filter((x) => x.key !== key);
-          const at = p.statuses.findIndex((x) => x.key === key);
-          if (!add) return at < 0 ? p : { ...p, statuses: rest };
-          const next = { key, turns: turns as number, stacks: stacks as number };
-          return { ...p, statuses: at < 0 ? [...p.statuses, next] : p.statuses.map((x) => (x.key === key ? next : x)) };
-        });
-        return { shown: { ...s.shown, participants } };
-      }
-      if (!s.shown || !e || !['damage', 'heal', 'status_tick'].includes(e.type)) return {};
-      if (typeof slot !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) return {};
-      const participants = (s.shown.participants ?? []).map((p) => (p.slot === slot ? { ...p, hp: value } : p));
-      const you = s.shown.you && s.shown.you.slot === slot ? { ...s.shown.you, hp: value } : s.shown.you;
-      return { shown: { ...s.shown, participants, ...(you ? { you } : {}) } };
+    set((s0) => {
+      const e = s0.queue.find((x) => x.seq === seq);
+      const boss = e ? playBoss(s0, e) : null;
+      const s = boss ? { ...s0, ...boss } : s0;
+      return { ...(boss ?? {}), ...playValues(s, e) };
     }),
   clearError: () => set({ error: null }),
   reset: () => set({ ...initial }),

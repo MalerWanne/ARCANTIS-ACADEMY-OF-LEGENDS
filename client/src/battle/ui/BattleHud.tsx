@@ -9,7 +9,8 @@ import { ResourceBar } from '../../ui/components';
 import { playCue } from '../../audio/combatAudio';
 import { combatActions } from '../combatActions';
 import { useCombat } from '../combatStore';
-import { statusLabel } from '../labels';
+import { schoolLabel, statusLabel } from '../labels';
+import { judgmentIn, type BossShown } from '../bossStaging';
 import { STATUS_ICON_URLS, statusIcon } from '../icons';
 import { autoTarget, cardBlockReason, castReadiness, exchangeState, fleeState, PASS_HINT, targetCandidates } from './cardRules';
 import { CardDetail } from './CardDetail';
@@ -43,13 +44,36 @@ function Statuses({ p }: { p: CombatParticipant }) {
   );
 }
 
-function Plate({ p, you, mana }: { p: CombatParticipant; you: boolean; mana?: { value: number; max: number } }) {
+/**
+ * Zustandszeile des Bosses (Task 24): Phase (mit Namen aus dem letzten Phasenwechsel), Schule des Runenschilds und
+ * Rundenzähler des Urteils – alles aus dem angezeigten Bossstand (Serverereignisse, CombatView.boss).
+ */
+function BossChips({ boss }: { boss: BossShown }) {
+  const j = judgmentIn(boss);
   return (
-    <section className={`bt-plate ${you ? 'bt-plate--you' : 'bt-plate--foe'} ${p.defeated ? 'is-defeated' : ''}`} aria-label={you ? 'Du' : `Gegner ${p.name}`} data-slot={p.slot}>
-      <p className="bt-plate-name"><span>{p.name}</span><span className="bt-plate-level">Stufe {p.level}</span></p>
+    <ul className="bt-boss-chips" aria-label="Zustand des Bosses">
+      <li className="bt-boss-chip bt-boss-chip--phase" data-phase={boss.phase}>Phase {boss.phase}{boss.phaseName ? ` · ${boss.phaseName}` : ''}</li>
+      {boss.shieldSchool && (
+        <li className={`bt-boss-chip bt-boss-chip--shield bt-school-${boss.shieldSchool}`} data-school={boss.shieldSchool}>Runenschild: {schoolLabel(boss.shieldSchool)}</li>
+      )}
+      {j !== null && !boss.defeated && (
+        <li className="bt-boss-chip bt-boss-chip--judgement" data-in={j}>Urteil {j <= 0 ? 'diese Runde' : `in ${j} ${j === 1 ? 'Runde' : 'Runden'}`}</li>
+      )}
+    </ul>
+  );
+}
+
+function Plate({ p, you, mana, boss, minor }: { p: CombatParticipant; you: boolean; mana?: { value: number; max: number }; boss?: BossShown; minor?: boolean }) {
+  return (
+    <section
+      className={`bt-plate ${you ? 'bt-plate--you' : 'bt-plate--foe'} ${boss ? 'bt-plate--boss' : ''} ${minor ? 'bt-plate--minor' : ''} ${p.defeated ? 'is-defeated' : ''}`}
+      aria-label={you ? 'Du' : `${boss ? 'Boss' : 'Gegner'} ${p.name}`} data-slot={p.slot}
+    >
+      <p className="bt-plate-name"><span>{p.name}</span>{!minor && <span className="bt-plate-level">Stufe {p.level}</span>}</p>
       <ResourceBar kind="health" value={p.hp} max={p.hpMax} label={`Lebenspunkte ${p.name}`} />
       {mana && <ResourceBar kind="mana" value={mana.value} max={mana.max} label="Mana" />}
       {p.announce && <p className="bt-plate-announce">Kündigt einen Angriff an</p>}
+      {boss && <BossChips boss={boss} />}
       <Statuses p={p} />
     </section>
   );
@@ -141,9 +165,9 @@ function BattleEnd({ view, onLeave }: { view: CombatView; onLeave: () => void })
 }
 
 export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
-  const { view, shown, ui, selectedCard, selectedTarget, pending, error, handRevealed } = useCombat(useShallow((s) => ({
+  const { view, shown, ui, selectedCard, selectedTarget, pending, error, handRevealed, bossShown } = useCombat(useShallow((s) => ({
     view: s.view, shown: s.shown, ui: s.ui, selectedCard: s.selectedCard, selectedTarget: s.selectedTarget, pending: s.pending, error: s.error,
-    handRevealed: s.handRevealed,
+    handRevealed: s.handRevealed, bossShown: s.boss,
   })));
   const [detail, setDetail] = useState<string | null>(null);
   const [fleeAsk, setFleeAsk] = useState(false);
@@ -201,7 +225,16 @@ export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
         {me && <Plate p={me} you mana={{ value: you.mana, max: you.manaMax }} />}
         <TurnTimer deadlineAt={shown.deadlineAt} paused={paused} round={shown.round ?? 1} />
         <div className="bt-foes">
-          {foes.map((p) => <Plate key={p.slot} p={p} you={false} />)}
+          {bossShown ? (
+            <>
+              {foes.filter((p) => p.slot === bossShown.slot).map((p) => <Plate key={p.slot} p={p} you={false} boss={bossShown} />)}
+              {foes.some((p) => p.slot !== bossShown.slot) && (
+                <div className="bt-minions">
+                  {foes.filter((p) => p.slot !== bossShown.slot).map((p) => <Plate key={p.slot} p={p} you={false} minor />)}
+                </div>
+              )}
+            </>
+          ) : foes.map((p) => <Plate key={p.slot} p={p} you={false} />)}
         </div>
         <div className="bt-flee">
           <button

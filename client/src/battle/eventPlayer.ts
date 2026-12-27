@@ -6,7 +6,8 @@ import { reportClientError } from '../net/clientErrors';
 import type { GraphicsProfile } from '../state/graphicsProfile';
 import { FALLBACK_KEY, PROFILE_RANK, REACTION_PREFIX, stepWhen, type Choreography, type Step, type StepKind } from './vfx/choreography';
 import type { CombatEvent, CombatView } from './types';
-import { reactionLabel, statusHeals, statusLabel } from './labels';
+import { reactionLabel, schoolLabel, statusHeals, statusLabel } from './labels';
+import { applyBossCue, bossCueOf, bossHold, type BossShown } from './bossStaging';
 
 export type PlaybackSpeed = 1 | 2 | 'short';
 
@@ -24,6 +25,12 @@ export interface PlaybackContext {
   youSlot?: number | null;
   /** Meldung für unbekannte Ereignistypen; Standard: Fehlerprotokoll des Clients. */
   onUnknownEvent?: (event: CombatEvent) => void;
+  /**
+   * Bossstand vor der Wiedergabe (bossStaging.ts, nur im Bosskampf mit Bossbühne): Ereignisse des Bosses tragen dann
+   * ihren Hinweis in `params.boss` am ersten Informationselement, Zwischenspiele verlängern die Wiedergabe, und das
+   * Phasenbanner zeichnet die Bossbühne selbst (`params.staged`; der DOM-Spiegel bekommt den Text trotzdem).
+   */
+  boss?: BossShown | null;
 }
 
 export interface PlaybackItem {
@@ -186,12 +193,18 @@ function infoFor(e: CombatEvent, names: Readonly<Record<string, string>>, youSlo
     case 'summon': return one('banner', { slot, text: `${str(p.name) ?? 'Beschwörung'} erscheint` });
     case 'phase_change': return one('banner', { slot, key: str(p.key), text: str(p.name) ?? `Phase ${num(p.to) ?? ''}`.trim() });
     case 'announce': {
+      // Runenschild des Bosses (Mechanik mit Schule aus der Payload) und Urteil mit Rundenzähler (inRounds).
+      if (str(p.mechanic) === 'rune_shield' && school !== null) {
+        return one('banner', { slot: num(p.actor), mechanic: 'rune_shield', school, text: `Runenschild: ${schoolLabel(school)}` });
+      }
       const what = str(p.spell) ?? str(p.mechanic);
       const name = own(names, what);
-      return one('banner', { slot: num(p.actor), spell: str(p.spell), inRounds: num(p.inRounds), text: `Ankündigung${name === null ? '' : `: ${name}`}` });
+      const inRounds = num(p.inRounds);
+      const when = inRounds === null ? '' : inRounds <= 0 ? ' – diese Runde' : ` – in ${plural(inRounds, 'Runde', 'Runden')}`;
+      return one('banner', { slot: num(p.actor), spell: str(p.spell), inRounds, text: `Ankündigung${name === null ? '' : `: ${name}`}${when}` });
     }
     case 'announce_cancel': return one('banner', { slot: num(p.source), text: own(CANCEL_REASONS, str(p.reason)) ?? 'Angriff abgebrochen' });
-    case 'defeat': return one('banner', { slot, text: 'Besiegt', anchored: true });
+    case 'defeat': return one('banner', { slot, text: str(p.reason) === 'bound' ? 'Zerfällt' : 'Besiegt', anchored: true });
     case 'flee': return one('banner', { slot, text: 'Flucht' });
     case 'pause': return one('banner', { text: 'Kampf pausiert' });
     case 'resume': return one('banner', { text: 'Kampf fortgesetzt' });
@@ -220,6 +233,7 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
   const scale = ctx.speed === 2 ? 0.5 : 1;
   const names = ctx.spellNames ?? {};
   let cursor = 0;
+  let boss = ctx.boss ?? null;
 
   groupEvents(events).forEach((group, gi) => {
     const cast = group.find((e) => e.type === 'cast');
@@ -263,6 +277,12 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
           reactionImpact = start + (hit ?? 0);
         }
       }
+      // Bossinszenierung: Hinweis am ersten Element, Zwischenspiel als Haltezeit danach.
+      const cue = bossCueOf(e, boss);
+      if (cue !== null && boss !== null) {
+        boss = applyBossCue(boss, cue);
+        infos = infos.map((info, i) => (i === 0 ? { ...info, params: { ...info.params, boss: cue, ...(cue.kind === 'phase' ? { staged: true } : {}) } } : info));
+      }
       // Das Wirken (Name, Essenzverbrauch) steht am Gruppenanfang, alles andere hängt am Treffermoment.
       const head = e.type === 'cast' || e.type === 'round_start';
       for (const info of infos) {
@@ -271,6 +291,12 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
         items.push({ seq: e.seq, group: gi, at: cursor + start * scale, dur: dur * scale, kind: info.kind, params: info.params, info: true });
         if (!head) t += STAGGER[variant];
         end = Math.max(end, start + dur);
+      }
+      const hold = bossHold(cue, variant === 'short');
+      if (hold > 0) {
+        const from = head ? 0 : t;
+        if (!head) t += hold;
+        end = Math.max(end, from + hold);
       }
       if (reactionImpact !== null) t = Math.max(t, reactionImpact);
     });

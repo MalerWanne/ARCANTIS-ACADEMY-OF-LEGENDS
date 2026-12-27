@@ -41,6 +41,31 @@ export function slotPosition(team: 0 | 1, index: number, count: number, w: numbe
   };
 }
 
+/**
+ * Aufstellung im Bosskampf (Task 24): der Boss steht allein rechts der Mitte etwas weiter vorn als eine normale
+ * Gegnergruppe, seine Beschwörungen (Arkane Kristalle) davor links (Index 0) und dahinter rechts (Index 1) – so
+ * verdeckt keiner den anderen, und der Strahl Kristall → Boss bleibt sichtbar. Weitere Beschwörungen wechseln ab.
+ */
+export function bossFormation(w: number, h: number): { boss: SlotPos; minion: (index: number) => SlotPos } {
+  const W = w > 0 ? w : 1280, H = h > 0 ? h : 720;
+  const s = baseScale(W, H);
+  const boss = { x: 0.71 * W, y: 0.56 * H, scale: s };
+  return {
+    boss,
+    minion: (index) => {
+      const i = Math.max(0, Math.floor(Number.isFinite(index) ? index : 0));
+      const front = i % 2 === 0;
+      const row = Math.floor(i / 2);
+      return front
+        ? { x: boss.x - (150 + row * 40) * s, y: boss.y + 0.05 * H, scale: s * 1.03 }
+        : { x: Math.min(W - 40 * s, boss.x + (120 + row * 30) * s), y: boss.y - 0.04 * H, scale: s * 0.95 };
+    },
+  };
+}
+
+/** Zusätzliche Reihe der Kampfleiste im Bosskampf: Zustandszeile des Bosses (Phase, Schild, Urteil) und schmale Kristallzeile zusammen ≈ eine Schildreihe. */
+export const BOSS_HUD_ROWS = 1;
+
 /** Unterkante der oberen Kampfleiste in CSS-Pixeln (Teilnehmerschilder und Rundentimer 58 px, 6 px Abstand, Rand). */
 export const HUD_TOP = 72;
 

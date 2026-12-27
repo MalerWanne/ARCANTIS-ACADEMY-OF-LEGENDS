@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR_BOX, slotPosition, smallFxBoost, type SlotPos } from './layout';
+import { ACTOR_BOX, BOSS_HUD_ROWS, bossFormation, fitFigure, hudBand, slotPosition, smallFxBoost, type SlotPos } from './layout';
 import { ARENAS, arenaForEnemy, type ArenaKey } from './arenas';
 
 /** Geprüfte Viewports (Plan, Global Constraints) – simuliert, keine echten Geräte. */
@@ -81,5 +81,29 @@ describe('smallFxBoost (Gate-Review M3-C)', () => {
     expect(smallFxBoost(1080)).toBe(1);
     expect(smallFxBoost(565)).toBeCloseTo(1.15, 5);
     expect(smallFxBoost(Number.NaN)).toBe(1.3);
+  });
+});
+
+describe('bossFormation (Task 24)', () => {
+  it.each([[667, 375], [844, 390], [1180, 820], [1920, 1080]])('%i×%i: Boss und Kristalle im Bild, Boss vorn rechts, Kristalle links davor und rechts dahinter', (w, h) => {
+    const f = bossFormation(w, h);
+    const hud = hudBand(w, h, 1 + BOSS_HUD_ROWS);
+    const a = f.minion(0), b = f.minion(1);
+    for (const p of [f.boss, a, b]) {
+      expect(p.x).toBeGreaterThan(w * 0.45);
+      expect(p.x).toBeLessThan(w);
+      expect(p.y).toBeGreaterThan(hud.band + 40);
+      expect(p.y).toBeLessThan(h * 0.72);
+    }
+    expect(a.x).toBeLessThan(f.boss.x);
+    expect(a.y).toBeGreaterThan(f.boss.y);
+    expect(b.x).toBeGreaterThan(f.boss.x);
+    expect(b.y).toBeLessThan(f.boss.y);
+    // Der Spieler steht links der Mitte, deutlich vom vorderen Kristall getrennt.
+    expect(a.x - slotPosition(0, 0, 1, w, h).x).toBeGreaterThan(ACTOR_BOX.w * f.boss.scale);
+    // Der Boss ist eingepasst größer als jeder reguläre Gegner (Runengolem 1,25 × Spielfigur).
+    const boss = fitFigure(ACTOR_BOX.h * 1.8, f.boss, hud.top, hud.band);
+    const golem = fitFigure(ACTOR_BOX.h * 1.25, slotPosition(1, 0, 1, w, h), hudBand(w, h, 1).top);
+    expect(boss.height * f.boss.scale).toBeGreaterThan(golem.height * slotPosition(1, 0, 1, w, h).scale);
   });
 });
