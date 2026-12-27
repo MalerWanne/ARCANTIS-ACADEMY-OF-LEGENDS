@@ -704,8 +704,8 @@ function starPoints(n: number, outer: number, inner: number): Point[] {
   return pts;
 }
 
-/** Zeichnet ein Schulsiegel in den Grafikpinsel (Ursprung = Mitte, Radius R). */
-function drawSigil(g: Phaser.GameObjects.Graphics, sigil: string, R: number, color: number): void {
+/** Zeichnet ein Schulsiegel in den Grafikpinsel (Ursprung = Mitte, Radius R); `bolt` (Sturm) nutzt der Runenschild des Bosses. */
+export function drawSigil(g: Phaser.GameObjects.Graphics, sigil: string, R: number, color: number): void {
   switch (sigil) {
     case 'clock':
       for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.lineBetween(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8, Math.cos(a) * R, Math.sin(a) * R); }
@@ -742,6 +742,12 @@ function drawSigil(g: Phaser.GameObjects.Graphics, sigil: string, R: number, col
       const pts: Point[] = [];
       for (let k = 0; k <= 20; k++) { const u = (k / 20) * Math.PI * 2; pts.push({ x: Math.sin(u) * R * 0.55 * (1 - 0.5 * Math.max(0, -Math.cos(u))), y: -Math.cos(u) * R * (Math.cos(u) > 0 ? 1 : 0.6) }); }
       g.fillStyle(color, 0.55).fillPoints(V(pts), true);
+      g.strokePoints(V(pts), true);
+      break;
+    }
+    case 'bolt': {
+      const pts: Point[] = [{ x: R * 0.15, y: -R }, { x: -R * 0.45, y: R * 0.1 }, { x: -R * 0.02, y: R * 0.1 }, { x: -R * 0.2, y: R }, { x: R * 0.45, y: -R * 0.15 }, { x: R * 0.02, y: -R * 0.15 }];
+      g.fillStyle(color, 0.6).fillPoints(V(pts), true);
       g.strokePoints(V(pts), true);
       break;
     }

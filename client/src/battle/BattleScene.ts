@@ -8,7 +8,9 @@ import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { loadBattleAssets, type TextureSource } from './assets';
 import { summonsForSchool } from './summonManifest';
 import { fxForSchool } from './assets';
-import { ACTOR_BOX, fitFigure, hudBand, slotPosition, unstackPlates, type SlotPos } from './layout';
+import { ACTOR_BOX, BOSS_HUD_ROWS, bossFormation, fitFigure, hudBand, slotPosition, unstackPlates, type SlotPos } from './layout';
+import { BossFx, type BossFxProbe } from './bossFx';
+import { BOSS_SUMMONS, bossHold, bossParticipant, introDuration, judgmentIn, type BossCue } from './bossStaging';
 import { transitionDuration, transitionTimeline, type TransitionItem } from './transition';
 import { StepRunner, castsOf, eventTypesOf, type Point } from './stepRunner';
 import { ArenaFx, FONT_BODY, FONT_DISPLAY } from './arenaFx';
@@ -57,6 +59,8 @@ export interface BattleProbe {
   reactions: { seq: number; key: string; t: number }[];
   /** Kamera und Zeitlupe (Aufnahmen: zeigt, ob Beben und Zeitlupe gerade laufen). */
   camera: { shaking: boolean; zoom: number; timeScale: number };
+  /** Bosskampf (Task 24): angezeigter Bossstand und was die Bossbühne gerade zeigt; null = kein Bosskampf. */
+  boss: { slot: number; phase: number; phaseName: string | null; shieldSchool: string | null; judgmentIn: number | null; crystals: number[]; defeated: boolean; fx: BossFxProbe } | null;
 }
 
 interface Fighter {
@@ -116,6 +120,11 @@ export class BattleScene extends Phaser.Scene {
    * (shieldState.ts), nach der Wiedergabe aus CombatView. Überlebt den Neuaufbau bei Größenänderungen.
    */
   private shields = new Set<number>();
+  /** Bossbühne (bossFx.ts); im Bosskampf der Platz des Bosses, sonst null. */
+  private bossFx: BossFx | null = null;
+  private bossSlot: number | null = null;
+  /** Das Erwachen des Bosses steht noch aus: seine Figur bleibt bis dahin verborgen. */
+  private introPending = false;
 
   constructor() {
     super({ key: BATTLE_SCENE_KEY });
@@ -131,6 +140,8 @@ export class BattleScene extends Phaser.Scene {
     this.bannerText = null;
     this.playing = false;
     this.shields = shieldSlotsOf(useCombat.getState().shown?.participants ?? data.view.participants);
+    this.bossSlot = bossParticipant(data.view)?.slot ?? null;
+    this.introPending = this.bossSlot !== null && !data.resume && data.view.result === undefined;
   }
 
   create(): void {
@@ -142,11 +153,14 @@ export class BattleScene extends Phaser.Scene {
     this.overlay = this.add.container(0, 0).setDepth(50);
     this.effects = this.createEffects();
     this.effects.loadIcons();
+    this.bossFx = this.bossSlot === null ? null : this.createBossFx();
     this.mirror = new FeedbackMirror(this.game.canvas.parentElement ?? document.body);
     this.runner = new StepRunner(this.effects, {
       cameraShake: this.cfg.graphics.cameraShake, slowMotion: this.cfg.graphics.slowMotion, particleBudget: Math.min(48, Math.floor(this.cfg.graphics.particles / 4)), mirror: this.mirror,
     });
-    const enemies = (this.cfg.view.participants ?? []).flatMap((p) => (p.team === 'enemy' && p.enemyKey ? [p.enemyKey] : []));
+    const keys = (this.cfg.view.participants ?? []).flatMap((p) => (p.team === 'enemy' && p.enemyKey ? [p.enemyKey] : []));
+    // Bosskampf: seine Beschwörungen (Arkane Kristalle) gleich mitladen – sie erscheinen erst mitten im Kampf.
+    const enemies = [...new Set([...keys, ...keys.flatMap((k) => (Object.hasOwn(BOSS_SUMMONS, k) ? [...BOSS_SUMMONS[k]!] : []))])];
     // Beschwörungen nur für die Schule der eigenen Figur (ihr Signaturzauber): je Kampf geladen, nicht alle vorab (Ruling 16).
     // Dazu die gemalten Effekte, die nur der Signaturzauber dieser Schule braucht (Lichtfeder, Sternenfragment).
     const summons = summonsForSchool(this.cfg.playerSchool);
@@ -167,6 +181,7 @@ export class BattleScene extends Phaser.Scene {
       for (const t of this.timers) window.clearTimeout(t);
       this.timers.clear();
       this.effects.clear();
+      this.bossFx?.clear();
       this.mirror?.destroy();
       this.mirror = null;
     });
@@ -180,11 +195,28 @@ export class BattleScene extends Phaser.Scene {
       shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0, casts: [...this.castLog], reactions: [...this.reactionLog],
       camera: { shaking: this.cameras.main.shakeEffect.isRunning, zoom: this.cameras.main.zoom, timeScale: this.tweens.timeScale },
       participants: this.fighters.map((f) => ({ slot: f.p.slot, team: f.p.team, name: f.p.name, x: f.node.x, y: f.node.y, visible: f.node.visible && f.node.alpha > 0.5 && this.stage.alpha > 0.5 })),
+      boss: this.bossProbe(),
     };
+  }
+
+  private bossProbe(): BattleProbe['boss'] {
+    const b = useCombat.getState().boss;
+    if (!b || !this.bossFx) return null;
+    return {
+      slot: b.slot, phase: b.phase, phaseName: b.phaseName, shieldSchool: b.shieldSchool, judgmentIn: judgmentIn(b), crystals: [...b.crystals], defeated: b.defeated,
+      fx: this.bossFx.probe(),
+    };
+  }
+
+  /** Gegnerreihen der Kampfleiste: im Bosskampf Boss + Zustands- und Kristallzeile, sonst je Gegner eine. */
+  private foeRows(): number {
+    if (this.bossSlot !== null) return 1 + BOSS_HUD_ROWS;
+    return (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
   }
 
   override update(_t: number, delta: number): void {
     this.effects?.update(delta);
+    this.bossFx?.update(delta);
     for (const f of this.fighters) {
       f.figure?.update(delta);
       // Schilder folgen ihrer Figur (Gleiten, Einblenden), liegen aber über allen Figuren – kein Verdecken durch große Gegner.
@@ -280,10 +312,17 @@ export class BattleScene extends Phaser.Scene {
     const parts = [...(useCombat.getState().shown?.participants ?? this.cfg.view.participants ?? [])].sort((a, b) => a.slot - b.slot);
     const teams: [CombatParticipant[], CombatParticipant[]] = [parts.filter((p) => p.team === 'player'), parts.filter((p) => p.team !== 'player')];
     teams.forEach((list, t) => {
+      if (t === 1 && this.bossSlot !== null) {
+        // Bosskampf: eigene Aufstellung (layout.ts bossFormation), Beschwörungen nach Platz.
+        for (const p of list) this.fighters.push(this.makeFighter(p, 1, 0, 1, this.bossPos(p, list)));
+        return;
+      }
       // Index 0 = hinterste Figur; die eigene Figur (erste des Spielerteams) steht vorn.
       const ordered = [...list].reverse().slice(-4);
       ordered.forEach((p, i) => this.fighters.push(this.makeFighter(p, t as 0 | 1, i, ordered.length)));
     });
+    // Der Boss erwacht erst (Einleitung): bis dahin unsichtbar.
+    if (this.introPending) for (const f of this.fighters) if (f.p.slot === this.bossSlot) f.node.setAlpha(0);
     this.fighters.sort((a, b) => a.slot.y - b.slot.y).forEach((f) => this.stage.add(f.node));
     // Vordergrund (Säulen links/rechts) vor den Figuren, deckungsgleich mit dem Hintergrund skaliert; Schilder darüber.
     const frontKey = `arena:${this.def.key}:foreground`;
@@ -298,6 +337,38 @@ export class BattleScene extends Phaser.Scene {
     for (const f of this.fighters) this.stage.add(f.plate.setPosition(f.node.x, f.node.y + f.plateDy));
     // Schildblasen nach dem bekannten Zustand (auch nach einer Größenänderung mitten in der Wiedergabe).
     for (const slot of this.shields) this.effects.setShield(slot, true, 'sync');
+    if (!this.introPending) this.bossFx?.sync(useCombat.getState().boss);
+  }
+
+  /** Platz im Bosskampf (Leinwandpixel): Boss vorn rechts, Beschwörungen nach ihrem Rang unter allen Beschwörungen. */
+  private bossPos(p: CombatParticipant, foes: readonly CombatParticipant[]): SlotPos {
+    const d = this.dpr;
+    const form = bossFormation(this.scale.width / d, this.scale.height / d);
+    const minions = foes.filter((x) => x.slot !== this.bossSlot).map((x) => x.slot).sort((a, b) => a - b);
+    const pos = p.slot === this.bossSlot ? form.boss : form.minion(Math.max(0, minions.indexOf(p.slot)));
+    return { x: pos.x * d, y: pos.y * d, scale: pos.scale * d };
+  }
+
+  /** Teilnehmer ohne Figur (Beschwörung mitten im Kampf) nachträglich aufstellen; liefert die neuen Figuren. */
+  private ensureFighters(parts: readonly CombatParticipant[]): Fighter[] {
+    if (!this.built) return [];
+    const added: Fighter[] = [];
+    const foes = parts.filter((x) => x.team !== 'player');
+    for (const p of parts) {
+      if (this.fighters.some((f) => f.p.slot === p.slot) || p.team === 'player') continue;
+      const pos = this.bossSlot !== null ? this.bossPos(p, foes) : undefined;
+      const f = this.makeFighter(p, 1, 0, 1, pos);
+      // Tiefe: vor allen weiter hinten stehenden Figuren, hinter den vorderen; Schild ganz oben.
+      this.stage.add(f.node);
+      const behind = this.fighters.filter((x) => x.slot.y <= f.slot.y).sort((a, b) => b.slot.y - a.slot.y)[0];
+      const front = this.fighters.filter((x) => x.slot.y > f.slot.y).sort((a, b) => a.slot.y - b.slot.y)[0];
+      if (front) this.stage.moveBelow(f.node, front.node);
+      else if (behind) this.stage.moveAbove(f.node, behind.node);
+      this.stage.add(f.plate.setPosition(f.node.x, f.node.y + f.plateDy));
+      this.fighters.push(f);
+      added.push(f);
+    }
+    return added;
   }
 
   private buildCrystals(w: number, h: number, s: number): void {
@@ -328,8 +399,8 @@ export class BattleScene extends Phaser.Scene {
     this.stage.add(em);
   }
 
-  private makeFighter(p: CombatParticipant, team: 0 | 1, index: number, count: number): Fighter {
-    const slot = this.slotFor(team, index, count);
+  private makeFighter(p: CombatParticipant, team: 0 | 1, index: number, count: number, pos?: SlotPos): Fighter {
+    const slot = pos ?? this.slotFor(team, index, count);
     const node = this.add.container(slot.x, slot.y);
     const body = this.add.container(0, 0);
     const shadow = this.add.ellipse(0, 0, ACTOR_BOX.w * slot.scale, ACTOR_BOX.w * slot.scale * 0.3, 0x000000, 0.5);
@@ -340,8 +411,7 @@ export class BattleScene extends Phaser.Scene {
     const cast = casts[0] ?? null;
     node.add([...casts, shadow, body]);
     const d = this.dpr, css = { x: slot.x / d, y: slot.y / d, scale: slot.scale / d };
-    const foes = (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
-    const hud = hudBand(this.scale.width / d, this.scale.height / d, foes);
+    const hud = hudBand(this.scale.width / d, this.scale.height / d, this.foeRows());
     const figure = createFighterFigure(this, p, {
       you: p.slot === this.cfg.view.you?.slot, scale: slot.scale, playerSchool: this.cfg.playerSchool, reducedMotion: this.cfg.reducedMotion,
       quality: this.cfg.profile === 'low' ? 'low' : 'high', short: this.cfg.short, fitHeight: (n) => fitFigure(n, css, hud.top).height,
@@ -374,6 +444,7 @@ export class BattleScene extends Phaser.Scene {
     // Rückmeldungen und Effekte verlieren mit den Tweens ihr Ende – sie werden abgeräumt statt stehen zu bleiben.
     this.tweens.killAll();
     this.effects.clear();
+    this.bossFx?.clear();
     for (const f of this.fighters) f.figure?.destroy();
     this.fighters = [];
     this.stage.removeAll(true);
@@ -391,14 +462,15 @@ export class BattleScene extends Phaser.Scene {
     const done = new Promise<void>((resolve) => this.later(end, resolve));
     void Promise.all([done, this.assets]).then(() => {
       if (!this.sys.isActive()) return;
-      // Ohne Gleiten (reduzierte Bewegung, Wiedereinstieg): Figuren stehen schon.
-      for (const f of this.fighters) f.node.setPosition(f.slot.x, f.slot.y).setAlpha(1);
+      // Ohne Gleiten (reduzierte Bewegung, Wiedereinstieg): Figuren stehen schon (der Boss erwacht gleich).
+      for (const f of this.fighters) f.node.setPosition(f.slot.x, f.slot.y).setAlpha(this.introPending && f.p.slot === this.bossSlot ? 0 : 1);
       this.stage.setAlpha(1);
       this.dim.setAlpha(1);
       this.cfg.onCovered?.();
       this.fx.removeAll(true);
       this.later(900, () => this.hideBanner());
-      this.playStartEvents();
+      if (this.introPending) this.playIntro();
+      else this.playStartEvents();
     });
   }
 
@@ -443,6 +515,7 @@ export class BattleScene extends Phaser.Scene {
           const glide = !this.cfg.reducedMotion && !this.cfg.resume;
           for (const f of this.fighters) {
             const off = (f.team === 0 ? -1 : 1) * w * 0.22;
+            if (this.introPending && f.p.slot === this.bossSlot) { f.node.setPosition(f.slot.x, f.slot.y).setAlpha(0); continue; }
             f.node.setPosition(glide ? f.slot.x + off : f.slot.x, f.slot.y).setAlpha(glide ? 0 : 1);
           }
           this.tweens.add({ targets: this.stage, alpha: 1, duration: it.dur, ease: 'Sine.easeOut' });
@@ -452,6 +525,7 @@ export class BattleScene extends Phaser.Scene {
         void this.assets.then(() => {
           if (!this.sys.isActive()) return;
           this.fighters.forEach((f, i) => {
+            if (this.introPending && f.p.slot === this.bossSlot) return;
             this.tweens.add({ targets: f.node, x: f.slot.x, alpha: 1, duration: it.dur, delay: i * 40, ease: 'Cubic.easeOut' });
           });
         });
@@ -487,6 +561,40 @@ export class BattleScene extends Phaser.Scene {
     if (!t) return;
     this.tweens.add({ targets: t, alpha: 0, duration: 400, onComplete: () => t.destroy() });
     this.bannerText = null;
+  }
+
+  /**
+   * Erwachen des Bosses (Bosskampf, nicht beim Wiedereinstieg): Bücherregal bricht auf, der Boss tritt hervor,
+   * Titelband mit seinem Namen aus CombatView; danach die Ereignisse der Startantwort.
+   */
+  private playIntro(): void {
+    const bossFx = this.bossFx, b = useCombat.getState().boss;
+    // Nach einem Neuaufbau (Größenänderung) ist die Figur eine neue: immer die aktuelle nachschlagen.
+    const boss = () => this.fighters.find((x) => x.p.slot === this.bossSlot);
+    const f = boss();
+    if (!bossFx || !b || !f) { this.introPending = false; this.playStartEvents(); return; }
+    const dur = introDuration({ short: this.cfg.short, reducedMotion: this.cfg.reducedMotion });
+    bossFx.intro(b, f.p.name, dur, (ms) => {
+      this.later(ms, () => {
+        const g = boss();
+        this.introPending = false;
+        if (!g) return;
+        if (this.motion) {
+          g.node.setY(g.slot.y + 10 * g.slot.scale);
+          this.tweens.add({ targets: g.node, alpha: 1, y: g.slot.y, duration: Math.max(300, dur * 0.22), ease: 'Cubic.easeOut' });
+        } else {
+          this.tweens.add({ targets: g.node, alpha: 1, duration: Math.max(200, dur * 0.4) });
+        }
+        g.figure?.play('cast');
+      });
+    });
+    this.later(dur, () => {
+      this.introPending = false;
+      const g = boss();
+      g?.node.setPosition(g.slot.x, g.slot.y).setAlpha(1);
+      bossFx.sync(useCombat.getState().boss);
+      this.playStartEvents();
+    });
   }
 
   /** Ereignisse der Startantwort (round_start, essence_gain, draw …) abspielen, dann ist der Spieler am Zug. */
@@ -536,6 +644,7 @@ export class BattleScene extends Phaser.Scene {
     const plan = planPlayback(queue, {
       speed: this.cfg.short ? 'short' : 1, profile: this.cfg.profile, reducedMotion: this.cfg.reducedMotion,
       choreos: loadChoreographies(reportChoreography), spellNames: spellNamesOf(store.view), youSlot,
+      boss: this.bossFx ? store.boss : null,
     }).filter((it) => {
       const e = bySeq.get(it.seq);
       return !(announcedRound !== null && it.info && e?.type === 'round_start' && (typeof e.payload?.round === 'number' ? e.payload.round : e.round) === announcedRound);
@@ -566,12 +675,23 @@ export class BattleScene extends Phaser.Scene {
         if (it.info && typeof slot === 'number' && typeof hp === 'number') this.setPlateHp(slot, hp);
         // HUD gleichzeitig mit der Arena: der Store übernimmt LP-Stand und Statuschips aus demselben Ereignis.
         if (it.info) useCombat.getState().markPlayed(it.seq);
+        // Bossbühne (Task 24): Hinweis aus dem Ereignis, Bossstand danach aus dem Store.
+        const cue = it.info ? (it.params.boss as BossCue | undefined) : undefined;
+        if (cue) this.playBossCue(cue, it.dur + bossHold(cue, this.cfg.short));
         // Schildblase folgt den Schild-Ereignissen (an, gebrochen, abgelaufen).
         const shield = shieldChangeOf(it);
         if (shield) this.setShield(shield.slot, shield.on, shield.how);
       });
     }
     this.later(planDuration(plan), finish);
+  }
+
+  private playBossCue(cue: BossCue, dur: number): void {
+    const s = useCombat.getState();
+    if (!this.bossFx || !s.boss) return;
+    // Beschwörung: der Store kennt den Kristall schon (markPlayed), die Arena stellt ihn jetzt auf.
+    if (cue.kind === 'summon') this.ensureFighters(s.shown?.participants ?? []);
+    this.bossFx.cue(cue, s.boss, dur);
   }
 
   private setShield(slot: number, on: boolean, how: 'add' | 'break' | 'expire' | 'sync'): void {
@@ -583,6 +703,7 @@ export class BattleScene extends Phaser.Scene {
   /** Namensschilder, Besiegte und Schildblasen nach dem Serverstand (CombatView). */
   private refreshFighters(): void {
     const parts = useCombat.getState().view?.participants ?? [];
+    this.ensureFighters(parts);
     const shields = shieldSlotsOf(parts);
     for (const slot of [...this.shields]) if (!shields.has(slot)) this.setShield(slot, false, 'expire');
     for (const slot of shields) if (!this.shields.has(slot) || !this.effects.shieldSlots.includes(slot)) this.setShield(slot, true, 'sync');
@@ -594,6 +715,7 @@ export class BattleScene extends Phaser.Scene {
       if (f.figure) f.figure.settle(p);
       else f.body.setAlpha(p.defeated ? 0.35 : 1);
     }
+    if (!this.introPending) this.bossFx?.sync(useCombat.getState().boss);
   }
 
   private setPlateHp(slot: number, hp: number): void {
@@ -633,10 +755,7 @@ export class BattleScene extends Phaser.Scene {
         return f ? { x: f.node.x, y: f.node.y, anchor: f.anchor, body: f.body, team: f.team, scale: f.slot.scale } : null;
       },
       unit: () => this.slotFor(0, 0, 1).scale,
-      hudBottom: () => {
-        const foes = (this.cfg.view.participants ?? []).filter((x) => x.team === 'enemy').length;
-        return hudBand(this.scale.width / d(), this.scale.height / d(), foes).band * d();
-      },
+      hudBottom: () => hudBand(this.scale.width / d(), this.scale.height / d(), this.foeRows()).band * d(),
       cssPx: d,
       motion: this.motion,
       quality: this.cfg.profile === 'low' ? 'low' : 'high',
@@ -648,6 +767,25 @@ export class BattleScene extends Phaser.Scene {
       },
       rigCue: (cue) => this.rigCue(cue),
       slots: () => this.fighters.filter((f) => f.node.visible && f.node.alpha > 0.05).map((f) => f.p.slot),
+    });
+  }
+
+  private createBossFx(): BossFx {
+    const d = () => this.dpr;
+    return new BossFx({
+      scene: this, stage: () => this.stage, overlay: this.overlay,
+      fighter: (slot) => {
+        const f = this.fighters.find((x) => x.p.slot === slot);
+        return f ? { x: f.node.x, y: f.slot.y, anchor: f.anchor, node: f.node, scale: f.slot.scale } : null;
+      },
+      hudBottom: () => hudBand(this.scale.width / d(), this.scale.height / d(), this.foeRows()).band * d(),
+      cssPx: d,
+      motion: this.motion,
+      low: this.cfg.profile === 'low',
+      particles: this.cfg.graphics.particles,
+      shake: this.cfg.graphics.cameraShake && this.motion,
+      later: (ms, fn) => this.later(ms, fn),
+      anim: (slot, anim) => this.fighters.find((x) => x.p.slot === slot)?.figure?.play(anim),
     });
   }
 
