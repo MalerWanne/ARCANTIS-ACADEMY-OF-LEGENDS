@@ -257,6 +257,7 @@ final class CombatServiceTest extends DbTestCase
         self::assertNotNull($this->session()['ended_at']);
         self::assertSame(['xp' => 2, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => [], 'progress' => ['before' => ['level' => 1, 'xp' => 0, 'xpLevelStart' => 0, 'xpNext' => 100], 'after' => ['level' => 1, 'xp' => 2, 'xpLevelStart' => 0, 'xpNext' => 100]], 'unlockedCards' => []], $view['rewards']);
         self::assertSame(1, $this->rows('combat_rewards'));
+        self::assertSame(2, (int) self::connection()->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]));
         // Task 25: Kampfstatistik aus allen gespeicherten Ereignissen (Siegbildschirm).
         $summary = $view['summary'] ?? null;
         self::assertIsArray($summary);
