@@ -223,6 +223,9 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
   })));
   const [detail, setDetail] = useState<string | null>(null);
   const [fleeAsk, setFleeAsk] = useState(false);
+  // Offline erklärt die Verbindungsanzeige den Zustand; eine zweite Meldung (meist „Keine Verbindung …“) darunter
+  // stapelte sich nur (Review Task 26). Nach dem Abgleich räumt resyncCombat die Meldung ohnehin.
+  const online = useConnection((s) => s.online);
   const shimmer = profile !== 'low' && !reducedMotion;
 
   const leave = useCallback(() => useCombat.getState().setUi('leaving'), []);
@@ -364,7 +367,7 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
       />
 
       <ConnectionPill />
-      {error && <p className="bt-toast" role="alert">{error}</p>}
+      {error && online && <p className="bt-toast" role="alert">{error}</p>}
 
       {detailDef && <CardDetail card={detailDef} blocked={cardBlockReason(detailDef, you)} shimmer={shimmer} onClose={closeDetail} />}
 

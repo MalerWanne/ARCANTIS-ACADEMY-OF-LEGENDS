@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../net/api';
 import { combatApi } from './combatApi';
 import { useCombat } from './combatStore';
-import { resetBattleSync, resyncCombat } from './battleSync';
+import { lastResumeOutcome, resetBattleSync, resyncCombat } from './battleSync';
 import type { CombatEvent, CombatView } from './types';
 
 const REF = '0b8f4f0e-6a57-4b43-9a53-1f0a8c1f7a11';
@@ -20,8 +20,49 @@ describe('resyncCombat (Task 26: App-Wechsel, Wiederverbindung)', () => {
     useCombat.getState().applyResponse(mk([ev(1), ev(2)]));
     useCombat.getState().dequeue(2);
     useCombat.getState().setUi('choosing');
+    resume = vi.spyOn(combatApi, 'resume').mockResolvedValue(mk([]));
   });
   afterEach(() => vi.restoreAllMocks());
+  let resume: ReturnType<typeof vi.spyOn>;
+
+  it('meldet sich zuerst per POST combat/resume zurück, dann GET mit dem alten since (lückenlos)', async () => {
+    const order: string[] = [];
+    resume.mockImplementation(async () => { order.push('resume'); return mk([ev(5)], { lastSeq: 5 }); });
+    const state = vi.spyOn(combatApi, 'state').mockImplementation(async (since?: number) => { order.push(`state:${since}`); return mk([ev(3), ev(4), ev(5)]); });
+    expect(await resyncCombat()).toBe('synced');
+    expect(order).toEqual(['resume', 'state:2']);
+    expect(resume).toHaveBeenCalledWith(REF);
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(lastResumeOutcome()).toBe('resumed');
+    // Die Teilantwort von resume springt nicht über Ereignisse 3 und 4 hinweg.
+    expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([3, 4, 5]);
+  });
+
+  it('resume: Netzfehler → offline, kein GET; not_in_combat → GET bestätigt das Ende; Ratenlimit → GET trotzdem', async () => {
+    const state = vi.spyOn(combatApi, 'state').mockResolvedValue({ inCombat: false } as never);
+    resume.mockRejectedValueOnce(new ApiError(0, 'network', 'x'));
+    expect(await resyncCombat()).toBe('offline');
+    expect(state).not.toHaveBeenCalled();
+    resume.mockRejectedValueOnce(new ApiError(409, 'not_in_combat', 'x'));
+    expect(await resyncCombat()).toBe('ended');
+    expect(lastResumeOutcome()).toBe('ended');
+    useCombat.getState().reset();
+    useCombat.getState().applyResponse(mk([ev(1)]));
+    useCombat.getState().setUi('choosing');
+    state.mockResolvedValue(mk([]));
+    resume.mockRejectedValueOnce(new ApiError(429, 'rate_limited', 'x'));
+    expect(await resyncCombat()).toBe('synced');
+    expect(lastResumeOutcome()).toBe('rejected');
+  });
+
+  it('pausierte Runde: nach resume zeigt die Sicht des Servers die wieder geöffnete Runde', async () => {
+    useCombat.getState().applyResponse(mk([], { paused: true } as Partial<CombatView>));
+    vi.spyOn(combatApi, 'state').mockResolvedValue(mk([{ seq: 3, round: 3, type: 'resume', payload: { round: 3 } }], { round: 3, paused: false } as Partial<CombatView>));
+    expect(await resyncCombat()).toBe('synced');
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect((useCombat.getState().view as CombatView & { paused?: boolean }).paused).toBe(false);
+    expect(useCombat.getState().view?.round).toBe(3);
+  });
 
   it('holt mit since=lastSeq und reiht nur verpasste Ereignisse ein', async () => {
     const state = vi.spyOn(combatApi, 'state').mockResolvedValue(mk([ev(3), ev(4)], { round: 2 }));
@@ -67,6 +108,7 @@ describe('resyncCombat (Task 26: App-Wechsel, Wiederverbindung)', () => {
     useCombat.getState().setUi('confirming');
     expect(await resyncCombat()).toBe('skipped');
     expect(state).not.toHaveBeenCalled();
+    expect(resume).not.toHaveBeenCalled();
   });
 
   it('eigene Aktion beginnt während des Wartens → Antwort verworfen', async () => {

@@ -31,6 +31,7 @@ const combatUi = (page: Page) => page.evaluate(() => (window as unknown as { __a
 const probe = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest?: Hooks }).__arcantisTest?.battle() ?? null);
 const position = (page: Page) => page.evaluate(() => (window as unknown as { __arcantisTest?: Hooks }).__arcantisTest?.position() ?? null);
 const corrupt = (email: string) => execFileSync('php', ['e2e/fixtures/corrupt-combat.php', email], { encoding: 'utf8' });
+const expireRound = (email: string) => execFileSync('php', ['e2e/fixtures/expire-round.php', email], { encoding: 'utf8' });
 
 async function shot(page: Page, name: string): Promise<void> {
   if (!SHOTS) return;
@@ -153,6 +154,46 @@ test.describe('667×375 (Emulation, Touch)', () => {
     expect(errors()).toEqual([]);
   });
 
+  test('Rückkehr nach abgelaufener Frist: POST combat/resume holt nach und öffnet die pausierte Runde, Anzeige = Server', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchConsole(page);
+    const api = await apiSession(page.request);
+    const email = await newCharacter(api);
+    await toDummy(page);
+    await challenge(page);
+    await expect(page.locator('.bt-timer')).toContainText('Runde 1');
+
+    // App eine Stunde im Hintergrund (Kampfuhr per Fixture zurückgestellt): GET allein schreibt nichts …
+    await setHidden(page, true);
+    expect(expireRound(email)).toBe('ok');
+    const stale = (await (await api.get('/api/v1/combat/state')).json()).data as { round: number; deadlinePassed: boolean; paused: boolean };
+    expect(stale).toMatchObject({ round: 1, deadlinePassed: true, paused: false });
+
+    // … zurück im Vordergrund meldet sich der Client per resume zurück (mit Idempotency-Key), dann state(since).
+    const resume = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/resume') && r.request().method() === 'POST');
+    const sync = page.waitForRequest((r) => /\/api\/v1\/combat\/state\?since=\d+$/.test(r.url()));
+    await setHidden(page, false);
+    const res = await resume;
+    expect(res.status()).toBe(200);
+    expect(res.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+    const resumed = (await res.json()).data as { events: { type: string }[] };
+    // Der Server hat beide verpassten Runden als Zeitüberschreitung nachgeholt, pausiert und sofort wieder geöffnet.
+    expect(resumed.events.map((e) => e.type)).toEqual(expect.arrayContaining(['timeout', 'pause', 'resume']));
+    await sync;
+    const server = (await (await api.get('/api/v1/combat/state')).json()).data as { round: number; deadlinePassed: boolean; paused: boolean; phase: string };
+    expect(server).toMatchObject({ round: 3, deadlinePassed: false, paused: false, phase: 'SELECT_ACTION' });
+    await expect.poll(() => combatUi(page), { timeout: 15_000 }).toBe('choosing');
+    await expect(page.locator('.bt-timer')).toContainText(`Runde ${server.round}`);
+    await expect(page.getByRole('button', { name: /Fortsetzen/ })).toHaveCount(0);
+    await expectHudMatchesServer(page, api);
+    await shot(page, 'resume-after-expiry-667x375');
+    // Weiter spielbar.
+    await castFirst(page);
+    await expect.poll(() => combatUi(page), { timeout: 20_000 }).toMatch(/^(choosing|result)$/);
+    await expectHudMatchesServer(page, api);
+    expect(errors()).toEqual([]);
+  });
+
   test('Netzabbruch im Kampf: Anzeige mit Countdown, Wiederverbindung gleicht ab; Welt-Banner ruht in der Arena', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchConsole(page, [/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/]);
@@ -170,7 +211,11 @@ test.describe('667×375 (Emulation, Touch)', () => {
     await page.locator('.bt-card:not([data-blocked])').first().click();
     await page.locator('.bt-cast').click();
     await shot(page, 'net-lost-667x375');
-    await expect(page.locator('.bt-toast')).toContainText(/Keine Verbindung/, { timeout: 15_000 });
+    // Nach allen Wiederholungen (gleicher Idempotency-Key) zurück in die Wahl; die Verbindungsanzeige erklärt den Fehler,
+    // keine zweite Meldung darunter (Review: gestapelte Hinweise).
+    await expect.poll(() => combatUi(page), { timeout: 15_000 }).toBe('choosing');
+    await expect(pill).toBeVisible();
+    await expect(page.locator('.bt-toast')).toHaveCount(0);
     await shot(page, 'net-lost-cast-667x375');
 
     const sync = page.waitForRequest((r) => r.url().includes('/api/v1/combat/state'), { timeout: 40_000 });

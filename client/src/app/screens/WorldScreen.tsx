@@ -484,7 +484,12 @@ export function WorldScreen() {
             const view = await combatApi.state();
             // Beschädigter Kampf (Server: invalid): keine leere Arena, sondern der Notausgang (E2).
             if (!cancelled && view.inCombat && view.combatRef && view.invalid) useCombat.getState().markInvalid(view.combatRef);
-            else if (!cancelled && view.inCombat && view.combatRef) enterBattle(view, true);
+            else if (!cancelled && view.inCombat && view.combatRef) {
+              enterBattle(view, true);
+              // Zurückkehren nach dem Neuladen zählt wie die Rückkehr aus dem Hintergrund: resume + state(since); neue
+              // Ereignisse reihen sich hinter den Wiedereinstieg (kein Überspringen – die Arena baut sich gerade auf).
+              void resyncCombat();
+            }
           } catch (e) {
             if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Der laufende Kampf konnte nicht geladen werden.');
           }
@@ -627,6 +632,8 @@ export function WorldScreen() {
   const restoredAt = useConnection((s) => s.restoredAt);
   useEffect(() => {
     if (restoredAt === null) return;
+    // Eine Netzmeldung aus der Offline-Zeit ist überholt (die Anzeige erklärte sie); nicht kurz aufblitzen lassen.
+    if (inBattleRef.current) useCombat.getState().clearError();
     if (inBattleRef.current) void resyncCombat().then((out) => { if (out === 'synced') gameRef.current?.battle()?.catchUp(); });
     else if (ctrlRef.current?.combatPending) void ctrlRef.current.checkCombat();
   }, [restoredAt]);
