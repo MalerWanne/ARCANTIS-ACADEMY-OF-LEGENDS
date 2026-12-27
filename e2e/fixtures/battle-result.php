@@ -9,15 +9,16 @@ declare(strict_types=1);
 //   player-weak    laufender Kampf: Spielerin 1 LP und Gift (stirbt beim nächsten Rundenbeginn → echte Niederlage)
 //   cron-victory   laufender Kampf: Gegner 1 LP und Gift, Rundenfrist seit einer Stunde abgelaufen, danach der echte
 //                  Nachhol-Lauf (CombatRecovery::sweep wie cron:run) → Sieg ohne Anfrage, Belohnung ausstehend (E1)
+// Wächter vor dem Laden des Kerns: über einen Webserver aufgerufen, passiert nichts.
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 require dirname(__DIR__, 2) . '/backend/bootstrap.php';
 
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Infra\Config;
 use Arcantis\Kernel\App;
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
-}
 $email = strtolower($argv[1] ?? '');
 $mode = $argv[2] ?? '';
 if (!str_ends_with($email, '@arcantis.test') || !str_starts_with($email, 'e2e-') || !in_array($mode, ['xp-edge', 'enemy-weak', 'player-weak', 'cron-victory'], true)) {

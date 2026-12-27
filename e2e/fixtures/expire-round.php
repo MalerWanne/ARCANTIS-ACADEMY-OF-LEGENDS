@@ -7,14 +7,15 @@ declare(strict_types=1);
 // Stellt die Uhr des laufenden Kampfes eine Stunde zurück (Runde vor einer Stunde geöffnet, Frist abgelaufen), als wäre
 // die App so lange im Hintergrund gewesen. Nichts wird nachgeholt: das tut erst der nächste schreibende Kampfaufruf
 // (CombatRecovery::catchUp in POST combat/resume) – GET combat/state allein schreibt nichts.
+// Wächter vor dem Laden des Kerns: über einen Webserver aufgerufen, passiert nichts.
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 require dirname(__DIR__, 2) . '/backend/bootstrap.php';
 
 use Arcantis\Infra\Config;
 use Arcantis\Kernel\App;
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
-}
 $email = strtolower($argv[1] ?? '');
 if (!str_ends_with($email, '@arcantis.test') || !str_starts_with($email, 'e2e-')) {
     fwrite(STDERR, "Nur für E2E-Testaccounts (e2e-…@arcantis.test).\n");

@@ -7,14 +7,15 @@ declare(strict_types=1);
 // Verstellt die Rundennummer der Sitzungszeile des laufenden Kampfes, sodass der gespeicherte Zustand ihr widerspricht
 // (CombatRepository::loadState → CorruptStateException). Der Server meldet den Kampf daraufhin selbst als nicht
 // ladbar (GET combat/state invalid); POST combat/abandon beendet ihn als combat_invalid.
+// Wächter vor dem Laden des Kerns: über einen Webserver aufgerufen, passiert nichts.
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 require dirname(__DIR__, 2) . '/backend/bootstrap.php';
 
 use Arcantis\Infra\Config;
 use Arcantis\Kernel\App;
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
-}
 $email = strtolower($argv[1] ?? '');
 if (!str_ends_with($email, '@arcantis.test') || !str_starts_with($email, 'e2e-')) {
     fwrite(STDERR, "Nur für E2E-Testaccounts (e2e-…@arcantis.test).\n");

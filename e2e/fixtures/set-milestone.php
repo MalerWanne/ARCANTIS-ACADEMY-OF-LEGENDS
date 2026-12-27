@@ -6,14 +6,15 @@ declare(strict_types=1);
 // `tutorial.combat` als Voraussetzung des Bosskampfs im Boss-Spec (M3-C Task 24). Nur bekannte Meilensteine; läuft
 // ausschließlich über die Shell, nie über den Webserver.
 // Aufruf: php e2e/fixtures/set-milestone.php <email> <meilenstein>
+// Wächter vor dem Laden des Kerns: über einen Webserver aufgerufen, passiert nichts.
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 require dirname(__DIR__, 2) . '/backend/bootstrap.php';
 
 use Arcantis\Infra\Config;
 use Arcantis\Kernel\App;
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
-}
 $email = strtolower($argv[1] ?? '');
 $milestone = $argv[2] ?? '';
 if (!str_ends_with($email, '@arcantis.test') || !str_starts_with($email, 'e2e-') || !in_array($milestone, ['tutorial.combat'], true)) {

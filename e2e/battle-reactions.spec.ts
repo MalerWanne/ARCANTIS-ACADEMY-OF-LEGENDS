@@ -47,7 +47,7 @@ const combatUi = (page: Page) => page.evaluate(() => (window as unknown as Win).
 const position = (page: Page) => page.evaluate(() => (window as unknown as Win).__arcantisTest?.position() ?? null);
 
 interface Vp { width: number; height: number; touch: boolean; dpr: number }
-interface Options { tag: string; f: Fight; vp: Vp; profile: 'high' | 'low' | 'ultra'; strip?: boolean; keyFrame?: boolean; applierFrame?: boolean; reducedMotion?: boolean }
+interface Options { tag: string; f: Fight; vp: Vp; profile: 'high' | 'low' | 'ultra'; strip?: boolean; keyFrame?: boolean; applierFrame?: boolean; reducedMotion?: boolean; /** Nach der Reaktion mit derselben Strategie weiterkämpfen bis zum Sieg (Spec §14.3, Task 27). */ toVictory?: boolean }
 
 async function walk(page: Page, x: number, y: number): Promise<void> {
   await page.waitForFunction(() => !!(window as unknown as Win).__arcantisTest?.position());
@@ -175,6 +175,33 @@ async function fight(browser: Browser, o: Options): Promise<{ frames: string[]; 
   expect(reacted, `${o.f.name} ausgelöst (Seed ${o.f.n})`).toBe(true);
   const played = await page.evaluate((key) => (window as unknown as Win).__arcantisTest!.battle()?.reactions.some((r) => r.key === key) ?? false, o.f.key);
   expect(played, `${o.f.name} wurde abgespielt`).toBe(true);
+  if (o.toVictory) {
+    // Spec §14.3: ein vollständiger Kampf vom Start bis zum Sieg. Dieselbe Strategie wie oben und wie im
+    // Seed-Test (ReactionStagingFixtureTest::testSeedsReachVictory) – der Seed macht den Ausgang reproduzierbar.
+    let result: string | undefined;
+    for (let more = 0; more < 15 && (await combatUi(page)) !== 'result'; more++) {
+      const primed = (await page.evaluate(() => (window as unknown as Win).__arcantisTest!.statuses(1))).includes(o.f.trigger);
+      let chosen: [string, string] | null = null;
+      for (const spell of primed ? [o.f.reactor, o.f.applier] : [o.f.applier, o.f.reactor]) {
+        const card = page.locator('.bt-card', { hasText: spell[1] }).first();
+        if ((await card.count()) > 0 && (await card.getAttribute('data-blocked')) === null) { chosen = spell; break; }
+      }
+      const action = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/action') && r.request().method() === 'POST');
+      if (chosen === null) await page.getByRole('button', { name: /Aussetzen/ }).click();
+      else {
+        await page.locator('.bt-card', { hasText: chosen[1] }).first().click();
+        await page.locator('.bt-cast').click();
+      }
+      const res = await action;
+      expect(res.status()).toBe(200);
+      result = ((await res.json()) as { data?: { result?: string } }).data?.result ?? result;
+      await expect.poll(() => combatUi(page), { timeout: 30_000 }).toMatch(/^(choosing|result)$/);
+    }
+    expect(await combatUi(page), `${o.f.name}: Kampf beendet`).toBe('result');
+    // Endete schon der Reaktionszug den Kampf, zeigt nur der Ergebnisbildschirm den Ausgang.
+    if (result !== undefined) expect(result, `${o.f.name}: Sieg (Seed ${o.f.n})`).toBe('victory');
+    await expect(page.locator('.br-title')).toHaveText('Sieg');
+  }
   expect(errors).toEqual([]);
   if (frames.length > 0) await contactSheet(frames, join(dir, `strip-${o.tag}.jpg`), o.vp);
   await ctx.close();
@@ -292,9 +319,9 @@ const PHONE: Vp = { width: 844, height: 390, touch: true, dpr: 1 };
 
 test.describe('Elementarreaktionen (Task 23)', () => {
   for (const f of FIGHTS) {
-    test(`${f.name}: im echten Kampf ausgelöst und inszeniert, 844×390 Hoch (Bildstreifen, simuliert)`, async ({ browser }) => {
+    test(`${f.name}: im echten Kampf ausgelöst und inszeniert, Kampf bis zum Sieg, 844×390 Hoch (Bildstreifen, simuliert)`, async ({ browser }) => {
       test.setTimeout(240_000);
-      const r = await fight(browser, { tag: `${f.key}-strip-844x390-high`, f, vp: PHONE, profile: 'high', strip: true, applierFrame: true });
+      const r = await fight(browser, { tag: `${f.key}-strip-844x390-high`, f, vp: PHONE, profile: 'high', strip: true, applierFrame: true, toVictory: true });
       expect(r.frames.length).toBeGreaterThanOrEqual(8);
     });
   }

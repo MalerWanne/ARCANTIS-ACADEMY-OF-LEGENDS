@@ -5,14 +5,15 @@ declare(strict_types=1);
 // Nur für lokale E2E-Tests: ersetzt die freigeschalteten Zauber aller Figuren eines Testaccounts (…@arcantis.test),
 // damit ein Kampf ein festes Deck hat (z. B. nur Karten, die in Runde 1 noch nicht bezahlbar sind). Läuft
 // ausschließlich über die Shell, nie über den Webserver. Aufruf: php e2e/fixtures/set-spells.php <email> <zauber>…
+// Wächter vor dem Laden des Kerns: über einen Webserver aufgerufen, passiert nichts.
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 require dirname(__DIR__, 2) . '/backend/bootstrap.php';
 
 use Arcantis\Infra\Config;
 use Arcantis\Kernel\App;
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
-}
 $email = strtolower($argv[1] ?? '');
 $spells = array_slice($argv, 2);
 if (!str_ends_with($email, '@arcantis.test') || !str_starts_with($email, 'e2e-') || $spells === []) {

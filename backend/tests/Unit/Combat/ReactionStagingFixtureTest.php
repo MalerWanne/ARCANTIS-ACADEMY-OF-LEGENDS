@@ -49,6 +49,8 @@ final class ReactionStagingFixtureTest extends TestCase
         'chronos.zeitgefaengnis',
     ];
     public const ROUNDS = 10;
+    /** Obergrenze des Browserlaufs: zehn Runden bis zur Reaktion plus 15 bis zum Ende. */
+    public const MAX_ROUNDS = 25;
 
     public function testSeedsTriggerEachReactionAlive(): void
     {
@@ -69,6 +71,25 @@ final class ReactionStagingFixtureTest extends TestCase
             self::assertTrue($r['alive'], "$reaction: Figur lebt bei der Reaktion");
             self::assertSame($reactor, $r['spell'], "$reaction: ausgelöst vom Partnerzauber");
             self::assertTrue($r['followed'], "$reaction: Folgeereignis " . self::FIGHTS[$reaction][5]);
+        }
+    }
+
+    /**
+     * Spec §14.3 (Task 27): Der Browserlauf kämpft nach der Reaktion mit derselben Strategie bis zum Ende weiter. Mit
+     * denselben Seeds endet jeder dieser Kämpfe mit Sieg (spätestens nach MAX_ROUNDS Runden).
+     */
+    public function testSeedsReachVictory(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $c = CombatContent::load($root . '/backend/tests/Support/fixtures/content-gate', $root . '/shared/data');
+        foreach (self::FIGHTS as $reaction => [$school, $applier, $reactor, $trigger, $n]) {
+            $deck = DeckBuilder::build($school, self::LEVEL, [$applier, $reactor], false, $c);
+            $s = CombatEngine::create('pve', [['characterId' => 1, 'name' => 'Rea', 'school' => $school, 'level' => self::LEVEL, 'deck' => $deck]],
+                [['enemyKey' => 'runaway_fire_spirit']], $c, hash('sha256', "react:$reaction:$n"), 0)['state'];
+            for ($round = 1; $round <= self::MAX_ROUNDS && CombatEngine::result($s) === null; $round++) {
+                CombatEngine::act($s, 0, self::choose($s, $c, $trigger, $applier, $reactor), 0);
+            }
+            self::assertSame('victory', CombatEngine::result($s), "$reaction: Sieg mit n = $n");
         }
     }
 
