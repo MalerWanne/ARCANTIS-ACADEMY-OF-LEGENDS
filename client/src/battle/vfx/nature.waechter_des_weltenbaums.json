@@ -1,0 +1,35 @@
+{
+  "key": "nature.waechter_des_weltenbaums",
+  "signature": true,
+  "full": [
+    { "kind": "light", "at": 0, "dur": 5600, "params": { "mood": "verdant", "strength": 0.5 } },
+    { "kind": "rune_circle", "at": 0, "dur": 800, "params": { "at": "actor", "scale": 1.2, "color": "#9dffa8" } },
+    { "kind": "roots", "at": 200, "dur": 2600, "params": { "mode": "weave", "toward": 0.36, "count": 7 } },
+    { "kind": "sfx", "at": 250, "dur": 0, "params": { "sound": "spellfx.nature.roots" } },
+    { "kind": "camera_path", "at": 500, "dur": 3200, "params": { "move": "dolly_in", "on": "actor" } },
+    { "kind": "summon", "at": 900, "dur": 4400, "params": { "rig": "world_tree_guardian", "toward": 0.36, "scale": 1, "rise": 1300, "emerge": "grow" } },
+    { "kind": "sfx", "at": 950, "dur": 0, "params": { "sound": "summon.world_tree_guardian.rise" } },
+    { "kind": "life_bloom", "at": 1200, "dur": 4200, "params": { "count": 26 } },
+    { "kind": "sfx", "at": 1400, "dur": 0, "params": { "sound": "spellfx.nature.bloom" } },
+    { "kind": "summon_anim", "at": 2300, "dur": 1000, "params": { "anim": "cast" } },
+    { "kind": "shake", "at": 2300, "dur": 1100, "params": { "pattern": "rumble", "intensity": 0.005 } },
+    { "kind": "summon_anim", "at": 3200, "dur": 800, "params": { "anim": "attack" } },
+    { "kind": "sfx", "at": 3300, "dur": 0, "params": { "sound": "summon.world_tree_guardian.lash" } },
+    { "kind": "roots", "at": 3300, "dur": 1600, "params": { "mode": "bind", "toward": 0.36, "all": true, "count": 6 } },
+    { "kind": "wait_for_event", "at": 3800, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 3800, "dur": 900, "params": { "style": "entangle", "all": true } },
+    { "kind": "summon_anim", "at": 4500, "dur": 800, "params": { "anim": "defeat" } }
+  ],
+  "short": [
+    { "kind": "light", "at": 0, "dur": 2400, "params": { "mood": "verdant", "strength": 0.4 } },
+    { "kind": "roots", "at": 0, "dur": 1000, "params": { "mode": "weave", "toward": 0.36, "count": 5 } },
+    { "kind": "summon", "at": 150, "dur": 2250, "params": { "rig": "world_tree_guardian", "toward": 0.36, "scale": 1, "rise": 500, "emerge": "grow" } },
+    { "kind": "life_bloom", "at": 300, "dur": 2000, "params": { "count": 14 } },
+    { "kind": "summon_anim", "at": 800, "dur": 450, "params": { "anim": "attack" } },
+    { "kind": "roots", "at": 850, "dur": 900, "params": { "mode": "bind", "toward": 0.36, "all": true, "count": 4 } },
+    { "kind": "sfx", "at": 850, "dur": 0, "params": { "sound": "summon.world_tree_guardian.lash" } },
+    { "kind": "wait_for_event", "at": 1300, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 1300, "dur": 500, "params": { "style": "entangle", "all": true } },
+    { "kind": "summon_anim", "at": 1900, "dur": 500, "params": { "anim": "defeat" } }
+  ]
+}

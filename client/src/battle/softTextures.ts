@@ -30,3 +30,31 @@ export function shaftTexture(scene: Phaser.Scene, fromBottom = false): string | 
   scene.textures.addCanvas(key, c);
   return key;
 }
+
+/** Weicher Ballen 128×128 (Wolke, Rauch, Lichtfleck): Mitte weiß, Rand durchsichtig; getönt eingesetzt. */
+export function puffTexture(scene: Phaser.Scene): string | null {
+  return radialTexture(scene, 'battle:puff', 128, [[0, 1], [0.45, 0.6], [1, 0]]);
+}
+
+/** Vignette 256×256: Mitte durchsichtig, Ränder weiß (Licht der Signaturzauber, getönt). */
+export function vignetteTexture(scene: Phaser.Scene): string | null {
+  return radialTexture(scene, 'battle:vignette', 256, [[0, 0], [0.55, 0.05], [0.85, 0.6], [1, 1]], true);
+}
+
+/** Radialer Verlauf als Canvas-Textur; `cover` = Kreis bis in die Ecken (Vignette). */
+function radialTexture(scene: Phaser.Scene, key: string, size: number, stops: [number, number][], cover = false): string | null {
+  if (scene.textures.exists(key)) return key;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const r = cover ? size * Math.SQRT1_2 : size / 2;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, r);
+  for (const [at, a] of stops) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  scene.textures.addCanvas(key, c);
+  return key;
+}

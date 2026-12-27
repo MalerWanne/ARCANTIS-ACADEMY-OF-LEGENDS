@@ -8,7 +8,8 @@ import { battleAssetKeys, FX_TEXTURES, paintFallback, parseBattleManifest } from
 import battleArt from './battleArt.json';
 import { ENEMY_RIGS, enemyPartFile, enemyPartTexture, rigSeams, SEAM_ROT_LIMIT } from './enemyManifest';
 import { animDuration, composeRig, ENEMY_ANIMS, ROOT as ROOT_PART, rigTop, sampleAnim, type EnemyRigDef } from './enemyRig';
-import { SUMMON_RIGS, summonPartFile, summonPartTextures, summonRigDef } from './summonManifest';
+import { SCHOOL_SUMMONS, summonEmitPoint, SUMMON_RIGS, summonPartFile, summonPartTextures, summonRigDef, summonsForSchool } from './summonManifest';
+import { ARENA_KEYS, arenaForEnemy } from './arenas';
 import { cardArtUrl } from './ui/cardArt';
 
 const ROOT = join(__dirname, '..', '..', '..');
@@ -32,9 +33,27 @@ describe('Kampfmanifest', () => {
     for (const fx of FX_TEXTURES) expect(files[fx], fx).toMatch(/^fx\/.+\.webp$/);
   });
 
-  it('Größenbudget: alle Kampfgrafiken zusammen ≤ 2,5 MB', () => {
+  // Ruling 16 (M3-C Task 21): Budget je Kampf statt für alle Kampfgrafiken zusammen. Ein Kampf lädt nur seine Arena,
+  // die Gegner dieser Arena und die Beschwörungen der eigenen Schule (BattleScene → loadBattleAssets); Effekte immer.
+  it('Größenbudget je Kampf: Arena + ihre möglichen Gegner + Beschwörungen einer Schule + Effekte ≤ 2,5 MB', () => {
+    const size = (key: string) => (Object.hasOwn(files, key) ? statSync(join(PUBLIC, files[key]!)).size : 0);
+    const enemies = Object.keys(ENEMY_RIGS);
+    let worst = 0;
+    for (const arena of ARENA_KEYS) {
+      const own = enemies.filter((e) => arenaForEnemy(e) === arena);
+      for (const school of [null, ...Object.keys(SCHOOL_SUMMONS)]) {
+        const keys = new Set(battleAssetKeys(arena, own, summonsForSchool(school)));
+        const bytes = [...keys].reduce((n, k) => n + size(k), 0);
+        worst = Math.max(worst, bytes);
+        expect(bytes, `${arena} / ${school ?? 'ohne Beschwörung'}`).toBeLessThanOrEqual(2.5 * 1024 * 1024);
+      }
+    }
+    expect(worst).toBeGreaterThan(0);
+  });
+
+  it('Größenbudget gesamt: alle Kampfgrafiken zusammen ≤ 6 MB', () => {
     const total = walk(PUBLIC).reduce((n, f) => n + statSync(f).size, 0);
-    expect(total).toBeLessThanOrEqual(2.5 * 1024 * 1024);
+    expect(total).toBeLessThanOrEqual(6 * 1024 * 1024);
   });
 
   it('Hintergrund höchstens 1920 px breit, Effekte höchstens 512 px', async () => {
@@ -213,6 +232,7 @@ describe('Nähte der zerlegten Teile', () => {
 
   it.each([
     ['runaway_fire_spirit', ENEMY_RIGS.runaway_fire_spirit!], ['feuerwyrm', SUMMON_RIGS.feuerwyrm!],
+    ...SIG_SUMMONS.map((k) => [k, SUMMON_RIGS[k]!] as const),
     ...SERIES.map((k) => [k, ENEMY_RIGS[k]!] as const),
   ] as const)(
     '%s: jede Naht dreht in allen Animationen höchstens SEAM_ROT_LIMIT (≈ 15°)', (name, d) => {
@@ -220,6 +240,64 @@ describe('Nähte der zerlegten Teile', () => {
       for (const [a, b] of seams) for (const id of [a, b]) expect(d.parts.some((p) => p.id === id), `${name}.${id}`).toBe(true);
       for (const [seam, rot] of maxSeamAngles(d, seams)) expect(rot, `${name} ${seam}`).toBeLessThanOrEqual(SEAM_ROT_LIMIT + 1e-9);
     });
+});
+
+/** Beschwörungen der Signaturzauber Teil D (Task 21): gemalte Teile je Rig. */
+const SIG_SUMMONS = ['frost_titan', 'world_tree_guardian', 'shadow_hand'] as const;
+const SIG_SUMMON_PARTS: Record<(typeof SIG_SUMMONS)[number], string[]> = {
+  frost_titan: ['armL', 'armR', 'base', 'head', 'torso'],
+  world_tree_guardian: ['armL', 'armR', 'head', 'torso', 'trunk'],
+  shadow_hand: ['fingers', 'palm', 'smoke', 'thumb'],
+};
+
+describe.each(SIG_SUMMONS)('Beschwörung %s (gemalt, zerlegt, Task 21)', (key) => {
+  const d = SUMMON_RIGS[key]!;
+  const cut = (battleArt.rigs as Record<string, { parts: Record<string, unknown> }>)[key]!.parts;
+
+  it('gemalte Teile mit Geometrie aus battleArt.json, Bilder passend skaliert, Herkunft in ASSET_LICENSES', async () => {
+    const painted = d.parts.filter((p) => Object.hasOwn(files, p.texture)).map((p) => p.id).sort();
+    expect(painted).toEqual(SIG_SUMMON_PARTS[key]);
+    expect(painted.length).toBe(d.parts.length);
+    for (const id of painted) {
+      const p = d.parts.find((x) => x.id === id)!;
+      expect({ pivot: p.pivot, size: p.size, at: p.at }, `${key}.${id}`).toEqual(cut[id]);
+    }
+    expect(summonPartTextures(key)).toEqual(d.parts.map((p) => `summon:${key}:${p.id}`));
+    await expectPartsMatch(d, (part) => summonPartFile(key, part));
+    expect(readFileSync(join(ROOT, 'docs', 'ASSET_LICENSES.md'), 'utf8')).toContain(`summons/${key}/`);
+  });
+
+  it('alle acht Animationen auf vorhandenen Teilen; Einmal-Animationen kehren zurück, Niederlage endet unsichtbar', () => {
+    const ids = new Set([ROOT_PART, ...d.parts.map((p) => p.id)]);
+    expect(Object.keys(d.anims).sort()).toEqual([...ENEMY_ANIMS].sort());
+    for (const anim of ENEMY_ANIMS) for (const k of d.anims[anim]) expect(ids.has(k.part), `${key}.${anim}: ${k.part}`).toBe(true);
+    const rest = composeRig(d, sampleAnim(d, 'idle', 0, { reducedMotion: true }));
+    for (const anim of ['attack', 'cast', 'hit'] as const) {
+      const end = composeRig(d, sampleAnim(d, anim, animDuration(d, anim)));
+      for (const [id, p] of end) expect(p.rot, `${key}.${anim}.${id}`).toBeCloseTo(rest.get(id)!.rot, 6);
+    }
+    for (const [id, p] of composeRig(d, sampleAnim(d, 'defeat', animDuration(d, 'defeat')))) expect(p.alpha, `${key}.${id}`).toBe(0);
+  });
+
+  it('Austrittspunkt liegt auf einem vorhandenen Teil', () => {
+    for (const which of ['head', 'body'] as const) expect(d.parts.some((p) => p.id === summonEmitPoint(key, which).part), which).toBe(true);
+  });
+});
+
+describe('Beschwörungen je Schule (Ruling 16: je Kampf geladen)', () => {
+  it('Signaturzauber mit Beschwörung: Inferno, Frost, Natur, Finsternis; Sturm ohne (prozedural); Unbekanntes leer', () => {
+    expect(summonsForSchool('inferno')).toEqual(['feuerwyrm']);
+    expect(summonsForSchool('frost')).toEqual(['frost_titan']);
+    expect(summonsForSchool('nature')).toEqual(['world_tree_guardian']);
+    expect(summonsForSchool('umbra')).toEqual(['shadow_hand']);
+    for (const s of ['tempest', 'celestial', 'astral', 'chronos', 'gibtsnicht', null]) expect(summonsForSchool(s)).toEqual([]);
+    for (const list of Object.values(SCHOOL_SUMMONS)) for (const k of list ?? []) expect(summonRigDef(k), k).not.toBeNull();
+  });
+
+  it('Ladeliste einer Frost-Figur enthält nur die Teile des Frosttitans, keine fremden Beschwörungen', () => {
+    const keys = battleAssetKeys('courtyard', ['frostling'], summonsForSchool('frost'));
+    expect(keys.filter((k) => k.startsWith('summon:')).sort()).toEqual(summonPartTextures('frost_titan').sort());
+  });
 });
 
 describe('Ladeliste und Ersatz', () => {

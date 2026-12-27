@@ -7,10 +7,11 @@ import Phaser from 'phaser';
 import { SCHOOLS } from '@shared/data';
 import { bannerX, clampLabelX, feedbackSide, labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
 import { iconTextureKey, STATUS_ICON_URLS } from './icons';
-import type { Anchor, FxStyle, Point, StepHost, SummonSpec } from './stepRunner';
+import type { Anchor, CameraMove, FxStyle, HitStyle, LightMood, Point, ShakePattern, StepHost, SummonSpec } from './stepRunner';
+import { SignatureFx } from './signatureFx';
 import type { RigCue } from './playerBattleAnim';
 import { RIG_UNITS, animDuration, createEnemyRig, rigTop, type EnemyAnim, type EnemyRig } from './enemyRig';
-import { summonRigDef } from './summonManifest';
+import { summonEmitPoint, summonRigDef } from './summonManifest';
 import { ACTOR_BOX, smallFxBoost } from './layout';
 import { SUMMON_ANIMS } from './vfx/choreography';
 import { shaftTexture } from './softTextures';
@@ -58,6 +59,8 @@ export interface ArenaFxDeps {
   /** Klang eines Cue-Schlüssels; false = unbekannter Schlüssel oder schon zu diesem Cast erklungen. */
   sfx: (sound: string, seq: number) => void;
   rigCue: (cue: RigCue) => void;
+  /** Plätze aller Figuren (Flächenzauber: alle derselben Seite); fehlt = nur das Ziel. */
+  slots?: () => number[];
 }
 
 /** Laufende Beschwörung eines Casts (Rig im Effektlayer, Maßstab k Leinwandpixel je Rig-Einheit). */
@@ -67,8 +70,6 @@ interface LiveSummon { rig: EnemyRig; holder: Phaser.GameObjects.Container; k: n
 interface Bubble { root: Phaser.GameObjects.Container; body: Phaser.GameObjects.Container }
 
 const ICE = 0xbfe8ff, ICE_DEEP = 0x6ac4f0;
-/** Maul des Feuerwyrms relativ zum Kopf-Drehpunkt (Rig-Einheiten, Blick nach rechts; gemessen am Kopfteil). */
-const MOUTH: Record<string, [number, number]> = { feuerwyrm: [13, -10] };
 
 export class ArenaFx implements StepHost {
   private readonly live = new Set<Phaser.GameObjects.GameObject>();
@@ -83,7 +84,20 @@ export class ArenaFx implements StepHost {
   /** Zähler der Kamerafokusse: nur der zuletzt begonnene löst am Ende die Kameragrenzen (überlappende Fokusse). */
   private focusGen = 0;
 
-  constructor(private readonly d: ArenaFxDeps) {}
+  /** Zeichenmittel der Signaturzauber aus Teil D (signatureFx.ts). */
+  private readonly sig: SignatureFx;
+
+  constructor(private readonly d: ArenaFxDeps) {
+    this.sig = new SignatureFx({
+      scene: d.scene, overlay: d.overlay, stage: d.stage, unit: d.unit, fxUnit: () => this.fxUnit(), hudBottom: d.hudBottom, fighter: d.fighter,
+      color: (style, fallback) => this.color(style, fallback), track: (o, layer) => this.track(o, layer), ground: (o) => this.ground(o), later: d.later,
+      motion: d.motion, low: d.quality === 'low',
+      cameraBounds: (releaseAfter) => {
+        const gen = ++this.focusGen;
+        d.later(releaseAfter, () => { if (gen === this.focusGen) d.scene.cameras.main.removeBounds(); });
+      },
+    });
+  }
 
   /** Lädt die Statussymbole als Texturen (fehlende Symbole: nur Text, keine Information geht verloren). */
   loadIcons(): void {
@@ -114,6 +128,7 @@ export class ArenaFx implements StepHost {
     if (cam) {
       cam.resetFX();
       cam.setZoom(1);
+      cam.setRotation?.(0);
       cam.centerOn(this.d.scene.scale.width / 2, this.d.scene.scale.height / 2);
     }
     this.d.scene.tweens.timeScale = 1;
@@ -151,6 +166,21 @@ export class ArenaFx implements StepHost {
     if (label) this.labels.add(o);
     else if (layer === this.d.overlay) for (const l of this.labels) layer.bringToTop(l);
     o.once(Phaser.GameObjects.Events.DESTROY, () => { this.live.delete(o); this.labels.delete(o); });
+    return o;
+  }
+
+  /** Auf die Bühne direkt unter die unterste Figur (über Hintergrund, Boden und Kampfkreis). */
+  private ground<T extends Phaser.GameObjects.GameObject>(o: T): T {
+    const stage = this.d.stage();
+    this.track(o, stage);
+    let idx = -1;
+    for (const slot of this.d.slots?.() ?? []) {
+      let n: Phaser.GameObjects.GameObject | null = this.d.fighter(slot)?.body ?? null;
+      while (n && n.parentContainer && n.parentContainer !== stage) n = n.parentContainer;
+      const i = n ? stage.getIndex(n) : -1;
+      if (i >= 0 && (idx < 0 || i < idx)) idx = i;
+    }
+    if (idx >= 0) stage.moveTo(o, idx);
     return o;
   }
 
@@ -468,12 +498,34 @@ export class ArenaFx implements StepHost {
     rig.container.setScale(k * spec.facing, k);
     const live: LiveSummon = { rig, holder, k, facing: spec.facing };
     this.summons.set(seq, live);
-    // Emporsteigen aus dem Portal: von flach und durchsichtig zu voller Größe (reduzierte Bewegung: nur Einblenden).
+    // Erscheinen (reduzierte Bewegung: nur Einblenden). rise: aus dem Bodenportal, von flach zu voller Größe (Wyrm);
+    // ascend: schwer aus dem Eis empor, von unten heraufgeschoben (Titan); grow: aus den Wurzeln von klein zu groß
+    // gewachsen, mit leichtem Wiegen (Wächter); reach: schnellt gestreckt aus dem Riss und federt zurück (Schattenhand).
     const rise = Math.max(0, spec.rise);
     if (rise > 0) {
       holder.setAlpha(0);
-      if (this.d.motion) holder.setScale(0.7, 0.08).setY(at.y + 8 * s);
-      scene.tweens.add({ targets: holder, alpha: 1, scaleX: 1, scaleY: 1, y: at.y, duration: rise, ease: this.d.motion ? 'Back.easeOut' : 'Linear' });
+      const emerge = spec.emerge ?? 'rise';
+      if (!this.d.motion) {
+        scene.tweens.add({ targets: holder, alpha: 1, duration: rise, ease: 'Linear' });
+      } else if (emerge === 'ascend') {
+        const top = rigTop(def, this.d.quality ?? 'high') * k;
+        holder.setScale(0.92, 0.55).setY(at.y + top * 0.35);
+        scene.tweens.add({ targets: holder, alpha: 1, duration: rise * 0.25 });
+        scene.tweens.add({ targets: holder, scaleX: 1, scaleY: 1, y: at.y, duration: rise, ease: 'Cubic.easeOut' });
+      } else if (emerge === 'grow') {
+        holder.setScale(0.12, 0.05);
+        scene.tweens.add({ targets: holder, alpha: 1, duration: rise * 0.3 });
+        scene.tweens.add({ targets: holder, scaleX: 1, scaleY: 1, duration: rise, ease: 'Sine.easeOut' });
+        holder.setRotation(-0.04 * spec.facing);
+        scene.tweens.add({ targets: holder, rotation: 0.03 * spec.facing, duration: rise * 0.5, yoyo: true, ease: 'Sine.easeInOut', onComplete: () => holder.setRotation(0) });
+      } else if (emerge === 'reach') {
+        holder.setScale(0.6, 0.05).setY(at.y + 12 * s);
+        scene.tweens.add({ targets: holder, alpha: 1, duration: rise * 0.2 });
+        scene.tweens.add({ targets: holder, scaleX: 1, scaleY: 1, y: at.y, duration: rise, ease: 'Back.easeOut', easeParams: [2.6] });
+      } else {
+        holder.setScale(0.7, 0.08).setY(at.y + 8 * s);
+        scene.tweens.add({ targets: holder, alpha: 1, scaleX: 1, scaleY: 1, y: at.y, duration: rise, ease: 'Back.easeOut' });
+      }
     }
     this.d.later(Math.max(0, dur), () => {
       if (this.summons.get(seq) === live) this.summons.delete(seq);
@@ -493,17 +545,14 @@ export class ArenaFx implements StepHost {
   summonPoint(seq: number, part: 'head' | 'body'): Point | null {
     const live = this.summons.get(seq);
     if (!live) return null;
-    const pose = live.rig.partPose(part);
+    // Austrittspunkt (Maul, Faust, Hand) bzw. Leibmitte je Beschwörung (summonManifest.ts SUMMON_EMIT).
+    const emit = summonEmitPoint(live.rig.def.key, part);
+    const pose = live.rig.partPose(emit.part);
     if (!pose) return { x: live.holder.x, y: live.holder.y - 50 * live.k };
-    let lx = pose.x, ly = pose.y;
-    if (part === 'head') {
-      const [mx, my] = MOUTH[live.rig.def.key] ?? [10, -10];
-      const cos = Math.cos(pose.rot), sin = Math.sin(pose.rot);
-      lx += (mx * cos - my * sin) * pose.sx;
-      ly += (mx * sin + my * cos) * pose.sy;
-    } else {
-      ly -= 35;
-    }
+    const [mx, my] = emit.at;
+    const cos = Math.cos(pose.rot), sin = Math.sin(pose.rot);
+    const lx = pose.x + (mx * cos - my * sin) * pose.sx;
+    const ly = pose.y + (mx * sin + my * cos) * pose.sy;
     return { x: live.holder.x + lx * live.k * live.facing * live.holder.scaleX, y: live.holder.y + ly * live.k * live.holder.scaleY };
   }
 
@@ -685,7 +734,8 @@ export class ArenaFx implements StepHost {
     this.d.scene.tweens.add({ targets: r, alpha: 0, duration: Math.max(60, dur), onComplete: () => r.destroy() });
   }
 
-  shake(dur: number, intensity: number): void {
+  shake(dur: number, intensity: number, pattern?: ShakePattern): void {
+    if (pattern) { this.sig.shake(dur, intensity, pattern); return; }
     if (this.d.motion) this.d.scene.cameras.main.shake(dur, intensity);
   }
 
@@ -736,7 +786,8 @@ export class ArenaFx implements StepHost {
     this.d.sfx(sound, seq);
   }
 
-  hitReact(slot: number, dur: number): void {
+  hitReact(slot: number, dur: number, style?: HitStyle): void {
+    if (style) { this.sig.hitReact(slot, dur, style); return; }
     const f = this.d.fighter(slot);
     if (!f) return;
     if (!this.d.motion) {
@@ -745,6 +796,28 @@ export class ArenaFx implements StepHost {
     }
     const dx = (f.team === 0 ? -1 : 1) * 8 * f.scale;
     this.d.scene.tweens.add({ targets: f.body, x: dx, duration: Math.max(40, dur / 4), yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => f.body.setX(0) });
+  }
+
+  /* ------------------------------------------------------------ Signaturzauber Teil D (signatureFx.ts) */
+
+  light(mood: LightMood, dur: number, strength: number): void { this.sig.light(mood, dur, strength); }
+  cameraPath(move: CameraMove, at: Point, dur: number): void { this.sig.cameraPath(move, at, dur); }
+  iceFloor(at: Point, radius: number, dur: number, style: FxStyle): void { this.sig.iceFloor(at, radius, dur, style); }
+  crystalSpikes(mode: 'erupt' | 'wave', from: Point, to: Point | null, count: number, dur: number, style: FxStyle): void { this.sig.crystalSpikes(mode, from, to, count, dur, style); }
+  encase(slot: number, dur: number, style: FxStyle): void { this.sig.encase(slot, dur, style); }
+  stormClouds(dur: number, count: number, style: FxStyle): void { this.sig.stormClouds(dur, count, style); }
+  lightning(targets: Point[], dur: number, extra: number, style: FxStyle): void { this.sig.lightning(targets, dur, extra, style); }
+  vortex(at: Point, radius: number, dur: number, count: number, style: FxStyle): void { this.sig.vortex(at, radius, dur, count, style); }
+  roots(mode: 'weave' | 'bind', from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void { this.sig.roots(mode, from, targets, count, dur, style); }
+  lifeBloom(dur: number, count: number, style: FxStyle): void { this.sig.lifeBloom(dur, count, style); }
+  voidRift(at: Point, dur: number, scale: number, style: FxStyle): void { this.sig.voidRift(at, dur, scale, style); }
+  shadowTendrils(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void { this.sig.shadowTendrils(from, targets, count, dur, style); }
+
+  /** Lebende Figuren derselben Seite wie `slot` (für Flächenzauber). */
+  teamSlots(slot: number): number[] {
+    const own = this.d.fighter(slot);
+    if (!own || !this.d.slots) return [slot];
+    return this.d.slots().filter((s) => this.d.fighter(s)?.team === own.team);
   }
 
   wait(ms: number): Promise<void> {

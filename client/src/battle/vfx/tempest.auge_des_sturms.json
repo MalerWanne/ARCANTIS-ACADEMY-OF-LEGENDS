@@ -1,0 +1,29 @@
+{
+  "key": "tempest.auge_des_sturms",
+  "signature": true,
+  "full": [
+    { "kind": "light", "at": 0, "dur": 5400, "params": { "mood": "storm", "strength": 0.55 } },
+    { "kind": "rune_circle", "at": 0, "dur": 700, "params": { "at": "actor", "scale": 1.1, "color": "#c8d8ff" } },
+    { "kind": "storm_clouds", "at": 100, "dur": 5200, "params": { "count": 7 } },
+    { "kind": "sfx", "at": 150, "dur": 0, "params": { "sound": "spellfx.tempest.wind" } },
+    { "kind": "camera_path", "at": 400, "dur": 3600, "params": { "move": "storm_sway", "on": "center" } },
+    { "kind": "lightning", "at": 700, "dur": 1500, "params": { "ambient": true, "extra": 4 } },
+    { "kind": "sfx", "at": 900, "dur": 0, "params": { "sound": "spellfx.tempest.thunder" } },
+    { "kind": "vortex", "at": 1500, "dur": 3400, "params": { "at": "target", "radius": 140, "count": 18 } },
+    { "kind": "lightning", "at": 2600, "dur": 1200, "params": { "all": true, "extra": 2 } },
+    { "kind": "shake", "at": 2600, "dur": 600, "params": { "pattern": "thunder", "intensity": 0.01 } },
+    { "kind": "sfx", "at": 2620, "dur": 0, "params": { "sound": "spellfx.tempest.thunder" } },
+    { "kind": "wait_for_event", "at": 2650, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 2650, "dur": 700, "params": { "style": "jolt", "all": true } }
+  ],
+  "short": [
+    { "kind": "light", "at": 0, "dur": 2300, "params": { "mood": "storm", "strength": 0.45 } },
+    { "kind": "storm_clouds", "at": 0, "dur": 2300, "params": { "count": 5 } },
+    { "kind": "vortex", "at": 200, "dur": 1900, "params": { "at": "target", "radius": 130, "count": 12 } },
+    { "kind": "lightning", "at": 900, "dur": 700, "params": { "all": true, "extra": 1 } },
+    { "kind": "sfx", "at": 900, "dur": 0, "params": { "sound": "spellfx.tempest.thunder" } },
+    { "kind": "shake", "at": 900, "dur": 300, "params": { "pattern": "thunder", "intensity": 0.008 } },
+    { "kind": "wait_for_event", "at": 950, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 950, "dur": 450, "params": { "style": "jolt", "all": true } }
+  ]
+}

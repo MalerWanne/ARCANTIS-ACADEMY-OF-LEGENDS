@@ -1,0 +1,40 @@
+{
+  "key": "frost.zorn_des_frosttitans",
+  "signature": true,
+  "full": [
+    { "kind": "light", "at": 0, "dur": 5600, "params": { "mood": "frost", "strength": 0.5 } },
+    { "kind": "rune_circle", "at": 0, "dur": 800, "params": { "at": "actor", "scale": 1.2, "color": "#9fdcff" } },
+    { "kind": "sfx", "at": 100, "dur": 0, "params": { "sound": "spellfx.frost.freeze" } },
+    { "kind": "ice_floor", "at": 150, "dur": 5400, "params": { "at": "actor", "radius": 400 } },
+    { "kind": "camera_path", "at": 300, "dur": 3000, "params": { "move": "crane_up", "on": "actor" } },
+    { "kind": "crystal_spikes", "at": 500, "dur": 2600, "params": { "mode": "erupt", "toward": 0.38, "count": 10 } },
+    { "kind": "summon", "at": 800, "dur": 4600, "params": { "rig": "frost_titan", "toward": 0.38, "scale": 1, "rise": 1100, "emerge": "ascend" } },
+    { "kind": "shake", "at": 900, "dur": 900, "params": { "pattern": "quake", "intensity": 0.008 } },
+    { "kind": "crystal_spikes", "at": 950, "dur": 1800, "params": { "mode": "erupt", "toward": 0.38, "count": 6 }, "minProfile": "high" },
+    { "kind": "summon_anim", "at": 2000, "dur": 1000, "params": { "anim": "cast" } },
+    { "kind": "sfx", "at": 2050, "dur": 0, "params": { "sound": "summon.frost_titan.roar" } },
+    { "kind": "summon_anim", "at": 3000, "dur": 900, "params": { "anim": "attack" } },
+    { "kind": "sfx", "at": 3250, "dur": 0, "params": { "sound": "summon.frost_titan.smash" } },
+    { "kind": "shake", "at": 3250, "dur": 500, "params": { "pattern": "quake", "intensity": 0.012 } },
+    { "kind": "crystal_spikes", "at": 3250, "dur": 1200, "params": { "mode": "wave", "toward": 0.45, "count": 9 } },
+    { "kind": "wait_for_event", "at": 3700, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "encase", "at": 3700, "dur": 1300, "params": {} },
+    { "kind": "hit_react", "at": 3700, "dur": 800, "params": { "style": "freeze" } },
+    { "kind": "sfx", "at": 4640, "dur": 0, "params": { "sound": "spellfx.frost.shatter" } },
+    { "kind": "summon_anim", "at": 4550, "dur": 850, "params": { "anim": "defeat" } }
+  ],
+  "short": [
+    { "kind": "light", "at": 0, "dur": 2400, "params": { "mood": "frost", "strength": 0.4 } },
+    { "kind": "ice_floor", "at": 0, "dur": 2400, "params": { "at": "actor", "radius": 380 } },
+    { "kind": "crystal_spikes", "at": 0, "dur": 1000, "params": { "mode": "erupt", "toward": 0.38, "count": 7 } },
+    { "kind": "summon", "at": 100, "dur": 2300, "params": { "rig": "frost_titan", "toward": 0.38, "scale": 1, "rise": 450, "emerge": "ascend" } },
+    { "kind": "sfx", "at": 500, "dur": 0, "params": { "sound": "summon.frost_titan.roar" } },
+    { "kind": "summon_anim", "at": 850, "dur": 450, "params": { "anim": "attack" } },
+    { "kind": "shake", "at": 1000, "dur": 300, "params": { "pattern": "quake", "intensity": 0.01 } },
+    { "kind": "crystal_spikes", "at": 1000, "dur": 700, "params": { "mode": "wave", "toward": 0.45, "count": 7 } },
+    { "kind": "wait_for_event", "at": 1350, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "encase", "at": 1350, "dur": 700, "params": {} },
+    { "kind": "hit_react", "at": 1350, "dur": 450, "params": { "style": "freeze" } },
+    { "kind": "summon_anim", "at": 1900, "dur": 500, "params": { "anim": "defeat" } }
+  ]
+}

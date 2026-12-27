@@ -26,13 +26,25 @@ function host() {
     converge: (at, n, r, _d, st) => calls.push(`converge ${at.x} ${n} ${r} ${st.texture ?? '-'}`),
     groundEffect: (at, r) => calls.push(`ground ${at.x},${at.y} ${r}`),
     flash: () => calls.push('flash'),
-    shake: () => calls.push('shake'),
+    shake: (_d, _i, pattern) => calls.push(pattern ? `shake ${pattern}` : 'shake'),
     darken: () => calls.push('darken'),
     slowmo: (_d, f) => calls.push(`slowmo ${f}`),
     cameraFocus: (at) => calls.push(`focus ${at.x}`),
     cameraZoom: (_d, f) => calls.push(`zoom ${f}`),
     sfx: (sound, seq) => calls.push(`sfx ${sound} ${seq}`),
-    hitReact: (slot) => calls.push(`hit ${slot}`),
+    hitReact: (slot, _d, style) => calls.push(style ? `hit ${slot} ${style}` : `hit ${slot}`),
+    light: (mood, _d, k) => calls.push(`light ${mood} ${k}`),
+    cameraPath: (move, at) => calls.push(`camera ${move} ${at.x}`),
+    iceFloor: (at, r) => calls.push(`ice ${at.x},${at.y} ${r}`),
+    crystalSpikes: (mode, a, b, n) => calls.push(`spikes ${mode} ${a.x}${b ? '->' + b.x : ''} ${n}`),
+    encase: (slot) => calls.push(`encase ${slot}`),
+    stormClouds: (_d, n) => calls.push(`clouds ${n}`),
+    lightning: (pts, _d, extra) => calls.push(`lightning ${pts.map((p) => p.x).join('+')} ${extra}`),
+    vortex: (at, r, _d, n) => calls.push(`vortex ${at.x} ${r} ${n}`),
+    roots: (mode, from, pts, n) => calls.push(`roots ${mode} ${from.x} ${pts.map((p) => p.x).join('+')} ${n}`),
+    lifeBloom: (_d, n) => calls.push(`bloom ${n}`),
+    voidRift: (at, _d, k) => calls.push(`rift ${at.x},${at.y} ${k}`),
+    shadowTendrils: (from, pts, n) => calls.push(`tendrils ${from.x} ${pts.map((p) => p.x).join('+')} ${n}`),
     wait: (ms) => { calls.push(`wait ${ms}`); return Promise.resolve(); },
   };
   return { h, calls };
@@ -53,6 +65,7 @@ describe('StepRunner', () => {
       sfx: { sound: 'spell.inferno.cast' }, number: { slot: 1, text: '−3', tone: 'damage', feedback: 'damage' },
       status_icon: { slot: 1, key: 'burn', label: 'Verbrennung', change: 'add' }, banner: { text: 'Runde 2' },
       summon_anim: { anim: 'cast' },
+      light: { mood: 'frost' }, camera_path: { move: 'crane_up' }, crystal_spikes: { mode: 'erupt' }, roots: { mode: 'bind' },
     };
     for (const kind of STEP_KINDS) {
       const { h, calls } = host();
@@ -230,5 +243,38 @@ describe('StepRunner', () => {
     plain.h.rigCue = undefined;
     await expect(new StepRunner(plain.h, { cameraShake: true }).run(item('banner', { slot: 0, text: 'x' }, 1))).resolves.toBeUndefined();
     expect(plain.calls).toEqual(['banner x', 'wait 300']);
+  });
+});
+
+describe('StepRunner: Schritte der Signaturzauber Teil D', () => {
+  it('Spielarten werden durchgereicht, `all` trifft die ganze Seite des Ziels, Umgebungsblitze haben kein Ziel', async () => {
+    const { h, calls } = host();
+    h.teamSlots = (slot) => (slot >= 1 ? [1, 2] : [0]);
+    const r = new StepRunner(h, { cameraShake: true, particleBudget: 8 });
+    r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 1 } }]));
+    const run = (kind: StepKind, params: Record<string, unknown> = {}) => r.run({ seq: 5, group: 0, at: 0, dur: 400, kind, params, info: false });
+    await run('light', { mood: 'eclipse', strength: 5 });
+    await run('light', { mood: 'disco' });
+    await run('camera_path', { move: 'dutch_tilt', on: 'target' });
+    await run('shake', { pattern: 'thunder' });
+    await run('hit_react', { style: 'jolt', all: true });
+    await run('hit_react', { style: 'wither' });
+    await run('lightning', { ambient: true, extra: 99 });
+    await run('lightning', { all: true, extra: 1 });
+    await run('roots', { mode: 'bind', toward: 0.5, all: true, count: 99 });
+    await run('crystal_spikes', { mode: 'wave', toward: 0.5, count: 3 });
+    await run('storm_clouds', { count: 99 });
+    expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([
+      'light eclipse 0.8', 'camera dutch_tilt 100', 'shake thunder', 'hit 1 jolt', 'hit 2 jolt', 'hit 1 wither',
+      'lightning  8', 'lightning 100+200 1', 'roots bind 50 100+200 8', 'spikes wave 50->100 3', 'clouds 8',
+    ]);
+  });
+
+  it('ohne Kamerabewegung (Einstellung) kein Beben und keine Kamerafahrt', async () => {
+    const { h, calls } = host();
+    const r = new StepRunner(h, { cameraShake: false });
+    r.setCasts(castsOf([{ seq: 5, type: 'cast', payload: { actor: 0, target: 1 } }]));
+    await r.run({ seq: 5, group: 0, at: 0, dur: 400, kind: 'shake', params: { pattern: 'quake' }, info: false });
+    expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([]);
   });
 });

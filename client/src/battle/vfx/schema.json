@@ -18,17 +18,24 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner", "summon_anim", "breath", "converge"]
+          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner", "summon_anim", "breath", "converge", "light", "camera_path", "ice_floor", "crystal_spikes", "encase", "storm_clouds", "lightning", "vortex", "roots", "life_bloom", "void_rift", "shadow_tendrils"]
         },
         "at": { "type": "number", "minimum": 0, "description": "Start in ms ab Choreografiebeginn" },
         "dur": { "type": "number", "minimum": 0, "maximum": 6000, "description": "Dauer in ms" },
         "params": {
           "type": "object",
-          "description": "Schrittspezifische Werte, nur JSON-Daten. Ziele: from/to/at/on = actor | target | center | summon (Beschwörung desselben Casts). summon: rig (Schlüssel aus summonManifest), toward (0..1 von Wirker zu Ziel), scale, rise (ms). summon_anim: anim (Bewegung der Beschwörung, auf dur gestreckt). breath: from, to, width, texture. converge: at, count, radius, texture. particles/projectile: texture.",
+          "description": "Schrittspezifische Werte, nur JSON-Daten. Ziele: from/to/at/on = actor | target | center | summon (Beschwörung desselben Casts). summon: rig (Schlüssel aus summonManifest), toward (0..1 von Wirker zu Ziel), scale, rise (ms). summon_anim: anim (Bewegung der Beschwörung, auf dur gestreckt). breath: from, to, width, texture. converge: at, count, radius, texture. particles/projectile: texture. Signaturschritte (Task 21): light.mood (Licht der Arena), camera_path.move (Kamerafahrt, entfällt bei reduzierter Bewegung), shake.pattern, hit_react.style (eigene Trefferreaktion), crystal_spikes.mode (erupt am Punkt / wave als Welle zum Ziel), roots.mode (weave = Wurzeln formen die Beschwörung / bind = Wurzeln umschlingen das Ziel), summon.emerge (Art des Erscheinens); all: true = alle Figuren der Zielseite (Flächenzauber).",
           "properties": {
             "texture": { "enum": ["ember", "flame_tongue", "ice_shard"] },
             "anim": { "enum": ["idle", "attack", "cast", "hit", "heal", "defeat"] },
-            "rig": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" }
+            "rig": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+            "mood": { "enum": ["frost", "storm", "verdant", "eclipse"] },
+            "move": { "enum": ["crane_up", "storm_sway", "dolly_in", "dutch_tilt"] },
+            "pattern": { "enum": ["quake", "thunder", "rumble", "throb"] },
+            "style": { "enum": ["freeze", "jolt", "entangle", "wither"] },
+            "mode": { "enum": ["erupt", "wave", "weave", "bind"] },
+            "emerge": { "enum": ["rise", "ascend", "grow", "reach"] },
+            "all": { "type": "boolean" }
           }
         },
         "minProfile": { "enum": ["low", "high", "ultra"], "description": "Kleinste Grafikstufe, ab der der Schritt läuft" }

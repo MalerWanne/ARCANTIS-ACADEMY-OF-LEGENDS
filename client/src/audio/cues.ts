@@ -8,7 +8,9 @@ export type SchoolCue = 'inferno' | 'frost' | 'tempest' | 'nature' | 'umbra' | '
 export type UiCue = 'draw' | 'select' | 'confirm' | 'essence_gain' | 'essence_spend' | 'exchange';
 export type MusicCue = 'battle' | 'boss' | 'victory' | 'defeat' | 'tutorial';
 /** Klänge einer Beschwörung aus einem Spielerzauber (Choreografie-Schritt `sfx`, z. B. Brüllen des Feuerwyrms). */
-export type SummonSound = 'roar' | 'breath';
+export type SummonSound = 'roar' | 'breath' | 'smash' | 'rise' | 'lash' | 'grasp';
+/** Prozedurale Effektklänge der Signaturzauber ohne Beschwörung bzw. für Arenaeffekte (Choreografie-Schritt `sfx`). */
+export type SpellFxSound = 'frost.freeze' | 'frost.shatter' | 'tempest.thunder' | 'tempest.wind' | 'nature.roots' | 'nature.bloom' | 'umbra.rift' | 'umbra.curse';
 
 export type CueKey =
   | `spell.${string}.cast` | `spell.${string}.hit`
@@ -16,6 +18,7 @@ export type CueKey =
   | `ui.${UiCue}`
   | `reaction.${string}`
   | `summon.${string}.${SummonSound}`
+  | `spellfx.${SpellFxSound}`
   | `music.${MusicCue}`
   | 'result.levelup'
   | 'transition.enter';
@@ -71,14 +74,44 @@ export const ENEMIES = [
 export const REACTIONS = ['wildfire', 'crystal_discharge', 'arcane_eclipse', 'spacetime_rift'] as const;
 
 /** Beschwörungen (summonManifest.ts) mit prozeduralen Klängen (noch keine Dateien, siehe ASSET_LICENSES). */
-export const SUMMONS = ['feuerwyrm'] as const;
+export const SUMMONS = ['feuerwyrm', 'frost_titan', 'world_tree_guardian', 'shadow_hand'] as const;
 
-const SUMMON_PROC: Record<(typeof SUMMONS)[number], Record<SummonSound, ProceduralSpec>> = {
+const SUMMON_PROC: Record<(typeof SUMMONS)[number], Partial<Record<SummonSound, ProceduralSpec>>> = {
   // Tiefes, abfallendes Grollen (Brüllen) und ein rauschender Feuerstoß (Atem).
   feuerwyrm: {
     roar: { wave: 'sawtooth', freq: 120, freqEnd: 48, dur: 1.1, gain: 0.2, filter: 700 },
     breath: { wave: 'noise', freq: 400, dur: 1.0, gain: 0.16, filter: 2400 },
   },
+  // Frosttitan: hohles, sehr tiefes Brüllen (Dreieck, langsam fallend) und ein dumpfer Faustschlag (tiefes Rauschen).
+  frost_titan: {
+    roar: { wave: 'triangle', freq: 90, freqEnd: 40, dur: 1.4, gain: 0.22, filter: 500 },
+    smash: { wave: 'noise', freq: 120, dur: 0.7, gain: 0.22, filter: 420 },
+  },
+  // Wächter: knarrendes Wachsen (Sägezahn, steigend, gedämpft) und ein Peitschenhieb der Ranken.
+  world_tree_guardian: {
+    rise: { wave: 'sawtooth', freq: 70, freqEnd: 150, dur: 1.3, gain: 0.14, filter: 600 },
+    lash: { wave: 'noise', freq: 900, dur: 0.35, gain: 0.16, filter: 3200 },
+  },
+  // Schattenhand: tiefes, unheimliches Gleiten nach oben und ein Zugreifen (tiefer Sinus, schnell fallend).
+  shadow_hand: {
+    rise: { wave: 'sine', freq: 55, freqEnd: 110, dur: 1.2, gain: 0.2, filter: 400 },
+    grasp: { wave: 'sawtooth', freq: 160, freqEnd: 50, dur: 0.6, gain: 0.18, filter: 900 },
+  },
+};
+
+const SPELLFX_PROC: Record<SpellFxSound, ProceduralSpec> = {
+  // Knisterndes Gefrieren (hohes, gefiltertes Rauschen) und klirrendes Zerspringen (hohe Dreiecktöne abwärts).
+  'frost.freeze': { wave: 'noise', freq: 5000, dur: 0.9, gain: 0.1, filter: 9000 },
+  'frost.shatter': { wave: 'triangle', freq: 2093, dur: 0.18, gain: 0.1, filter: 9000, notes: [0, -5, -9, -12], step: 0.05 },
+  // Donnerschlag (tiefes, langes Rauschen) und heulender Sturm (gefiltertes Rauschen, lang).
+  'tempest.thunder': { wave: 'noise', freq: 80, dur: 1.6, gain: 0.24, filter: 380 },
+  'tempest.wind': { wave: 'noise', freq: 600, dur: 2.6, gain: 0.09, filter: 900 },
+  // Wurzeln brechen aus dem Boden (tiefes, kurzes Knacken) und Blüte (aufsteigende, warme Töne).
+  'nature.roots': { wave: 'noise', freq: 220, dur: 0.5, gain: 0.16, filter: 700 },
+  'nature.bloom': { wave: 'triangle', freq: 392, dur: 0.5, gain: 0.08, filter: 3000, notes: [0, 4, 7, 12, 16], step: 0.12 },
+  // Riss der Finsternis (sehr tiefer, fallender Sägezahn) und Fluch (dissonante, tiefe Töne).
+  'umbra.rift': { wave: 'sawtooth', freq: 70, freqEnd: 30, dur: 1.5, gain: 0.18, filter: 450 },
+  'umbra.curse': { wave: 'sawtooth', freq: 110, dur: 0.7, gain: 0.12, filter: 800, notes: [0, 1, 6], step: 0.15 },
 };
 
 /** Klangfarbe je Schule für den prozeduralen Rückfall. */
@@ -160,8 +193,9 @@ function build(): Record<CueKey, CueDef> {
     out[`reaction.${r}`] = { file: REACTION_FILES[r], bus: 'sfx', procedural: { wave: 'sawtooth', freq: 220, dur: 0.5, gain: 0.12, filter: 2600, notes: [0, 7, 12], step: 0.12 } };
   }
   for (const key of SUMMONS) {
-    for (const sound of Object.keys(SUMMON_PROC[key]) as SummonSound[]) out[`summon.${key}.${sound}`] = { bus: 'sfx', procedural: SUMMON_PROC[key][sound] };
+    for (const [sound, spec] of Object.entries(SUMMON_PROC[key]) as [SummonSound, ProceduralSpec][]) out[`summon.${key}.${sound}`] = { bus: 'sfx', procedural: spec };
   }
+  for (const [sound, spec] of Object.entries(SPELLFX_PROC) as [SpellFxSound, ProceduralSpec][]) out[`spellfx.${sound}`] = { bus: 'sfx', procedural: spec };
   for (const u of Object.keys(UI_PROC) as UiCue[]) out[`ui.${u}`] = { bus: 'sfx', procedural: UI_PROC[u] };
   for (const m of Object.keys(MUSIC_PROC) as MusicCue[]) out[`music.${m}`] = { file: MUSIC_FILES[m], bus: 'music', procedural: MUSIC_PROC[m] };
   out['result.levelup'] = { bus: 'sfx', procedural: { wave: 'sine', freq: 523.3, dur: 0.5, gain: 0.1, notes: [0, 4, 7, 12, 16, 19], step: 0.1 } };

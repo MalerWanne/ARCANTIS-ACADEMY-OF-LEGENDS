@@ -6,6 +6,9 @@ export const STEP_KINDS = [
   'rune_circle', 'camera_focus', 'camera_zoom', 'particles', 'projectile', 'beam', 'area', 'portal', 'summon',
   'ground_effect', 'shake', 'slowmo', 'flash', 'darken', 'sfx', 'wait_for_event', 'hit_react', 'number',
   'status_icon', 'banner', 'summon_anim', 'breath', 'converge',
+  // Signaturzauber Teil D (Task 21): eigene Licht-, Kamera- und Effektschritte je Zauber.
+  'light', 'camera_path', 'ice_floor', 'crystal_spikes', 'encase', 'storm_clouds', 'lightning', 'vortex', 'roots',
+  'life_bloom', 'void_rift', 'shadow_tendrils',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
@@ -13,6 +16,21 @@ export type StepKind = (typeof STEP_KINDS)[number];
 export const FX_TEXTURE_NAMES = ['ember', 'flame_tongue', 'ice_shard'] as const;
 /** Bewegungsvorrat einer Beschwörung (Rig-Animationen, enemyRig.ts ENEMY_ANIMS) für `summon_anim`. */
 export const SUMMON_ANIMS = ['idle', 'attack', 'cast', 'hit', 'heal', 'defeat'] as const;
+
+/**
+ * Benannte Spielarten einzelner Schritte (Feld je Schrittart → erlaubte Werte). Jede Signatur-Choreografie hat ihr
+ * eigenes Licht (light.mood), ihre eigene Kamerafahrt (camera_path.move), ihr eigenes Beben (shake.pattern) und ihre
+ * eigene Trefferreaktion (hit_react.style); ohne Angabe gelten die Gate-Formen (Wackeln, Zurückweichen).
+ */
+export const STEP_VARIANTS: Partial<Record<StepKind, { field: string; values: readonly string[]; required: boolean }>> = {
+  light: { field: 'mood', values: ['frost', 'storm', 'verdant', 'eclipse'], required: true },
+  camera_path: { field: 'move', values: ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt'], required: true },
+  shake: { field: 'pattern', values: ['quake', 'thunder', 'rumble', 'throb'], required: false },
+  hit_react: { field: 'style', values: ['freeze', 'jolt', 'entangle', 'wither'], required: false },
+  crystal_spikes: { field: 'mode', values: ['erupt', 'wave'], required: true },
+  roots: { field: 'mode', values: ['weave', 'bind'], required: true },
+  summon: { field: 'emerge', values: ['rise', 'ascend', 'grow', 'reach'], required: false },
+};
 
 export interface Step {
   kind: StepKind;
@@ -74,6 +92,13 @@ function parseStep(raw: unknown, path: string, cap: number): Step {
   }
   if (kind === 'summon' && p.rig !== undefined && (typeof p.rig !== 'string' || !/^[a-z][a-z0-9_]{0,31}$/.test(p.rig))) {
     throw new ChoreographyError(`${path}.params.rig`, 'muss ein Schlüssel aus Kleinbuchstaben sein');
+  }
+  const variant = STEP_VARIANTS[kind as StepKind];
+  if (variant) {
+    const v = p[variant.field];
+    if ((v !== undefined || variant.required) && (typeof v !== 'string' || !variant.values.includes(v))) {
+      throw new ChoreographyError(`${path}.params.${variant.field}`, `erlaubt: ${variant.values.join(', ')}`);
+    }
   }
   const step: Step = { kind: kind as StepKind, at, dur, params: p };
   if (minProfile !== undefined) step.minProfile = minProfile as GraphicsProfile;

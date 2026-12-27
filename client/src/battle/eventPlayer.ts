@@ -40,7 +40,7 @@ export interface PlaybackItem {
   info: boolean;
 }
 
-const MOTION_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(['shake', 'slowmo', 'camera_zoom', 'camera_focus']);
+const MOTION_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(['shake', 'slowmo', 'camera_zoom', 'camera_focus', 'camera_path']);
 
 const reportedUnknown = new Set<string>();
 

@@ -6,6 +6,7 @@ import type { SchoolKey } from '@shared/data';
 import type { GraphicsProfile, ProfileParams } from '../state/graphicsProfile';
 import { ARENAS, type ArenaDef, type ArenaKey } from './arenas';
 import { loadBattleAssets, type TextureSource } from './assets';
+import { summonsForSchool } from './summonManifest';
 import { ACTOR_BOX, fitFigure, hudBand, slotPosition, unstackPlates, type SlotPos } from './layout';
 import { transitionDuration, transitionTimeline, type TransitionItem } from './transition';
 import { StepRunner, castsOf, eventTypesOf, type Point } from './stepRunner';
@@ -140,8 +141,8 @@ export class BattleScene extends Phaser.Scene {
       cameraShake: this.cfg.graphics.cameraShake, particleBudget: Math.min(48, Math.floor(this.cfg.graphics.particles / 4)), mirror: this.mirror,
     });
     const enemies = (this.cfg.view.participants ?? []).flatMap((p) => (p.team === 'enemy' && p.enemyKey ? [p.enemyKey] : []));
-    // Feuerwyrm-Teile nur für Inferno-Magier (einzige Schule mit „Ruf des Feuerwyrms“); Choreografie ab Task 15.
-    const summons = this.cfg.playerSchool === 'inferno' ? ['feuerwyrm'] : [];
+    // Beschwörungen nur für die Schule der eigenen Figur (ihr Signaturzauber): je Kampf geladen, nicht alle vorab (Ruling 16).
+    const summons = summonsForSchool(this.cfg.playerSchool);
     this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies, summons)
       .then((res) => { this.missing = res.missing; })
       .catch(() => undefined)
@@ -635,6 +636,7 @@ export class BattleScene extends Phaser.Scene {
         if (isCueKey(sound) && !(this.cues.get(seq) ?? []).includes(sound)) combatAudio.playCue(sound);
       },
       rigCue: (cue) => this.rigCue(cue),
+      slots: () => this.fighters.filter((f) => f.node.visible && f.node.alpha > 0.05).map((f) => f.p.slot),
     });
   }
 

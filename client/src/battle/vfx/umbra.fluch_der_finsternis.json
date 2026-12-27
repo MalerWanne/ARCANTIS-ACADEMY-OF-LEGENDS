@@ -1,0 +1,33 @@
+{
+  "key": "umbra.fluch_der_finsternis",
+  "signature": true,
+  "full": [
+    { "kind": "light", "at": 0, "dur": 5600, "params": { "mood": "eclipse", "strength": 0.55 } },
+    { "kind": "rune_circle", "at": 0, "dur": 800, "params": { "at": "actor", "scale": 1.1, "color": "#b08cff" } },
+    { "kind": "sfx", "at": 300, "dur": 0, "params": { "sound": "spellfx.umbra.rift" } },
+    { "kind": "void_rift", "at": 500, "dur": 4600, "params": { "toward": 0.42, "scale": 1.3 } },
+    { "kind": "camera_path", "at": 700, "dur": 3400, "params": { "move": "dutch_tilt", "on": "target" } },
+    { "kind": "summon", "at": 1100, "dur": 4200, "params": { "rig": "shadow_hand", "toward": 0.42, "scale": 1, "rise": 700, "emerge": "reach" } },
+    { "kind": "sfx", "at": 1100, "dur": 0, "params": { "sound": "summon.shadow_hand.rise" } },
+    { "kind": "shake", "at": 1200, "dur": 900, "params": { "pattern": "throb", "intensity": 0.006 } },
+    { "kind": "summon_anim", "at": 2000, "dur": 900, "params": { "anim": "cast" } },
+    { "kind": "shadow_tendrils", "at": 2700, "dur": 1900, "params": { "from": "summon", "count": 5 } },
+    { "kind": "summon_anim", "at": 2900, "dur": 800, "params": { "anim": "attack" } },
+    { "kind": "sfx", "at": 3000, "dur": 0, "params": { "sound": "summon.shadow_hand.grasp" } },
+    { "kind": "wait_for_event", "at": 3500, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "sfx", "at": 3550, "dur": 0, "params": { "sound": "spellfx.umbra.curse" } },
+    { "kind": "hit_react", "at": 3500, "dur": 900, "params": { "style": "wither" } },
+    { "kind": "summon_anim", "at": 4400, "dur": 900, "params": { "anim": "defeat" } }
+  ],
+  "short": [
+    { "kind": "light", "at": 0, "dur": 2400, "params": { "mood": "eclipse", "strength": 0.45 } },
+    { "kind": "void_rift", "at": 0, "dur": 2300, "params": { "toward": 0.42, "scale": 1.2 } },
+    { "kind": "summon", "at": 200, "dur": 2200, "params": { "rig": "shadow_hand", "toward": 0.42, "scale": 1, "rise": 350, "emerge": "reach" } },
+    { "kind": "sfx", "at": 200, "dur": 0, "params": { "sound": "summon.shadow_hand.rise" } },
+    { "kind": "summon_anim", "at": 800, "dur": 400, "params": { "anim": "attack" } },
+    { "kind": "shadow_tendrils", "at": 850, "dur": 1000, "params": { "from": "summon", "count": 3 } },
+    { "kind": "wait_for_event", "at": 1250, "dur": 0, "params": { "event": "damage" } },
+    { "kind": "hit_react", "at": 1250, "dur": 500, "params": { "style": "wither" } },
+    { "kind": "summon_anim", "at": 1900, "dur": 500, "params": { "anim": "defeat" } }
+  ]
+}

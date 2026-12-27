@@ -34,7 +34,18 @@ export interface SummonSpec {
   rise: number;
   /** Blickrichtung: 1 = nach rechts (Rig-Vorgabe), −1 = gespiegelt (Wirker steht rechts). */
   facing: 1 | -1;
+  /** Art des Erscheinens: rise (Gate, aus dem Bodenportal), ascend (aus dem Eis empor), grow (aus Wurzeln wachsen), reach (aus dem Riss schnellen). */
+  emerge?: 'rise' | 'ascend' | 'grow' | 'reach';
 }
+
+/** Licht der Arena während eines Signaturzaubers (STEP_VARIANTS light.mood). */
+export type LightMood = 'frost' | 'storm' | 'verdant' | 'eclipse';
+/** Kamerafahrt (camera_path.move). */
+export type CameraMove = 'crane_up' | 'storm_sway' | 'dolly_in' | 'dutch_tilt';
+/** Beben (shake.pattern); ohne Angabe das gleichmäßige Wackeln der Gate-Zauber. */
+export type ShakePattern = 'quake' | 'thunder' | 'rumble' | 'throb';
+/** Trefferreaktion (hit_react.style); ohne Angabe das Zurückweichen der Gate-Zauber. */
+export type HitStyle = 'freeze' | 'jolt' | 'entangle' | 'wither';
 
 /** Was die Szene zum Zeichnen anbietet (arenaFx.ts; in Tests ein Protokoll). */
 export interface StepHost {
@@ -66,14 +77,41 @@ export interface StepHost {
   converge(at: Point, count: number, radius: number, dur: number, style: FxStyle): void;
   groundEffect(at: Point, radius: number, dur: number, style: FxStyle): void;
   flash(dur: number, alpha: number, style: FxStyle): void;
-  shake(dur: number, intensity: number): void;
+  shake(dur: number, intensity: number, pattern?: ShakePattern): void;
   darken(dur: number, alpha: number): void;
   slowmo(dur: number, factor: number): void;
   cameraFocus(at: Point, dur: number): void;
   cameraZoom(dur: number, factor: number): void;
   /** Klang eines Choreografieschritts (Cue-Schlüssel); `seq` = Cast, damit nichts doppelt erklingt. */
   sfx(sound: string, seq: number): void;
-  hitReact(slot: number, dur: number): void;
+  hitReact(slot: number, dur: number, style?: HitStyle): void;
+  /* Signaturzauber (Task 21) */
+  /** Licht der ganzen Arena (Farbstimmung, Vignette), blendet ein und zum Ende aus. */
+  light(mood: LightMood, dur: number, strength: number): void;
+  /** Kamerafahrt um den Punkt `at` (nur bei Bewegung). */
+  cameraPath(move: CameraMove, at: Point, dur: number): void;
+  /** Der Boden gefriert: Eis breitet sich von `at` über den Kampfplatz aus (Radius in Einheiten). */
+  iceFloor(at: Point, radius: number, dur: number, style: FxStyle): void;
+  /** Eiskristalle brechen aus dem Boden: erupt = Büschel bei `from`, wave = Reihe von `from` bis `to`. */
+  crystalSpikes(mode: 'erupt' | 'wave', from: Point, to: Point | null, count: number, dur: number, style: FxStyle): void;
+  /** Eisblock schließt die Figur ein und zerspringt. */
+  encase(slot: number, dur: number, style: FxStyle): void;
+  /** Dunkle Gewitterwolken ziehen über die Arena (`count` Wolkenballen). */
+  stormClouds(dur: number, count: number, style: FxStyle): void;
+  /** Verzweigte Blitze aus den Wolken in die Ziele, dazu `extra` freie Entladungen. */
+  lightning(targets: Point[], dur: number, extra: number, style: FxStyle): void;
+  /** Sturmwirbel (Auge des Sturms) um `at`: Windbänder und Regen. */
+  vortex(at: Point, radius: number, dur: number, count: number, style: FxStyle): void;
+  /** Magische Wurzeln: weave = wachsen bei `from` empor, bind = schlängeln von `from` zu den Zielen und umschlingen sie. */
+  roots(mode: 'weave' | 'bind', from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void;
+  /** Grüne Lebensenergie steigt überall aus dem Boden. */
+  lifeBloom(dur: number, count: number, style: FxStyle): void;
+  /** Schattenriss (Portal der Finsternis) bei `at`. */
+  voidRift(at: Point, dur: number, scale: number, style: FxStyle): void;
+  /** Schattenranken von `from` zu den Zielen, die sie in dunkle Magie hüllen. */
+  shadowTendrils(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void;
+  /** Plätze derselben Seite wie `slot` (Flächenzauber: alle Gegner); ohne Angabe nur `slot`. */
+  teamSlots?(slot: number): number[];
   wait(ms: number): Promise<void>;
   /** Animation der Figuren (Rig) zu einem Ereignis: Wirken, Treffer, Heilung, Niederlage, Statusfarbe, Ergebnis. */
   rigCue?(cue: RigCue): void;
@@ -126,8 +164,9 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
       const b = c.target === null ? null : c.host.slotPoint(c.target, 'foot');
       const at = between(c, num(c.p.toward) ?? 0.3);
       const facing: 1 | -1 = a && b && b.x < a.x ? -1 : 1;
+      const emerge = c.p.emerge === 'ascend' || c.p.emerge === 'grow' || c.p.emerge === 'reach' ? c.p.emerge : 'rise';
       c.host.summonRig(c.item.seq, at, c.item.dur, {
-        rig: c.p.rig, scale: clamp(num(c.p.scale) ?? 1, 0.3, 3), rise: clamp(num(c.p.rise) ?? 0, 0, c.item.dur), facing,
+        rig: c.p.rig, scale: clamp(num(c.p.scale) ?? 1, 0.3, 3), rise: clamp(num(c.p.rise) ?? 0, 0, c.item.dur), facing, emerge,
       }, c.style);
       return;
     }
@@ -141,14 +180,67 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
     if (at && count > 0) c.host.converge(at, count, clamp(num(c.p.radius) ?? 70, 20, 300), c.item.dur, c.style);
   },
   ground_effect: (c) => { const at = c.at('at', 'target', 'foot'); if (at) c.host.groundEffect(at, clamp(num(c.p.radius) ?? 70, 20, 400), c.item.dur, c.style); },
-  shake: (c) => { if (c.cameraShake) c.host.shake(c.item.dur, clamp(num(c.p.intensity) ?? 0.004, 0, 0.03)); },
+  shake: (c) => { if (c.cameraShake) c.host.shake(c.item.dur, clamp(num(c.p.intensity) ?? 0.004, 0, 0.03), variant<ShakePattern>(c.p.pattern, SHAKES)); },
   slowmo: (c) => c.host.slowmo(c.item.dur, clamp(num(c.p.factor) ?? 0.5, 0.2, 1)),
   flash: (c) => c.host.flash(c.item.dur, clamp(num(c.p.alpha) ?? 0.3, 0, 0.6), c.style),
   darken: (c) => c.host.darken(c.item.dur, clamp(num(c.p.alpha) ?? 0.4, 0, 0.7)),
   sfx: (c) => { if (typeof c.p.sound === 'string' && c.p.sound !== '') c.host.sfx(c.p.sound, c.item.seq); },
   // Zeitmarke für den Planer (eventPlayer: Treffermoment); zur Laufzeit gibt es nichts zu zeichnen.
   wait_for_event: () => undefined,
-  hit_react: (c) => { if (c.target !== null) c.host.hitReact(c.target, c.item.dur); },
+  hit_react: (c) => {
+    const style = variant<HitStyle>(c.p.style, HITS);
+    for (const slot of targets(c)) c.host.hitReact(slot, c.item.dur, style);
+  },
+  light: (c) => { const mood = variant<LightMood>(c.p.mood, MOODS); if (mood) c.host.light(mood, c.item.dur, clamp(num(c.p.strength) ?? 0.5, 0, 0.8)); },
+  camera_path: (c) => {
+    const move = variant<CameraMove>(c.p.move, MOVES);
+    const at = c.at('on', 'target', 'center');
+    if (move && at) c.host.cameraPath(move, at, c.item.dur);
+  },
+  ice_floor: (c) => { const at = c.at('at', 'actor', 'foot'); if (at) c.host.iceFloor(at, clamp(num(c.p.radius) ?? 260, 40, 600), c.item.dur, c.style); },
+  crystal_spikes: (c) => {
+    const count = Math.min(c.particleBudget, Math.max(1, Math.floor(num(c.p.count) ?? 9)));
+    if (c.p.mode === 'wave') {
+      const a = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('from', 'actor', 'foot');
+      const b = c.at('to', 'target', 'foot');
+      if (a && b) c.host.crystalSpikes('wave', a, b, count, c.item.dur, c.style);
+      return;
+    }
+    const at = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('at', 'target', 'foot');
+    if (at) c.host.crystalSpikes('erupt', at, null, count, c.item.dur, c.style);
+  },
+  encase: (c) => { for (const slot of targets(c)) c.host.encase(slot, c.item.dur, c.style); },
+  storm_clouds: (c) => c.host.stormClouds(c.item.dur, Math.min(c.particleBudget, Math.max(2, Math.floor(num(c.p.count) ?? 7))), c.style),
+  lightning: (c) => {
+    // ambient: nur freie Entladungen über der Arena (Vorspiel), keine Ziele.
+    const pts = c.p.ambient === true ? [] : targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'center'); return p ? [p] : []; });
+    c.host.lightning(pts, c.item.dur, Math.min(c.particleBudget, Math.max(0, Math.floor(num(c.p.extra) ?? 0))), c.style);
+  },
+  vortex: (c) => {
+    const at = c.at('at', 'target', 'center');
+    if (at) c.host.vortex(at, clamp(num(c.p.radius) ?? 120, 30, 400), c.item.dur, Math.min(c.particleBudget, Math.max(3, Math.floor(num(c.p.count) ?? 14))), c.style);
+  },
+  roots: (c) => {
+    const count = Math.min(c.particleBudget, Math.max(1, Math.floor(num(c.p.count) ?? 6)));
+    if (c.p.mode === 'bind') {
+      const from = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('from', 'actor', 'foot');
+      const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'foot'); return p ? [p] : []; });
+      if (from && pts.length > 0) c.host.roots('bind', from, pts, count, c.item.dur, c.style);
+      return;
+    }
+    const at = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('at', 'actor', 'foot');
+    if (at) c.host.roots('weave', at, [], count, c.item.dur, c.style);
+  },
+  life_bloom: (c) => c.host.lifeBloom(c.item.dur, Math.min(c.particleBudget, Math.max(4, Math.floor(num(c.p.count) ?? 24))), c.style),
+  void_rift: (c) => {
+    const at = typeof c.p.toward === 'number' ? between(c, c.p.toward) : c.at('at', 'target', 'foot');
+    if (at) c.host.voidRift(at, c.item.dur, clamp(num(c.p.scale) ?? 1, 0.2, 4), c.style);
+  },
+  shadow_tendrils: (c) => {
+    const from = c.at('from', 'actor', 'center');
+    const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'center'); return p ? [p] : []; });
+    if (from && pts.length > 0) c.host.shadowTendrils(from, pts, Math.min(c.particleBudget, Math.max(1, Math.floor(num(c.p.count) ?? 5))), c.item.dur, c.style);
+  },
   number: (c) => feedback(c),
   status_icon: (c) => feedback(c),
   banner: (c) => {
@@ -161,6 +253,24 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
     c.host.banner(c.p.text, c.item.dur, at ? at.x : null);
   },
 };
+
+const SHAKES: readonly ShakePattern[] = ['quake', 'thunder', 'rumble', 'throb'];
+const HITS: readonly HitStyle[] = ['freeze', 'jolt', 'entangle', 'wither'];
+const MOODS: readonly LightMood[] = ['frost', 'storm', 'verdant', 'eclipse'];
+const MOVES: readonly CameraMove[] = ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt'];
+
+/** Benannte Spielart aus den Parametern (vom Parser geprüft); unbekannt → undefined. */
+function variant<T extends string>(v: unknown, allowed: readonly T[]): T | undefined {
+  return typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
+}
+
+/** Ziel des Casts; mit `all: true` alle Figuren seiner Seite (Flächenzauber). Nur Plätze aus dem Ereignis. */
+function targets(c: RunCtx): number[] {
+  if (c.target === null) return [];
+  if (c.p.all !== true || !c.host.teamSlots) return [c.target];
+  const team = c.host.teamSlots(c.target);
+  return team.includes(c.target) ? team : [c.target, ...team];
+}
 
 /** Bodenpunkt zwischen Wirker (k = 0) und Ziel (k = 1); fehlt einer, der andere, sonst die Bühnenmitte. */
 function between(c: RunCtx, k: number): Point {

@@ -23,8 +23,8 @@ describe('Klang-Hinweise (CUES)', () => {
   it('jeder CueKey hat einen prozeduralen Rückfall mit hörbarer, begrenzter Hüllkurve', () => {
     const keys = Object.keys(CUES) as CueKey[];
     // 24 Zauber × 2 + 10 Gegner × 3 + 4 Reaktionen + 6 Oberfläche + 5 Musik + Stufenaufstieg + Übergang
-    // + Feuerwyrm (Brüllen, Atem) = 97
-    expect(keys.length).toBe(97);
+    // + Feuerwyrm (Brüllen, Atem) + Frosttitan, Wächter, Schattenhand (je 2) + 8 Effektklänge der Signaturzauber = 111
+    expect(keys.length).toBe(111);
     for (const k of keys) {
       const p = CUES[k]!.procedural;
       expect(p, k).toBeDefined();
@@ -59,7 +59,10 @@ describe('Klang-Hinweise (CUES)', () => {
   it('enthält die Oberflächen-, Musik-, Ergebnis- und Übergangs-Cues', () => {
     for (const k of ['ui.draw', 'ui.select', 'ui.confirm', 'ui.essence_gain', 'ui.essence_spend', 'ui.exchange',
       'music.battle', 'music.boss', 'music.victory', 'music.defeat', 'music.tutorial', 'result.levelup', 'transition.enter',
-      'summon.feuerwyrm.roar', 'summon.feuerwyrm.breath']) {
+      'summon.feuerwyrm.roar', 'summon.feuerwyrm.breath', 'summon.frost_titan.roar', 'summon.frost_titan.smash',
+      'summon.world_tree_guardian.rise', 'summon.world_tree_guardian.lash', 'summon.shadow_hand.rise', 'summon.shadow_hand.grasp',
+      'spellfx.frost.freeze', 'spellfx.frost.shatter', 'spellfx.tempest.thunder', 'spellfx.tempest.wind', 'spellfx.nature.roots',
+      'spellfx.nature.bloom', 'spellfx.umbra.rift', 'spellfx.umbra.curse']) {
       expect(isCueKey(k), k).toBe(true);
     }
     expect(isCueKey('spell.inferno.gibtsnicht.cast')).toBe(false);
