@@ -1,0 +1,1373 @@
+{
+ "tool": "tools/perf/profile-battle.mjs",
+ "mode": "fps",
+ "date": "2026-12-27T14:02:01.368Z",
+ "label": "simuliert (Chromium-Emulation im Container, headless)",
+ "viewport": {
+  "width": 844,
+  "height": 390
+ },
+ "deviceScaleFactor": 2,
+ "isMobile": true,
+ "cpuThrottlingRate": 4,
+ "scenario": "celestial",
+ "server": "Gate-Instanz (Vite-Dev-Server 5174, API 8081, Testinhalt)",
+ "samples": [
+  {
+   "run": 1,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Ruf des Sonnenphönix",
+      "frames": 235,
+      "spanMs": 5983,
+      "fps": 39.1,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 49.9,
+      "frameMsMax": 133.4,
+      "fpsP5": 20,
+      "heapMBMedian": 83,
+      "heapMBMax": 90.6
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 47,
+    "bytes": 734412,
+    "list": [
+     [
+      "/battle/cards/celestial.lichtstrahl.webp",
+      26378
+     ],
+     [
+      "/battle/cards/celestial.ruf_des_sonnenphoenix.webp",
+      51420
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/fx/light_feather.webp",
+      24022
+     ],
+     [
+      "/battle/summons/sun_phoenix/body.webp",
+      9752
+     ],
+     [
+      "/battle/summons/sun_phoenix/head.webp",
+      6276
+     ],
+     [
+      "/battle/summons/sun_phoenix/tail.webp",
+      27388
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingFar.webp",
+      8760
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingNear.webp",
+      24076
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 38398
+  },
+  {
+   "run": 1,
+   "profile": "high",
+   "graphics": {
+    "setting": "high",
+    "profile": "high",
+    "pixelRatio": 1.5
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Ruf des Sonnenphönix",
+      "frames": 75,
+      "spanMs": 5866,
+      "fps": 12.6,
+      "frameMsMedian": 66.7,
+      "frameMsP95": 133.3,
+      "frameMsMax": 200,
+      "fpsP5": 7.5,
+      "heapMBMedian": 76.5,
+      "heapMBMax": 86.3
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 47,
+    "bytes": 734412,
+    "list": [
+     [
+      "/battle/cards/celestial.lichtstrahl.webp",
+      26378
+     ],
+     [
+      "/battle/cards/celestial.ruf_des_sonnenphoenix.webp",
+      51420
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/fx/light_feather.webp",
+      24022
+     ],
+     [
+      "/battle/summons/sun_phoenix/body.webp",
+      9752
+     ],
+     [
+      "/battle/summons/sun_phoenix/head.webp",
+      6276
+     ],
+     [
+      "/battle/summons/sun_phoenix/tail.webp",
+      27388
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingFar.webp",
+      8760
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingNear.webp",
+      24076
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 41546
+  },
+  {
+   "run": 1,
+   "profile": "ultra",
+   "graphics": {
+    "setting": "ultra",
+    "profile": "ultra",
+    "pixelRatio": 2
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Ruf des Sonnenphönix",
+      "frames": 44,
+      "spanMs": 5816,
+      "fps": 7.4,
+      "frameMsMedian": 116.7,
+      "frameMsP95": 233.3,
+      "frameMsMax": 300,
+      "fpsP5": 4.3,
+      "heapMBMedian": 74.2,
+      "heapMBMax": 84.1
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 47,
+    "bytes": 734412,
+    "list": [
+     [
+      "/battle/cards/celestial.lichtstrahl.webp",
+      26378
+     ],
+     [
+      "/battle/cards/celestial.ruf_des_sonnenphoenix.webp",
+      51420
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/fx/light_feather.webp",
+      24022
+     ],
+     [
+      "/battle/summons/sun_phoenix/body.webp",
+      9752
+     ],
+     [
+      "/battle/summons/sun_phoenix/head.webp",
+      6276
+     ],
+     [
+      "/battle/summons/sun_phoenix/tail.webp",
+      27388
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingFar.webp",
+      8760
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingNear.webp",
+      24076
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 44201
+  },
+  {
+   "run": 2,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Ruf des Sonnenphönix",
+      "frames": 253,
+      "spanMs": 5950,
+      "fps": 42.4,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 33.4,
+      "frameMsMax": 166.7,
+      "fpsP5": 29.9,
+      "heapMBMedian": 78.9,
+      "heapMBMax": 83.8
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 47,
+    "bytes": 734412,
+    "list": [
+     [
+      "/battle/cards/celestial.lichtstrahl.webp",
+      26378
+     ],
+     [
+      "/battle/cards/celestial.ruf_des_sonnenphoenix.webp",
+      51420
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/fx/light_feather.webp",
+      24022
+     ],
+     [
+      "/battle/summons/sun_phoenix/body.webp",
+      9752
+     ],
+     [
+      "/battle/summons/sun_phoenix/head.webp",
+      6276
+     ],
+     [
+      "/battle/summons/sun_phoenix/tail.webp",
+      27388
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingFar.webp",
+      8760
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingNear.webp",
+      24076
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 38493
+  },
+  {
+   "run": 2,
+   "profile": "high",
+   "graphics": {
+    "setting": "high",
+    "profile": "high",
+    "pixelRatio": 1.5
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Ruf des Sonnenphönix",
+      "frames": 84,
+      "spanMs": 5933,
+      "fps": 14,
+      "frameMsMedian": 66.7,
+      "frameMsP95": 100,
+      "frameMsMax": 166.6,
+      "fpsP5": 10,
+      "heapMBMedian": 81.1,
+      "heapMBMax": 86.1
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 47,
+    "bytes": 734412,
+    "list": [
+     [
+      "/battle/cards/celestial.lichtstrahl.webp",
+      26378
+     ],
+     [
+      "/battle/cards/celestial.ruf_des_sonnenphoenix.webp",
+      51420
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/fx/light_feather.webp",
+      24022
+     ],
+     [
+      "/battle/summons/sun_phoenix/body.webp",
+      9752
+     ],
+     [
+      "/battle/summons/sun_phoenix/head.webp",
+      6276
+     ],
+     [
+      "/battle/summons/sun_phoenix/tail.webp",
+      27388
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingFar.webp",
+      8760
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingNear.webp",
+      24076
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 41358
+  },
+  {
+   "run": 2,
+   "profile": "ultra",
+   "graphics": {
+    "setting": "ultra",
+    "profile": "ultra",
+    "pixelRatio": 2
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Ruf des Sonnenphönix",
+      "frames": 54,
+      "spanMs": 5883,
+      "fps": 9,
+      "frameMsMedian": 100.1,
+      "frameMsP95": 166.7,
+      "frameMsMax": 266.7,
+      "fpsP5": 6,
+      "heapMBMedian": 74.8,
+      "heapMBMax": 85.3
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 47,
+    "bytes": 734412,
+    "list": [
+     [
+      "/battle/cards/celestial.lichtstrahl.webp",
+      26378
+     ],
+     [
+      "/battle/cards/celestial.ruf_des_sonnenphoenix.webp",
+      51420
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/fx/light_feather.webp",
+      24022
+     ],
+     [
+      "/battle/summons/sun_phoenix/body.webp",
+      9752
+     ],
+     [
+      "/battle/summons/sun_phoenix/head.webp",
+      6276
+     ],
+     [
+      "/battle/summons/sun_phoenix/tail.webp",
+      27388
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingFar.webp",
+      8760
+     ],
+     [
+      "/battle/summons/sun_phoenix/wingNear.webp",
+      24076
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 44108
+  }
+ ]
+}

@@ -1,0 +1,1349 @@
+{
+ "tool": "tools/perf/profile-battle.mjs",
+ "mode": "fps",
+ "date": "2026-12-27T13:47:04.195Z",
+ "label": "simuliert (Chromium-Emulation im Container, headless)",
+ "viewport": {
+  "width": 844,
+  "height": 390
+ },
+ "deviceScaleFactor": 2,
+ "isMobile": true,
+ "cpuThrottlingRate": 4,
+ "scenario": "frost",
+ "server": "Gate-Instanz (Vite-Dev-Server 5174, API 8081, Testinhalt)",
+ "samples": [
+  {
+   "run": 1,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Zorn des Frosttitans",
+      "frames": 336,
+      "spanMs": 5983,
+      "fps": 56,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 16.8,
+      "frameMsMax": 116.7,
+      "fpsP5": 59.5,
+      "heapMBMedian": 82.1,
+      "heapMBMax": 90
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 46,
+    "bytes": 729690,
+    "list": [
+     [
+      "/battle/cards/frost.eissplitter.webp",
+      45040
+     ],
+     [
+      "/battle/cards/frost.zorn_des_frosttitans.webp",
+      59226
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/frost_titan/armL.webp",
+      14890
+     ],
+     [
+      "/battle/summons/frost_titan/armR.webp",
+      8396
+     ],
+     [
+      "/battle/summons/frost_titan/base.webp",
+      16356
+     ],
+     [
+      "/battle/summons/frost_titan/head.webp",
+      6906
+     ],
+     [
+      "/battle/summons/frost_titan/torso.webp",
+      22536
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 38209
+  },
+  {
+   "run": 1,
+   "profile": "high",
+   "graphics": {
+    "setting": "high",
+    "profile": "high",
+    "pixelRatio": 1.5
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Zorn des Frosttitans",
+      "frames": 104,
+      "spanMs": 5933,
+      "fps": 17.4,
+      "frameMsMedian": 50,
+      "frameMsP95": 83.3,
+      "frameMsMax": 133.3,
+      "fpsP5": 12,
+      "heapMBMedian": 81.9,
+      "heapMBMax": 86.7
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 46,
+    "bytes": 729690,
+    "list": [
+     [
+      "/battle/cards/frost.eissplitter.webp",
+      45040
+     ],
+     [
+      "/battle/cards/frost.zorn_des_frosttitans.webp",
+      59226
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/frost_titan/armL.webp",
+      14890
+     ],
+     [
+      "/battle/summons/frost_titan/armR.webp",
+      8396
+     ],
+     [
+      "/battle/summons/frost_titan/base.webp",
+      16356
+     ],
+     [
+      "/battle/summons/frost_titan/head.webp",
+      6906
+     ],
+     [
+      "/battle/summons/frost_titan/torso.webp",
+      22536
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 40827
+  },
+  {
+   "run": 1,
+   "profile": "ultra",
+   "graphics": {
+    "setting": "ultra",
+    "profile": "ultra",
+    "pixelRatio": 2
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Zorn des Frosttitans",
+      "frames": 67,
+      "spanMs": 5866,
+      "fps": 11.3,
+      "frameMsMedian": 83.4,
+      "frameMsP95": 116.7,
+      "frameMsMax": 166.7,
+      "fpsP5": 8.6,
+      "heapMBMedian": 75.8,
+      "heapMBMax": 84.6
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 46,
+    "bytes": 729690,
+    "list": [
+     [
+      "/battle/cards/frost.eissplitter.webp",
+      45040
+     ],
+     [
+      "/battle/cards/frost.zorn_des_frosttitans.webp",
+      59226
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/frost_titan/armL.webp",
+      14890
+     ],
+     [
+      "/battle/summons/frost_titan/armR.webp",
+      8396
+     ],
+     [
+      "/battle/summons/frost_titan/base.webp",
+      16356
+     ],
+     [
+      "/battle/summons/frost_titan/head.webp",
+      6906
+     ],
+     [
+      "/battle/summons/frost_titan/torso.webp",
+      22536
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 42892
+  },
+  {
+   "run": 2,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Zorn des Frosttitans",
+      "frames": 342,
+      "spanMs": 5983,
+      "fps": 57,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 16.8,
+      "frameMsMax": 83.3,
+      "fpsP5": 59.5,
+      "heapMBMedian": 77.3,
+      "heapMBMax": 82.5
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 46,
+    "bytes": 729690,
+    "list": [
+     [
+      "/battle/cards/frost.eissplitter.webp",
+      45040
+     ],
+     [
+      "/battle/cards/frost.zorn_des_frosttitans.webp",
+      59226
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/frost_titan/armL.webp",
+      14890
+     ],
+     [
+      "/battle/summons/frost_titan/armR.webp",
+      8396
+     ],
+     [
+      "/battle/summons/frost_titan/base.webp",
+      16356
+     ],
+     [
+      "/battle/summons/frost_titan/head.webp",
+      6906
+     ],
+     [
+      "/battle/summons/frost_titan/torso.webp",
+      22536
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 37927
+  },
+  {
+   "run": 2,
+   "profile": "high",
+   "graphics": {
+    "setting": "high",
+    "profile": "high",
+    "pixelRatio": 1.5
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Zorn des Frosttitans",
+      "frames": 103,
+      "spanMs": 5950,
+      "fps": 17.1,
+      "frameMsMedian": 50.1,
+      "frameMsP95": 66.8,
+      "frameMsMax": 149.9,
+      "fpsP5": 15,
+      "heapMBMedian": 78.2,
+      "heapMBMax": 87.1
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 46,
+    "bytes": 729690,
+    "list": [
+     [
+      "/battle/cards/frost.eissplitter.webp",
+      45040
+     ],
+     [
+      "/battle/cards/frost.zorn_des_frosttitans.webp",
+      59226
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/frost_titan/armL.webp",
+      14890
+     ],
+     [
+      "/battle/summons/frost_titan/armR.webp",
+      8396
+     ],
+     [
+      "/battle/summons/frost_titan/base.webp",
+      16356
+     ],
+     [
+      "/battle/summons/frost_titan/head.webp",
+      6906
+     ],
+     [
+      "/battle/summons/frost_titan/torso.webp",
+      22536
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 40383
+  },
+  {
+   "run": 2,
+   "profile": "ultra",
+   "graphics": {
+    "setting": "ultra",
+    "profile": "ultra",
+    "pixelRatio": 2
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Zorn des Frosttitans",
+      "frames": 60,
+      "spanMs": 5833,
+      "fps": 10.1,
+      "frameMsMedian": 100,
+      "frameMsP95": 133.5,
+      "frameMsMax": 183.3,
+      "fpsP5": 7.5,
+      "heapMBMedian": 78.3,
+      "heapMBMax": 86.6
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 46,
+    "bytes": 729690,
+    "list": [
+     [
+      "/battle/cards/frost.eissplitter.webp",
+      45040
+     ],
+     [
+      "/battle/cards/frost.zorn_des_frosttitans.webp",
+      59226
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/frost_titan/armL.webp",
+      14890
+     ],
+     [
+      "/battle/summons/frost_titan/armR.webp",
+      8396
+     ],
+     [
+      "/battle/summons/frost_titan/base.webp",
+      16356
+     ],
+     [
+      "/battle/summons/frost_titan/head.webp",
+      6906
+     ],
+     [
+      "/battle/summons/frost_titan/torso.webp",
+      22536
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 42719
+  }
+ ]
+}

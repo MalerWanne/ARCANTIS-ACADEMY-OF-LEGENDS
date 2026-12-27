@@ -1,0 +1,533 @@
+{
+ "tool": "tools/perf/profile-battle.mjs",
+ "mode": "load",
+ "date": "2026-12-27T13:30:34.223Z",
+ "label": "simuliert (Chromium-Emulation im Container, headless)",
+ "viewport": {
+  "width": 844,
+  "height": 390
+ },
+ "deviceScaleFactor": 2,
+ "isMobile": true,
+ "cpuThrottlingRate": 4,
+ "network": {
+  "profile": "fast3g",
+  "offline": false,
+  "latency": 562.5,
+  "downloadThroughput": 180000,
+  "uploadThroughput": 84375
+ },
+ "compress": "none",
+ "samples": [
+  {
+   "net": "fast3g",
+   "compress": "none",
+   "msTitle": 7056,
+   "msWorldAfterContinue": 24514,
+   "msBattleReadyAfterChallenge": 9195,
+   "msBattleFilesDoneAfterFirstBattleRequest": 8770,
+   "paints": [
+    [
+     "first-paint",
+     1888
+    ],
+    [
+     "first-contentful-paint",
+     3404
+    ]
+   ],
+   "byPhase": {
+    "boot": {
+     "other": {
+      "n": 2,
+      "bytes": 2108
+     },
+     "js": {
+      "n": 1,
+      "bytes": 315559
+     },
+     "css": {
+      "n": 1,
+      "bytes": 62086
+     },
+     "world-art": {
+      "n": 3,
+      "bytes": 411945
+     },
+     "font": {
+      "n": 6,
+      "bytes": 118386
+     },
+     "api": {
+      "n": 4,
+      "bytes": 2102
+     }
+    },
+    "world": {
+     "api": {
+      "n": 4,
+      "bytes": 3924
+     },
+     "other": {
+      "n": 1,
+      "bytes": 973
+     },
+     "world-art": {
+      "n": 31,
+      "bytes": 956525
+     },
+     "js": {
+      "n": 2,
+      "bytes": 2216173
+     },
+     "css": {
+      "n": 1,
+      "bytes": 36925
+     },
+     "battle-manifest": {
+      "n": 1,
+      "bytes": 6429
+     },
+     "battle-art": {
+      "n": 14,
+      "bytes": 74034
+     }
+    },
+    "battle": {
+     "api": {
+      "n": 1,
+      "bytes": 1935
+     },
+     "battle-manifest": {
+      "n": 1,
+      "bytes": 6429
+     },
+     "audio": {
+      "n": 6,
+      "bytes": 923008
+     },
+     "battle-art": {
+      "n": 11,
+      "bytes": 406662
+     }
+    }
+   },
+   "battleFiles": [
+    [
+     "/battle/manifest.json",
+     6429
+    ],
+    [
+     "/audio/music/battle.ogg",
+     603643
+    ],
+    [
+     "/audio/music/victory.ogg",
+     103908
+    ],
+    [
+     "/audio/music/defeat.ogg",
+     168013
+    ],
+    [
+     "/audio/sfx/frost-eissplitter-cast.ogg",
+     17869
+    ],
+    [
+     "/audio/sfx/frost-hit.ogg",
+     10880
+    ],
+    [
+     "/audio/sfx/reaction-wildfire.ogg",
+     18695
+    ],
+    [
+     "/battle/cards/frost.eissplitter.webp",
+     45217
+    ],
+    [
+     "/battle/training/backdrop.webp",
+     125496
+    ],
+    [
+     "/battle/training/foreground.webp",
+     57231
+    ],
+    [
+     "/battle/fx/flame_tongue.webp",
+     38413
+    ],
+    [
+     "/battle/fx/ember.webp",
+     22507
+    ],
+    [
+     "/battle/fx/ice_shard.webp",
+     47831
+    ],
+    [
+     "/battle/summons/frost_titan/base.webp",
+     16533
+    ],
+    [
+     "/battle/summons/frost_titan/armL.webp",
+     15067
+    ],
+    [
+     "/battle/summons/frost_titan/torso.webp",
+     22713
+    ],
+    [
+     "/battle/summons/frost_titan/head.webp",
+     7082
+    ],
+    [
+     "/battle/summons/frost_titan/armR.webp",
+     8572
+    ]
+   ],
+   "failed": [],
+   "errors": []
+  },
+  {
+   "net": "fast3g",
+   "compress": "none",
+   "msTitle": 7038,
+   "msWorldAfterContinue": 24808,
+   "msBattleReadyAfterChallenge": 9744,
+   "msBattleFilesDoneAfterFirstBattleRequest": 8865,
+   "paints": [
+    [
+     "first-paint",
+     1884
+    ],
+    [
+     "first-contentful-paint",
+     3380
+    ]
+   ],
+   "byPhase": {
+    "boot": {
+     "other": {
+      "n": 2,
+      "bytes": 2108
+     },
+     "js": {
+      "n": 1,
+      "bytes": 315559
+     },
+     "css": {
+      "n": 1,
+      "bytes": 62086
+     },
+     "world-art": {
+      "n": 3,
+      "bytes": 411945
+     },
+     "font": {
+      "n": 6,
+      "bytes": 118386
+     },
+     "api": {
+      "n": 4,
+      "bytes": 2102
+     }
+    },
+    "world": {
+     "api": {
+      "n": 4,
+      "bytes": 3925
+     },
+     "other": {
+      "n": 1,
+      "bytes": 973
+     },
+     "world-art": {
+      "n": 31,
+      "bytes": 956525
+     },
+     "js": {
+      "n": 2,
+      "bytes": 2216173
+     },
+     "css": {
+      "n": 1,
+      "bytes": 36925
+     },
+     "battle-manifest": {
+      "n": 1,
+      "bytes": 6429
+     },
+     "battle-art": {
+      "n": 14,
+      "bytes": 74034
+     }
+    },
+    "battle": {
+     "api": {
+      "n": 1,
+      "bytes": 1933
+     },
+     "battle-manifest": {
+      "n": 1,
+      "bytes": 6429
+     },
+     "audio": {
+      "n": 6,
+      "bytes": 923008
+     },
+     "battle-art": {
+      "n": 11,
+      "bytes": 406662
+     }
+    }
+   },
+   "battleFiles": [
+    [
+     "/battle/manifest.json",
+     6429
+    ],
+    [
+     "/audio/music/battle.ogg",
+     603643
+    ],
+    [
+     "/audio/music/victory.ogg",
+     103908
+    ],
+    [
+     "/audio/music/defeat.ogg",
+     168013
+    ],
+    [
+     "/audio/sfx/frost-eissplitter-cast.ogg",
+     17869
+    ],
+    [
+     "/audio/sfx/frost-hit.ogg",
+     10880
+    ],
+    [
+     "/audio/sfx/reaction-wildfire.ogg",
+     18695
+    ],
+    [
+     "/battle/cards/frost.eissplitter.webp",
+     45217
+    ],
+    [
+     "/battle/training/backdrop.webp",
+     125496
+    ],
+    [
+     "/battle/training/foreground.webp",
+     57231
+    ],
+    [
+     "/battle/fx/flame_tongue.webp",
+     38413
+    ],
+    [
+     "/battle/fx/ember.webp",
+     22507
+    ],
+    [
+     "/battle/fx/ice_shard.webp",
+     47831
+    ],
+    [
+     "/battle/summons/frost_titan/base.webp",
+     16533
+    ],
+    [
+     "/battle/summons/frost_titan/armL.webp",
+     15067
+    ],
+    [
+     "/battle/summons/frost_titan/torso.webp",
+     22713
+    ],
+    [
+     "/battle/summons/frost_titan/head.webp",
+     7082
+    ],
+    [
+     "/battle/summons/frost_titan/armR.webp",
+     8572
+    ]
+   ],
+   "failed": [],
+   "errors": []
+  },
+  {
+   "net": "fast3g",
+   "compress": "none",
+   "msTitle": 7044,
+   "msWorldAfterContinue": 23200,
+   "msBattleReadyAfterChallenge": 9289,
+   "msBattleFilesDoneAfterFirstBattleRequest": 8771,
+   "paints": [
+    [
+     "first-paint",
+     1868
+    ],
+    [
+     "first-contentful-paint",
+     3396
+    ]
+   ],
+   "byPhase": {
+    "boot": {
+     "other": {
+      "n": 2,
+      "bytes": 2108
+     },
+     "js": {
+      "n": 1,
+      "bytes": 315559
+     },
+     "css": {
+      "n": 1,
+      "bytes": 62086
+     },
+     "world-art": {
+      "n": 3,
+      "bytes": 377235
+     },
+     "font": {
+      "n": 6,
+      "bytes": 118386
+     },
+     "api": {
+      "n": 4,
+      "bytes": 2102
+     }
+    },
+    "world": {
+     "api": {
+      "n": 4,
+      "bytes": 3926
+     },
+     "other": {
+      "n": 1,
+      "bytes": 973
+     },
+     "world-art": {
+      "n": 30,
+      "bytes": 779721
+     },
+     "js": {
+      "n": 2,
+      "bytes": 2216173
+     },
+     "css": {
+      "n": 1,
+      "bytes": 36925
+     },
+     "battle-manifest": {
+      "n": 1,
+      "bytes": 6429
+     },
+     "battle-art": {
+      "n": 14,
+      "bytes": 74034
+     }
+    },
+    "battle": {
+     "api": {
+      "n": 1,
+      "bytes": 1935
+     },
+     "battle-manifest": {
+      "n": 1,
+      "bytes": 6429
+     },
+     "audio": {
+      "n": 6,
+      "bytes": 923008
+     },
+     "battle-art": {
+      "n": 11,
+      "bytes": 406662
+     }
+    }
+   },
+   "battleFiles": [
+    [
+     "/battle/manifest.json",
+     6429
+    ],
+    [
+     "/audio/music/battle.ogg",
+     603643
+    ],
+    [
+     "/audio/music/victory.ogg",
+     103908
+    ],
+    [
+     "/audio/music/defeat.ogg",
+     168013
+    ],
+    [
+     "/audio/sfx/frost-eissplitter-cast.ogg",
+     17869
+    ],
+    [
+     "/audio/sfx/frost-hit.ogg",
+     10880
+    ],
+    [
+     "/audio/sfx/reaction-wildfire.ogg",
+     18695
+    ],
+    [
+     "/battle/cards/frost.eissplitter.webp",
+     45217
+    ],
+    [
+     "/battle/training/backdrop.webp",
+     125496
+    ],
+    [
+     "/battle/training/foreground.webp",
+     57231
+    ],
+    [
+     "/battle/fx/flame_tongue.webp",
+     38413
+    ],
+    [
+     "/battle/fx/ember.webp",
+     22507
+    ],
+    [
+     "/battle/fx/ice_shard.webp",
+     47831
+    ],
+    [
+     "/battle/summons/frost_titan/base.webp",
+     16533
+    ],
+    [
+     "/battle/summons/frost_titan/armL.webp",
+     15067
+    ],
+    [
+     "/battle/summons/frost_titan/torso.webp",
+     22713
+    ],
+    [
+     "/battle/summons/frost_titan/head.webp",
+     7082
+    ],
+    [
+     "/battle/summons/frost_titan/armR.webp",
+     8572
+    ]
+   ],
+   "failed": [],
+   "errors": []
+  }
+ ]
+}

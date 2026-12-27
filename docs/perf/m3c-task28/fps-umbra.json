@@ -1,0 +1,1325 @@
+{
+ "tool": "tools/perf/profile-battle.mjs",
+ "mode": "fps",
+ "date": "2026-12-27T13:58:20.860Z",
+ "label": "simuliert (Chromium-Emulation im Container, headless)",
+ "viewport": {
+  "width": 844,
+  "height": 390
+ },
+ "deviceScaleFactor": 2,
+ "isMobile": true,
+ "cpuThrottlingRate": 4,
+ "scenario": "umbra",
+ "server": "Gate-Instanz (Vite-Dev-Server 5174, API 8081, Testinhalt)",
+ "samples": [
+  {
+   "run": 1,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Fluch der Finsternis",
+      "frames": 312,
+      "spanMs": 5983,
+      "fps": 52,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 33.4,
+      "frameMsMax": 83.4,
+      "fpsP5": 29.9,
+      "heapMBMedian": 73.3,
+      "heapMBMax": 85.1
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 45,
+    "bytes": 639022,
+    "list": [
+     [
+      "/battle/cards/umbra.fluch_der_finsternis.webp",
+      26706
+     ],
+     [
+      "/battle/cards/umbra.schattenklinge.webp",
+      17550
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/shadow_hand/fingers.webp",
+      9902
+     ],
+     [
+      "/battle/summons/shadow_hand/palm.webp",
+      7860
+     ],
+     [
+      "/battle/summons/shadow_hand/smoke.webp",
+      18148
+     ],
+     [
+      "/battle/summons/shadow_hand/thumb.webp",
+      2516
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 33065
+  },
+  {
+   "run": 1,
+   "profile": "high",
+   "graphics": {
+    "setting": "high",
+    "profile": "high",
+    "pixelRatio": 1.5
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Fluch der Finsternis",
+      "frames": 104,
+      "spanMs": 5933,
+      "fps": 17.4,
+      "frameMsMedian": 50,
+      "frameMsP95": 100,
+      "frameMsMax": 150,
+      "fpsP5": 10,
+      "heapMBMedian": 80.5,
+      "heapMBMax": 84.3
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 45,
+    "bytes": 639022,
+    "list": [
+     [
+      "/battle/cards/umbra.fluch_der_finsternis.webp",
+      26706
+     ],
+     [
+      "/battle/cards/umbra.schattenklinge.webp",
+      17550
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/shadow_hand/fingers.webp",
+      9902
+     ],
+     [
+      "/battle/summons/shadow_hand/palm.webp",
+      7860
+     ],
+     [
+      "/battle/summons/shadow_hand/smoke.webp",
+      18148
+     ],
+     [
+      "/battle/summons/shadow_hand/thumb.webp",
+      2516
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 36130
+  },
+  {
+   "run": 1,
+   "profile": "ultra",
+   "graphics": {
+    "setting": "ultra",
+    "profile": "ultra",
+    "pixelRatio": 2
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Fluch der Finsternis",
+      "frames": 63,
+      "spanMs": 5866,
+      "fps": 10.6,
+      "frameMsMedian": 83.4,
+      "frameMsP95": 166.6,
+      "frameMsMax": 200,
+      "fpsP5": 6,
+      "heapMBMedian": 78.4,
+      "heapMBMax": 86.4
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 45,
+    "bytes": 639022,
+    "list": [
+     [
+      "/battle/cards/umbra.fluch_der_finsternis.webp",
+      26706
+     ],
+     [
+      "/battle/cards/umbra.schattenklinge.webp",
+      17550
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/shadow_hand/fingers.webp",
+      9902
+     ],
+     [
+      "/battle/summons/shadow_hand/palm.webp",
+      7860
+     ],
+     [
+      "/battle/summons/shadow_hand/smoke.webp",
+      18148
+     ],
+     [
+      "/battle/summons/shadow_hand/thumb.webp",
+      2516
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 39289
+  },
+  {
+   "run": 2,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Fluch der Finsternis",
+      "frames": 293,
+      "spanMs": 5983,
+      "fps": 48.8,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 33.4,
+      "frameMsMax": 100,
+      "fpsP5": 29.9,
+      "heapMBMedian": 80.6,
+      "heapMBMax": 87.4
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 45,
+    "bytes": 639022,
+    "list": [
+     [
+      "/battle/cards/umbra.fluch_der_finsternis.webp",
+      26706
+     ],
+     [
+      "/battle/cards/umbra.schattenklinge.webp",
+      17550
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/shadow_hand/fingers.webp",
+      9902
+     ],
+     [
+      "/battle/summons/shadow_hand/palm.webp",
+      7860
+     ],
+     [
+      "/battle/summons/shadow_hand/smoke.webp",
+      18148
+     ],
+     [
+      "/battle/summons/shadow_hand/thumb.webp",
+      2516
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 34257
+  },
+  {
+   "run": 2,
+   "profile": "high",
+   "graphics": {
+    "setting": "high",
+    "profile": "high",
+    "pixelRatio": 1.5
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Fluch der Finsternis",
+      "frames": 89,
+      "spanMs": 5933,
+      "fps": 14.8,
+      "frameMsMedian": 66.6,
+      "frameMsP95": 133.2,
+      "frameMsMax": 166.7,
+      "fpsP5": 7.5,
+      "heapMBMedian": 82.9,
+      "heapMBMax": 89.2
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 45,
+    "bytes": 639022,
+    "list": [
+     [
+      "/battle/cards/umbra.fluch_der_finsternis.webp",
+      26706
+     ],
+     [
+      "/battle/cards/umbra.schattenklinge.webp",
+      17550
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/shadow_hand/fingers.webp",
+      9902
+     ],
+     [
+      "/battle/summons/shadow_hand/palm.webp",
+      7860
+     ],
+     [
+      "/battle/summons/shadow_hand/smoke.webp",
+      18148
+     ],
+     [
+      "/battle/summons/shadow_hand/thumb.webp",
+      2516
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 36990
+  },
+  {
+   "run": 2,
+   "profile": "ultra",
+   "graphics": {
+    "setting": "ultra",
+    "profile": "ultra",
+    "pixelRatio": 2
+   },
+   "probe": {
+    "arena": "training",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "signature": [
+     {
+      "label": "Fluch der Finsternis",
+      "frames": 57,
+      "spanMs": 5833,
+      "fps": 9.6,
+      "frameMsMedian": 100,
+      "frameMsP95": 166.7,
+      "frameMsMax": 216.7,
+      "fpsP5": 6,
+      "heapMBMedian": 77,
+      "heapMBMax": 86.7
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 45,
+    "bytes": 639022,
+    "list": [
+     [
+      "/battle/cards/umbra.fluch_der_finsternis.webp",
+      26706
+     ],
+     [
+      "/battle/cards/umbra.schattenklinge.webp",
+      17550
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/shadow_hand/fingers.webp",
+      9902
+     ],
+     [
+      "/battle/summons/shadow_hand/palm.webp",
+      7860
+     ],
+     [
+      "/battle/summons/shadow_hand/smoke.webp",
+      18148
+     ],
+     [
+      "/battle/summons/shadow_hand/thumb.webp",
+      2516
+     ],
+     [
+      "/battle/training/backdrop.webp",
+      125318
+     ],
+     [
+      "/battle/training/foreground.webp",
+      57054
+     ]
+    ]
+   },
+   "wallMs": 40138
+  }
+ ]
+}

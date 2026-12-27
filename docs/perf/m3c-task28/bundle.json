@@ -1,0 +1,199 @@
+{
+ "buildDir": "/tmp/arcantis-bundle-xw8a1P",
+ "chunks": [
+  {
+   "file": "WorldScreen-CA8O6n7T.js",
+   "initial": false,
+   "raw": 411308,
+   "gzip": 102724,
+   "brotli": 85211,
+   "originBytes": {
+    "world": 75602,
+    "client-other": 38766,
+    "battle": 131385,
+    "audio-code": 16249
+   },
+   "battleFilesTop": [
+    [
+     "enemyManifest.ts",
+     13736
+    ],
+    [
+     "ui/BattleHud.tsx",
+     13382
+    ],
+    [
+     "icons/index.ts",
+     8357
+    ],
+    [
+     "ui/BattleResult.tsx",
+     7866
+    ],
+    [
+     "assets.ts",
+     6809
+    ],
+    [
+     "summonManifest.ts",
+     6754
+    ],
+    [
+     "arenaThemes/library.ts",
+     6559
+    ],
+    [
+     "ui/SpellCard.tsx",
+     5936
+    ],
+    [
+     "arenaThemes/courtyard.ts",
+     5581
+    ],
+    [
+     "enemyRig.ts",
+     5531
+    ],
+    [
+     "enemyPaint.ts",
+     5296
+    ],
+    [
+     "arenaThemes/archive.ts",
+     4966
+    ],
+    [
+     "bossStaging.ts",
+     4790
+    ],
+    [
+     "arenaThemes/common.ts",
+     4698
+    ],
+    [
+     "combatStore.ts",
+     4503
+    ]
+   ]
+  },
+  {
+   "file": "WorldScreen-akSG_4-O.css",
+   "initial": false,
+   "raw": 36750,
+   "gzip": 8779,
+   "brotli": 7830
+  },
+  {
+   "file": "createGame-tL2MWBbD.js",
+   "initial": false,
+   "raw": 1804595,
+   "gzip": 482235,
+   "brotli": 388724,
+   "originBytes": {
+    "phaser": 1427299,
+    "world": 48586,
+    "battle": 166276
+   },
+   "battleFilesTop": [
+    [
+     "arenaFx.ts",
+     23455
+    ],
+    [
+     "spellFx.ts",
+     23355
+    ],
+    [
+     "bossFx.ts",
+     21006
+    ],
+    [
+     "BattleScene.ts",
+     20707
+    ],
+    [
+     "signatureFx.ts",
+     20305
+    ],
+    [
+     "stepRunner.ts",
+     10646
+    ],
+    [
+     "signatureCelestial.ts",
+     8856
+    ],
+    [
+     "eventPlayer.ts",
+     7901
+    ],
+    [
+     "signatureAstral.ts",
+     7879
+    ],
+    [
+     "vfx/choreography.ts",
+     6690
+    ],
+    [
+     "signatureChronos.ts",
+     5968
+    ],
+    [
+     "feedback.ts",
+     3366
+    ],
+    [
+     "participantView.ts",
+     1730
+    ],
+    [
+     "layout.ts",
+     1503
+    ],
+    [
+     "playerBattleAnim.ts",
+     954
+    ]
+   ]
+  },
+  {
+   "file": "main-BKatOoX8.css",
+   "initial": true,
+   "raw": 61911,
+   "gzip": 13245,
+   "brotli": 11746
+  },
+  {
+   "file": "main-pLyZ1iV3.js",
+   "initial": true,
+   "raw": 315418,
+   "gzip": 99626,
+   "brotli": 86371,
+   "originBytes": {
+    "react": 218023,
+    "other-deps": 1350,
+    "client-other": 69629,
+    "audio-code": 13193
+   },
+   "battleFilesTop": []
+  }
+ ],
+ "staticDirs": {
+  "art": 1600030,
+  "audio": 5636730,
+  "battle": 2874767,
+  "icons": 164853,
+  "world": 699577
+ },
+ "battleSub": {
+  "archive": 182332,
+  "cards": 959772,
+  "courtyard": 354650,
+  "enemies": 364410,
+  "fx": 174490,
+  "library": 198080,
+  "summons": 452414,
+  "training": 182372
+ }
+}

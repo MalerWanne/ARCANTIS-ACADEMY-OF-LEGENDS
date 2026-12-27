@@ -248,3 +248,216 @@ Bilder/s, Profil, Leinwand-DPR (und Geräte-DPR), lebende Partikel und Objekte. 
 Browser und Profil notieren; erst sie sind Gerätewerte.
 
 Jeder Lauf legt ein Testkonto in der Dev-Datenbank an (E-Mail `perf-…@arcantis.test`).
+
+---
+
+# Leistung des Kampfes (M3-C Task 28)
+
+Stand 27.12.2026, Commit-Basis `9179ef7`. **Jeder Wert in diesem Abschnitt ist simuliert (Chromium-Emulation im
+Container, headless)** – Headless-Chromium (Playwright-Build unter `/opt/pw-browsers/chromium`), WebGL über
+SwiftShader (Software-Rasterung auf der CPU), 4 CPU-Kerne des Containers, keine Wärmedrosselung, kein Akku. Kein
+Wert stammt von einem echten Gerät. Die Zahlen taugen zum Vergleichen (Profil gegen Profil, Zauber gegen Zauber,
+Netzprofil gegen Netzprofil) und zum Finden der größten Verursacher, nicht als Aussage „läuft auf Gerät X mit Y fps“.
+
+Rohdaten (JSON, je Lauf und Messfenster): `docs/perf/m3c-task28/`. Werkzeuge: `tools/perf/bundle-report.mjs`,
+`tools/perf/profile-battle.mjs` (Aufrufe unter „Wiederholen“ am Ende dieses Abschnitts).
+
+## Bundle-Größen (Produktions-Build)
+
+`npm run build` erfolgreich (übliche Chunk-Warnung für `createGame`). Größen aus `tools/perf/bundle-report.mjs`
+(gleicher Build mit Quellkarten in ein temporäres Verzeichnis): roh / gzip -9 / brotli -11 in Byte.
+
+| Chunk | geladen | roh | gzip | brotli | Inhalt laut Quellkarte (minifizierte Byte) |
+|---|---|---|---|---|---|
+| `main-*.js` | sofort (Titel) | 315 418 | 99 626 | 86 371 | React 218 023, übriger Client 69 629, Audio-Code 13 193 |
+| `main-*.css` | sofort | 61 911 | 13 245 | 11 746 | – |
+| `WorldScreen-*.js` | beim Betreten der Welt (`import()`) | 411 308 | 102 724 | 85 211 | **Kampf 131 385** (React-Kampfoberfläche, Gegner-/Beschwörungsmanifeste, Arena-Themen), Welt 75 602, übriger Client 38 766, Audio-Code 16 249 |
+| `WorldScreen-*.css` | mit der Welt | 36 750 | 8 779 | 7 830 | – |
+| `createGame-*.js` | mit der Welt | 1 804 595 | 482 235 | 388 724 | Phaser 1 427 299, **Kampf 166 276** (Szene, Choreografie-Engine, Zeichenmodule der Signaturzauber, Boss), Welt 48 586 |
+
+- **Kern vs. Kampf:** Es gibt **keinen eigenen Kampf-Chunk**. Der Kampfcode (≈ 298 KB minifiziert = 131 385 + 166 276,
+  ≈ 13 % der 2,22 MB Welt-JavaScripts) liegt in den beiden Welt-Chunks und wird beim Betreten der Welt mitgeladen,
+  auch wenn nie gekämpft wird. Das Titelbild braucht nur `main` (99,6 KB gzip, Ziel < 300 KB: erfüllt); Phaser lädt
+  erst mit der Welt (erfüllt).
+- **Kampfgrafik** (`client/public/battle/`, im Build `battle/`): **2 874 767 Byte = 2,74 MiB gesamt** (Ruling 16:
+  ≤ 6 MB → erfüllt), davon Karten 959 772, Beschwörungen 452 414, Gegner 364 410, Innenhof 354 650, Bibliothek
+  198 080, Trainingsarena 182 372, Archiv 182 332, Effekte 174 490, Manifest 6 247.
+- **Klang** (`audio/`, nicht Teil von Ruling 16): 5,64 MB gesamt (je Datei `.ogg` und `.m4a`; der Browser lädt eine
+  Fassung). Kampfmusik `battle.ogg` 603 466, `boss-draft.ogg` 551 248, `victory.ogg` 103 731, `defeat.ogg` 167 836.
+
+## Ladezeit bis zum ersten Kampf (simuliert)
+
+**Bedingungen:** Produktions-Build aus `public/`, ausgeliefert vom lokalen Dateiserver des Werkzeugs (statische
+Dateien, `/api` an `php -S` mit 4 Arbeitsprozessen weitergereicht); frischer Browserkontext (leerer Cache, Cache per
+CDP abgeschaltet, Service Worker blockiert); Viewport 844×390, `deviceScaleFactor` 2, Touch/Mobil-Emulation, Profil
+Hoch; **4× CPU-Drosselung** (`Emulation.setCPUThrottlingRate` 4) während des ganzen Laufs; Figur steht (nur für die
+Messung in der Dev-Datenbank gesetzt) in der Trainingsarena neben der Übungspuppe – der erste Kampf ist Frost-Figur
+Stufe 1 gegen die Übungspuppe (regulärer Inhalt). Netz per `Network.emulateNetworkConditions`:
+
+| Profil | Latenz (zusätzliche RTT) | Download | Upload | Herkunft |
+|---|---|---|---|---|
+| **4G** | 165 ms | 1 012 500 Byte/s (9 Mbit/s × 0,9) | 168 750 Byte/s (1,5 Mbit/s × 0,9) | Chrome-DevTools-Voreinstellung „Fast 4G“ |
+| **„Fast 3G“** | 562,5 ms | 180 000 Byte/s (1,6 Mbit/s × 0,9) | 84 375 Byte/s (750 kbit/s × 0,9) | Chrome-DevTools-Voreinstellung „Fast 3G“ (heute „Slow 4G“) |
+
+Kompression: `public/.htaccess` enthält **keine** `mod_deflate`-Regel; ob das Hetzner-Paket von sich aus komprimiert,
+ist nicht geprüft. Deshalb je Netzprofil zwei Reihen: ohne Kompression (wie die `.htaccess` heute) und mit gzip -6
+für HTML/JS/CSS/JSON/SVG (wie es `mod_deflate` täte). Je Reihe 3 Läufe; Median, in Klammern der schlechteste Lauf (ms).
+
+| Netz | Kompression | erste Malung (FCP) | Titel bedienbar („Fortsetzen“) | Welt bereit nach „Fortsetzen“ | **Kampf bereit nach „Herausfordern“** | Kampfdateien fertig |
+|---|---|---|---|---|---|---|
+| 4G | keine | 832 (896) | 2 080 (2 139) | 7 565 (7 571) | **4 940 (5 117)** | 1 794 (1 819) |
+| 4G | gzip | 588 (596) | 1 628 (1 669) | 6 132 (6 217) | **5 142 (5 457)** | 1 840 (1 845) |
+| Fast 3G | keine | 3 396 (3 404) | 7 044 (7 056) | 24 514 (24 808) | **9 289 (9 744)** | 8 771 (8 865) |
+| Fast 3G | gzip | 1 912 (1 920) | 5 513 (5 536) | 14 627 (14 687) | **9 189 (9 210)** | 8 746 (8 778) |
+
+„Kampf bereit“ = Kampfoberfläche im Zustand `choosing` (`.bt[data-ui="choosing"]`, Kartenhand sichtbar) nach dem Tipp
+auf „Herausfordern“; enthält den vollen Übergang Welt→Arena (2,2 s) und das Abspielen der Startereignisse.
+„Kampfdateien fertig“ = erste bis letzte Nicht-API-Anfrage dieses Abschnitts.
+
+**Übertragen je Abschnitt** (Byte über die Leitung, erster Lauf): Titel 0,88 MB ohne / 0,65 MB mit gzip (JS 315 559 /
+100 143, Schriften 118 386, Titelbild-Grafik ≈ 0,38–0,41 MB); Welt 3,33 / 1,63 MB (JS 2 216 173 / 588 950, Weltgrafik
+≈ 0,95–0,99 MB, Gegnerfiguren der Karte 74 034); **erster Kampf 1,34 MB** (kaum komprimierbar): **Kampfgrafik 406 662
+in 11 Dateien** (Trainingsarena 182 727, Effekte 108 751, Frosttitan 69 967, eine Karte 45 217), Manifest 6 429 /
+1 347, **Klang 923 008** in 6 Dateien (`battle.ogg` 603 643, `victory.ogg` 103 908, `defeat.ogg` 168 013, drei
+Effektklänge 47 444), API 1,9 KB. Gesamt vom kalten Start bis zum ersten Kampf 5,55 MB ohne / 3,61 MB mit gzip.
+
+**Befund:**
+- Auf 4G ist der Kampfeinstieg mit ≈ 5 s nicht netz-, sondern ablaufgebunden (Dateien nach 1,8 s fertig; Übergang
+  2,2 s und Startereignisse bei 4× CPU-Drosselung) – gzip ändert nichts.
+- Auf „Fast 3G“ wartet die Arena auf ihre Bilder (`BattleScene` baut nach `loadBattleAssets` auf), und die teilen
+  sich die Leitung mit **0,92 MB Klang**, der gleichzeitig startet: Kampfmusik und **beide** Ergebnis-Jingles werden
+  bei Kampfbeginn geladen. 1,34 MB / 180 KB/s ≈ 7,4 s + Latenz ≈ 8,8 s gemessen. Ohne den gleichzeitigen Klang
+  wären es rechnerisch ≈ 2,3 s für die 0,41 MB Bilder. Nicht behoben (Aufgabe ist Messung), KNOWN_ISSUES Nr. 99 (b).
+- Ohne Kompression kostet „Fast 3G“ beim Titel 1,5 s und bei der Welt ≈ 10 s mehr (JS 2,5 MB statt 0,69 MB).
+  KNOWN_ISSUES Nr. 99 (c).
+- Richtwert der Skill „erster sichtbarer Titelbildschirm < 3 s bei Fast 3G und 4× CPU“: erste Malung 1,9 s mit gzip
+  (erfüllt), 3,4 s ohne (verfehlt); bedienbar ist der Titel erst nach 5,5 s bzw. 7,0 s (wartet auf `auth/me`).
+
+## Kampfgrafik je Kampf gegen Ruling 16 (simuliert gemessen)
+
+| Messung | Kampfbilder | Ruling 16 |
+|---|---|---|
+| Erster Kampf (Frost Stufe 1 gegen Übungspuppe, Produktions-Build), nur Kampfabschnitt | **406 662 Byte (0,39 MiB)**, 11 Dateien | ≤ 2,5 MB je Kampf: erfüllt |
+| Dasselbe inkl. der vorher in der Welt geladenen Gegnerfiguren | 480 696 Byte (0,46 MiB) | erfüllt |
+| Gate-Läufe (Testinhalt, alle `/battle/`-Bilder der ganzen Sitzung: Weltgegner der Gate-Arena + Kampf + Karten der Hand) | 637 480 (Sturm) bis **845 018 Byte (0,81 MiB, Inferno mit Feuerwyrm und drei Karten)**; Boss 762 604 (Wächter, Kristalle, Archiv, Uhr) | erfüllt (obere Schranke, enthält Weltgegner) |
+| Alle Kampfgrafiken | 2 874 767 Byte (2,74 MiB) | ≤ 6 MB: erfüllt |
+
+Lazy: Kampfbilder werden erst bei „Herausfordern“ geladen (außer den Gegnerfiguren, die in der Welt stehen und dort
+schon gebraucht werden). Der Unit-Test `battleArt.test.ts` prüft das Budget weiterhin statisch über alle Schulen.
+
+## Bilder/s und JS-Heap je Grafikprofil bei 4× CPU-Drosselung (simuliert)
+
+**Bedingungen:** Gate-Instanz der E2E-Tests (Vite-Dev-Server 5174 mit Testinhalt, API 8081 – dieselben Fixtures
+`set-level`/`set-spells`/`set-milestone` und gepinnten Seeds wie `battle-gate`, `battle-signatures`, `battle-boss`);
+Viewport 844×390, `deviceScaleFactor` 2, Touch/Mobil-Emulation; Profile über die gespeicherte Einstellung,
+geprüft mit `__arcantisTest.graphics()` (Leinwandpixel je CSS-Pixel: Niedrig 0,75 → 633×293, Hoch 1,5 → 1266×585,
+Ultra 2 → 1688×780); Kampfgeschwindigkeit 1×, volle Animationen. **4× CPU-Drosselung nur in den Messfenstern**
+(Aufbau und Aussetz-Runden ungedrosselt). Bildrate gedeckelt auf 60 (VSync-Takt von Headless-Chromium).
+Bilder/s aus `requestAnimationFrame`-Abständen, Heap aus `performance.memory.usedJSHeapSize` (Chromium mit
+`--enable-precise-memory-info`), alle ~250 ms. **Wichtig:** Der Dev-Server liefert unminifizierten Code und den
+React-Entwicklungsbuild; die Testschnittstelle `__arcantisTest`, über die die Messung den Beginn jeder Choreografie
+findet, gibt es nur dort. Heap und CPU-Anteil liegen im Produktions-Build eher niedriger.
+
+Fenster: **Leerlauf** 3 × 3 s, Spieler am Zug; **normaler Zauber** vom Beginn der Choreografie 2,0 s (Glutfunke,
+Kristallschild); **Signaturzauber** 6,0 s (Ruf des Feuerwyrms 5,6 s = seine volle Dauer); **Bossphase 3** Leerlauf
+3 × 3 s mit Urteilszähler und Aura sowie zwei Runden Abspielen (vom Tipp bis zum nächsten Zug, 2,7–4,5 s).
+Läufe: Inferno (Leerlauf, normale Zauber, Feuerwyrm) 3 je Profil, jede andere Signatur und der Boss 2 je Profil.
+
+Spalten: **n** Messfenster; **fps Median** über die Fenster; **schlechtestes Fenster**; **5-%-Tief** = 1000 / P95 der
+Bildabstände, schlechtestes Fenster (die Bildrate, die 95 % der Bilder mindestens erreichen); **max. Bildzeit**
+längster einzelner Bildabstand; **Heap** Median der Fenstermediane / Maximum aller Proben (MB = 2²⁰ Byte).
+
+| Szenario | Profil | n | fps Median | schlechtestes Fenster | 5-%-Tief | max. Bildzeit ms | Heap MB Median / max |
+|---|---|---|---|---|---|---|---|
+| Arena-Leerlauf (Trainingsarena, Feuergeist) | Niedrig | 9 | 59,7 | 58,7 | 59,5 | 49,9 | 73,3 / 85,3 |
+| | Hoch | 9 | 25,0 | 23,2 | 20,0 | 83,3 | 80,7 / 88,5 |
+| | Ultra | 9 | 15,3 | 14,2 | 12,0 | 100,0 | 76,3 / 83,3 |
+| Normaler Zauber: Glutfunke | Niedrig | 3 | 56,9 | 55,9 | 59,5 | 66,7 | 73,8 / 80,6 |
+| | Hoch | 3 | 21,1 | 20,9 | 10,0 | 116,7 | 79,5 / 84,7 |
+| | Ultra | 3 | 13,0 | 12,3 | 7,5 | 166,6 | 78,0 / 83,9 |
+| Normaler Zauber: Kristallschild | Niedrig | 3 | 56,9 | 50,3 | 29,9 | 99,9 | 77,1 / 82,1 |
+| | Hoch | 3 | 23,5 | 22,2 | 15,0 | 116,6 | 80,5 / 85,4 |
+| | Ultra | 3 | 13,6 | 13,0 | 6,7 | 200,0 | 75,4 / 82,1 |
+| Ruf des Feuerwyrms (Inferno) | Niedrig | 3 | 59,3 | 58,7 | 59,5 | 66,7 | 75,5 / 83,6 |
+| | Hoch | 3 | 21,2 | 21,0 | 15,0 | 116,6 | 80,4 / 86,8 |
+| | Ultra | 3 | 13,9 | 12,2 | 10,0 | 166,7 | 75,9 / 86,9 |
+| Zorn des Frosttitans | Niedrig | 2 | 56,5 | 56,0 | 59,5 | 116,7 | 79,7 / 90,0 |
+| | Hoch | 2 | 17,2 | 17,1 | 12,0 | 149,9 | 80,1 / 87,1 |
+| | Ultra | 2 | 10,7 | 10,1 | 7,5 | 183,3 | 77,0 / 86,6 |
+| Auge des Sturms | Niedrig | 2 | 50,0 | 46,3 | 29,9 | 116,7 | 76,6 / 85,3 |
+| | Hoch | 2 | 13,9 | 13,1 | 10,0 | 166,8 | 78,8 / 86,2 |
+| | Ultra | 2 | 8,5 | 8,5 | 5,5 | 233,3 | 76,3 / 86,1 |
+| Wächter des Weltenbaums | Niedrig | 2 | 48,8 | 42,8 | 20,0 | 283,3 | 76,8 / 84,6 |
+| | Hoch | 2 | 14,1 | 14,0 | 7,5 | 166,7 | 78,9 / 87,0 |
+| | Ultra | 2 | 10,1 | 10,0 | 6,0 | 183,2 | 83,2 / 86,9 |
+| Fluch der Finsternis | Niedrig | 2 | 50,4 | 48,8 | 29,9 | 100,0 | 76,9 / 87,4 |
+| | Hoch | 2 | 16,1 | 14,8 | 7,5 | 166,7 | 81,7 / 89,2 |
+| | Ultra | 2 | 10,1 | 9,6 | 6,0 | 216,7 | 77,7 / 86,7 |
+| Ruf des Sonnenphönix | Niedrig | 2 | 40,8 | 39,1 | 20,0 | 166,7 | 81,0 / 90,6 |
+| | Hoch | 2 | 13,3 | 12,6 | 7,5 | 200,0 | 78,8 / 86,3 |
+| | Ultra | 2 | 8,2 | 7,4 | 4,3 | 300,0 | 74,5 / 85,3 |
+| Sternenkatastrophe | Niedrig | 2 | 46,7 | 41,5 | 29,9 | 166,8 | 75,9 / 85,2 |
+| | Hoch | 2 | 13,2 | 12,6 | 10,0 | 250,1 | 76,5 / 85,9 |
+| | Ultra | 2 | 8,5 | 8,2 | 6,0 | 299,9 | 76,1 / 82,3 |
+| Zerbrochene Ewigkeit | Niedrig | 2 | 35,6 | 33,9 | 20,0 | 216,8 | 82,4 / 89,4 |
+| | Hoch | 2 | 12,8 | 12,7 | 8,6 | 199,9 | 78,5 / 89,5 |
+| | Ultra | 2 | 8,2 | 8,1 | 5,0 | 283,4 | 77,5 / 85,5 |
+| Bossphase 3, Leerlauf (Archiv, Urteil, Aura) | Niedrig | 6 | 48,4 | 47,0 | 29,9 | 50,0 | 91,8 / 100,6 |
+| | Hoch | 6 | 18,1 | 17,2 | 15,0 | 83,4 | 79,5 / 87,5 |
+| | Ultra | 6 | 11,1 | 10,1 | 7,5 | 200,0 | 78,8 / 84,6 |
+| Bossphase 3, Runde abspielen | Niedrig | 4 | 36,6 | 32,0 | 7,5 | 183,2 | 73,2 / 76,5 |
+| | Hoch | 4 | 13,7 | 13,3 | 6,0 | 250,0 | 82,6 / 101,4 |
+| | Ultra | 4 | 9,3 | 9,0 | 4,6 | 266,7 | 76,5 / 85,5 |
+
+**Ursachen-Gegenproben** (je ein Lauf Inferno, `docs/perf/m3c-task28/diag-*.json`): ohne CPU-Drosselung (1×) Hoch
+Leerlauf 34,4 / Feuerwyrm 30,2 fps, Ultra 20,5 / 17,3; mit `deviceScaleFactor` 1 (Leinwand Hoch = Ultra = 844×390)
+Hoch 33,9 / 31,4, Ultra 35,6 / 32,8, Niedrig 59,3 / 49,1. Die Bildrate hängt also an beidem: an der Pixelzahl
+(SwiftShader rastert auf denselben 4 Kernen, die Drosselung wirkt darauf nicht) und an der gedrosselten
+Hauptschleife. Zwischen zwei Läufen derselben Bedingung streuen Fenster um bis zu ±4 fps bei Hoch und bis zu ±10 fps
+bei Niedrig (z. B. Bossphase 3 Leerlauf Niedrig 48 im Batch, 60 in einem Vorlauf).
+
+**Befund:**
+- **Niedrig** hält in Leerlauf, normalen Zaubern, Feuerwyrm und Frosttitan 50–60 fps; die übrigen Signaturzauber
+  fallen auf 36–50 fps (Zerbrochene Ewigkeit 35,6, Sonnenphönix 40,8), die abgespielte Bossrunde auf 36,6 (schlechtestes
+  Fenster 32,0). Der Skill-Richtwert „≥ 50 fps bei 4× Drosselung“ wird damit auch mit Niedrig **verfehlt**
+  (simuliert): im Median von 4 der 8 Signaturzauber (Wächter 48,8, Sternenkatastrophe 46,7, Sonnenphönix 40,8,
+  Zerbrochene Ewigkeit 35,6), im schlechtesten Fenster zusätzlich von Auge des Sturms (46,3) und Fluch der Finsternis
+  (48,8), und in Bossphase 3 (Leerlauf 48,4, Runde 36,6).
+- **Hoch** liegt bei 12,8–25 fps, **Ultra** bei 8–15 fps – weit unter dem Projektziel „≥ 30 fps auf geeigneten Geräten
+  mit Hoch“. Das ist ein Headless-Wert mit Software-Rasterung bei DPR 2; ein Geräte-Grafikchip rastert um
+  Größenordnungen schneller. Ob Geräte das Ziel erreichen, ist **ungemessen** (KNOWN_ISSUES Nr. 18 und Nr. 99 (a)).
+- Teuerste Choreografien (Hoch): Zerbrochene Ewigkeit 12,8, Sternenkatastrophe 13,2, Sonnenphönix 13,3, Auge des
+  Sturms 13,9 fps – die drei Zeichenmodule aus Task 22 und die Vollbild-Wolkendecke; günstigste Signatur: Feuerwyrm 21,2.
+- Einzelbilder > 200 ms (Ruckler) treten bei Hoch/Ultra in fünf Signaturzaubern und in der Bossrunde auf, bei
+  Niedrig einmal (Wächter des Weltenbaums, 283 ms); eine Long-Task-Messung (PerformanceObserver) wurde nicht gemacht.
+- **JS-Heap** bleibt in allen Szenarien bei 73–92 MB im Median und höchstens 101,4 MB (Bossrunde, Hoch); kein
+  Anstieg über die Läufe erkennbar (je Lauf ein neuer Kontext, kein Dauertest auf Lecks).
+
+## Nicht gemessen
+
+- **Echte Geräte** (iPhone/Android): keine. Alle Zahlen sind Emulation.
+- **GPU-Speicher/Texturspeicher des Kampfes**: `perfStats()` gibt es nur für die Weltszene; für `BattleScene` keine Zählung.
+- **Long Tasks** und Eingabeverzögerung: nicht erfasst.
+- **Fps im Produktions-Build**: nicht möglich ohne Testschnittstelle (nur im Dev-Build); gemessen im Dev-Build.
+- **Wärmedrosselung, Akku, Speicherdruck** eines Telefons: im Container nicht nachbildbar.
+- **Brotli/gzip auf Hetzner**: nicht geprüft, ob der Server komprimiert; deshalb beide Varianten simuliert.
+- **Kampf auf langsamen Netzen mit Bossmusik**: die Ladezeit ist nur für den ersten regulären Kampf gemessen, nicht
+  für den Boss (der zusätzlich `boss-draft.ogg` 551 KB lädt).
+
+## Wiederholen
+
+```bash
+mysqld_safe &                                                      # bzw. service mariadb start
+npm run build                                                      # Produktions-Build nach public/
+PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t public public/router.php &
+ARCANTIS_CONFIG=$PWD/e2e/fixtures/gate-config.php PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8081 -t public public/router.php &
+npx vite --config e2e/gate.vite.config.ts &                        # Gate-Client 5174
+php backend/bin/arcantis ratelimit:clear
+node tools/perf/bundle-report.mjs > bundle.json
+node tools/perf/profile-battle.mjs load --net fast3g --compress none --runs 3 --out load.json
+node tools/perf/profile-battle.mjs fps --scenario inferno --runs 3 --out fps-inferno.json   # frost … chronos, boss
+node tools/perf/profile-battle.mjs fps --scenario inferno --profiles high --cpu 1 --dpr 1   # Gegenprobe
+```
+
+Jeder Lauf legt Testkonten in der Dev-Datenbank an (`perf-battle-…@arcantis.test` bzw. `e2e-perf-battle-…`). Ein
+voller Satz (9 Szenarien × 3 Profile, wie oben) dauerte im Container ≈ 48 min.
