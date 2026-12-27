@@ -3,7 +3,8 @@
 // (Software-Rasterung), CPU-/Netzdrosselung per CDP – kein Wert stammt von einem echten Gerät.
 //
 //   node tools/perf/profile-battle.mjs load  --net 4g|fast3g [--runs 3] [--compress none|gzip] [--out datei.json]
-//   node tools/perf/profile-battle.mjs prodidle [--profiles low] [--runs 3]   (Arena-Leerlauf im Produktions-Build)
+//   node tools/perf/profile-battle.mjs prodidle [--profiles low] [--runs 1]   (Arena-Leerlauf im Produktions-Build;
+//                                            PERFORMANCE.md-Messung mit --runs 3)
 //   node tools/perf/profile-battle.mjs fps   --scenario inferno|frost|tempest|nature|umbra|celestial|astral|chronos|boss
 //                                            [--profiles low,high,ultra] [--runs 1] [--cpu 4] [--dpr 2] [--out datei.json]
 //

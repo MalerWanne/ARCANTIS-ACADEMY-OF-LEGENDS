@@ -1,5 +1,11 @@
 # Leistung der Weltszene (M3-A, Task 6 und 7)
 
+> Zwei Teile: die Weltszene (M3-A, dieser erste Teil, Stand 17.12.2026) und der Kampf (M3-C Task 28, Teil
+> „Leistung des Kampfes“ weiter unten, Stand 27.12.2026). Beide sind **ausschließlich simuliert** (Headless-Chromium,
+> Software-Rendering); auf keinem echten Gerät gemessen. Im Kampf verfehlen Hoch und Ultra das Projektziel ≥ 30 fps
+> in der Emulation deutlich, Niedrig den Richtwert 50 fps in mehreren Signaturzaubern und in Bossphase 3
+> (KNOWN_ISSUES Nr. 99).
+
 Stand 17.12.2026. **Alle Werte in diesem Dokument sind simuliert**: Headless-Chromium 158 im Container,
 WebGL über SwiftShader (Software-Rasterung auf der CPU, 4 Kerne), `deviceScaleFactor` 1 sofern nicht anders
 angegeben. Kein Wert stammt von einem echten Gerät. Headless ≠ Gerät: Ein Mobil-Grafikchip rastert um
@@ -450,7 +456,9 @@ Choreografiebeginns ohne Testschnittstelle (z. B. über die Antwort von `combat/
 und mit gepinnten Seeds, die der Produktionsserver (`app.env` production) nicht annimmt – nicht gemacht.
 
 **Befund:**
-- **Niedrig** hält in Leerlauf, normalen Zaubern, Feuerwyrm und Frosttitan 50–60 fps; die übrigen Signaturzauber
+- **Niedrig** hält in Leerlauf, normalen Zaubern, Feuerwyrm und Frosttitan 50–60 fps – beim Frosttitan **nicht
+  verlässlich**: der Batch ergab 56,0/57,0, ein späterer Lauf 38,7 fps (siehe Streuung oben), er zählt daher nicht
+  als sicheres Bestehen des Richtwerts; die übrigen Signaturzauber
   fallen auf 36–50 fps (Zerbrochene Ewigkeit 35,6, Sonnenphönix 40,8), die abgespielte Bossrunde auf 36,6 (schlechtestes
   Fenster 32,0). Der Skill-Richtwert „≥ 50 fps bei 4× Drosselung“ wird damit auch mit Niedrig **verfehlt**
   (simuliert): im Median von 4 der 8 Signaturzauber (Wächter 48,8, Sternenkatastrophe 46,7, Sonnenphönix 40,8,
