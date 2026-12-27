@@ -122,7 +122,7 @@ export function routeTarget(currentMap: string, target: { map: string; npc?: str
 
 /**
  * Anzeigenamen der Gegner-Startpunkte (enemyKey aus den Karten, enemy_spawn). Die Puppe heißt in der Welt seit M2
- * „Übungspuppe“; die übrigen Standardgegner wie in content/enemies.json (Platzierung in der Welt folgt, Entscheidung E3).
+ * „Übungspuppe“; alle übrigen wie in content/enemies.json (der Boss steht bis M3-D nur im Testinhalt, Entscheidung E3).
  */
 export const ENEMY_NAMES: Record<string, string> = {
   training_dummy: 'Übungspuppe',
@@ -134,4 +134,5 @@ export const ENEMY_NAMES: Record<string, string> = {
   crystal_warden: 'Kristallwächter',
   rune_golem: 'Runengolem',
   arcane_crystal: 'Arkaner Kristall',
+  forgotten_guardian: 'The Forgotten Guardian',
 };

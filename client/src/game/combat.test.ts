@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DISCOVERIES, ENEMY_NAMES, MAPS, NPCS } from './content';
 import { isWalkable, parseTiled, portalAt, type TiledMap } from './map';
@@ -10,6 +12,17 @@ function rectDistance(r: { x: number; y: number; w: number; h: number }, x: numb
 }
 
 describe('Kampfzonen und Gegner-Startpunkte (MapData)', () => {
+  it('jeder Gegner aus content/enemies.json hat einen Anzeigenamen (Boss nicht als „Gegner“), Namen wie im Inhalt', () => {
+    const file = join(__dirname, '..', '..', '..', 'content', 'enemies.json');
+    const enemies = (JSON.parse(readFileSync(file, 'utf8')) as { enemies: { key: string; name: string }[] }).enemies;
+    expect(enemies.length).toBeGreaterThan(0);
+    for (const e of enemies) {
+      expect(ENEMY_NAMES[e.key], e.key).toBeTruthy();
+      // Die Puppe heißt in der Welt seit M2 bewusst „Übungspuppe“.
+      if (e.key !== 'training_dummy') expect(ENEMY_NAMES[e.key], e.key).toBe(e.name);
+    }
+  });
+
   it('parseTiled liest combat_zone (Rechteck) und enemy_spawn (Punkt) wie MapGrid.php', () => {
     const prop = (name: string, value: unknown) => ({ name, value });
     const json: TiledMap = {
