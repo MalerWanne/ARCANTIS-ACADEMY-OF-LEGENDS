@@ -141,3 +141,76 @@ for (const vp of [{ width: 667, height: 375, mobile: true }, { width: 1920, heig
     });
   });
 }
+
+// Abschlussreview M3-C (Wichtig 1): jeder der sieben regulären Gegner wird in der regulären Welt (content/, keine
+// Gate-Instanz, keine Fixture) herausgefordert – Arena mit genau diesem Gegner laut Server und Szene, dann Flucht
+// zurück in die Welt. Eine Figur, ein Viewport (844×390, Emulation); Weg Platz → Arena → Platz → Eingangshalle → Bibliothek.
+interface WorldFoe { map: string; key: string; label: RegExp; stand: [number, number]; arena: string }
+const WORLD_FOES: WorldFoe[] = [
+  { map: 'arcantis.plaza', key: 'crystal_warden', label: /Kristallwächter/, stand: [6.5, 14.5], arena: 'courtyard' },
+  { map: 'arcantis.plaza', key: 'frostling', label: /Frostling/, stand: [21.5, 13.5], arena: 'courtyard' },
+  { map: 'arcantis.arena', key: 'training_dummy', label: /Übungspuppe/, stand: [7.5, 6.5], arena: 'training' },
+  { map: 'arcantis.arena', key: 'enchanted_broom', label: /Verzauberter Besen/, stand: [16.5, 6.5], arena: 'training' },
+  { map: 'arcantis.arena', key: 'runaway_fire_spirit', label: /Feuergeist/, stand: [16.5, 11.5], arena: 'training' },
+  { map: 'arcantis.library', key: 'book_wyrm', label: /Bücherwurm/, stand: [4.5, 4.5], arena: 'library' },
+  { map: 'arcantis.library', key: 'shadow_spirit', label: /Schattengeist/, stand: [18.5, 6.5], arena: 'library' },
+];
+
+test.describe('844×390 alle sieben regulären Gegner', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('jeder reguläre Gegner der Welt lässt sich herausfordern (Arena mit diesem Gegner, Flucht zurück)', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = watchConsole(page);
+    const api = await apiSession(page.request);
+    await newCharacter(api, 'frost');
+    await page.goto('/');
+    await page.getByRole('button', { name: /Fortsetzen/ }).click();
+    await page.locator('.envelope').click({ force: true });
+    await page.getByRole('button', { name: 'Zur Akademie reisen' }).click();
+    await expect(page.locator('.hud-top')).toBeVisible();
+    const mapNow = () => page.evaluate(() => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.position()?.map ?? null);
+    const through = async (from: [number, number], into: [number, number], map: string) => {
+      await walk(page, from[0], from[1]);
+      await page.evaluate(([x, y]) => (window as unknown as { __arcantisTest: Hooks }).__arcantisTest.walkTo(x!, y!), into);
+      await expect.poll(mapNow, { timeout: 15_000, message: `Kartenwechsel nach ${map}` }).toBe(map);
+    };
+    const challenged: string[] = [];
+    for (const foe of WORLD_FOES) {
+      if (await mapNow() !== foe.map) {
+        if (foe.map === 'arcantis.arena') await through([6, 2.5], [6, 1.2], 'arcantis.arena');
+        if (foe.map === 'arcantis.library') {
+          await through([12, 2.5], [12, 1.2], 'arcantis.plaza');
+          await through([3.6, 9.5], [2.5, 9.5], 'arcantis.entrance_hall');
+          await through([14.5, 2.6], [14.5, 1.5], 'arcantis.library');
+        }
+      }
+      await walk(page, foe.stand[0], foe.stand[1]);
+      const btn = page.locator('.hud-interact');
+      await expect(btn).toHaveAttribute('data-kind', 'challenge');
+      await expect(btn).toHaveAttribute('aria-label', new RegExp(`^Herausfordern: .*${foe.label.source}`));
+      const start = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/start') && r.request().method() === 'POST');
+      await btn.click();
+      const res = await start;
+      expect(res.status(), `${foe.key}: Server startet den Kampf`).toBe(201);
+      const body = (await res.json()).data as { participants: { team: string; enemyKey?: string; name: string }[] };
+      const enemy = body.participants.filter((p) => p.team === 'enemy');
+      expect(enemy.map((p) => p.enemyKey), `${foe.key}: Gegner laut Server`).toEqual([foe.key]);
+      await expect.poll(() => combatUi(page), { timeout: 20_000, message: `${foe.key}: Arena bereit` }).toBe('choosing');
+      const probe = (await battle(page))!;
+      expect(probe.arena, `${foe.key}: Arena`).toBe(foe.arena);
+      expect(probe.participants.find((p) => p.team === 'enemy')?.name).toBe(enemy[0]!.name);
+      challenged.push(foe.key);
+      // Flucht: Rückfrage, Server beendet den Kampf, zurück in die Welt (Startkarte).
+      await page.getByRole('button', { name: /Flucht/ }).click();
+      const flee = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/flee') && r.request().method() === 'POST');
+      await page.getByRole('button', { name: 'Fliehen' }).click();
+      expect((await flee).status()).toBe(200);
+      await expect(page.locator('.hud-top')).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => combatUi(page)).toBe('idle');
+      expect(await mapNow()).toBe(foe.map);
+    }
+    expect(challenged.sort()).toEqual(['book_wyrm', 'crystal_warden', 'enchanted_broom', 'frostling', 'runaway_fire_spirit', 'shadow_spirit', 'training_dummy']);
+    expect(errors()).toEqual([]);
+  });
+});
