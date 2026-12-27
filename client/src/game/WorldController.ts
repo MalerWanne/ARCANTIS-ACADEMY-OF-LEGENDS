@@ -14,7 +14,20 @@ export interface ControllerHooks {
   /** Lädt fehlende Figuren der Zielkarte und startet die Szene neu (Spiel bleibt bis dahin eingefroren). */
   changeMap: (state: WorldState) => void | Promise<void>;
   lost: (reason: 'session' | 'character') => void;
+  /**
+   * Der Server führt einen Kampf, von dem die Welt nichts weiß (Startantwort nach allen Wiederholungen verloren, oder
+   * eine Weltanfrage meldet 409 in_combat): in die Arena. `fresh` = eben begonnen (voller Übergang, Startereignisse),
+   * sonst Wiedereinstieg (nur Blende).
+   */
+  combat?: (view: CombatView, fresh: boolean) => void;
+  /** Der Server meldet den laufenden Kampf als nicht ladbar (GET combat/state invalid) → Notausgang (E2). */
+  invalid?: (combatRef: string) => void;
 }
+
+/** Nachfragen nach verlorener Startantwort (ms Wartezeit vor GET combat/state): sofort, dann 1 s, 2 s, 4 s. */
+export const LOST_START_CHECKS_MS = [0, 1000, 2000, 4000] as const;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => { if (ms <= 0) resolve(); else setTimeout(resolve, ms); });
 
 export class WorldController {
   private queue: Promise<unknown> = Promise.resolve();
@@ -180,11 +193,68 @@ export class WorldController {
         const view = await combatApi.start(`${scene.position().map}:${enemy.name}`);
         enter(view);
       } catch (e) {
+        // Startantwort nach allen Wiederholungen (gleicher Idempotency-Key) verloren: Der Server kann den Kampf schon
+        // begonnen haben. Erst nachfragen (GET combat/state) – die Welt bleibt solange angehalten, statt weiterzulaufen,
+        // während der Server schon kämpft (Befund Task 9). Bleibt es offen, prüft checkCombat() nach der Wiederverbindung.
+        if (e instanceof ApiError && e.isNetwork) {
+          store.showToast('Verbindung unterbrochen – es wird geprüft, ob der Kampf begonnen hat …');
+          for (const wait of LOST_START_CHECKS_MS) {
+            await sleep(wait);
+            if (this.stopped) return;
+            const found = await this.findCombat(true, enter);
+            if (found === 'entered') { useWorld.getState().showToast(null); return; }
+            if (found === 'none') break;
+          }
+          if (this.combatUnknown) {
+            this.hooks.scene()?.setFrozen(false);
+            useWorld.getState().showToast('Keine Verbindung zum Spielserver. Sobald er wieder erreichbar ist, geht es in einen begonnenen Kampf zurück.');
+            return;
+          }
+        }
         this.hooks.scene()?.setFrozen(false);
         this.handle(e);
       } finally {
         useWorld.getState().setBusy(false);
       }
+    }).then(() => undefined);
+  }
+
+  /** Ob nach einer verlorenen Startantwort noch offen ist, ob der Server kämpft (bis zur nächsten Antwort). */
+  private combatUnknown = false;
+  get combatPending(): boolean {
+    return this.combatUnknown;
+  }
+
+  /**
+   * Läuft serverseitig ein Kampf? GET combat/state (rein lesend). Ja → Arena (bzw. Notausgang bei `invalid`).
+   * 'unknown' = keine Verbindung (combatUnknown bleibt gesetzt).
+   */
+  private async findCombat(fresh: boolean, enter?: (view: CombatView) => void): Promise<'entered' | 'none' | 'unknown'> {
+    try {
+      const view = await combatApi.state();
+      this.combatUnknown = false;
+      if (!view.inCombat || !view.combatRef) return 'none';
+      if (useCombat.getState().ui !== 'idle') return 'entered';
+      if (view.invalid) { this.hooks.invalid?.(view.combatRef); return 'entered'; }
+      if (fresh && enter) enter(view);
+      else this.hooks.combat?.(view, fresh);
+      return 'entered';
+    } catch (e) {
+      if (e instanceof ApiError && e.isNetwork) { this.combatUnknown = true; return 'unknown'; }
+      this.combatUnknown = false;
+      return 'none';
+    }
+  }
+
+  /**
+   * Nach der Wiederverbindung bzw. wenn eine Weltanfrage 409 in_combat meldet: Kampf des Servers aufnehmen, falls einer
+   * läuft. Nur außerhalb der Arena; in der Warteschlange hinter laufenden Anfragen.
+   */
+  checkCombat(): Promise<void> {
+    return this.enqueue(async () => {
+      if (useCombat.getState().ui !== 'idle') return;
+      const found = await this.findCombat(false);
+      if (found === 'entered') useWorld.getState().showToast(null);
     }).then(() => undefined);
   }
 
@@ -301,6 +371,8 @@ export class WorldController {
     }
     if (e.status === 401) { this.hooks.lost('session'); return; }
     if (e.code === 'no_character') { this.hooks.lost('character'); return; }
+    // Der Server kämpft, die Welt weiß es nicht (z. B. verlorene Startantwort): zurück in den Kampf statt Meldung.
+    if (e.code === 'in_combat' && useCombat.getState().ui === 'idle') { void this.checkCombat(); return; }
     const pos = (e.details as { position?: WorldPosition }).position;
     if (e.code === 'wrong_map') {
       // Client und Server sind auseinander: vollständigen Zustand neu laden.

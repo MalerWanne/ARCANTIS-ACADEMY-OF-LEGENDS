@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Api, type DiscoverResult, type WorldState } from '../net/api';
+import { Api, ApiError, type DiscoverResult, type WorldState } from '../net/api';
 import { combatApi } from '../battle/combatApi';
 import { useCombat } from '../battle/combatStore';
 import { useWorld } from '../state/world';
@@ -144,5 +144,79 @@ describe('WorldController: Kampf', () => {
     expect([st.character.level, st.gold]).toEqual([3, 40]);
     expect(st.position.x).toBe(3);
     expect(st.flags).toEqual(['f']);
+  });
+});
+
+describe('WorldController: verlorene Startantwort (Task 26, Befund Task 9)', () => {
+  afterEach(() => { useWorld.getState().reset(); useCombat.getState().reset(); vi.restoreAllMocks(); vi.useRealTimers(); });
+  const enemy = { name: 'dummy_nw', key: 'training_dummy', x: 6.5, y: 6.5 } as never;
+  const REF = '0b8f4f0e-6a57-4b43-9a53-1f0a8c1f7a11';
+  const sceneWith = () => ({
+    ...sceneStub(), position: vi.fn(() => ({ map: 'arcantis.arena', x: 7.5, y: 6.5, dir: 's' })), snap: vi.fn(),
+  }) as unknown as SceneHandle & { setFrozen: ReturnType<typeof vi.fn> };
+  const offline = () => new ApiError(0, 'network', 'Keine Verbindung');
+
+  it('Server hat schon begonnen: GET combat/state findet den Kampf → Arena statt weiterlaufender Welt', async () => {
+    const view = { inCombat: true, combatRef: REF, status: 'active', events: [] };
+    vi.spyOn(combatApi, 'start').mockRejectedValue(offline());
+    const state = vi.spyOn(combatApi, 'state').mockResolvedValue(view as never);
+    const scene = sceneWith();
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    const enter = vi.fn();
+    await ctrl.challenge(enemy, enter);
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(enter).toHaveBeenCalledWith(view);
+    // Nie entsperrt: die Arena übernimmt.
+    expect(scene.setFrozen).not.toHaveBeenCalledWith(false);
+    expect(ctrl.combatPending).toBe(false);
+  });
+
+  it('Server kämpft nicht: Welt läuft weiter mit Netzmeldung', async () => {
+    vi.spyOn(combatApi, 'start').mockRejectedValue(offline());
+    vi.spyOn(combatApi, 'state').mockResolvedValue({ inCombat: false } as never);
+    const scene = sceneWith();
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    const enter = vi.fn();
+    await ctrl.challenge(enemy, enter);
+    expect(enter).not.toHaveBeenCalled();
+    expect(scene.setFrozen).toHaveBeenCalledWith(false);
+    expect(useWorld.getState().toast).toMatch(/Verbindung/);
+  });
+
+  it('weiter offline: nach 4 Nachfragen frei, bei der nächsten Verbindung zurück in den begonnenen Kampf (Wiedereinstieg)', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(combatApi, 'start').mockRejectedValue(offline());
+    const view = { inCombat: true, combatRef: REF, status: 'active', events: [] };
+    const state = vi.spyOn(combatApi, 'state').mockRejectedValue(offline());
+    const scene = sceneWith();
+    const combat = vi.fn();
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn(), combat });
+    const enter = vi.fn();
+    const run = ctrl.challenge(enemy, enter);
+    await vi.advanceTimersByTimeAsync(8000);
+    await run;
+    expect(state).toHaveBeenCalledTimes(4);
+    expect(scene.setFrozen).toHaveBeenCalledWith(false);
+    expect(ctrl.combatPending).toBe(true);
+    expect(useWorld.getState().toast).toMatch(/Sobald er wieder erreichbar ist/);
+    state.mockResolvedValue(view as never);
+    await ctrl.checkCombat();
+    expect(combat).toHaveBeenCalledWith(view, false);
+    expect(ctrl.combatPending).toBe(false);
+    expect(enter).not.toHaveBeenCalled();
+  });
+
+  it('Weltanfrage meldet 409 in_combat → Kampf des Servers aufnehmen; beschädigter Kampf → Notausgang', async () => {
+    vi.spyOn(Api, 'worldSync').mockRejectedValue(new ApiError(409, 'in_combat', 'Du befindest dich gerade in einem Kampf.'));
+    const state = vi.spyOn(combatApi, 'state').mockResolvedValue({ inCombat: true, combatRef: REF, status: 'active', invalid: true } as never);
+    const scene = { ...sceneWith(), takeMove: vi.fn(() => ({ map: 'arcantis.arena', path: [[1, 1]], dir: 's' })) } as unknown as SceneHandle;
+    const invalid = vi.fn(), combat = vi.fn();
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn(), combat, invalid });
+    await ctrl.flush();
+    await ctrl.checkCombat(); // reiht sich hinter die von handle() angestoßene Prüfung
+    expect(state).toHaveBeenCalled();
+    expect(invalid).toHaveBeenCalledWith(REF);
+    expect(combat).not.toHaveBeenCalled();
+    expect(useWorld.getState().toast).toBeNull();
   });
 });
