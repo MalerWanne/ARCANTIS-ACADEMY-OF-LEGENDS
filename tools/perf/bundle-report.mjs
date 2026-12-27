@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, statSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, brotliCompressSync, constants as zc } from 'node:zlib';
 import { SourceMapConsumer } from 'source-map-js';
@@ -17,7 +17,10 @@ import { SourceMapConsumer } from 'source-map-js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
 const keepIdx = args.indexOf('--keep');
-const out = keepIdx >= 0 ? args[keepIdx + 1] : mkdtempSync(join(tmpdir(), 'arcantis-bundle-'));
+// --keep: Zielverzeichnis wird mit --emptyOutDir geleert – deshalb nur außerhalb des Repositorys (z. B. nie public/).
+if (keepIdx >= 0 && (!args[keepIdx + 1] || args[keepIdx + 1].startsWith('--'))) { console.error('--keep braucht ein Verzeichnis'); process.exit(2); }
+const out = keepIdx >= 0 ? resolve(args[keepIdx + 1]) : mkdtempSync(join(tmpdir(), 'arcantis-bundle-'));
+if (out === root || out.startsWith(root + sep)) { console.error(`--keep ${out}: liegt im Repository und würde geleert – bitte ein Verzeichnis außerhalb wählen`); process.exit(2); }
 
 execFileSync('npx', ['vite', 'build', '--config', 'client/vite.config.ts', '--outDir', out, '--emptyOutDir', '--sourcemap', '--logLevel', 'error'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
 

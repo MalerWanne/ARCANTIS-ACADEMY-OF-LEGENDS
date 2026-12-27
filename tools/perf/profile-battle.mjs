@@ -1,8 +1,9 @@
-/* global window, requestAnimationFrame */ // Browser-Globale innerhalb von page.evaluate.
+/* global window, document, requestAnimationFrame */ // Browser-Globale innerhalb von page.evaluate.
 // Leistungsmessung des Kampfes (M3-C Task 28). ALLES SIMULIERT: Headless-Chromium im Container, WebGL über SwiftShader
 // (Software-Rasterung), CPU-/Netzdrosselung per CDP – kein Wert stammt von einem echten Gerät.
 //
 //   node tools/perf/profile-battle.mjs load  --net 4g|fast3g [--runs 3] [--compress none|gzip] [--out datei.json]
+//   node tools/perf/profile-battle.mjs prodidle [--profiles low] [--runs 3]   (Arena-Leerlauf im Produktions-Build)
 //   node tools/perf/profile-battle.mjs fps   --scenario inferno|frost|tempest|nature|umbra|celestial|astral|chronos|boss
 //                                            [--profiles low,high,ultra] [--runs 1] [--cpu 4] [--dpr 2] [--out datei.json]
 //
@@ -25,7 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
-import { dirname, extname, join, normalize } from 'node:path';
+import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 
@@ -64,20 +65,26 @@ function sql(query) {
 }
 const clearRateLimits = () => execFileSync('php', ['backend/bin/arcantis', 'ratelimit:clear'], { cwd: root, stdio: 'ignore' });
 
-async function newAccount(baseURL, origin, school) {
-  const ctx = await pwRequest.newContext({ baseURL });
-  await ctx.get('/api/v1/auth/csrf');
+/**
+ * Testkonto mit Figur über die API (CSRF, Registrierung, Figur, Auswahl, Ankunft abgeschlossen).
+ * `request`: vorhandener Playwright-Anfragekontext (z. B. page.request, Cookies landen dann im Seitenkontext); fehlt er,
+ * wird ein eigener mit `baseURL` angelegt. `prefix`: Anfang der E-Mail (die E2E-Fixtures verlangen „e2e-“).
+ */
+async function newAccount(baseURL, origin, school, { request = null, prefix = 'perf-battle' } = {}) {
+  const ctx = request ?? (await pwRequest.newContext({ baseURL }));
+  const url = (path) => (request ? baseURL + path : path);
+  await ctx.get(url('/api/v1/auth/csrf'));
   const token = (await ctx.storageState()).cookies.find((c) => c.name === 'arc_csrf')?.value ?? '';
   const headers = { 'X-CSRF-Token': token, Origin: origin, 'Content-Type': 'application/json' };
-  const email = `perf-battle-${Date.now()}-${Math.floor(Math.random() * 1e6)}@arcantis.test`;
-  const reg = await ctx.post('/api/v1/auth/register', { headers, data: { email, password: PASSWORD, acceptTerms: true } });
+  const email = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@arcantis.test`;
+  const reg = await ctx.post(url('/api/v1/auth/register'), { headers, data: { email, password: PASSWORD, acceptTerms: true } });
   if (!reg.ok()) throw new Error(`Registrierung fehlgeschlagen: ${reg.status()} ${await reg.text()}`);
   const name = 'Perf' + [...(String(Date.now()).slice(-6) + Math.floor(Math.random() * 10))].map((d) => 'abcdefghij'[Number(d)]).join('');
-  const created = await (await ctx.post('/api/v1/characters', { headers, data: { name, school, appearance: APPEARANCE } })).json();
+  const created = await (await ctx.post(url('/api/v1/characters'), { headers, data: { name, school, appearance: APPEARANCE } })).json();
   const id = Number(created?.data?.character?.id);
   if (!Number.isInteger(id) || id <= 0) throw new Error(`Figur nicht angelegt: ${JSON.stringify(created).slice(0, 200)}`);
-  await ctx.post(`/api/v1/characters/${id}/select`, { headers });
-  await ctx.post('/api/v1/world/arrival-complete', { headers });
+  await ctx.post(url(`/api/v1/characters/${id}/select`), { headers });
+  await ctx.post(url('/api/v1/world/arrival-complete'), { headers });
   return { ctx, email, id };
 }
 
@@ -101,7 +108,7 @@ function startStaticServer(port, apiTarget, apiOrigin, compress) {
       return;
     }
     let file = normalize(join(pub, decodeURIComponent(url.pathname)));
-    if (!file.startsWith(pub) || file.endsWith('.php') || file.includes(`${pub}/api`)) { res.writeHead(404); res.end(); return; }
+    if (!file.startsWith(pub + sep) || file.endsWith('.php') || file.includes(`${pub}/api`)) { res.writeHead(404); res.end(); return; }
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(pub, 'index.html');
     const ext = extname(file);
     const headers = { 'Content-Type': types[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' };
@@ -128,7 +135,11 @@ const categoryOf = (u) => {
   return 'other';
 };
 
-async function loadRun(netKey, compress, port) {
+/**
+ * Ein Lauf bis zum ersten Zug im Produktions-Build. `netKey` null (Modus prodidle): ohne Netz- und CPU-Drosselung
+ * beim Laden; `idle`: danach Arena-Leerlauf 3 × 3 s bei 4× CPU messen (wie im Modus fps, ohne Testschnittstelle).
+ */
+async function loadRun(netKey, compress, port, { profile = 'high', idle = false } = {}) {
   const base = `http://127.0.0.1:${port}`;
   clearRateLimits();
   const { ctx: api, id } = await newAccount(base, base, 'frost');
@@ -143,9 +154,9 @@ async function loadRun(netKey, compress, port) {
   const storageState = await api.storageState();
   await api.dispose();
 
-  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}) });
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), ...(idle ? { args: ['--enable-precise-memory-info'] } : {}) });
   const context = await browser.newContext({
-    storageState: { cookies: storageState.cookies, origins: [{ origin: base, localStorage: [{ name: 'arcantis.settings.v1', value: JSON.stringify({ graphicsProfile: 'high' }) }] }] },
+    storageState: { cookies: storageState.cookies, origins: [{ origin: base, localStorage: [{ name: 'arcantis.settings.v1', value: JSON.stringify({ graphicsProfile: profile }) }] }] },
     viewport: VIEWPORT, deviceScaleFactor: DPR, isMobile: true, hasTouch: true, serviceWorkers: 'block',
   });
   const page = await context.newPage();
@@ -154,8 +165,10 @@ async function loadRun(netKey, compress, port) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-  await cdp.send('Network.emulateNetworkConditions', NET[netKey]);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE });
+  if (netKey) {
+    await cdp.send('Network.emulateNetworkConditions', NET[netKey]);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE });
+  }
   const reqs = new Map();
   let phase = 'boot';
   cdp.on('Network.requestWillBeSent', (e) => /^https?:/.test(e.request.url) && reqs.set(e.requestId, { url: e.request.url, phase, start: e.timestamp }));
@@ -173,7 +186,8 @@ async function loadRun(netKey, compress, port) {
   await cont.click();
   const envelope = page.locator('.envelope');
   const interact = page.locator('.hud-interact[data-kind="challenge"]');
-  await Promise.race([envelope.waitFor({ timeout: 180_000 }), interact.waitFor({ timeout: 180_000 })]);
+  // Beide Warter fangen ihren Fehler ab, damit der unterlegene nach browser.close() nicht unbehandelt abbricht.
+  await Promise.race([envelope.waitFor({ timeout: 180_000 }).catch(() => null), interact.waitFor({ timeout: 180_000 }).catch(() => null)]);
   if (await envelope.count()) { await envelope.click({ force: true }); await page.getByRole('button', { name: 'Zur Akademie reisen' }).click(); }
   await interact.waitFor({ timeout: 180_000 });
   const tWorld = Date.now() - tw0;
@@ -200,9 +214,19 @@ async function loadRun(netKey, compress, port) {
     byPhase[r.phase][c].bytes += r.bytes ?? 0;
   }
   const failed = [...reqs.values()].filter((r) => r.failed).map((r) => `${r.url} ${r.failed}`);
+  let idleStats = null;
+  if (idle) {
+    await page.waitForTimeout(1200);
+    idleStats = await idleWindows(page, cdp, 'prod-idle');
+  }
+  // Gespeicherte Einstellung und tatsächliches Leinwandverhältnis (ohne Testschnittstelle: Leinwand-Pixel / CSS-Pixel).
+  const gfxProfile = await page.evaluate(() => {
+    const c = document.querySelector('canvas');
+    return { setting: JSON.parse(localStorage.getItem('arcantis.settings.v1') ?? '{}').graphicsProfile ?? null, canvasRatio: c ? Math.round((c.width / c.clientWidth) * 100) / 100 : null };
+  });
   await browser.close();
   return {
-    net: netKey, compress, msTitle: tTitle, msWorldAfterContinue: tWorld, msBattleReadyAfterChallenge: tBattle,
+    profile, storedProfile: gfxProfile, idle: idleStats, net: netKey, compress, msTitle: tTitle, msWorldAfterContinue: tWorld, msBattleReadyAfterChallenge: tBattle,
     msBattleFilesDoneAfterFirstBattleRequest: battleReqs.length ? Math.round((lastEnd - firstStart) * 1000) : null,
     paints, byPhase, battleFiles: battleReqs.map((r) => [new URL(r.url).pathname, r.bytes ?? null]), failed, errors,
   };
@@ -303,9 +327,7 @@ async function idleWindows(page, cdp, label, n = 3, ms = 3000) {
 /** Wirkt die Karte `name` (Ziel: Standard oder `targetSlot`) gedrosselt und misst [Beginn der Choreografie, +durMs]. */
 async function castMeasured(page, cdp, name, spellKey, durMs, label, targetSlot = null) {
   const since = await page.evaluate(() => Math.max(0, ...(window.__arcantisTest.battle()?.casts ?? []).map((c) => c.seq)));
-  await page.locator('.bt-card', { hasText: name }).first().click();
-  if (targetSlot !== null && (await page.locator('.bt-hint').textContent()) !== `Bereit: ${name}`) await page.locator(`[data-target-slot="${targetSlot}"]`).click();
-  await pollUntil(() => page.locator('.bt-hint').textContent(), (t) => t === `Bereit: ${name}`, 10_000, `Bereit: ${name}`);
+  await selectCard(page, name, targetSlot);
   await throttle(cdp, CPU_RATE);
   await startRecorder(page);
   const action = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/action') && r.request().method() === 'POST', { timeout: 60_000 });
@@ -348,16 +370,7 @@ async function gateFight(browser, { school, level, spells, seed, profile, spot }
     if (path.startsWith('/battle/') && !path.endsWith('.json')) void req.sizes().then((z) => battleFiles.set(path, z.responseBodySize)).catch(() => undefined);
   });
   // Konto wie in den E2E-Specs: API-Sitzung im Seitenkontext, Fixtures nur per Shell.
-  await page.request.get(`${GATE}/api/v1/auth/csrf`);
-  const token = (await page.request.storageState()).cookies.find((c) => c.name === 'arc_csrf')?.value ?? '';
-  const headers = { 'X-CSRF-Token': token, Origin: GATE, 'Content-Type': 'application/json' };
-  const email = `e2e-perf-battle-${school}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@arcantis.test`;
-  const reg = await page.request.post(`${GATE}/api/v1/auth/register`, { headers, data: { email, password: PASSWORD, acceptTerms: true } });
-  if (!reg.ok()) throw new Error(`Registrierung: ${reg.status()}`);
-  const name = 'Perf' + [...(String(Date.now()).slice(-6) + Math.floor(Math.random() * 10))].map((d) => 'abcdefghij'[Number(d)]).join('');
-  const created = await (await page.request.post(`${GATE}/api/v1/characters`, { headers, data: { name, school, appearance: APPEARANCE } })).json();
-  await page.request.post(`${GATE}/api/v1/characters/${created.data.character.id}/select`, { headers });
-  await page.request.post(`${GATE}/api/v1/world/arrival-complete`, { headers });
+  const { email } = await newAccount(GATE, GATE, school, { request: page.request, prefix: `e2e-perf-battle-${school}` });
   execFileSync('php', ['e2e/fixtures/set-level.php', email, String(level)], { cwd: root, stdio: 'ignore' });
   execFileSync('php', ['e2e/fixtures/set-spells.php', email, ...spells], { cwd: root, stdio: 'ignore' });
   execFileSync('php', ['e2e/fixtures/set-milestone.php', email, 'tutorial.combat'], { cwd: root, stdio: 'ignore' });
@@ -413,6 +426,20 @@ async function fpsSignature(browser, profile, school) {
   return finish(f, windows);
 }
 
+/** Karte `name` wählen, Ziel `targetSlot` antippen, falls es nicht vorausgewählt ist, und auf „Bereit: …“ warten. */
+async function selectCard(page, name, targetSlot = null) {
+  await page.locator('.bt-card', { hasText: name }).first().click();
+  if (targetSlot !== null && (await page.locator('.bt-hint').textContent()) !== `Bereit: ${name}`) await page.locator(`[data-target-slot="${targetSlot}"]`).click();
+  await pollUntil(() => page.locator('.bt-hint').textContent(), (t) => t === `Bereit: ${name}`, 10_000, `Bereit: ${name}`);
+}
+
+/** Wie selectCard, dann wirken; `name` null = Aussetzen. */
+async function chooseAndCast(page, name, targetSlot) {
+  if (name === null) { await page.getByRole('button', { name: /Aussetzen/ }).click(); return; }
+  await selectCard(page, name, targetSlot);
+  await page.locator('.bt-cast').click();
+}
+
 async function fpsBoss(browser, profile) {
   const f = await gateFight(browser, { school: 'chronos', level: 5, spells: BOSS.spells, seed: BOSS.seed, profile, spot: [12, 13] });
   const { page, cdp } = f;
@@ -441,13 +468,7 @@ async function fpsBoss(browser, profile) {
       await startRecorder(page);
       const from = await page.evaluate(() => performance.now());
       const action = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/action') && r.request().method() === 'POST', { timeout: 60_000 });
-      if (chosen === null) await page.getByRole('button', { name: /Aussetzen/ }).click();
-      else {
-        await page.locator('.bt-card', { hasText: BOSS.names[chosen] }).first().click();
-        if ((await page.locator('.bt-hint').textContent()) !== `Bereit: ${BOSS.names[chosen]}`) await page.locator(`[data-target-slot="${target}"]`).click();
-        await pollUntil(() => page.locator('.bt-hint').textContent(), (t) => t === `Bereit: ${BOSS.names[chosen]}`, 10_000, 'Bereit');
-        await page.locator('.bt-cast').click();
-      }
+      await chooseAndCast(page, chosen === null ? null : BOSS.names[chosen], target);
       last = (await (await action).json())?.data?.events ?? [];
       await pollUntil(() => combatUi(page), (u) => u === 'choosing' || u === 'result', 120_000, 'Runde abgespielt');
       const to = await page.evaluate(() => performance.now());
@@ -457,13 +478,7 @@ async function fpsBoss(browser, profile) {
       phase3Rounds++;
     } else {
       const action = page.waitForResponse((r) => r.url().endsWith('/api/v1/combat/action') && r.request().method() === 'POST', { timeout: 60_000 });
-      if (chosen === null) await page.getByRole('button', { name: /Aussetzen/ }).click();
-      else {
-        await page.locator('.bt-card', { hasText: BOSS.names[chosen] }).first().click();
-        if ((await page.locator('.bt-hint').textContent()) !== `Bereit: ${BOSS.names[chosen]}`) await page.locator(`[data-target-slot="${target}"]`).click();
-        await pollUntil(() => page.locator('.bt-hint').textContent(), (t) => t === `Bereit: ${BOSS.names[chosen]}`, 10_000, 'Bereit');
-        await page.locator('.bt-cast').click();
-      }
+      await chooseAndCast(page, chosen === null ? null : BOSS.names[chosen], target);
       last = (await (await action).json())?.data?.events ?? [];
     }
     strikes += last.filter((e) => e.type === 'cast' && e.payload.spell === BOSS.judgement).length;
@@ -496,6 +511,22 @@ if (mode === 'load') {
     for (let i = 0; i < runs; i++) { samples.push(await loadRun(netKey, compress, port)); console.error(`load ${netKey}/${compress} #${i + 1}: Titel ${samples.at(-1).msTitle} ms, Kampf ${samples.at(-1).msBattleReadyAfterChallenge} ms`); }
   } finally { server.close(); }
   result = { ...meta, network: { profile: netKey, ...NET[netKey] }, compress, samples };
+} else if (mode === 'prodidle') {
+  // Gegenprobe zum Dev-Build: Arena-Leerlauf im Produktions-Build (erster Kampf gegen die Übungspuppe, kein Netzprofil).
+  const port = Number(opt('port', '8090'));
+  const profiles = opt('profiles', 'low').split(',');
+  const server = await startStaticServer(port, process.env.ARCANTIS_API ?? 'http://127.0.0.1:8080', process.env.ARCANTIS_API_ORIGIN ?? 'http://127.0.0.1:5173', 'gzip');
+  const samples = [];
+  try {
+    for (let i = 0; i < runs; i++) {
+      for (const profile of profiles) {
+        const r = await loadRun(null, 'gzip', port, { profile, idle: true });
+        samples.push({ run: i + 1, profile, idle: r.idle, storedProfile: r.storedProfile, errors: r.errors, failed: r.failed });
+        console.error(`prodidle ${profile} #${i + 1}: ${r.idle.map((w) => w.fps).join('/')}`);
+      }
+    }
+  } finally { server.close(); }
+  result = { ...meta, server: 'Produktions-Build (public/), regulärer Inhalt, Übungspuppe', samples };
 } else if (mode === 'fps') {
   const scenario = opt('scenario', 'inferno');
   const profiles = opt('profiles', 'low,high,ultra').split(',');
