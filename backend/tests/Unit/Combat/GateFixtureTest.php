@@ -14,7 +14,8 @@ use PHPUnit\Framework\TestCase;
  * Testinhalt des Gate-Ausschnitts (M3-C Task 16, Entscheidung E3): backend/tests/Support/fixtures/content-gate/ ist
  * content/ per Symlink, nur die Trainingsarena weicht ab (Spawn gate_fire_spirit mit dem Feuergeist; seit Task 18 je ein
  * Spawn für die übrigen Arenen – Bücherwurm, Frostling, Runengolem –, damit e2e/battle-arenas.spec.ts sie in einem echten
- * Kampf aufnehmen kann). Geladen wird er
+ * Kampf aufnehmen kann; seit Task 24 zusätzlich der Bossspawn gate_forgotten_guardian für e2e/battle-boss.spec.ts – der
+ * Boss ist in der Welt erst ab M3-D erreichbar). Geladen wird er
  * ausschließlich von der Gate-Instanz der E2E-Tests (e2e/fixtures/gate-config.php, paths.content).
  * Der Test hält ihn mit content/ synchron und prüft, dass Seed und Plan aus e2e/battle-gate.spec.ts weiter zum Sieg
  * durch den Feueratem führen – so fällt eine Balanceänderung hier auf statt erst im langen Browserlauf.
@@ -28,6 +29,9 @@ final class GateFixtureTest extends TestCase
         'gate_frostling' => ['dummy_sw', 'frostling'],
         'gate_rune_golem' => ['dummy_se', 'rune_golem'],
     ];
+    /** Zusätzlicher Bossspawn (Task 24), nur im Testinhalt: Objekt-ID und Gegner. */
+    public const BOSS_SPAWN = 'gate_forgotten_guardian';
+    private const BOSS_ID = 24;
     /** Wie SEED in e2e/battle-gate.spec.ts: sha256("gate:14"). */
     private const SEED = '2690414cdfd7b7e57eae6af1a7066b2a5955102e86577e6ec5df20953675e7c8';
     private const GLUT = 'inferno.glutfunke';
@@ -70,6 +74,21 @@ final class GateFixtureTest extends TestCase
         $gate = json_decode((string) file_get_contents(self::fixture() . '/maps/arcantis.arena.json'), true, 64, JSON_THROW_ON_ERROR);
         self::assertIsArray($prod);
         self::assertIsArray($gate);
+        // Der Bossspawn ist ein zusätzliches Objekt (nächste freie ID); ohne ihn muss der Rest übereinstimmen.
+        $added = 0;
+        foreach ($gate['layers'] as $li => $layer) {
+            foreach ($layer['objects'] ?? [] as $oi => $obj) {
+                if (($obj['name'] ?? '') === self::BOSS_SPAWN) {
+                    self::assertSame(self::BOSS_ID, $obj['id']);
+                    unset($gate['layers'][$li]['objects'][$oi]);
+                    $gate['layers'][$li]['objects'] = array_values($gate['layers'][$li]['objects']);
+                    $added++;
+                }
+            }
+        }
+        self::assertSame(1, $added, 'genau ein Bossspawn');
+        self::assertSame(self::BOSS_ID + 1, $gate['nextobjectid']);
+        $gate['nextobjectid'] = $prod['nextobjectid'];
         $changed = 0;
         $expected = [self::SPAWN => 'dummy_nw'] + array_map(static fn (array $a): string => $a[0], self::ARENA_SPAWNS);
         foreach ($gate['layers'] as $li => $layer) {
@@ -105,6 +124,18 @@ final class GateFixtureTest extends TestCase
             self::assertSame($enemy, $spawn['enemyKey'], $name);
             self::assertSame(0, $spawn['cooldownSeconds'], $name);
             self::assertNull($prod?->enemySpawn('arcantis.arena:' . $name), $name);
+        }
+    }
+
+    public function testBossSpawnOnlyInTheFixture(): void
+    {
+        $spawn = (new ContentRepository(self::fixture()))->map('arcantis.arena')?->enemySpawn('arcantis.arena:' . self::BOSS_SPAWN);
+        self::assertNotNull($spawn);
+        self::assertSame('forgotten_guardian', $spawn['enemyKey']);
+        self::assertSame(0, $spawn['cooldownSeconds']);
+        self::assertNull((new ContentRepository(self::root() . '/content'))->map('arcantis.arena')?->enemySpawn('arcantis.arena:' . self::BOSS_SPAWN));
+        foreach (glob(self::root() . '/content/maps/*.json') ?: [] as $map) {
+            self::assertStringNotContainsString('"forgotten_guardian"', (string) file_get_contents($map), basename($map) . ': Boss in content/ erst ab M3-D erreichbar');
         }
     }
 

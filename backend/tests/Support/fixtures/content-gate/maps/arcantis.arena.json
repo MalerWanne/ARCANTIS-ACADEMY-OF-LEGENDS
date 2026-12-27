@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 24,
+ "nextobjectid": 25,
  "properties": [
   {
    "name": "key",
@@ -1426,6 +1426,34 @@
        "name": "sprite",
        "type": "string",
        "value": "arena_arch"
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "gate_forgotten_guardian",
+     "type": "enemy_spawn",
+     "x": 384,
+     "y": 288,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "forgotten_guardian"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "arena.training"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 0
       }
      ]
     }
