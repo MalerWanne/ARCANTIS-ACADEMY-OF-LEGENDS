@@ -629,6 +629,8 @@ export function WorldScreen() {
       battle: () => gameRef.current?.battle()?.probe() ?? null,
       /** Zustand der Kampfoberfläche (combatStore: idle|entering|choosing|…). */
       combatUi: () => useCombat.getState().ui,
+      /** Statusschlüssel einer Figur laut CombatView (Strategie im Reaktions-E2E, Task 23). */
+      statuses: (slot: number) => useCombat.getState().view?.participants?.find((p) => p.slot === slot)?.statuses.map((x) => x.key) ?? [],
       /** Als Textur geladene Weltgrafiken (leer = alles prozedural). */
       spriteKeys: () => gameRef.current?.spriteKeys() ?? [],
       /** Grafikprofil: Einstellung, geltendes Profil, Leinwandpixel je CSS-Pixel. */

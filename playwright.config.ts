@@ -28,10 +28,10 @@ export default defineConfig({
   },
   projects: [
     // Simulierte Geräte (Browser-Emulation) – keine Tests auf echten iOS/Android-Geräten.
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, launchOptions }, testIgnore: /battle-(gate|arenas|signatures)/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, launchOptions }, testIgnore: /battle-(gate|arenas|signatures|reactions)/ },
     { name: 'phone-landscape-sim', use: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, launchOptions }, testMatch: /journey|world/ },
     // Gate-Ausschnitt gegen die Gate-Instanz (Feuergeist nur im Testinhalt, fester Test-Seed); Viewports im Spec.
-    { name: 'gate', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5174', storageState: settingsFor('http://127.0.0.1:5174'), launchOptions }, testMatch: /battle-(gate|arenas|signatures)/ },
+    { name: 'gate', use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5174', storageState: settingsFor('http://127.0.0.1:5174'), launchOptions }, testMatch: /battle-(gate|arenas|signatures|reactions)/ },
   ],
   webServer: [
     { command: 'php -S 127.0.0.1:8080 -t public public/router.php', url: 'http://127.0.0.1:8080/api/v1/status', reuseExistingServer: true, timeout: 20_000 },

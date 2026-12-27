@@ -53,6 +53,8 @@ export interface BattleProbe {
   shields: number[]; summons: number;
   /** Beginn der abgespielten Zauber (performance.now(), höchstens die letzten 20) – Zeitbezug für Aufnahmen im Gate-Test. */
   casts: { seq: number; spell: string; t: number }[];
+  /** Beginn der abgespielten Elementarreaktionen (Schlüssel, performance.now(), höchstens die letzten 20; Task 23). */
+  reactions: { seq: number; key: string; t: number }[];
   /** Kamera und Zeitlupe (Aufnahmen: zeigt, ob Beben und Zeitlupe gerade laufen). */
   camera: { shaking: boolean; zoom: number; timeScale: number };
 }
@@ -107,6 +109,7 @@ export class BattleScene extends Phaser.Scene {
   /** Spielt gerade Ereignisse ab (Startantwort oder Antwort auf eine Aktion). */
   private playing = false;
   private castLog: { seq: number; spell: string; t: number }[] = [];
+  private reactionLog: { seq: number; key: string; t: number }[] = [];
   private unsubscribe: (() => void) | null = null;
   /**
    * Plätze mit Schild laut Server: Start aus dem angezeigten Stand, während der Wiedergabe aus den Ereignissen
@@ -174,7 +177,7 @@ export class BattleScene extends Phaser.Scene {
   probe(): BattleProbe {
     return {
       arena: this.def.key, arenaName: this.def.name, ready: this.ready, missing: [...this.missing],
-      shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0, casts: [...this.castLog],
+      shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0, casts: [...this.castLog], reactions: [...this.reactionLog],
       camera: { shaking: this.cameras.main.shakeEffect.isRunning, zoom: this.cameras.main.zoom, timeScale: this.tweens.timeScale },
       participants: this.fighters.map((f) => ({ slot: f.p.slot, team: f.p.team, name: f.p.name, x: f.node.x, y: f.node.y, visible: f.node.visible && f.node.alpha > 0.5 && this.stage.alpha > 0.5 })),
     };
@@ -552,6 +555,9 @@ export class BattleScene extends Phaser.Scene {
         const ev = bySeq.get(it.seq);
         if (ev?.type === 'cast' && !this.castLog.some((c) => c.seq === it.seq)) {
           this.castLog = [...this.castLog.slice(-19), { seq: it.seq, spell: String(ev.payload?.spell ?? ''), t: performance.now() }];
+        }
+        if (ev?.type === 'reaction' && !this.reactionLog.some((c) => c.seq === it.seq)) {
+          this.reactionLog = [...this.reactionLog.slice(-19), { seq: it.seq, key: String(ev.payload?.key ?? ''), t: performance.now() }];
         }
         void this.runner.run(it);
         if (it.info && it.seq === lastDraw) useCombat.getState().revealHand();
