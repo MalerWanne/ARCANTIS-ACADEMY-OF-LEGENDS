@@ -50,12 +50,13 @@ final class StatusEngine
         int $value = 0,
         ?string $school = null,
     ): void {
-        if ($depth > self::maxDepth($s)) {
-            $log->push('status_resist', ['target' => $targetSlot, 'status' => $statusKey, 'reason' => 'depth_guard']);
-            return;
-        }
+        // Besiegtes Ziel zuerst: kein `status_resist` (depth_guard) für ein Ziel, das ohnehin nichts mehr erhält.
         $t = self::participant($s, $targetSlot);
         if ($t->defeated) {
+            return;
+        }
+        if ($depth > self::maxDepth($s)) {
+            $log->push('status_resist', ['target' => $targetSlot, 'status' => $statusKey, 'reason' => 'depth_guard']);
             return;
         }
         $def = self::def($s, $statusKey);

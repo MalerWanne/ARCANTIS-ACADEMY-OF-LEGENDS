@@ -283,6 +283,17 @@ final class StatusEngineTest extends TestCase
         self::assertNull(F::status($s->participants[1], 'stun'));
     }
 
+    public function testStatusOnDefeatedTargetBeyondDepthEmitsNothing(): void
+    {
+        $s = F::duel();
+        $s->participants[1]->defeated = true;
+        $s->participants[1]->hp = 0;
+        $log = F::log();
+        StatusEngine::apply($s, 1, 'burn', 2, 1, 0, $log, 3, 6);
+        self::assertSame([], $log->all(), 'besiegtes Ziel: weder status_resist (depth_guard) noch status_add');
+        self::assertNull(F::status($s->participants[1], 'burn'));
+    }
+
     public function testStatusBeyondEffectDepthEmitsStatusResistDepthGuard(): void
     {
         $s = F::duel();
