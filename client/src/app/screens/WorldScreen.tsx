@@ -211,7 +211,11 @@ export function WorldScreen() {
       bus.on('nearDiscovery', (d) => useWorld.getState().setNearDiscovery(d)),
       bus.on('nearEnemy', (e) => useWorld.getState().setNearEnemy(e)),
       // Ausstehende Belohnung (E1), ausgezahlt in irgendeiner eigenen Antwort: anzeigen, sobald die Welt frei ist.
-      onRewardsGranted((g) => useWorld.getState().setGranted(g as unknown as RewardsGranted)),
+      onRewardsGranted((g) => {
+        useWorld.getState().setGranted(g as unknown as RewardsGranted);
+        // HUD auf den Serverstand nach der Auszahlung bringen; im Kampf holt afterBattle den Zustand ohnehin neu.
+        if (useCombat.getState().ui === 'idle' && !ctrlRef.current?.isClaiming) void ctrlRef.current?.refreshProgress();
+      }),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {

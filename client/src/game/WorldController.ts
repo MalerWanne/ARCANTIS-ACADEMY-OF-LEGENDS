@@ -228,12 +228,38 @@ export class WorldController {
     // Erst gesammelte Wegpunkte, sonst ein leerer Abgleich an der aktuellen Position.
     const p = scene.position();
     const move = scene.takeMove() ?? { map: p.map, path: [], dir: p.dir };
+    this.claiming = true;
     try {
       const res = await Api.worldSync(move);
       if (res.corrected) this.hooks.scene()?.snap(res.position);
+      // Ausgezahlt: Stufe, Werte und Gold laut Server übernehmen (die Sync-Antwort trägt sie nicht).
+      if ((res as { rewardsGranted?: unknown }).rewardsGranted) useWorld.getState().applyProgress(await Api.worldState());
     } catch (e) {
       this.handle(e);
+    } finally {
+      this.claiming = false;
     }
+  }
+
+  /** Läuft gerade die Abholung einer ausstehenden Belohnung (claimNow übernimmt den Fortschritt dann selbst)? */
+  private claiming = false;
+  get isClaiming(): boolean {
+    return this.claiming;
+  }
+
+  /**
+   * Nach der Auszahlung einer ausstehenden Belohnung (rewardsGranted in irgendeiner eigenen Antwort): Stufe, Werte und
+   * Gold neu vom Server lesen (GET world/state, rein lesend) und in die Anzeige übernehmen – die Antworten selbst tragen
+   * keinen vollständigen Fortschritt. Reiht sich hinter laufende Anfragen ein.
+   */
+  refreshProgress(): Promise<void> {
+    return this.enqueue(async () => {
+      try {
+        useWorld.getState().applyProgress(await Api.worldState());
+      } catch (e) {
+        this.handle(e);
+      }
+    }).then(() => undefined);
   }
 
   /** Lesefenster schließen; die Figur darf wieder laufen. */

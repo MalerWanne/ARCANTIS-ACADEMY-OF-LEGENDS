@@ -11,9 +11,10 @@ use Arcantis\Domain\Combat\Engine\BattleState;
  * Ereignisse (combat_events) aus Sicht eines Teilnehmers. Der Client zeigt diese Zahlen nur an.
  *
  *  - rounds:       Runde, in der der Kampf endete (BattleState::round)
- *  - damageDealt:  LP-Verlust gegnerischer Figuren durch `damage`/`status_tick` mit source = Betrachter
- *  - damageTaken:  LP-Verlust des Betrachters (`damage`/`status_tick`, beliebige Quelle)
- *  - healing:      tatsächlich geheilte LP (`heal`) mit source = Betrachter
+ *  - damageDealt:  LP-Verlust gegnerischer Figuren durch `damage`/schadende `status_tick` mit source = Betrachter
+ *  - damageTaken:  LP-Verlust des Betrachters (`damage`/schadende `status_tick`, beliebige Quelle)
+ *  - healing:      tatsächlich geheilte LP (`heal` und heilende `status_tick` – Regeneration, Statusart `hot`) mit
+ *                  source = Betrachter
  *  - crits:        `crit` mit actor = Betrachter
  *  - reactions:    `reaction`, an der der Betrachter beteiligt war (contributors)
  *
@@ -38,9 +39,14 @@ final class CombatSummary
             $amount = is_int($p['amount'] ?? null) ? max(0, $p['amount']) : 0;
             $source = is_int($p['source'] ?? null) ? $p['source'] : null;
             $target = is_int($p['target'] ?? null) ? $p['target'] : null;
-            switch ($e['type']) {
+            $type = $e['type'];
+            if ($type === 'status_tick') {
+                // Ein Statusticken heilt (hot, EffectEngine::applyHeal) oder schadet (dot, applyDamage); Ticks ohne
+                // LP-Wirkung (skip_action, modify_duration) tragen keinen Betrag und zählen damit ohnehin nicht.
+                $type = self::isHealTick($p, $state) ? 'heal' : 'damage';
+            }
+            switch ($type) {
                 case 'damage':
-                case 'status_tick':
                     if ($target === $viewerSlot) {
                         $out['damageTaken'] += $amount;
                     } elseif ($source === $viewerSlot && $target !== null && ($team[$target] ?? $myTeam) !== $myTeam) {
@@ -65,5 +71,21 @@ final class CombatSummary
             }
         }
         return $out;
+    }
+
+    /**
+     * Heilendes Statusticken? Maßgeblich ist die Statusart im eingefrorenen Snapshot (`rule.kind` = `hot`). Fehlt der
+     * Status dort, entscheidet die Form: Schadensereignisse tragen immer `school` (auch null), Heilereignisse nie.
+     * @param array<string, mixed> $payload
+     */
+    private static function isHealTick(array $payload, BattleState $state): bool
+    {
+        $key = $payload['key'] ?? null;
+        $statuses = $state->snapshot['statuses'] ?? null;
+        $def = is_string($key) && is_array($statuses) ? ($statuses[$key] ?? null) : null;
+        if (is_array($def) && is_array($def['rule'] ?? null) && is_string($def['rule']['kind'] ?? null)) {
+            return $def['rule']['kind'] === 'hot';
+        }
+        return !array_key_exists('school', $payload);
     }
 }

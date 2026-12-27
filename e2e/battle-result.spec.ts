@@ -141,6 +141,8 @@ for (const vp of VIEWPORTS) {
       // Lichtstrahl beim Stufenaufstieg (vollständige Bewegung) – Werte aus der Serverantwort.
       expect(last.rewards!.levelUp).toBe(2);
       await expect(dlg.locator('.br-levelup-num')).toHaveText('2', { timeout: 6_000 });
+      // Arena-Leiste hinter dem Panel: neue Stufe laut Server (rewards.levelUp), nicht die beim Kampfstart.
+      await expect(page.locator('.bt-plate--you .bt-plate-level')).toHaveText('Stufe 2');
       await page.waitForTimeout(250);
       await page.screenshot({ path: `${SHOTS}/victory-levelup-beam-${tag}.png` });
       await expect(dlg.locator('.br-actions')).toHaveClass(/is-in/, { timeout: 8_000 });
@@ -179,7 +181,12 @@ for (const vp of VIEWPORTS) {
       await expect(shown).toContainText('+2 EP');
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `${SHOTS}/pending-reward-${tag}.png` });
-      expect(((await (await api.get('/api/v1/world/state')).json()).data as { rewardPending: boolean }).rewardPending).toBe(false);
+      const claimed = (await (await api.get('/api/v1/world/state')).json()).data as { rewardPending: boolean; gold: number; character: { level: number }; stats: { xp: number; xpLevelStart: number } };
+      expect(claimed.rewardPending).toBe(false);
+      // HUD zeigt den Serverstand nach der Auszahlung (Fix-Runde 1): EP innerhalb der Stufe, Stufe, Gold.
+      await expect(page.locator('.hud-xp')).toHaveAttribute('aria-valuenow', String(claimed.stats.xp - claimed.stats.xpLevelStart));
+      await expect(page.locator('.hud-level')).toHaveText(`Stufe ${claimed.character.level}`);
+      await expect(page.locator('.hud-gold-value')).toHaveText(String(claimed.gold));
       await shown.getByRole('button', { name: 'Weiter' }).click();
       await expect(shown).toBeHidden();
 

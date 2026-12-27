@@ -28,6 +28,11 @@ interface WorldStore {
   granted: RewardsGranted | null;
   setState: (s: WorldState) => void;
   setGranted: (g: RewardsGranted | null) => void;
+  /**
+   * Fortschritt (Stufe, Werte, Gold) aus einem frischen Serverzustand übernehmen, ohne Position, Karte, Flags oder
+   * Abklingzeiten anzufassen – z. B. nach der Auszahlung einer ausstehenden Belohnung (Fix-Runde 1 zu Task 25).
+   */
+  applyProgress: (fresh: WorldState) => void;
   setProgress: (flags: string[], tutorial: TutorialState) => void;
   setDialogue: (d: DialogueNode | null) => void;
   /**
@@ -61,6 +66,9 @@ export const useWorld = create<WorldStore>((set) => ({
   granted: null,
   setState: (state) => set({ state, flags: state.flags, tutorial: state.tutorial, cooldowns: cooldownsOf(state, Date.now()) }),
   setGranted: (granted) => set({ granted }),
+  applyProgress: (fresh) => set((s) => (s.state
+    ? { state: { ...s.state, character: { ...s.state.character, level: fresh.character.level }, stats: fresh.stats, gold: fresh.gold, rewardPending: fresh.rewardPending } }
+    : {})),
   setProgress: (flags, tutorial) => set({ flags, tutorial }),
   setDialogue: (dialogue) => set({ dialogue }),
   openReading: (reading) => set((s) => {

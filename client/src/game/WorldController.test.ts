@@ -112,4 +112,37 @@ describe('WorldController: Kampf', () => {
     await ctrl.afterBattle();
     expect(sync).not.toHaveBeenCalled();
   });
+
+  it('nach der Auszahlung zeigt die Anzeige Stufe, Werte und Gold laut Server (Fix-Runde 1)', async () => {
+    const pos = { map: 'arcantis.arena', x: 3, y: 4, dir: 'n' };
+    const before = { character: { id: 1, name: 'A', school: 'frost', level: 1, appearance: {} }, map: { key: 'arcantis.arena', name: 'Arena' }, position: pos, flags: [], tutorial: {}, stats: { xp: 99, xpNext: 100 }, gold: 0, rewardPending: true } as unknown as WorldState;
+    const after = { ...before, character: { ...before.character, level: 2 }, stats: { xp: 101, xpNext: 250 }, gold: 6, rewardPending: false } as unknown as WorldState;
+    const ws = vi.spyOn(Api, 'worldState').mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+    vi.spyOn(Api, 'worldSync').mockResolvedValue({ position: pos, corrected: false, rewardsGranted: { xp: 2, gold: 6 } } as never);
+    const scene = sceneWith();
+    (scene as unknown as { takeMove: () => null }).takeMove = () => null;
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    await ctrl.afterBattle();
+    expect(ws).toHaveBeenCalledTimes(2);
+    const st = useWorld.getState().state!;
+    expect(st.character.level).toBe(2);
+    expect(st.gold).toBe(6);
+    expect(st.stats).toEqual(after.stats);
+    expect(st.rewardPending).toBe(false);
+    expect(st.position).toBe(pos); // Position bleibt die des ersten Zustands
+    expect(ctrl.isClaiming).toBe(false);
+  });
+
+  it('refreshProgress übernimmt nur den Fortschritt aus GET world/state', async () => {
+    const pos = { map: 'arcantis.arena', x: 3, y: 4, dir: 'n' };
+    const base = { character: { id: 1, name: 'A', school: 'frost', level: 1, appearance: {} }, map: { key: 'arcantis.arena', name: 'Arena' }, position: pos, flags: ['f'], tutorial: {}, stats: { xp: 1 }, gold: 0 } as unknown as WorldState;
+    useWorld.getState().setState(base);
+    vi.spyOn(Api, 'worldState').mockResolvedValue({ ...base, character: { ...base.character, level: 3 }, gold: 40, flags: [], position: { ...pos, x: 9 } } as unknown as WorldState);
+    const ctrl = new WorldController({ scene: () => sceneWith(), changeMap: vi.fn(), lost: vi.fn() });
+    await ctrl.refreshProgress();
+    const st = useWorld.getState().state!;
+    expect([st.character.level, st.gold]).toEqual([3, 40]);
+    expect(st.position.x).toBe(3);
+    expect(st.flags).toEqual(['f']);
+  });
 });

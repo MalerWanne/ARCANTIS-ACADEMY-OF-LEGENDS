@@ -227,7 +227,8 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
   return (
     <div className={`bt ${reducedMotion ? 'is-still' : ''}`} data-ui={ui}>
       <header className="bt-top">
-        {me && <Plate p={me} you mana={{ value: you.mana, max: you.manaMax }} />}
+        {/* Nach einem Sieg mit Stufenaufstieg die neue Stufe laut Server (rewards.levelUp), nicht die Stufe beim Kampfstart. */}
+        {me && <Plate p={typeof view.rewards?.levelUp === 'number' ? { ...me, level: view.rewards.levelUp } : me} you mana={{ value: you.mana, max: you.manaMax }} />}
         <TurnTimer deadlineAt={shown.deadlineAt} paused={paused} round={shown.round ?? 1} />
         <div className="bt-foes">
           {bossShown ? (
