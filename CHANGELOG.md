@@ -26,13 +26,15 @@ Aus der Server-Engine wird ein spielbarer, inszenierter Kampf im Browser. Die Ve
 ### Behoben
 - Nach `409 stale_state`/`round_mismatch` holt der Client die verpassten Ereignisse per `since` und spielt sie ab (zweiter Tab, KNOWN_ISSUES Nr. 98)
 - Verlorene Antwort auf den Kampfstart führte zurück in die Welt, obwohl der Server den Kampf schon begonnen hatte
+- Fix-Durchgang nach dem Abschlussreview (Befund → Behebung: `docs/reviews/2026-12-M3C-rulings.md` §3): ein fälliger angekündigter Schlag, der nicht ausführbar ist, verfällt sichtbar (`announce_cancel`, Grund `not_castable`, Text „Angriff abgebrochen: nicht ausführbar“) statt still; kein `status_resist` mehr für bereits besiegte Ziele; ein noch laufendes Laden eines früheren Kampfes baut die nächste Arena nicht mehr auf; nach verlorener Startantwort ohne begonnenen Kampf erscheint „… der Kampf hat nicht begonnen“ statt der allgemeinen Netzmeldung; der Vergabe-Merker der Welt wird auch auf Fehlerpfaden geleert
+- Doku: Abnahmezeile „Gegner herausfordern“ jetzt durch einen e2e-Lauf über alle sieben regulären Gegner der regulären Welt belegt (`battle-enter`), Zeile „24 Zauber“ richtig gezählt; Festlegungen und zurückgestellte Kleinbefunde als versioniertes Dokument (`docs/reviews/2026-12-M3C-rulings.md`), Abschlussbericht zitiert den versionierten Planpfad; ROADMAP-Kopf aktualisiert
 
 ### Bekannte Probleme
 - Leistung nur simuliert: Hoch 12,8–25 fps, Ultra 8–15 fps, Niedrig in Signaturzaubern und Bossphase 3 teils unter 50 fps bei 4× CPU-Drosselung; kein eigener Kampf-Chunk, keine Kompression konfiguriert (Nr. 99)
 - Gate-Assets mit Restfarbsäumen (Nr. 84/88), Spielfigur stilistisch fremd neben den gemalten Figuren, Klänge nicht nach Gehör geprüft, Gegner-/Oberflächenklänge prozedural (Nr. 51, `ASSET_LICENSES.md`)
 - Wackeltests `world.spec.ts:556` (Joystick) und `hud.spec.ts:199` (Nr. 87)
-- Nr. 56–99 im Einzelnen
-- Tests (Regression vom 27.12.2026): PHPUnit 646 / 64 197 Zusicherungen (1 bewusst übersprungen), PHPStan Level 8 ohne Fehler, Vitest 993, Playwright 125 bestanden / 93 übersprungen / 0 rot von 218 – Browserprüfungen nur Emulation; Einzelheiten im Abschlussbericht und in `PROGRESS.md`
+- Nr. 56–101 im Einzelnen
+- Tests (Fix-Durchgang nach dem Abschlussreview, 27.12.2026): PHPUnit 650 / 66 140 Zusicherungen (1 bewusst übersprungen), PHPStan Level 8 ohne Fehler, Vitest 999, Playwright 126 bestanden / 93 übersprungen / 0 rot von 219 (Emulation). Davor (Regression vom 27.12.2026): PHPUnit 646 / 64 197 Zusicherungen (1 bewusst übersprungen), PHPStan Level 8 ohne Fehler, Vitest 993, Playwright 125 bestanden / 93 übersprungen / 0 rot von 218 – Browserprüfungen nur Emulation; Einzelheiten im Abschlussbericht und in `PROGRESS.md`
 
 ## Unveröffentlicht – M3-B (Kampf-Engine, Server, 18.12.2026)
 

@@ -1,10 +1,21 @@
 # Tests
 
-> Status: Stand Paketabschluss M3-C (Task 29, 27.12.2026; Zählungen: Vitest 992 in 62 Dateien (nach Nr. 100 a: 993), PHPUnit 646 / 64 197 Assertions (1 absichtlich übersprungen), Playwright 125 bestanden / 93 übersprungen (Nachweis-Läufe) / 0 fehlgeschlagen von 218). Davor Regressionslauf nach M3-C Teil A+B (26.12.2026, Task 6; Zählungen: Vitest 220, PHPUnit 624 / 67 104 Assertions, Playwright 47). Davor Abschlussreview-Welle M3-B (18.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 588 / 63 699 Assertions, Playwright 47; Paketabschluss davor: PHPUnit 580 / 64 075; davor M3-A-Fix-Welle: PHPUnit 203 / 8310; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+> Status: Stand Fix-Durchgang nach dem Abschlussreview M3-C (27.12.2026; Zählungen: Vitest 999 in 64 Dateien, PHPUnit 650 / 66 140 Assertions (1 absichtlich übersprungen), Playwright 126 bestanden / 93 übersprungen (Nachweis-Läufe) / 0 fehlgeschlagen von 219). Davor Paketabschluss M3-C (Task 29, 27.12.2026; Zählungen: Vitest 992 in 62 Dateien (nach Nr. 100 a: 993), PHPUnit 646 / 64 197 Assertions (1 absichtlich übersprungen), Playwright 125 bestanden / 93 übersprungen (Nachweis-Läufe) / 0 fehlgeschlagen von 218). Davor Regressionslauf nach M3-C Teil A+B (26.12.2026, Task 6; Zählungen: Vitest 220, PHPUnit 624 / 67 104 Assertions, Playwright 47). Davor Abschlussreview-Welle M3-B (18.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 588 / 63 699 Assertions, Playwright 47; Paketabschluss davor: PHPUnit 580 / 64 075; davor M3-A-Fix-Welle: PHPUnit 203 / 8310; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
 
 ## Implementiert (M1)
 
 ### Zuletzt verifizierte Ergebnisse
+
+**Regression Fix-Durchgang nach dem Abschlussreview M3-C (27.12.2026)** – wie unten: frisch gestartete lokale MariaDB 10.11 (selbst gestartet, danach per PID beendet), `php backend/bin/arcantis migrate` (nichts ausstehend, Stand 0009), vor Playwright `php backend/bin/arcantis ratelimit:clear`:
+
+| Prüfung | Ergebnis |
+|---|---|
+| PHPUnit (alle drei Suiten in einem Lauf: `unit` 362, `integration` 278, `http-race` 10) | **OK – 650 Tests, 66 140 Assertions, 1 absichtlich übersprungen**, 3:58 min. Neu: `EnemyAiTest::testDueAnnouncedStrikeThatCannotBeCastIsReportedAsCancel`, `RoundResolverTest::testDueAnnouncedStrikeThatCannotBeCastEmitsAnnounceCancel`, `StatusEngineTest::testStatusOnDefeatedTargetBeyondDepthEmitsNothing`, `CombatLockTest::testGrantMarkerIsClearedWhenTheWorldWriteFails`; `CombatServiceTest` prüft die XP-Persistenz nach dem Sieg wieder |
+| PHPStan Level 8 | `[OK] No errors` |
+| `npm run typecheck` / `npm run lint` | beide ohne Fehler |
+| `npm test` (Vitest) | **999 Tests in 64 Dateien grün**; neu: `loadGeneration.test.ts` (2), `BattleEnd.test.tsx` (2), je 1 in `eventPlayer.test.ts` (`not_castable` + Rückfalltext) und `WorldController.test.ts` (Serverfehler bei der Nachfrage; der bestehende Test „Server kämpft nicht“ prüft jetzt die neue Meldung) |
+| `npm run build` | erfolgreich, übliche Chunk-Warnung (`createGame` 1.804,8 kB / 487,6 kB gzip) |
+| `npx playwright test --trace off` (alle Projekte) | **126 bestanden, 93 übersprungen (Nachweis-Läufe ohne Umgebungsvariable), 0 fehlgeschlagen** von 219, 53,4 min, `retries: 0`; je Projekt bestanden: `desktop` 84 (neu: `battle-enter` „alle sieben regulären Gegner“), `gate` 30 (darin `battle-boss` nach der Bossnamen-Änderung `fbf6897` grün), `phone-landscape-sim` 12. Die Wackeltests `world.spec.ts:556` und `hud.spec.ts:199` (Nr. 87) waren grün |
 
 **Regression Paketabschluss M3-C (Task 29, 27.12.2026)** – alle Läufe nacheinander in einer frisch gestarteten lokalen MariaDB 10.11 (selbst gestartet, danach per PID beendet), Entwicklungsdatenbank mit `php backend/bin/arcantis migrate` geprüft (keine ausstehende Migration, Stand 0009), vor Playwright `php backend/bin/arcantis ratelimit:clear`:
 
@@ -139,7 +150,7 @@ Profil Niedrig, reduzierte Bewegung) sind per Umgebungsvariable zuschaltbar und 
 
 | Punkt (Direktive 12 / Brief Task 27) | Abgedeckt durch (Standardlauf) | Task 27 |
 |---|---|---|
-| Kampfstart aus der Spielwelt | `battle-enter` (667×375, 1920×1080: Herausfordern → 201, Serverfehler beim Start), `battle-result` (Gegner in der Welt, 4 Viewports), `battle-gate` | – |
+| Kampfstart aus der Spielwelt | `battle-enter` (667×375, 1920×1080: Herausfordern → 201, Serverfehler beim Start; 844×390: alle sieben regulären Gegner der regulären Welt herausgefordert, Arena mit diesem Gegner, Flucht zurück), `battle-result` (Gegner in der Welt, 4 Viewports), `battle-gate` | – |
 | Arenenübergang | `battle-enter` (Übergang, Neuladen mitten im Kampf → nur Blende), `battle-arenas` (4 Arenen × Niedrig/Hoch/Ultra × 4 Viewports, gate) | – |
 | Kartenauswahl, Zielauswahl | `battle-cards` (alle 6 Viewports: Karte → Ziel → Wirken → LP = Server, Aussetzen, Tausch; nicht bezahlbare Karte) | – |
 | Zauberanimation | `battle-signatures` (8 Signaturzauber, gate), `battle-reactions` (14 Grund-/Zweitzauber: 7 in den Reaktionsläufen, 7 einzeln), `battle-gate` | – |
