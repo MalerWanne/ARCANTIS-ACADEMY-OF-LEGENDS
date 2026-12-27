@@ -180,7 +180,9 @@ const RESULT_TITLE: Record<string, string> = { victory: 'Sieg', defeat: 'Niederl
 
 /**
  * Kampfende ohne eigenen Bildschirm (abgebrochen, oder vom Server beendet, während der Client weg war): Ergebnis und
- * Rückweg. Sieg/Niederlage: BattleResult.tsx.
+ * Rückweg. Sieg/Niederlage mit eigener Figur in der Sicht: BattleResult.tsx. Die Sieg-/Niederlage-Zeilen hier sind
+ * kein toter Code: sie greifen, wenn der Kampf endete, bevor je ein voller Zustand mit eigener Figur kam (`!you` in
+ * BattleHud) – dann gibt es keinen Ergebnisbildschirm, nur diesen Abschluss.
  */
 function BattleEnd({ view, onLeave, onServer = false }: { view: CombatView; onLeave: () => void; onServer?: boolean }) {
   const rewards = view.rewards;
