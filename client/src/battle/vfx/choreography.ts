@@ -1,6 +1,7 @@
 // Datengetriebene Zauber-Choreografien (vfx/*.json). Reine Daten, kein ausführbarer Code: der Parser prüft jedes Feld
 // von Hand und wirft ChoreographyError mit dem Pfad des fehlerhaften Feldes. Schema-Dokumentation: schema.json.
 import type { GraphicsProfile } from '../../state/graphicsProfile';
+import { COMBAT_EVENT_TYPES, type CombatEventType } from '../types';
 
 export const STEP_KINDS = [
   'rune_circle', 'camera_focus', 'camera_zoom', 'particles', 'projectile', 'beam', 'area', 'portal', 'summon',
@@ -12,10 +13,17 @@ export const STEP_KINDS = [
   // Signaturzauber Teil D (Task 22): Himmlisch, Astral, Chronos.
   'sun_rays', 'feather_storm', 'sun_dive', 'sun_halo', 'cosmic_rift', 'constellation', 'star_fall', 'nova_ring',
   'gear_drift', 'time_shards', 'dial_crack',
+  // Grund- und Zweitzauber (Task 23): kleine, schulgebundene Effekte ohne Beschwörung.
+  'bolt', 'slash', 'drain', 'sky_beam', 'glyph', 'ripple', 'cage', 'sweep', 'sprout', 'volley', 'motes',
+  // Elementarreaktionen (Task 23): eigene Inszenierung je Reaktion.
+  'wildfire_leap', 'crystal_burst', 'stun_stars', 'eclipse', 'siphon', 'spacetime_tear', 'skew_marks',
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** Gemalte Effekttexturen (Kampfmanifest `fx:<name>`), die Schritte über `params.texture` wählen dürfen. */
+/** Zeichen des Schritts `glyph` (Schulsiegel, spellFx.ts). */
+export const GLYPH_SIGILS = ['clock', 'star', 'sun', 'leaf', 'snowflake', 'flame', 'eye', 'spark'] as const;
+
 export const FX_TEXTURE_NAMES = ['ember', 'flame_tongue', 'ice_shard', 'star_fragment', 'light_feather'] as const;
 /** Bewegungsvorrat einer Beschwörung (Rig-Animationen, enemyRig.ts ENEMY_ANIMS) für `summon_anim`. */
 export const SUMMON_ANIMS = ['idle', 'attack', 'cast', 'hit', 'heal', 'defeat'] as const;
@@ -34,6 +42,10 @@ export const STEP_CLASS: Readonly<Record<StepKind, 'drawn' | 'infrastructure'>> 
   roots: 'drawn', life_bloom: 'drawn', void_rift: 'drawn', shadow_tendrils: 'drawn',
   sun_rays: 'drawn', feather_storm: 'drawn', sun_dive: 'drawn', sun_halo: 'drawn', cosmic_rift: 'drawn', constellation: 'drawn',
   star_fall: 'drawn', nova_ring: 'drawn', gear_drift: 'drawn', time_shards: 'drawn', dial_crack: 'drawn',
+  bolt: 'drawn', slash: 'drawn', drain: 'drawn', sky_beam: 'drawn', glyph: 'drawn', ripple: 'drawn', cage: 'drawn',
+  sweep: 'drawn', sprout: 'drawn', volley: 'drawn', motes: 'drawn',
+  wildfire_leap: 'drawn', crystal_burst: 'drawn', stun_stars: 'drawn', eclipse: 'drawn', siphon: 'drawn',
+  spacetime_tear: 'drawn', skew_marks: 'drawn',
   light: 'infrastructure', camera_path: 'infrastructure', camera_focus: 'infrastructure', camera_zoom: 'infrastructure',
   shake: 'infrastructure', slowmo: 'infrastructure', hit_react: 'infrastructure', summon: 'infrastructure',
   summon_anim: 'infrastructure', sfx: 'infrastructure', wait_for_event: 'infrastructure',
@@ -75,7 +87,28 @@ export const STEP_VARIANTS: Partial<Record<StepKind, { field: string; values: re
   roots: { field: 'mode', values: ['weave', 'bind'], required: true },
   summon: { field: 'emerge', values: ['rise', 'ascend', 'grow', 'reach', 'descend', 'unfold'], required: false },
   time_shards: { field: 'mode', values: ['drift', 'burst'], required: true },
+  glyph: { field: 'sigil', values: GLYPH_SIGILS, required: true },
+  sprout: { field: 'mode', values: ['leaves', 'vines'], required: true },
+  motes: { field: 'mode', values: ['rise', 'fall'], required: true },
 };
+
+/**
+ * Schrittarten der Grund- und Zweitzauber (Task 23, spellFx.ts): kleiner als die Signaturzauber, ohne Beschwörung,
+ * Licht und Kamerafahrt. Elementarreaktionen (REACTION_STEP_KINDS) inszenieren nur ihre Reaktion.
+ */
+export const MINOR_STEP_KINDS = ['bolt', 'slash', 'drain', 'sky_beam', 'glyph', 'ripple', 'cage', 'sweep', 'sprout', 'volley', 'motes'] as const;
+export const REACTION_STEP_KINDS = ['wildfire_leap', 'crystal_burst', 'stun_stars', 'eclipse', 'siphon', 'spacetime_tear', 'skew_marks'] as const;
+export type MinorStepKind = (typeof MINOR_STEP_KINDS)[number] | (typeof REACTION_STEP_KINDS)[number];
+
+/** Schlüsselpräfix der Reaktions-Choreografien (vfx/reaction.<schlüssel>.json, Schlüssel aus content/reactions.json). */
+export const REACTION_PREFIX = 'reaction.';
+
+/**
+ * Bedingung eines Schritts (`params.when`): er läuft nur, wenn in seinem Abschnitt (Zauber bzw. Reaktion bis zur
+ * nächsten) ein Ereignis dieses Typs mit den genannten Payload-Werten vorkommt – z. B. Betäubungssterne nur, wenn die
+ * Kristallentladung tatsächlich betäubt hat (Seed-Chance). Die Information selbst kommt weiter aus dem Ereignis.
+ */
+export interface StepWhen { event: CombatEventType; key?: string; reason?: string; effect?: string }
 
 export interface Step {
   kind: StepKind;
@@ -138,6 +171,7 @@ function parseStep(raw: unknown, path: string, cap: number): Step {
   if (kind === 'summon' && p.rig !== undefined && (typeof p.rig !== 'string' || !/^[a-z][a-z0-9_]{0,31}$/.test(p.rig))) {
     throw new ChoreographyError(`${path}.params.rig`, 'muss ein Schlüssel aus Kleinbuchstaben sein');
   }
+  if (p.when !== undefined) parseWhen(p.when, `${path}.params.when`);
   const variant = STEP_VARIANTS[kind as StepKind];
   if (variant) {
     const v = p[variant.field];
@@ -148,6 +182,32 @@ function parseStep(raw: unknown, path: string, cap: number): Step {
   const step: Step = { kind: kind as StepKind, at, dur, params: p };
   if (minProfile !== undefined) step.minProfile = minProfile as GraphicsProfile;
   return step;
+}
+
+const WHEN_FIELDS = ['key', 'reason', 'effect'] as const;
+
+function parseWhen(raw: unknown, path: string): StepWhen {
+  if (!isRecord(raw)) throw new ChoreographyError(path, 'muss ein Objekt sein');
+  for (const k of Object.keys(raw)) {
+    if (k !== 'event' && !(WHEN_FIELDS as readonly string[]).includes(k)) throw new ChoreographyError(`${path}.${k}`, 'unbekanntes Feld');
+  }
+  if (typeof raw.event !== 'string' || !(COMBAT_EVENT_TYPES as readonly string[]).includes(raw.event)) {
+    throw new ChoreographyError(`${path}.event`, 'unbekannter Ereignistyp');
+  }
+  const out: StepWhen = { event: raw.event as CombatEventType };
+  for (const k of WHEN_FIELDS) {
+    const v = raw[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'string' || !/^[a-z][a-z0-9_]{0,31}$/.test(v)) throw new ChoreographyError(`${path}.${k}`, 'muss ein Schlüssel aus Kleinbuchstaben sein');
+    out[k] = v;
+  }
+  return out;
+}
+
+/** Bedingung eines Schritts, wenn er eine hat (vom Parser geprüft). */
+export function stepWhen(step: Step): StepWhen | null {
+  const w = step.params.when;
+  return isRecord(w) && typeof w.event === 'string' ? (w as unknown as StepWhen) : null;
 }
 
 function parseSteps(raw: unknown, path: string, cap: number): Step[] {

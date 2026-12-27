@@ -3,42 +3,137 @@
   "title": "ARCANTIS Zauber-Choreografie",
   "description": "Eine Datei je Zauber (vfx/<zauberschlüssel>.json), Schlüssel wie in content/spells, z. B. inferno.glutfunke. Ohne eigene Datei gilt _fallback.json. Reine Daten, kein Code. Validiert wird zur Laufzeit von parseChoreography (choreography.ts); diese Datei dokumentiert das Format. Dauergrenzen (Ende = at + dur): normale Zauber voll 2000 ms / kurz 1000 ms, Signaturzauber voll 6000 ms / kurz 2500 ms; kein Schritt länger als 6000 ms.",
   "type": "object",
-  "required": ["key", "full", "short"],
+  "required": [
+    "key",
+    "full",
+    "short"
+  ],
   "additionalProperties": false,
   "properties": {
-    "key": { "type": "string", "minLength": 1, "description": "Zauberschlüssel oder _fallback" },
-    "signature": { "type": "boolean", "default": false, "description": "Signaturzauber dürfen länger dauern" },
-    "full": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Volle Variante" },
-    "short": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Kurze Variante (Einstellung „Kurze Animationen“, Geschwindigkeit „Kurz“)" }
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Zauberschlüssel oder _fallback"
+    },
+    "signature": {
+      "type": "boolean",
+      "default": false,
+      "description": "Signaturzauber dürfen länger dauern"
+    },
+    "full": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "description": "Volle Variante"
+    },
+    "short": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "description": "Kurze Variante (Einstellung „Kurze Animationen“, Geschwindigkeit „Kurz“)"
+    }
   },
   "$defs": {
     "step": {
       "type": "object",
-      "required": ["kind", "at", "dur"],
+      "required": [
+        "kind",
+        "at",
+        "dur"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner", "summon_anim", "breath", "converge", "light", "camera_path", "ice_floor", "crystal_spikes", "encase", "storm_clouds", "lightning", "vortex", "roots", "life_bloom", "void_rift", "shadow_tendrils", "sun_rays", "feather_storm", "sun_dive", "sun_halo", "cosmic_rift", "constellation", "star_fall", "nova_ring", "gear_drift", "time_shards", "dial_crack"]
+          "enum": ["rune_circle", "camera_focus", "camera_zoom", "particles", "projectile", "beam", "area", "portal", "summon", "ground_effect", "shake", "slowmo", "flash", "darken", "sfx", "wait_for_event", "hit_react", "number", "status_icon", "banner", "summon_anim", "breath", "converge", "light", "camera_path", "ice_floor", "crystal_spikes", "encase", "storm_clouds", "lightning", "vortex", "roots", "life_bloom", "void_rift", "shadow_tendrils", "sun_rays", "feather_storm", "sun_dive", "sun_halo", "cosmic_rift", "constellation", "star_fall", "nova_ring", "gear_drift", "time_shards", "dial_crack", "bolt", "slash", "drain", "sky_beam", "glyph", "ripple", "cage", "sweep", "sprout", "volley", "motes", "wildfire_leap", "crystal_burst", "stun_stars", "eclipse", "siphon", "spacetime_tear", "skew_marks"]
         },
-        "at": { "type": "number", "minimum": 0, "description": "Start in ms ab Choreografiebeginn" },
-        "dur": { "type": "number", "minimum": 0, "maximum": 6000, "description": "Dauer in ms" },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Start in ms ab Choreografiebeginn"
+        },
+        "dur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6000,
+          "description": "Dauer in ms"
+        },
         "params": {
           "type": "object",
-          "description": "Schrittspezifische Werte, nur JSON-Daten. Ziele: from/to/at/on = actor | target | center | summon (Beschwörung desselben Casts). summon: rig (Schlüssel aus summonManifest), toward (0..1 von Wirker zu Ziel), scale, rise (ms). summon_anim: anim (Bewegung der Beschwörung, auf dur gestreckt). breath: from, to, width, texture. converge: at, count, radius, texture. particles/projectile: texture. Signaturschritte (Task 21): light.mood (Licht der Arena), camera_path.move (Kamerafahrt, entfällt bei reduzierter Bewegung), shake.pattern, hit_react.style (eigene Trefferreaktion), crystal_spikes.mode (erupt am Punkt / wave als Welle zum Ziel), roots.mode (weave = Wurzeln formen die Beschwörung / bind = Wurzeln umschlingen das Ziel), summon.emerge (Art des Erscheinens); all: true = alle Figuren der Zielseite (Flächenzauber). Task 22: sun_rays/feather_storm (toward oder at, count), sun_dive (from, to, width), sun_halo (on = actor | target), cosmic_rift/star_fall (toward, lift = Höhe über dem Boden in Bühnenhälften, extra = freie Einschläge), constellation/nova_ring (Ziele, mit all: true alle Gegner), gear_drift (count), time_shards.mode (drift = schweben / burst = von from nach to), dial_crack (at, radius). Zeitlupe (slowmo.factor) nur, wo das Grafikprofil sie erlaubt.",
+          "description": "Schrittspezifische Werte, nur JSON-Daten. Ziele: from/to/at/on = actor | target | center | summon (Beschwörung desselben Casts). summon: rig (Schlüssel aus summonManifest), toward (0..1 von Wirker zu Ziel), scale, rise (ms). summon_anim: anim (Bewegung der Beschwörung, auf dur gestreckt). breath: from, to, width, texture. converge: at, count, radius, texture. particles/projectile: texture. Signaturschritte (Task 21): light.mood (Licht der Arena), camera_path.move (Kamerafahrt, entfällt bei reduzierter Bewegung), shake.pattern, hit_react.style (eigene Trefferreaktion), crystal_spikes.mode (erupt am Punkt / wave als Welle zum Ziel), roots.mode (weave = Wurzeln formen die Beschwörung / bind = Wurzeln umschlingen das Ziel), summon.emerge (Art des Erscheinens); all: true = alle Figuren der Zielseite (Flächenzauber). Task 22: sun_rays/feather_storm (toward oder at, count), sun_dive (from, to, width), sun_halo (on = actor | target), cosmic_rift/star_fall (toward, lift = Höhe über dem Boden in Bühnenhälften, extra = freie Einschläge), constellation/nova_ring (Ziele, mit all: true alle Gegner), gear_drift (count), time_shards.mode (drift = schweben / burst = von from nach to), dial_crack (at, radius). Zeitlupe (slowmo.factor) nur, wo das Grafikprofil sie erlaubt. Grund- und Zweitzauber (Task 23, klein, ohne Beschwörung/Licht/Kamerafahrt): bolt (count = Verzweigungen, chain: true = springt von Ziel zu Ziel), slash (count Hiebe), drain (Seelenfäden vom Ziel zum Wirker), sky_beam (Säule aus dem Himmel), glyph.sigil (Schulsiegel über dem Kopf), ripple (Raumwellen), cage (Zeitkäfig), sweep (Feuerwalze über alle Ziele), sprout.mode (leaves = Blätterwirbel / vines = Ranken), volley (Splittersalve, texture), motes.mode (rise / fall); size = Größenfaktor; on: \"actor\" = am Wirker statt am Ziel; foes: true = alle Gegner des Wirkers. Elementarreaktionen (vfx/reaction.<schlüssel>.json, laufen ab dem Ereignis `reaction`): wildfire_leap, crystal_burst, stun_stars, eclipse, siphon, spacetime_tear, skew_marks. when = Bedingung: der Schritt läuft nur, wenn im Abschnitt ein Ereignis dieses Typs mit den genannten Payload-Werten vorkommt (z. B. Betäubungssterne nur bei tatsächlicher Betäubung).",
           "properties": {
-            "texture": { "enum": ["ember", "flame_tongue", "ice_shard", "star_fragment", "light_feather"] },
-            "anim": { "enum": ["idle", "attack", "cast", "hit", "heal", "defeat"] },
-            "rig": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
-            "mood": { "enum": ["frost", "storm", "verdant", "eclipse", "radiant", "cosmic", "stasis"] },
-            "move": { "enum": ["crane_up", "storm_sway", "dolly_in", "dutch_tilt", "sky_descend", "rift_pullback", "tick_push"] },
-            "pattern": { "enum": ["quake", "thunder", "rumble", "throb", "flare", "barrage", "shatter"] },
-            "style": { "enum": ["freeze", "jolt", "entangle", "wither", "sear", "stagger", "stutter"] },
-            "mode": { "enum": ["erupt", "wave", "weave", "bind", "drift", "burst"] },
-            "emerge": { "enum": ["rise", "ascend", "grow", "reach", "descend", "unfold"] },
-            "all": { "type": "boolean" }
+            "texture": {
+              "enum": ["ember", "flame_tongue", "ice_shard", "star_fragment", "light_feather"]
+            },
+            "anim": {
+              "enum": ["idle", "attack", "cast", "hit", "heal", "defeat"]
+            },
+            "rig": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            },
+            "mood": {
+              "enum": ["frost", "storm", "verdant", "eclipse", "radiant", "cosmic", "stasis"]
+            },
+            "move": {
+              "enum": ["crane_up", "storm_sway", "dolly_in", "dutch_tilt", "sky_descend", "rift_pullback", "tick_push"]
+            },
+            "pattern": {
+              "enum": ["quake", "thunder", "rumble", "throb", "flare", "barrage", "shatter"]
+            },
+            "style": {
+              "enum": ["freeze", "jolt", "entangle", "wither", "sear", "stagger", "stutter"]
+            },
+            "mode": {
+              "enum": ["erupt", "wave", "weave", "bind", "drift", "burst", "leaves", "vines", "rise", "fall"]
+            },
+            "emerge": {
+              "enum": ["rise", "ascend", "grow", "reach", "descend", "unfold"]
+            },
+            "all": {
+              "type": "boolean"
+            },
+            "sigil": {
+              "enum": ["clock", "star", "sun", "leaf", "snowflake", "flame", "eye", "spark"]
+            },
+            "foes": {
+              "type": "boolean"
+            },
+            "chain": {
+              "type": "boolean"
+            },
+            "when": {
+              "type": "object",
+              "required": [
+                "event"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "event": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                "reason": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                "effect": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                }
+              }
+            }
           }
         },
-        "minProfile": { "enum": ["low", "high", "ultra"], "description": "Kleinste Grafikstufe, ab der der Schritt läuft" }
+        "minProfile": {
+          "enum": ["low", "high", "ultra"],
+          "description": "Kleinste Grafikstufe, ab der der Schritt läuft"
+        }
       }
     }
   }

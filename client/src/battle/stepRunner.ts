@@ -6,7 +6,7 @@
 import { feedbackOf, type Feedback, type FeedbackMirror } from './feedback';
 import type { PlaybackItem } from './eventPlayer';
 import { rigCuesFor, type RigCue } from './playerBattleAnim';
-import { FX_TEXTURE_NAMES, type StepKind } from './vfx/choreography';
+import { FX_TEXTURE_NAMES, type MinorStepKind, type StepKind } from './vfx/choreography';
 
 export type { Tone } from './feedback';
 
@@ -50,6 +50,31 @@ export type CameraMove = 'crane_up' | 'storm_sway' | 'dolly_in' | 'dutch_tilt' |
 export type ShakePattern = 'quake' | 'thunder' | 'rumble' | 'throb' | 'flare' | 'barrage' | 'shatter';
 /** Trefferreaktion (hit_react.style); ohne Angabe das Zurückweichen der Gate-Zauber. */
 export type HitStyle = 'freeze' | 'jolt' | 'entangle' | 'wither' | 'sear' | 'stagger' | 'stutter';
+
+/**
+ * Eingaben eines kleinen Zaubereffekts (Grund- und Zweitzauber, Elementarreaktionen; spellFx.ts). Alle Punkte stammen
+ * aus Wirker und Ziel des Ereignisses; `slots` sind die betroffenen Figuren (Ziel, mit `all` dessen Seite, mit `foes`
+ * die Gegner des Wirkers, mit `on: actor` der Wirker).
+ */
+export interface MinorFx {
+  from: Point | null;
+  to: Point | null;
+  /** Körpermitte, Kopf und Fußpunkt je betroffener Figur (gleiche Reihenfolge wie `slots`). */
+  targets: Point[];
+  heads: Point[];
+  feet: Point[];
+  slots: number[];
+  /** Anzahl der Teile (durch das Partikelbudget des Profils gedeckelt, nie unter der Mindestzahl der Art). */
+  count: number;
+  /** Größenfaktor (1 = Vorgabe der Art). */
+  size: number;
+  /** Spielart (sprout.mode, motes.mode, glyph.sigil …) oder null. */
+  mode: string | null;
+  /** bolt: Blitz springt von Ziel zu Ziel weiter. */
+  chain: boolean;
+  dur: number;
+  style: FxStyle;
+}
 
 /** Was die Szene zum Zeichnen anbietet (arenaFx.ts; in Tests ein Protokoll). */
 export interface StepHost {
@@ -140,8 +165,13 @@ export interface StepHost {
   timeShards(mode: 'drift' | 'burst', from: Point, to: Point | null, count: number, dur: number, style: FxStyle): void;
   /** Sprünge laufen über das Zifferblatt bei `at` (Radius in Einheiten), bis es zerbricht. */
   dialCrack(at: Point, radius: number, dur: number, style: FxStyle): void;
+  /* Grund- und Zweitzauber, Elementarreaktionen (Task 23) */
+  /** Kleiner Zaubereffekt einer Art aus MINOR_STEP_KINDS / REACTION_STEP_KINDS (spellFx.ts). */
+  spellFx(kind: MinorStepKind, fx: MinorFx): void;
   /** Plätze derselben Seite wie `slot` (Flächenzauber: alle Gegner); ohne Angabe nur `slot`. */
   teamSlots?(slot: number): number[];
+  /** Lebende Plätze der Gegenseite von `slot` (Zauber auf sich selbst, die zugleich alle Gegner treffen). */
+  foeSlots?(slot: number): number[];
   wait(ms: number): Promise<void>;
   /** Animation der Figuren (Rig) zu einem Ereignis: Wirken, Treffer, Heilung, Niederlage, Statusfarbe, Ergebnis. */
   rigCue?(cue: RigCue): void;
@@ -309,6 +339,24 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
     c.host.timeShards('drift', c.host.center(), null, count, c.item.dur, c.style);
   },
   dial_crack: (c) => { const at = c.at('at', 'actor', 'center'); if (at) c.host.dialCrack(at, clamp(num(c.p.radius) ?? 60, 10, 300), c.item.dur, c.style); },
+  bolt: minor('bolt', 3, 1),
+  slash: minor('slash', 2, 1),
+  drain: minor('drain', 10, 3),
+  sky_beam: minor('sky_beam', 6, 1),
+  glyph: minor('glyph', 1, 1),
+  ripple: minor('ripple', 3, 2),
+  cage: minor('cage', 3, 2),
+  sweep: minor('sweep', 10, 3),
+  sprout: minor('sprout', 8, 3),
+  volley: minor('volley', 4, 2),
+  motes: minor('motes', 12, 3),
+  wildfire_leap: minor('wildfire_leap', 8, 2),
+  crystal_burst: minor('crystal_burst', 10, 4),
+  stun_stars: minor('stun_stars', 5, 3),
+  eclipse: minor('eclipse', 6, 2),
+  siphon: minor('siphon', 12, 4),
+  spacetime_tear: minor('spacetime_tear', 8, 3),
+  skew_marks: minor('skew_marks', 3, 2),
   number: (c) => feedback(c),
   status_icon: (c) => feedback(c),
   banner: (c) => {
@@ -342,12 +390,36 @@ function variant<T extends string>(v: unknown, allowed: readonly T[]): T | undef
   return typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
 }
 
-/** Ziel des Casts; mit `all: true` alle Figuren seiner Seite (Flächenzauber). Nur Plätze aus dem Ereignis. */
+/**
+ * Ziel des Casts; mit `all: true` alle Figuren seiner Seite (Flächenzauber), mit `on: "actor"` der Wirker statt des
+ * Ziels, mit `foes: true` alle Gegner des Wirkers (Lebensfunke heilt sich und trifft alle Gegner). Nur Plätze aus dem
+ * Ereignis.
+ */
 function targets(c: RunCtx): number[] {
-  if (c.target === null) return [];
-  if (c.p.all !== true || !c.host.teamSlots) return [c.target];
-  const team = c.host.teamSlots(c.target);
-  return team.includes(c.target) ? team : [c.target, ...team];
+  if (c.p.foes === true) {
+    if (c.actor === null) return [];
+    return c.host.foeSlots ? c.host.foeSlots(c.actor) : (c.target !== null && c.target !== c.actor ? [c.target] : []);
+  }
+  const base = c.p.on === 'actor' ? c.actor : c.target;
+  if (base === null) return [];
+  if (c.p.all !== true || !c.host.teamSlots) return [base];
+  const team = c.host.teamSlots(base);
+  return team.includes(base) ? team : [base, ...team];
+}
+
+/** Runner eines kleinen Zaubereffekts: Punkte aus Wirker/Ziel, Anzahl im Partikelbudget (mindestens `floor`). */
+function minor(kind: MinorStepKind, fallback: number, floor: number): Runner {
+  return (c) => {
+    const slots = targets(c);
+    const pts = (a: Anchor) => slots.flatMap((slot) => { const p = c.host.slotPoint(slot, a); return p ? [p] : []; });
+    const mode = typeof c.p.mode === 'string' ? c.p.mode : typeof c.p.sigil === 'string' ? c.p.sigil : null;
+    c.host.spellFx(kind, {
+      from: c.at('from', 'actor', 'center'), to: c.at('to', 'target', 'center'),
+      targets: pts('center'), heads: pts('head'), feet: pts('foot'), slots,
+      count: budget(c, c.p.count, fallback, floor), size: clamp(num(c.p.size) ?? 1, 0.2, 3), mode, chain: c.p.chain === true,
+      dur: c.item.dur, style: c.style,
+    });
+  };
 }
 
 /** Bodenpunkt zwischen Wirker (k = 0) und Ziel (k = 1); fehlt einer, der andere, sonst die Bühnenmitte. */
@@ -433,10 +505,18 @@ export class StepRunner {
   }
 }
 
-/** Wirker/Ziel/Schule je Cast aus den Ereignissen (nur Payload, keine Annahmen). */
+/**
+ * Wirker/Ziel/Schule je Cast aus den Ereignissen (nur Payload, keine Annahmen). Reaktionen zählen wie ein Cast: ihre
+ * Inszenierung (vfx/reaction.*.json) läuft unter der `seq` des `reaction`-Ereignisses, Wirker = erster Beitragende.
+ */
 export function castsOf(events: readonly { seq: number; type: string; payload: Record<string, unknown> }[]): Map<number, CastInfo> {
   const out = new Map<number, CastInfo>();
   for (const e of events) {
+    if (e.type === 'reaction') {
+      const by = Array.isArray(e.payload?.contributors) ? num(e.payload.contributors[0]) : null;
+      out.set(e.seq, { actor: by, target: num(e.payload?.target), school: null });
+      continue;
+    }
     if (e.type !== 'cast') continue;
     const school = e.payload?.school;
     out.set(e.seq, { actor: num(e.payload?.actor), target: num(e.payload?.target), school: typeof school === 'string' && school !== '' ? school : null });

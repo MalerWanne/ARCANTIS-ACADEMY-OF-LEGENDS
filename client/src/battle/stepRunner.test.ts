@@ -56,6 +56,7 @@ function host() {
     gearDrift: (_d, n) => calls.push(`gears ${n}`),
     timeShards: (mode, from, to, n) => calls.push(`shards ${mode} ${from.x}${to ? `->${to.x}` : ''} ${n}`),
     dialCrack: (at, r) => calls.push(`crack ${at.x},${at.y} ${r}`),
+    spellFx: (kind, fx) => calls.push(`fx ${kind} ${fx.from?.x ?? '-'}->${fx.to?.x ?? '-'} ${fx.slots.join('+')} ${fx.count}${fx.mode ? ' ' + fx.mode : ''}${fx.chain ? ' chain' : ''}`),
     wait: (ms) => { calls.push(`wait ${ms}`); return Promise.resolve(); },
   };
   return { h, calls };

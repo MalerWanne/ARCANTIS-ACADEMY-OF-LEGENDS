@@ -29,7 +29,7 @@ function quietHost(): StepHost {
     light: noop, cameraPath: noop, iceFloor: noop, crystalSpikes: noop, encase: noop, stormClouds: noop, lightning: noop, vortex: noop,
     roots: noop, lifeBloom: noop, voidRift: noop, shadowTendrils: noop,
     sunRays: noop, featherStorm: noop, sunDive: noop, sunHalo: noop, cosmicRift: noop, constellation: noop, starFall: noop,
-    novaRing: noop, gearDrift: noop, timeShards: noop, dialCrack: noop,
+    novaRing: noop, gearDrift: noop, timeShards: noop, dialCrack: noop, spellFx: noop,
   };
 }
 

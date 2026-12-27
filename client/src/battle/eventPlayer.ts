@@ -4,7 +4,7 @@
 // allen Grafikprofilen gleich bleibt; nur die Effekte der Choreografie werden nach Profil und Bewegung gefiltert.
 import { reportClientError } from '../net/clientErrors';
 import type { GraphicsProfile } from '../state/graphicsProfile';
-import { FALLBACK_KEY, PROFILE_RANK, type Choreography, type Step, type StepKind } from './vfx/choreography';
+import { FALLBACK_KEY, PROFILE_RANK, REACTION_PREFIX, stepWhen, type Choreography, type Step, type StepKind } from './vfx/choreography';
 import type { CombatEvent, CombatView } from './types';
 import { reactionLabel, statusHeals, statusLabel } from './labels';
 
@@ -225,7 +225,10 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
     const cast = group.find((e) => e.type === 'cast');
     const spell = cast === undefined ? null : str(cast.payload?.spell);
     const choreo = cast === undefined ? undefined : ((spell !== null ? ctx.choreos.get(spell) : undefined) ?? ctx.choreos.get(FALLBACK_KEY));
-    const steps = (choreo?.[variant] ?? []).filter((s) => stepVisible(s, ctx));
+    // Abschnitt des Zaubers: bis zur ersten Reaktion (deren Folgen gehören zur Reaktionsinszenierung).
+    const firstReaction = group.findIndex((e) => e.type === 'reaction');
+    const castSection = firstReaction < 0 ? group : group.slice(0, firstReaction);
+    const steps = (choreo?.[variant] ?? []).filter((s) => stepVisible(s, ctx) && whenMet(s, castSection));
     let end = 0;
     let impact = 0;
     let impactFound = false;
@@ -235,11 +238,30 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
       items.push({ seq: (cast ?? group[0])?.seq ?? 0, group: gi, at: cursor + s.at * scale, dur: s.dur * scale, kind: s.kind, params: s.params, info: false });
     }
     let t = impact;
-    for (const e of group) {
+    group.forEach((e, ei) => {
       let infos = infoFor(e, names, ctx.youSlot);
       if (infos === null) {
         (ctx.onUnknownEvent ?? reportUnknownEvent)(e);
         infos = [{ kind: 'banner', params: { text: 'Unbekanntes Ereignis', type: String(e.type).slice(0, 64) } }];
+      }
+      // Elementarreaktion: eigene Inszenierung ab ihrem Platz in der Folge; ihre Folgen (Schaden, Ausbreitung,
+      // Betäubung, Dauern) erscheinen erst mit ihrem Treffermoment. Ohne Datei nur das Banner.
+      let reactionImpact: number | null = null;
+      if (e.type === 'reaction') {
+        const rc = ctx.choreos.get(`${REACTION_PREFIX}${str(e.payload?.key) ?? ''}`);
+        if (rc !== undefined) {
+          const next = group.findIndex((x, xi) => xi > ei && x.type === 'reaction');
+          const section = group.slice(ei + 1, next < 0 ? undefined : next);
+          const rsteps = rc[variant].filter((s) => stepVisible(s, ctx) && whenMet(s, section));
+          const start = t;
+          let hit: number | null = null;
+          for (const s of rsteps) {
+            end = Math.max(end, start + s.at + s.dur);
+            if (s.kind === 'wait_for_event' && hit === null) hit = s.at;
+            items.push({ seq: e.seq, group: gi, at: cursor + (start + s.at) * scale, dur: s.dur * scale, kind: s.kind, params: s.params, info: false });
+          }
+          reactionImpact = start + (hit ?? 0);
+        }
       }
       // Das Wirken (Name, Essenzverbrauch) steht am Gruppenanfang, alles andere hängt am Treffermoment.
       const head = e.type === 'cast' || e.type === 'round_start';
@@ -250,10 +272,21 @@ export function planPlayback(events: CombatEvent[], ctx: PlaybackContext): Playb
         if (!head) t += STAGGER[variant];
         end = Math.max(end, start + dur);
       }
-    }
+      if (reactionImpact !== null) t = Math.max(t, reactionImpact);
+    });
     cursor += end * scale;
   });
   return items;
+}
+
+/** Erfüllt der Abschnitt die Bedingung des Schritts (`params.when`)? Ohne Bedingung immer. */
+function whenMet(step: Step, section: readonly CombatEvent[]): boolean {
+  const w = stepWhen(step);
+  if (w === null) return true;
+  return section.some((e) => e.type === w.event
+    && (w.key === undefined || e.payload?.key === w.key)
+    && (w.reason === undefined || e.payload?.reason === w.reason)
+    && (w.effect === undefined || e.payload?.effect === w.effect));
 }
 
 /** Gesamtdauer eines Plans in ms. */

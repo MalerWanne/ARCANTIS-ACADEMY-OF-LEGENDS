@@ -7,13 +7,14 @@ import Phaser from 'phaser';
 import { SCHOOLS } from '@shared/data';
 import { bannerX, clampLabelX, feedbackSide, labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
 import { iconTextureKey, STATUS_ICON_URLS } from './icons';
-import type { Anchor, CameraMove, FxStyle, HitStyle, LightMood, Point, ShakePattern, StepHost, SummonSpec } from './stepRunner';
-import { SignatureFx } from './signatureFx';
+import type { Anchor, CameraMove, FxStyle, HitStyle, LightMood, MinorFx, Point, ShakePattern, StepHost, SummonSpec } from './stepRunner';
+import { MinorSpellFx } from './spellFx';
+import { SignatureFx, type SigKit } from './signatureFx';
 import type { RigCue } from './playerBattleAnim';
 import { RIG_UNITS, animDuration, createEnemyRig, rigTop, type EnemyAnim, type EnemyRig } from './enemyRig';
 import { summonEmitPoint, summonRigDef } from './summonManifest';
 import { ACTOR_BOX, smallFxBoost } from './layout';
-import { SUMMON_ANIMS } from './vfx/choreography';
+import { SUMMON_ANIMS, type MinorStepKind } from './vfx/choreography';
 import { shaftTexture } from './softTextures';
 
 export const FONT_DISPLAY = "'Cinzel', Georgia, serif";
@@ -88,9 +89,11 @@ export class ArenaFx implements StepHost {
 
   /** Zeichenmittel der Signaturzauber aus Teil D (signatureFx.ts). */
   private readonly sig: SignatureFx;
+  /** Zeichenmittel der Grund-/Zweitzauber und Elementarreaktionen (Task 23, spellFx.ts). */
+  private readonly minor: MinorSpellFx;
 
   constructor(private readonly d: ArenaFxDeps) {
-    this.sig = new SignatureFx({
+    const kit: SigKit = {
       scene: d.scene, overlay: d.overlay, stage: d.stage, unit: d.unit, fxUnit: () => this.fxUnit(), hudBottom: d.hudBottom, fighter: d.fighter,
       color: (style, fallback) => this.color(style, fallback), track: (o, layer) => this.track(o, layer), ground: (o) => this.ground(o), later: (ms, fn) => this.later(ms, fn),
       motion: d.motion, low: d.quality === 'low',
@@ -98,7 +101,9 @@ export class ArenaFx implements StepHost {
         const gen = ++this.focusGen;
         d.later(releaseAfter, () => { if (gen === this.focusGen) d.scene.cameras.main.removeBounds(); });
       },
-    });
+    };
+    this.sig = new SignatureFx(kit);
+    this.minor = new MinorSpellFx(kit);
   }
 
   /** Lädt die Statussymbole als Texturen (fehlende Symbole: nur Text, keine Information geht verloren). */
@@ -857,6 +862,17 @@ export class ArenaFx implements StepHost {
     const size = clock?.rig.def.parts.find((p) => p.id === 'dial')?.size;
     const px = clock && size ? (Math.min(size[0], size[1]) / 2) * clock.k * Math.abs(clock.holder.scaleX) : radius * this.d.unit();
     this.sig.chronos.dialCrack(at, px / this.d.unit(), dur, style);
+  }
+
+  /* ------------------------------------------------------------ Grund-/Zweitzauber, Reaktionen (spellFx.ts) */
+
+  spellFx(kind: MinorStepKind, fx: MinorFx): void { this.minor.draw(kind, fx); }
+
+  /** Lebende Figuren der Gegenseite von `slot` (Lebensfunke trifft alle Gegner, Wildfeuer springt auf alle). */
+  foeSlots(slot: number): number[] {
+    const own = this.d.fighter(slot);
+    if (!own || !this.d.slots) return [];
+    return this.d.slots().filter((s) => { const f = this.d.fighter(s); return f !== null && f.team !== own.team; });
   }
 
   /** Lebende Figuren derselben Seite wie `slot` (für Flächenzauber). */
