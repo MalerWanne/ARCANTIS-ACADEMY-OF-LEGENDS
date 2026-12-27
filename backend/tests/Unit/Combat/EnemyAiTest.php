@@ -209,6 +209,21 @@ final class EnemyAiTest extends TestCase
         self::assertGreaterThan(20, $strikes);
     }
 
+    public function testDueAnnouncedStrikeThatCannotBeCastIsReportedAsCancel(): void
+    {
+        $s = F::versus('rune_golem', 'frost', F::rng());
+        $s->round = 3;
+        // die angekündigte Karte ist nicht mehr auf der Hand → Schlag nicht ausführbar
+        $s->ai[1] = ['card' => 'c-verschwunden', 'spell' => 'enemy.rune_golem.runenhammer', 'round' => 3];
+        $choice = EnemyAi::choose($s, 1, F::rng());
+        self::assertSame(['spell' => 'enemy.rune_golem.runenhammer'], $choice['cancel'] ?? null);
+        self::assertValid($s, 1, $choice, 'Ersatzaktion');
+
+        // nicht fällig (Folgerunde) → kein Verfall
+        $s->ai[1] = ['card' => 'c-verschwunden', 'spell' => 'enemy.rune_golem.runenhammer', 'round' => 4];
+        self::assertArrayNotHasKey('cancel', EnemyAi::choose($s, 1, F::rng()));
+    }
+
     public function testHealerHealsAllyBelowHalf(): void
     {
         $hand = ['enemy.crystal_warden.kristallsplitter', 'enemy.crystal_warden.heilkristall', 'enemy.crystal_warden.kristallwall', 'enemy.crystal_warden.kristallsplitter', 'enemy.crystal_warden.kristallsplitter'];

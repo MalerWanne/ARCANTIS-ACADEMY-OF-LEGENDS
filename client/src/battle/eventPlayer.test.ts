@@ -166,6 +166,14 @@ describe('planPlayback', () => {
     expect(texts.some((t) => t.includes('enemy.'))).toBe(false);
   });
 
+  it('Verfallener angekündigter Schlag: eigener Text für not_castable, unbekannter Grund fällt auf den Grundtext zurück', () => {
+    const items = info(planPlayback([
+      ev('announce_cancel', { source: 1, spell: 'enemy.rune_golem.runenhammer', reason: 'not_castable' }),
+      ev('announce_cancel', { source: 1, spell: 'enemy.rune_golem.runenhammer', reason: 'kuenftiger_grund' }),
+    ], ctx({ youSlot: 0 })));
+    expect(items.map((i) => i.params.text)).toEqual(['Angriff abgebrochen: nicht ausführbar', 'Angriff abgebrochen']);
+  });
+
   it('Prototyp-Schlüssel sind keine Tabelleneinträge (Grund „constructor“, Zauber „toString“)', () => {
     const items = info(planPlayback([
       ev('miss', { target: 1, reason: 'constructor' }), ev('status_resist', { target: 1, status: 'stun', reason: '__proto__' }),

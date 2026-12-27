@@ -274,6 +274,9 @@ final class RoundResolver
         $choice = $s->kind === 'tutorial' && $p->enemyKey === 'training_dummy'
             ? TutorialScript::choose($s, $slot, $rng)
             : EnemyAi::choose($s, $slot, $rng);
+        if (isset($choice['cancel'])) {
+            $log->push('announce_cancel', ['source' => $slot, 'spell' => $choice['cancel']['spell'], 'reason' => 'not_castable']);
+        }
         if (isset($choice['announce'])) {
             $log->push('announce', [
                 'actor' => $slot, 'spell' => $choice['announce']['spell'], 'round' => $choice['announce']['round'],

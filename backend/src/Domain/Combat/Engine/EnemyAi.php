@@ -46,7 +46,9 @@ final class EnemyAi
     private const HOSTILE = ['enemy', 'all_enemies', 'random_enemy'];
 
     /**
-     * @return array{action: 'cast'|'pass', card?: string, target?: int, announce?: array{spell: string, round: int}}
+     * `cancel` meldet einen fälligen angekündigten Schlag, der verfällt (Karte nicht mehr auf der Hand, nicht bezahlbar
+     * oder kein gültiges Ziel); die Rundenauflösung sendet dafür `announce_cancel` mit Grund `not_castable`.
+     * @return array{action: 'cast'|'pass', card?: string, target?: int, announce?: array{spell: string, round: int}, cancel?: array{spell: string}}
      */
     public static function choose(BattleState $s, int $slot, Rng $rng): array
     {
@@ -61,6 +63,7 @@ final class EnemyAi
 
         // 1. angekündigter Schlag ist fällig
         $memo = $s->ai[$slot] ?? null;
+        $cancel = [];
         if (is_array($memo)) {
             $due = is_int($memo['round'] ?? null) ? $memo['round'] : 0;
             if ($due <= $s->round) {
@@ -70,6 +73,10 @@ final class EnemyAi
                 $strike = self::bestFor($s, $me, $weights, $memo['card'] ?? null);
                 if ($strike !== null) {
                     return self::result($strike);
+                }
+                // angekündigter Schlag nicht ausführbar: sichtbar verfallen lassen statt still zu verwerfen
+                if (is_string($memo['spell'] ?? null)) {
+                    $cancel = ['cancel' => ['spell' => $memo['spell']]];
                 }
             }
         }
@@ -120,13 +127,13 @@ final class EnemyAi
             static fn (array $o): bool => $o['card'] !== $exclude && $o['essence'] <= $essenceBudget && $o['mana'] <= $manaBudget,
         ));
         if ($options === [] || $options[0]['score'] <= 0) {
-            return ['action' => 'pass'] + $result;
+            return ['action' => 'pass'] + $result + $cancel;
         }
         $pick = $options[0];
         if (count($options) > 1 && $options[1]['score'] * 100 >= $options[0]['score'] * self::CLOSE_PCT) {
             $pick = $options[$rng->int(0, 1)];
         }
-        return self::result($pick) + $result;
+        return self::result($pick) + $result + $cancel;
     }
 
     // ---------------------------------------------------------------------------------------------

@@ -134,6 +134,19 @@ final class RoundResolverTest extends TestCase
         self::assertSame([['source' => 1, 'spell' => 'frost.eissplitter', 'reason' => 'source_defeated']], F::ofType($log->all(), 'announce_cancel'));
     }
 
+    public function testDueAnnouncedStrikeThatCannotBeCastEmitsAnnounceCancel(): void
+    {
+        $s = F::versus('rune_golem');
+        $s->phase = Phase::SELECT_ACTION;
+        $s->ai[1] = ['card' => 'c-verschwunden', 'spell' => 'enemy.rune_golem.runenhammer', 'round' => $s->round];
+        $log = F::log();
+        RoundResolver::resolve($s, [0 => ['action' => 'pass']], F::rng(), $log);
+        self::assertSame(
+            [['source' => 1, 'spell' => 'enemy.rune_golem.runenhammer', 'reason' => 'not_castable']],
+            F::ofType($log->all(), 'announce_cancel'),
+        );
+    }
+
     public function testPendingAnnouncementOfAlreadyDefeatedSourceIsCancelledOnce(): void
     {
         [$s, $actions] = $this->duel('frost.eissplitter', 'frost.eissplitter', 10, 8);

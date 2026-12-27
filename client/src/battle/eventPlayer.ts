@@ -90,6 +90,7 @@ const MISS_REASONS: Record<string, string> = {
 const RESIST_REASONS: Record<string, string> = { immune: 'Immun', depth_guard: 'Wirkung verworfen' };
 const CANCEL_REASONS: Record<string, string> = {
   source_defeated: 'Angriff abgebrochen: Wirker gefallen', stunned: 'Angriff abgebrochen: betäubt', phase_change: 'Angriff abgebrochen: Phasenwechsel',
+  not_castable: 'Angriff abgebrochen: nicht ausführbar',
 };
 const RESULT_TEXT: Record<string, string> = { victory: 'Sieg', defeat: 'Niederlage', fled: 'Geflohen', aborted: 'Kampf abgebrochen' };
 
