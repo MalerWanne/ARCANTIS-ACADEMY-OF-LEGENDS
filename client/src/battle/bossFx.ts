@@ -5,6 +5,7 @@
 // CombatView – hier wird nichts entschieden und keine Zahl erfunden. Profil Niedrig: weniger Teile, keine Aura-
 // Partikel; reduzierte Bewegung: nichts fliegt, dreht oder bebt, Formen blenden still ein und aus.
 import Phaser from 'phaser';
+import { safeTween } from './tweenSafety';
 import { SCHOOLS } from '@shared/data';
 import { FONT_BODY, FONT_DISPLAY } from './arenaFx';
 import { judgmentIn, SHIELD_SIGIL, type BossCue, type BossShown } from './bossStaging';
@@ -82,8 +83,9 @@ export class BossFx {
     this.d.later(ms, () => { if (gen === this.gen) fn(); });
   }
 
+  /** Jeder Tween der Bossbühne endet mit seinem Ziel (tweenSafety.ts; Schildring, Wappen, Aura laufen endlos). */
   private tw(cfg: Phaser.Types.Tweens.TweenBuilderConfig): void {
-    this.d.scene.tweens.add(cfg);
+    safeTween(this.d.scene, cfg);
   }
 
   private fadeOut(o: Obj, dur: number, share = 0.3): void {

@@ -3,6 +3,7 @@
 // violettem Schein, Funken und Staub, Kristalle – je Grafikprofil abgestuft. Lage-Angaben relativ zum gemalten
 // Hintergrund (1536×864, „cover“ skaliert), damit Schein und Licht an Fenster, Leuchtern und Lesepult sitzen.
 // Reine Dekoration: keine Kampfinformation hängt daran, Niedrig darf sie weglassen.
+import { safeTween } from '../tweenSafety';
 import type Phaser from 'phaser';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import {
@@ -226,9 +227,9 @@ export function buildLibraryTheme(ctx: ThemeContext, plan: LibraryPlan, t: Libra
       parts.push(img);
       stage.add(parts);
       if (plan.bookFloat) {
-        scene.tweens.add({ targets: parts, y: `-=${t.books.bob * s * k}`, duration: t.books.periodMs + i * 530, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: i * 310 });
-        scene.tweens.add({ targets: img, rotation: img.rotation * -0.6, duration: t.books.periodMs * 1.3 + i * 410, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        scene.tweens.add({ targets: img, scaleY: img.scaleY * 0.8, duration: t.books.flapMs + i * 120, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        safeTween(scene, { targets: parts, y: `-=${t.books.bob * s * k}`, duration: t.books.periodMs + i * 530, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: i * 310 });
+        safeTween(scene, { targets: img, rotation: img.rotation * -0.6, duration: t.books.periodMs * 1.3 + i * 410, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        safeTween(scene, { targets: img, scaleY: img.scaleY * 0.8, duration: t.books.flapMs + i * 120, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     });
   }

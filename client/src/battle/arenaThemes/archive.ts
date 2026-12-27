@@ -2,6 +2,7 @@
 // Schloss aus Ringen) mit eigenen Runen, kaltes Licht schräg aus dem Gitter oben links, Staub tanzt im Lichtstrahl,
 // die gemalten Siegel an den Schränken pulsieren violett, Kerzen flackern, Kristalle schweben – je Grafikprofil.
 // Lage-Angaben relativ zum gemalten Hintergrund (1536×864, „cover“). Reine Dekoration.
+import { safeTween } from '../tweenSafety';
 import type Phaser from 'phaser';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import {
@@ -156,7 +157,7 @@ export function buildArchiveTheme(ctx: ThemeContext, plan: ArchivePlan, t: Archi
       img.setScale((r * 2.4 * s) / 16);
       stage.add(img);
       if (plan.sealPulse) {
-        scene.tweens.add({ targets: img, alpha: t.seals.alpha * 0.25, scale: img.scale * 0.8, duration: t.seals.pulseMs + i * 370, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: i * 450 });
+        safeTween(scene, { targets: img, alpha: t.seals.alpha * 0.25, scale: img.scale * 0.8, duration: t.seals.pulseMs + i * 370, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: i * 450 });
       }
     });
   }

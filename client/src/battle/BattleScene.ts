@@ -1,6 +1,7 @@
 // Arena-Szene: liegt über der Weltszene im selben Spiel. Spielt den Übergang (transition.ts), baut die Arena aus
 // Texturen (assets.ts, prozeduraler Ersatz je fehlendem Bild) und stellt die Teilnehmer auf ihre Kampfpositionen
 // (layout.ts). Angezeigt wird nur, was CombatView und die Ereignisse liefern; die Szene rechnet keine Werte.
+import { safeTween } from './tweenSafety';
 import Phaser from 'phaser';
 import type { SchoolKey } from '@shared/data';
 import type { GraphicsProfile, ProfileParams } from '../state/graphicsProfile';
@@ -300,9 +301,9 @@ export class BattleScene extends Phaser.Scene {
         ring.setScale(size / ring.width);
         ground.add([glow, ring]);
         if (this.motion) {
-          this.tweens.add({ targets: ring, angle: 360, duration: 48000, repeat: -1 });
-          this.tweens.add({ targets: glow, angle: -360, duration: 64000, repeat: -1 });
-          if (this.cfg.graphics.backgroundAnimation) this.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.5 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+          safeTween(this, { targets: ring, angle: 360, duration: 48000, repeat: -1 });
+          safeTween(this, { targets: glow, angle: -360, duration: 64000, repeat: -1 });
+          if (this.cfg.graphics.backgroundAnimation) safeTween(this, { targets: glow, alpha: { from: 0.2, to: 0.5 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         }
       }
       this.stage.add(ground);
@@ -386,7 +387,7 @@ export class BattleScene extends Phaser.Scene {
       const glow = this.add.image(x, y, 'battle:crystal').setTint(hex(this.def.colors.glow)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.45).setScale(scale * 1.5);
       const crystal = this.add.image(x, y, 'battle:crystal').setTint(hex(this.def.colors.accent)).setScale(scale);
       this.stage.add([glow, crystal]);
-      if (float) this.tweens.add({ targets: [glow, crystal], y: y - 10 * s, duration: 2200 + i * 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (float) safeTween(this, { targets: [glow, crystal], y: y - 10 * s, duration: 2200 + i * 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
 

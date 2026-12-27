@@ -2,6 +2,7 @@
 // signatureCelestial.ts, signatureAstral.ts, signatureChronos.ts aus Task 22): was ArenaFx bereitstellt (SigKit), fester
 // Zufall, gezackte Linien und das kurzlebige Ein-/Ausblenden. Keine Schrittart lebt hier – nur Werkzeug.
 import Phaser from 'phaser';
+import { safeTween } from './tweenSafety';
 import type { FxStyle, Point } from './stepRunner';
 import type { FxFighter } from './arenaFx';
 
@@ -64,7 +65,8 @@ export class SigPart {
   constructor(protected readonly k: SigKit) {}
 
   protected tw(cfg: Phaser.Types.Tweens.TweenBuilderConfig): void {
-    this.k.scene.tweens.add(cfg);
+    // Endet mit dem Ziel (tweenSafety.ts): Signaturen räumen Teile ab, während ihre endlosen Tweens noch laufen.
+    safeTween(this.k.scene, cfg);
   }
 
   /** Blendet ein Objekt am Ende aus und räumt es ab. */

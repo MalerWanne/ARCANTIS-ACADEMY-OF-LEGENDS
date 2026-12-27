@@ -4,6 +4,7 @@
 // (buildTrainingTheme). Lage-Angaben sind relativ zum gemalten Hintergrund (1536×864, „cover“ skaliert), damit
 // Lichter und Glut an den gemalten Laternen und Feuerschalen sitzen. Reine Dekoration: keine Kampfinformation hängt
 // daran, deshalb darf Niedrig sie weglassen.
+import { safeTween } from '../tweenSafety';
 import type Phaser from 'phaser';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import { shaftTexture } from '../softTextures';
@@ -98,7 +99,7 @@ export function buildTrainingTheme(b: ThemeBuild, t: TrainingTheme = TRAINING_TH
         .setTint(hex(t.light.color)).setRotation(-t.light.tilt).setAlpha(t.light.alpha * (1 - i * 0.18));
       img.setDisplaySize(w * (0.08 + (i % 2) * 0.04), h * 1.05);
       stage.add(img);
-      if (plan.shaftSway) scene.tweens.add({ targets: img, alpha: img.alpha * 0.45, duration: t.light.swayMs + i * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (plan.shaftSway) safeTween(scene, { targets: img, alpha: img.alpha * 0.45, duration: t.light.swayMs + i * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
 
@@ -111,11 +112,11 @@ export function buildTrainingTheme(b: ThemeBuild, t: TrainingTheme = TRAINING_TH
     ring.setScale(b.circle.size / ring.width);
     ground.add([glow, ring]);
     if (plan.circleSpin) {
-      scene.tweens.add({ targets: ring, angle: 360, duration: t.circle.spinMs, repeat: -1 });
-      scene.tweens.add({ targets: glow, angle: -360, duration: t.circle.glowSpinMs, repeat: -1 });
+      safeTween(scene, { targets: ring, angle: 360, duration: t.circle.spinMs, repeat: -1 });
+      safeTween(scene, { targets: glow, angle: -360, duration: t.circle.glowSpinMs, repeat: -1 });
     }
     if (plan.circlePulse) {
-      scene.tweens.add({ targets: glow, alpha: { from: t.circle.glowAlpha[0], to: t.circle.glowAlpha[1] }, duration: t.circle.pulseMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      safeTween(scene, { targets: glow, alpha: { from: t.circle.glowAlpha[0], to: t.circle.glowAlpha[1] }, duration: t.circle.pulseMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
   // Runenlichter auf dem äußeren Ring: leuchten der Reihe nach auf (ohne Puls: gleichmäßig schwach).
@@ -127,7 +128,7 @@ export function buildTrainingTheme(b: ThemeBuild, t: TrainingTheme = TRAINING_TH
       dot.setScale((14 * s) / 16, (14 * s) / 16 / b.circle.squash).setAlpha(plan.runePulse ? 0.15 : 0.45);
       ground.add(dot);
       if (plan.runePulse) {
-        scene.tweens.add({
+        safeTween(scene, {
           targets: dot, alpha: 0.9, duration: t.runes.cycleMs / 8, yoyo: true, repeat: -1, repeatDelay: t.runes.cycleMs - t.runes.cycleMs / 4,
           delay: (i / plan.runeLights) * t.runes.cycleMs, ease: 'Sine.easeInOut',
         });
@@ -154,8 +155,8 @@ export function buildTrainingTheme(b: ThemeBuild, t: TrainingTheme = TRAINING_TH
       parts.push(crystal, core);
       stage.add(parts);
       if (plan.crystalFloat) {
-        scene.tweens.add({ targets: parts, y: p.y - t.crystals.bob * s, duration: t.crystals.periodMs + i * 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        if (parts[0] && mote) scene.tweens.add({ targets: parts[0], alpha: 0.3, duration: t.crystals.periodMs * 0.7, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        safeTween(scene, { targets: parts, y: p.y - t.crystals.bob * s, duration: t.crystals.periodMs + i * 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        if (parts[0] && mote) safeTween(scene, { targets: parts[0], alpha: 0.3, duration: t.crystals.periodMs * 0.7, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     });
   }

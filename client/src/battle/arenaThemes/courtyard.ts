@@ -2,6 +2,7 @@
 // Frostwelle), kühles Mondlicht von oben links, Eisnebel über den Fliesen, fallende Blütenblätter aus den beiden
 // Bäumen und dem Zweig im Vordergrund, glitzernder Brunnen, Laternenschein, Eiskristalle – je Grafikprofil abgestuft.
 // Lage-Angaben relativ zum gemalten Hintergrund (1536×864, „cover“). Reine Dekoration.
+import { safeTween } from '../tweenSafety';
 import type Phaser from 'phaser';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import {
@@ -180,8 +181,8 @@ export function buildCourtyardTheme(ctx: ThemeContext, plan: CourtyardPlan, t: C
       stage.add(img);
       if (plan.mistDrift) {
         const dir = i % 2 ? -1 : 1;
-        scene.tweens.add({ targets: img, x: p.x + dir * t.mist.drift * s, duration: t.mist.driftMs + i * 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        scene.tweens.add({ targets: img, alpha: t.mist.alpha * 0.5, duration: t.mist.driftMs * 0.6 + i * 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        safeTween(scene, { targets: img, x: p.x + dir * t.mist.drift * s, duration: t.mist.driftMs + i * 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        safeTween(scene, { targets: img, alpha: t.mist.alpha * 0.5, duration: t.mist.driftMs * 0.6 + i * 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     });
   }

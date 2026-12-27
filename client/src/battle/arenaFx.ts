@@ -3,6 +3,7 @@
 // Abdunkeln, Wackeln, Zeitlupe, Kamerafokus und -zoom, Klang und Trefferzucken. Alles ist kurzlebig und wird hier
 // verwaltet: clear() räumt bei einer Größenänderung (Neuaufbau der Arena) und beim Szenenende alles ab, damit keine
 // stehengebliebenen Zahlen oder eine verschobene Kamera übrig bleiben. Gezeichnet wird nur, was der Schritt sagt.
+import { safeTween } from './tweenSafety';
 import Phaser from 'phaser';
 import { SCHOOLS } from '@shared/data';
 import { bannerX, clampLabelX, feedbackSide, labelSize, placeInColumn, type ColumnItem, type Feedback, type Tone } from './feedback';
@@ -482,7 +483,7 @@ export class ArenaFx implements StepHost {
     scene.tweens.add({ targets: root, scaleX: 1, scaleY: 1, alpha: 1, duration: open, ease: this.d.motion ? 'Back.easeOut' : 'Linear' });
     scene.tweens.add({ targets: [pillar, core], scaleY: 1, duration: open * 1.4, delay: open * 0.5, ease: 'Cubic.easeOut' });
     scene.tweens.add({ targets: [pillar, core], alpha: 0, duration: open * 2, delay: open * 2 });
-    if (fancy && this.d.motion) scene.tweens.add({ targets: [halo, inner], alpha: { from: 0.55, to: 0.25 }, duration: 260, yoyo: true, repeat: -1 });
+    if (fancy && this.d.motion) safeTween(scene, { targets: [halo, inner], alpha: { from: 0.55, to: 0.25 }, duration: 260, yoyo: true, repeat: -1 });
     scene.tweens.add({
       targets: root, scaleX: this.d.motion ? 0.05 : 1, scaleY: this.d.motion ? 0.2 : 1, alpha: 0, delay: Math.max(open, dur - open), duration: open,
       ease: 'Cubic.easeIn', onComplete: () => root.destroy(),
@@ -719,7 +720,7 @@ export class ArenaFx implements StepHost {
       const glow = scene.add.ellipse(0, 0, rx * 2.15, ry * 2.1, ICE_DEEP, 0.18).setBlendMode(Phaser.BlendModes.ADD);
       body.addAt(glow, 0);
       body.add(facets);
-      if (this.d.motion) scene.tweens.add({ targets: glow, alpha: { from: 0.1, to: 0.3 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (this.d.motion) safeTween(scene, { targets: glow, alpha: { from: 0.1, to: 0.3 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     root.add(body);
     f.body.add(root);

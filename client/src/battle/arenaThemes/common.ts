@@ -2,6 +2,7 @@
 // Phaser, Aufbau in Phaser), Schattenstil, Partikelbudget, Runenzeichen des Kampfkreises und Aufbau-Helfer für
 // Lichtbahnen, Kampfkreis mit Runenlichtern, schwebende Kristalle und flackernde Lichthöfe. Die Themen selbst liegen in
 // arenaThemes/<key>.ts (Ruling 1). Alles hier ist Dekoration: keine Kampfinformation hängt daran.
+import { safeTween } from '../tweenSafety';
 import type Phaser from 'phaser';
 import type { GraphicsProfile } from '../../state/graphicsProfile';
 import { shaftTexture } from '../softTextures';
@@ -182,7 +183,7 @@ export function buildShafts(
       .setTint(hex(cfg.color)).setRotation(-p.tilt).setAlpha(cfg.alpha * (1 - i * 0.18));
     img.setDisplaySize(p.w, p.h);
     ctx.stage.add(img);
-    if (sway) ctx.scene.tweens.add({ targets: img, alpha: img.alpha * 0.45, duration: cfg.swayMs + i * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (sway) safeTween(ctx.scene, { targets: img, alpha: img.alpha * 0.45, duration: cfg.swayMs + i * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     out.push(img);
   }
   return out;
@@ -205,11 +206,11 @@ export function buildGround(
     ringImg.setScale(ctx.circle.size / ringImg.width);
     ground.add([glow, ringImg]);
     if (plan.circleSpin) {
-      scene.tweens.add({ targets: ringImg, angle: 360, duration: cfg.spinMs, repeat: -1 });
-      scene.tweens.add({ targets: glow, angle: -360, duration: cfg.glowSpinMs, repeat: -1 });
+      safeTween(scene, { targets: ringImg, angle: 360, duration: cfg.spinMs, repeat: -1 });
+      safeTween(scene, { targets: glow, angle: -360, duration: cfg.glowSpinMs, repeat: -1 });
     }
     if (plan.circlePulse) {
-      scene.tweens.add({ targets: glow, alpha: { from: cfg.glowAlpha[0], to: cfg.glowAlpha[1] }, duration: cfg.pulseMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      safeTween(scene, { targets: glow, alpha: { from: cfg.glowAlpha[0], to: cfg.glowAlpha[1] }, duration: cfg.pulseMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
   const tex = cfg.runeTexture ?? (scene.textures.exists('battle:mote') ? 'battle:mote' : null);
@@ -223,7 +224,7 @@ export function buildGround(
       dot.setScale(k, k / ctx.circle.squash).setAlpha(plan.runePulse ? 0.15 : 0.45);
       ground.add(dot);
       if (plan.runePulse) {
-        scene.tweens.add({
+        safeTween(scene, {
           targets: dot, alpha: 0.9, duration: cfg.runeCycleMs / 8, yoyo: true, repeat: -1, repeatDelay: cfg.runeCycleMs - cfg.runeCycleMs / 4,
           delay: (i / plan.runeLights) * cfg.runeCycleMs, ease: 'Sine.easeInOut',
         });
@@ -258,8 +259,8 @@ export function buildCrystals(
     parts.push(crystal, core);
     ctx.stage.add(parts);
     if (plan.crystalFloat) {
-      scene.tweens.add({ targets: parts, y: p.y - cfg.bob * ctx.unit, duration: cfg.periodMs + i * 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      if (parts[0] && mote) scene.tweens.add({ targets: parts[0], alpha: 0.3, duration: cfg.periodMs * 0.7, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      safeTween(scene, { targets: parts, y: p.y - cfg.bob * ctx.unit, duration: cfg.periodMs + i * 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (parts[0] && mote) safeTween(scene, { targets: parts[0], alpha: 0.3, duration: cfg.periodMs * 0.7, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   });
 }
@@ -279,7 +280,7 @@ export function buildGlows(
     img.setScale((r * 2 * ctx.unit) / 16);
     ctx.stage.add(img);
     if (cfg.flicker) {
-      scene.tweens.add({ targets: img, alpha: cfg.alpha * 0.55, duration: cfg.flickerMs + (i % 3) * 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: (i * 233) % cfg.flickerMs });
+      safeTween(scene, { targets: img, alpha: cfg.alpha * 0.55, duration: cfg.flickerMs + (i % 3) * 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: (i * 233) % cfg.flickerMs });
     }
     return img;
   });
