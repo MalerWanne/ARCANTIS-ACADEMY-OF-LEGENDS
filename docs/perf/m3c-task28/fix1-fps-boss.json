@@ -1,0 +1,323 @@
+{
+ "tool": "tools/perf/profile-battle.mjs",
+ "mode": "fps",
+ "date": "2026-12-27T14:42:45.310Z",
+ "label": "simuliert (Chromium-Emulation im Container, headless)",
+ "viewport": {
+  "width": 844,
+  "height": 390
+ },
+ "deviceScaleFactor": 2,
+ "isMobile": true,
+ "cpuThrottlingRate": 4,
+ "scenario": "boss",
+ "server": "Gate-Instanz (Vite-Dev-Server 5174, API 8081, Testinhalt)",
+ "samples": [
+  {
+   "run": 1,
+   "profile": "low",
+   "graphics": {
+    "setting": "low",
+    "profile": "low",
+    "pixelRatio": 0.75
+   },
+   "probe": {
+    "arena": "archive",
+    "fallback": null,
+    "summons": 0
+   },
+   "windows": {
+    "bossPhase3Idle": [
+     {
+      "label": "boss-p3-idle#1",
+      "frames": 164,
+      "spanMs": 2983,
+      "fps": 54.6,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 33.3,
+      "frameMsMax": 33.4,
+      "fpsP5": 30,
+      "heapMBMedian": 86.9,
+      "heapMBMax": 89.2
+     },
+     {
+      "label": "boss-p3-idle#2",
+      "frames": 163,
+      "spanMs": 2983,
+      "fps": 54.3,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 33.3,
+      "frameMsMax": 33.4,
+      "fpsP5": 30,
+      "heapMBMedian": 92.4,
+      "heapMBMax": 95
+     },
+     {
+      "label": "boss-p3-idle#3",
+      "frames": 152,
+      "spanMs": 2967,
+      "fps": 50.9,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 33.3,
+      "frameMsMax": 100,
+      "fpsP5": 30,
+      "heapMBMedian": 71,
+      "heapMBMax": 95.9
+     }
+    ],
+    "bossPhase3Round": [
+     {
+      "label": "boss-p3-round#1",
+      "frames": 116,
+      "spanMs": 2733,
+      "fps": 42.1,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 50,
+      "frameMsMax": 133.4,
+      "fpsP5": 20,
+      "heapMBMedian": 72.5,
+      "heapMBMax": 74,
+      "events": [
+       "status_tick",
+       "status_expire",
+       "round_start",
+       "essence_gain"
+      ]
+     },
+     {
+      "label": "boss-p3-round#2",
+      "frames": 178,
+      "spanMs": 4500,
+      "fps": 39.3,
+      "frameMsMedian": 16.7,
+      "frameMsP95": 50,
+      "frameMsMax": 216.7,
+      "fpsP5": 20,
+      "heapMBMedian": 74.4,
+      "heapMBMax": 76.3,
+      "events": [
+       "cast",
+       "miss",
+       "round_start",
+       "status_expire",
+       "announce",
+       "essence_gain"
+      ]
+     }
+    ]
+   },
+   "errors": [],
+   "battleArt": {
+    "files": 51,
+    "bytes": 762604,
+    "list": [
+     [
+      "/battle/archive/backdrop.webp",
+      116568
+     ],
+     [
+      "/battle/archive/foreground.webp",
+      65764
+     ],
+     [
+      "/battle/cards/chronos.zeitgefaengnis.webp",
+      34504
+     ],
+     [
+      "/battle/cards/chronos.zeitimpuls.webp",
+      27758
+     ],
+     [
+      "/battle/cards/chronos.zerbrochene_ewigkeit.webp",
+      54034
+     ],
+     [
+      "/battle/enemies/arcane_crystal/crystal.webp",
+      19896
+     ],
+     [
+      "/battle/enemies/arcane_crystal/shardA.webp",
+      2038
+     ],
+     [
+      "/battle/enemies/arcane_crystal/shardB.webp",
+      1692
+     ],
+     [
+      "/battle/enemies/arcane_crystal/sigil.webp",
+      5680
+     ],
+     [
+      "/battle/enemies/book_wyrm/body.webp",
+      12940
+     ],
+     [
+      "/battle/enemies/book_wyrm/head.webp",
+      11028
+     ],
+     [
+      "/battle/enemies/book_wyrm/neck.webp",
+      7308
+     ],
+     [
+      "/battle/enemies/book_wyrm/rear.webp",
+      8970
+     ],
+     [
+      "/battle/enemies/book_wyrm/tail.webp",
+      6554
+     ],
+     [
+      "/battle/enemies/crystal_warden/armL.webp",
+      5290
+     ],
+     [
+      "/battle/enemies/crystal_warden/body.webp",
+      18930
+     ],
+     [
+      "/battle/enemies/crystal_warden/head.webp",
+      2638
+     ],
+     [
+      "/battle/enemies/crystal_warden/shards.webp",
+      2626
+     ],
+     [
+      "/battle/enemies/crystal_warden/shield.webp",
+      4962
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armL.webp",
+      5070
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/armR.webp",
+      8356
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/head.webp",
+      4810
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/legs.webp",
+      27354
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/page.webp",
+      1808
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/staff.webp",
+      6912
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/tome.webp",
+      5276
+     ],
+     [
+      "/battle/enemies/forgotten_guardian/torso.webp",
+      18950
+     ],
+     [
+      "/battle/enemies/frostling/armL.webp",
+      1876
+     ],
+     [
+      "/battle/enemies/frostling/armR.webp",
+      3002
+     ],
+     [
+      "/battle/enemies/frostling/body.webp",
+      9548
+     ],
+     [
+      "/battle/enemies/frostling/footL.webp",
+      2608
+     ],
+     [
+      "/battle/enemies/frostling/footR.webp",
+      3562
+     ],
+     [
+      "/battle/enemies/frostling/head.webp",
+      11134
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armL.webp",
+      2500
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/armR.webp",
+      4262
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/body.webp",
+      5114
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/head.webp",
+      10864
+     ],
+     [
+      "/battle/enemies/runaway_fire_spirit/tail.webp",
+      8930
+     ],
+     [
+      "/battle/enemies/rune_golem/armL.webp",
+      5296
+     ],
+     [
+      "/battle/enemies/rune_golem/armR.webp",
+      8122
+     ],
+     [
+      "/battle/enemies/rune_golem/head.webp",
+      2166
+     ],
+     [
+      "/battle/enemies/rune_golem/legs.webp",
+      13564
+     ],
+     [
+      "/battle/enemies/rune_golem/torso.webp",
+      13418
+     ],
+     [
+      "/battle/fx/ember.webp",
+      22330
+     ],
+     [
+      "/battle/fx/flame_tongue.webp",
+      38236
+     ],
+     [
+      "/battle/fx/ice_shard.webp",
+      47654
+     ],
+     [
+      "/battle/summons/giant_clock/dial.webp",
+      14778
+     ],
+     [
+      "/battle/summons/giant_clock/handHour.webp",
+      1474
+     ],
+     [
+      "/battle/summons/giant_clock/handMinute.webp",
+      2604
+     ],
+     [
+      "/battle/summons/giant_clock/pendant.webp",
+      7514
+     ],
+     [
+      "/battle/summons/giant_clock/ring.webp",
+      34332
+     ]
+    ]
+   },
+   "wallMs": 89645
+  }
+ ]
+}

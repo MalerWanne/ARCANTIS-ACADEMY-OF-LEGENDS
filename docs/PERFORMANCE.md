@@ -356,10 +356,16 @@ Ultra 2 → 1688×780); Kampfgeschwindigkeit 1×, volle Animationen. **4× CPU-D
 Bilder/s aus `requestAnimationFrame`-Abständen, Heap aus `performance.memory.usedJSHeapSize` (Chromium mit
 `--enable-precise-memory-info`), alle ~250 ms. **Wichtig:** Der Dev-Server liefert unminifizierten Code und den
 React-Entwicklungsbuild; die Testschnittstelle `__arcantisTest`, über die die Messung den Beginn jeder Choreografie
-findet, gibt es nur dort. Heap und CPU-Anteil liegen im Produktions-Build eher niedriger.
+findet, gibt es nur dort. Eine Gegenprobe im Produktions-Build (nur Arena-Leerlauf, siehe unten) zeigt dieselbe
+Bildrate und etwa den halben JS-Heap.
 
 Fenster: **Leerlauf** 3 × 3 s, Spieler am Zug; **normaler Zauber** vom Beginn der Choreografie 2,0 s (Glutfunke,
-Kristallschild); **Signaturzauber** 6,0 s (Ruf des Feuerwyrms 5,6 s = seine volle Dauer); **Bossphase 3** Leerlauf
+Kristallschild); **Signaturzauber** 6,0 s (Ruf des Feuerwyrms 5,6 s = seine volle Dauer). Die Fenster sind feste
+Obergrenzen nach den Dauerregeln (normal ≤ 2,0 s, Signatur ≤ 6,0 s), nicht die tatsächliche Choreografiedauer: laut
+`client/src/battle/vfx/*.json` dauern Glutfunke 1,46 s, Kristallschild 1,30 s, die Signaturzauber 5,4–5,6 s (Auge
+des Sturms 5,4, Sternenkatastrophe 5,5, übrige 5,6). Der Rest des Fensters (0,4–0,6 s bei den Signaturen außer dem Feuerwyrm, 0,5–0,7 s bei
+normalen Zaubern) zeigt das Ausklingen (Treffer, Zahlen, Rückkehr zur Hand); ist er günstiger als die Choreografie,
+liegt die gemessene Bildrate etwas zu hoch – bei den normalen Zaubern am stärksten. Nicht neu gemessen. **Bossphase 3:** Leerlauf
 3 × 3 s mit Urteilszähler und Aura sowie zwei Runden Abspielen (vom Tipp bis zum nächsten Zug, 2,7–4,5 s).
 Läufe: Inferno (Leerlauf, normale Zauber, Feuerwyrm) 3 je Profil, jede andere Signatur und der Boss 2 je Profil.
 
@@ -414,7 +420,34 @@ Leerlauf 34,4 / Feuerwyrm 30,2 fps, Ultra 20,5 / 17,3; mit `deviceScaleFactor` 1
 Hoch 33,9 / 31,4, Ultra 35,6 / 32,8, Niedrig 59,3 / 49,1. Die Bildrate hängt also an beidem: an der Pixelzahl
 (SwiftShader rastert auf denselben 4 Kernen, die Drosselung wirkt darauf nicht) und an der gedrosselten
 Hauptschleife. Zwischen zwei Läufen derselben Bedingung streuen Fenster um bis zu ±4 fps bei Hoch und bis zu ±10 fps
-bei Niedrig (z. B. Bossphase 3 Leerlauf Niedrig 48 im Batch, 60 in einem Vorlauf).
+bei Niedrig (z. B. Bossphase 3 Leerlauf Niedrig 48 im Batch, 60 in einem Vorlauf); bei Signaturzaubern mit Niedrig
+auch mehr: Ein Funktionslauf nach der Überarbeitung des Werkzeugs (Fix-Runde 1, `fix1-fps-frost.json`) ergab für
+Zorn des Frosttitans 38,7 fps statt 56,0/57,0 im Batch, die Bossphase 3 (`fix1-fps-boss.json`) Leerlauf 50,9–54,6
+und Runde 39,3/42,1 statt 48,4/36,6. Werte nahe der 50-fps-Grenze sind daher nur auf ±10–20 fps belastbar.
+
+**Gegenprobe Produktions-Build** (Fix-Runde 1, `tools/perf/profile-battle.mjs prodidle`, `prodidle.json`): Arena-
+Leerlauf im Produktions-Build (`public/`, minifiziert, React-Produktionsbuild), erster Kampf gegen die Übungspuppe
+(regulärer Inhalt, gleiche Trainingsarena, aber anderer Gegner als der Feuergeist der Gate-Läufe), gleiche
+Bedingungen (844×390, DPR 2, 4× CPU nur im Fenster, 3 × 3 s); je Profil 3 Läufe = 9 Fenster. Das Profil ist die
+gespeicherte Einstellung, geprüft über das Verhältnis Leinwandpixel / CSS-Pixel (0,75 / 1,5 / 2 wie erwartet).
+Zum Vergleich der Dev-Build-Leerlauf aus der Tabelle oben:
+
+| Profil | Produktions-Build fps Median (schlechtestes Fenster, 5-%-Tief) | Dev-Build fps Median (schlechtestes Fenster) | Heap MB Median / max Produktion | Heap MB Median / max Dev |
+|---|---|---|---|---|
+| Niedrig | 59,0 (57,3; 59,5) | 59,7 (58,7) | 37,0 / 40,6 | 73,3 / 85,3 |
+| Hoch | 22,0 (21,4; 15,0) | 25,0 (23,2) | 37,4 / 41,7 | 80,7 / 88,5 |
+| Ultra | 13,5 (12,2; 8,6) | 15,3 (14,2) | 38,1 / 42,2 | 76,3 / 83,3 |
+
+Befund: Im Leerlauf ist der Produktions-Build nicht schneller (Hoch/Ultra sogar 2–3 fps niedriger – innerhalb der
+Streuung bzw. durch den anderen Gegner erklärbar); der Dev-Build verzerrt die Leerlauf-Bildrate also nicht nach unten.
+Der JS-Heap ist im Produktions-Build etwa halb so groß (≈ 37–42 MB statt 73–89 MB) – die Heapwerte der Tabelle oben
+sind Dev-Build-Werte und überschätzen den Produktionsbedarf. **Grenze der Gegenprobe:** Niedrig erreicht im Leerlauf
+in beiden Builds die 60-fps-Grenze (VSync-Deckel), deshalb sagt sie nichts über den Mehraufwand des Dev-Builds bei
+Last. Gerade die Ergebnisse **unter 50 fps mit Niedrig** (Signaturzauber, Bossphase 3) sind hauptschleifengebunden
+(Pixelzahl klein) und damit am stärksten dem Mehraufwand des Dev-Builds (unminifiziert, React-Entwicklungsbuild)
+ausgesetzt; Zauber und Bossphase 3 im Produktions-Build zu messen, ginge nur mit einer Erkennung des
+Choreografiebeginns ohne Testschnittstelle (z. B. über die Antwort von `combat/action` und eine feste Verzögerung)
+und mit gepinnten Seeds, die der Produktionsserver (`app.env` production) nicht annimmt – nicht gemacht.
 
 **Befund:**
 - **Niedrig** hält in Leerlauf, normalen Zaubern, Feuerwyrm und Frosttitan 50–60 fps; die übrigen Signaturzauber
@@ -438,7 +471,9 @@ bei Niedrig (z. B. Bossphase 3 Leerlauf Niedrig 48 im Batch, 60 in einem Vorlauf
 - **Echte Geräte** (iPhone/Android): keine. Alle Zahlen sind Emulation.
 - **GPU-Speicher/Texturspeicher des Kampfes**: `perfStats()` gibt es nur für die Weltszene; für `BattleScene` keine Zählung.
 - **Long Tasks** und Eingabeverzögerung: nicht erfasst.
-- **Fps im Produktions-Build**: nicht möglich ohne Testschnittstelle (nur im Dev-Build); gemessen im Dev-Build.
+- **Fps im Produktions-Build**: nur Arena-Leerlauf gemessen (Gegenprobe oben). Zauber, Signaturzauber und Bossphase 3
+  nur im Dev-Build: Die Messung findet den Beginn jeder Choreografie über `__arcantisTest` (nur im Dev-Build), und der
+  Boss sowie die gepinnten Seeds gibt es nur in der Gate-Instanz (Testinhalt, `app.env` testing).
 - **Wärmedrosselung, Akku, Speicherdruck** eines Telefons: im Container nicht nachbildbar.
 - **Brotli/gzip auf Hetzner**: nicht geprüft, ob der Server komprimiert; deshalb beide Varianten simuliert.
 - **Kampf auf langsamen Netzen mit Bossmusik**: die Ladezeit ist nur für den ersten regulären Kampf gemessen, nicht
@@ -457,6 +492,7 @@ node tools/perf/bundle-report.mjs > bundle.json
 node tools/perf/profile-battle.mjs load --net fast3g --compress none --runs 3 --out load.json
 node tools/perf/profile-battle.mjs fps --scenario inferno --runs 3 --out fps-inferno.json   # frost … chronos, boss
 node tools/perf/profile-battle.mjs fps --scenario inferno --profiles high --cpu 1 --dpr 1   # Gegenprobe
+node tools/perf/profile-battle.mjs prodidle --profiles low,high,ultra --runs 3                 # Leerlauf im Produktions-Build
 ```
 
 Jeder Lauf legt Testkonten in der Dev-Datenbank an (`perf-battle-…@arcantis.test` bzw. `e2e-perf-battle-…`). Ein

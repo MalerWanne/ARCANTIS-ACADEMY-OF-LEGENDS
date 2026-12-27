@@ -1,0 +1,448 @@
+{
+ "tool": "tools/perf/profile-battle.mjs",
+ "mode": "prodidle",
+ "date": "2026-12-27T14:44:38.272Z",
+ "label": "simuliert (Chromium-Emulation im Container, headless)",
+ "viewport": {
+  "width": 844,
+  "height": 390
+ },
+ "deviceScaleFactor": 2,
+ "isMobile": true,
+ "cpuThrottlingRate": 4,
+ "server": "Produktions-Build (public/), regulärer Inhalt, Übungspuppe",
+ "samples": [
+  {
+   "run": 1,
+   "profile": "low",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 179,
+     "spanMs": 2983,
+     "fps": 59.7,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.7,
+     "frameMsMax": 33.3,
+     "fpsP5": 59.9,
+     "heapMBMedian": 36.2,
+     "heapMBMax": 37.7
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 172,
+     "spanMs": 2983,
+     "fps": 57.3,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.5,
+     "heapMBMedian": 39.2,
+     "heapMBMax": 40.6
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 174,
+     "spanMs": 2983,
+     "fps": 58,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 50,
+     "fpsP5": 59.5,
+     "heapMBMedian": 37.2,
+     "heapMBMax": 38.6
+    }
+   ],
+   "storedProfile": {
+    "setting": "low",
+    "canvasRatio": 0.75
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 1,
+   "profile": "high",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 64,
+     "spanMs": 2950,
+     "fps": 21.4,
+     "frameMsMedian": 50,
+     "frameMsP95": 50.1,
+     "frameMsMax": 66.7,
+     "fpsP5": 20,
+     "heapMBMedian": 35.6,
+     "heapMBMax": 36.8
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 65,
+     "spanMs": 2950,
+     "fps": 21.7,
+     "frameMsMedian": 50,
+     "frameMsP95": 50.1,
+     "frameMsMax": 66.7,
+     "fpsP5": 20,
+     "heapMBMedian": 38.2,
+     "heapMBMax": 39.4
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 66,
+     "spanMs": 2950,
+     "fps": 22,
+     "frameMsMedian": 50,
+     "frameMsP95": 50.1,
+     "frameMsMax": 66.7,
+     "fpsP5": 20,
+     "heapMBMedian": 40.5,
+     "heapMBMax": 41.6
+    }
+   ],
+   "storedProfile": {
+    "setting": "high",
+    "canvasRatio": 1.5
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 1,
+   "profile": "ultra",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 40,
+     "spanMs": 2917,
+     "fps": 13.4,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 100,
+     "frameMsMax": 100,
+     "fpsP5": 10,
+     "heapMBMedian": 39.6,
+     "heapMBMax": 40.4
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 40,
+     "spanMs": 2883,
+     "fps": 13.5,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 83.4,
+     "frameMsMax": 100,
+     "fpsP5": 12,
+     "heapMBMedian": 41.3,
+     "heapMBMax": 42.2
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 40,
+     "spanMs": 2850,
+     "fps": 13.7,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 83.4,
+     "frameMsMax": 100,
+     "fpsP5": 12,
+     "heapMBMedian": 34.3,
+     "heapMBMax": 34.7
+    }
+   ],
+   "storedProfile": {
+    "setting": "ultra",
+    "canvasRatio": 2
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 2,
+   "profile": "low",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 173,
+     "spanMs": 2983,
+     "fps": 57.7,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.5,
+     "heapMBMedian": 35.9,
+     "heapMBMax": 37.4
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 177,
+     "spanMs": 2983,
+     "fps": 59,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.7,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.9,
+     "heapMBMedian": 38.9,
+     "heapMBMax": 40.4
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 179,
+     "spanMs": 2983,
+     "fps": 59.7,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.5,
+     "heapMBMedian": 37,
+     "heapMBMax": 38.4
+    }
+   ],
+   "storedProfile": {
+    "setting": "low",
+    "canvasRatio": 0.75
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 2,
+   "profile": "high",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 65,
+     "spanMs": 2917,
+     "fps": 21.9,
+     "frameMsMedian": 50,
+     "frameMsP95": 66.6,
+     "frameMsMax": 66.7,
+     "fpsP5": 15,
+     "heapMBMedian": 40.4,
+     "heapMBMax": 41.7
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 69,
+     "spanMs": 2967,
+     "fps": 22.9,
+     "frameMsMedian": 49.9,
+     "frameMsP95": 50.1,
+     "frameMsMax": 66.6,
+     "fpsP5": 20,
+     "heapMBMedian": 34.9,
+     "heapMBMax": 35.9
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 66,
+     "spanMs": 2950,
+     "fps": 22,
+     "frameMsMedian": 50,
+     "frameMsP95": 50.1,
+     "frameMsMax": 66.7,
+     "fpsP5": 20,
+     "heapMBMedian": 37.4,
+     "heapMBMax": 38.4
+    }
+   ],
+   "storedProfile": {
+    "setting": "high",
+    "canvasRatio": 1.5
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 2,
+   "profile": "ultra",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 39,
+     "spanMs": 2933,
+     "fps": 13,
+     "frameMsMedian": 75,
+     "frameMsP95": 100,
+     "frameMsMax": 100,
+     "fpsP5": 10,
+     "heapMBMedian": 39.5,
+     "heapMBMax": 40.4
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 36,
+     "spanMs": 2866,
+     "fps": 12.2,
+     "frameMsMedian": 83.3,
+     "frameMsP95": 116.7,
+     "frameMsMax": 133.3,
+     "fpsP5": 8.6,
+     "heapMBMedian": 34.1,
+     "heapMBMax": 40.8
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 40,
+     "spanMs": 2917,
+     "fps": 13.4,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 83.4,
+     "frameMsMax": 100,
+     "fpsP5": 12,
+     "heapMBMedian": 34.3,
+     "heapMBMax": 34.7
+    }
+   ],
+   "storedProfile": {
+    "setting": "ultra",
+    "canvasRatio": 2
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 3,
+   "profile": "low",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 177,
+     "spanMs": 2983,
+     "fps": 59,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.5,
+     "heapMBMedian": 36.1,
+     "heapMBMax": 40.4
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 173,
+     "spanMs": 2967,
+     "fps": 58,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.5,
+     "heapMBMedian": 38.2,
+     "heapMBMax": 39.6
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 177,
+     "spanMs": 2983,
+     "fps": 59,
+     "frameMsMedian": 16.7,
+     "frameMsP95": 16.8,
+     "frameMsMax": 33.4,
+     "fpsP5": 59.5,
+     "heapMBMedian": 36.2,
+     "heapMBMax": 40.6
+    }
+   ],
+   "storedProfile": {
+    "setting": "low",
+    "canvasRatio": 0.75
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 3,
+   "profile": "high",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 68,
+     "spanMs": 2933,
+     "fps": 22.8,
+     "frameMsMedian": 50,
+     "frameMsP95": 50.1,
+     "frameMsMax": 50.1,
+     "fpsP5": 20,
+     "heapMBMedian": 40.1,
+     "heapMBMax": 41.3
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 67,
+     "spanMs": 2933,
+     "fps": 22.5,
+     "frameMsMedian": 49.9,
+     "frameMsP95": 50.1,
+     "frameMsMax": 99.9,
+     "fpsP5": 20,
+     "heapMBMedian": 35.2,
+     "heapMBMax": 41.7
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 67,
+     "spanMs": 2933,
+     "fps": 22.5,
+     "frameMsMedian": 50,
+     "frameMsP95": 50.1,
+     "frameMsMax": 66.6,
+     "fpsP5": 20,
+     "heapMBMedian": 35.6,
+     "heapMBMax": 36.7
+    }
+   ],
+   "storedProfile": {
+    "setting": "high",
+    "canvasRatio": 1.5
+   },
+   "errors": [],
+   "failed": []
+  },
+  {
+   "run": 3,
+   "profile": "ultra",
+   "idle": [
+    {
+     "label": "prod-idle#1",
+     "frames": 42,
+     "spanMs": 2900,
+     "fps": 14.1,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 83.4,
+     "frameMsMax": 100,
+     "fpsP5": 12,
+     "heapMBMedian": 39.9,
+     "heapMBMax": 40.8
+    },
+    {
+     "label": "prod-idle#2",
+     "frames": 41,
+     "spanMs": 2900,
+     "fps": 13.8,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 83.4,
+     "frameMsMax": 100.1,
+     "fpsP5": 12,
+     "heapMBMedian": 38.1,
+     "heapMBMax": 42.1
+    },
+    {
+     "label": "prod-idle#3",
+     "frames": 45,
+     "spanMs": 2933,
+     "fps": 15,
+     "frameMsMedian": 66.7,
+     "frameMsP95": 83.4,
+     "frameMsMax": 83.4,
+     "fpsP5": 12,
+     "heapMBMedian": 34.2,
+     "heapMBMax": 34.7
+    }
+   ],
+   "storedProfile": {
+    "setting": "ultra",
+    "canvasRatio": 2
+   },
+   "errors": [],
+   "failed": []
+  }
+ ]
+}
