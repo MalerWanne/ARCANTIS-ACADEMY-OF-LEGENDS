@@ -1,10 +1,23 @@
 # Tests
 
-> Status: Stand Regressionslauf nach M3-C Teil A+B (26.12.2026, Task 6; Zählungen: Vitest 220, PHPUnit 624 / 67 104 Assertions, Playwright 47). Davor Abschlussreview-Welle M3-B (18.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 588 / 63 699 Assertions, Playwright 47; Paketabschluss davor: PHPUnit 580 / 64 075; davor M3-A-Fix-Welle: PHPUnit 203 / 8310; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
+> Status: Stand Paketabschluss M3-C (Task 29, 27.12.2026; Zählungen: Vitest 992 in 62 Dateien (nach Nr. 100 a: 993), PHPUnit 646 / 64 197 Assertions (1 absichtlich übersprungen), Playwright 125 bestanden / 93 übersprungen (Nachweis-Läufe) / 0 fehlgeschlagen von 218). Davor Regressionslauf nach M3-C Teil A+B (26.12.2026, Task 6; Zählungen: Vitest 220, PHPUnit 624 / 67 104 Assertions, Playwright 47). Davor Abschlussreview-Welle M3-B (18.12.2026, Version 0.3.0-m2q; Zählungen: Vitest 220, PHPUnit 588 / 63 699 Assertions, Playwright 47; Paketabschluss davor: PHPUnit 580 / 64 075; davor M3-A-Fix-Welle: PHPUnit 203 / 8310; Paketabschluss davor: Vitest 218, PHPUnit 200 / 7461, Playwright 44; siehe unten und `PROGRESS.md`; vorher Abnahme M2-Quality Task 15, 14.12.2026); die Dateitabellen für Vitest und PHPUnit unten sind noch auf M1-Stand und nennen nicht alle Dateien – maßgeblich sind die Zählungen hier und in `PROGRESS.md`. Alle Befehle und Testdateien existieren im Repository. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt. Simulierte Mobilgeräte (Playwright-Emulation) sind **keine** Tests auf echten iOS-/Android-Geräten.
 
 ## Implementiert (M1)
 
 ### Zuletzt verifizierte Ergebnisse
+
+**Regression Paketabschluss M3-C (Task 29, 27.12.2026)** – alle Läufe nacheinander in einer frisch gestarteten lokalen MariaDB 10.11 (selbst gestartet, danach per PID beendet), Entwicklungsdatenbank mit `php backend/bin/arcantis migrate` geprüft (keine ausstehende Migration, Stand 0009), vor Playwright `php backend/bin/arcantis ratelimit:clear`:
+
+| Prüfung | Ergebnis |
+|---|---|
+| PHPUnit (alle drei Suiten in einem Lauf: `unit` 359, `integration` 277, `http-race` 10) | **OK – 646 Tests, 64 197 Assertions, 1 absichtlich übersprungen** (`BalanceTargetsTest::testSchoolVersusSchoolIsInformational`), 4:31 min |
+| PHPStan Level 8 | `[OK] No errors` |
+| `npm run typecheck` / `npm run lint` | beide ohne Fehler |
+| `npm test` (Vitest) | **992 Tests in 62 Dateien grün** (16 s); nach der Behebung des Bossnamens in der Welt (Commit `fbf6897`, KNOWN_ISSUES Nr. 100 a) **993** |
+| `npm run build` | erfolgreich, übliche Chunk-Warnung (`createGame` 1.804,5 kB / 487,5 kB gzip) |
+| `npm run e2e -- --trace off` (alle Projekte: `desktop`, `phone-landscape-sim` = 844×390 **simuliert**, `gate` = Gate-Instanz mit Testinhalt) | **125 bestanden, 93 übersprungen (Nachweis-Läufe ohne Umgebungsvariable), 0 fehlgeschlagen** von 218, 52,4 min, `retries: 0`; je Projekt bestanden: `desktop` 83, `gate` 30, `phone-landscape-sim` 12. Die bekannten Wackeltests `world.spec.ts:556` und `hud.spec.ts:199` (KNOWN_ISSUES Nr. 87) waren in diesem Lauf grün |
+
+Ältere Stände (historisch):
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -151,7 +164,7 @@ das Layout dieser Abläufe ist dasselbe Kampf-HUD, das `battle-cards` auf allen 
 Mobilfunknetze und echte App-Wechsel (iOS/Android) sind nicht geprüft.
 
 ### Screenshots
-`node tools/screenshot.mjs <url> <datei> [breite] [höhe]` – für die visuelle Prüfung auf 667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430 (Ausgabe in `screenshots/`, gitignored). Die Abnahme-Screenshots von Task 15 (`screenshots/t15-*`) entstanden mit einem Ablaufskript außerhalb des Repos (Headless-Chromium, Gerätefaktor 1, Touch-Emulation unter 1000 px Breite) – **simuliert**.
+`node tools/screenshot.mjs <url> <datei> [breite] [höhe]` – für die visuelle Prüfung auf 667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430 (Ausgabe in `screenshots/`, gitignored). Die Abnahme-Screenshots von Task 15 (`screenshots/t15-*`) entstanden mit einem Ablaufskript außerhalb des Repos (Headless-Chromium, Gerätefaktor 1, Touch-Emulation unter 1000 px Breite) – **simuliert**. Die Abschlussaufnahmen von M3-C (Bogen je Viewport für Trainingsarena, Boss, Arenen, Signaturzauber, Ergebnisse und Welt) liegen in `docs/reviews/img/2026-12-M3C-final/` und stammen aus den Nachweisläufen (`ARCANTIS_GATE_EVIDENCE`, `ARCANTIS_BOSS_EVIDENCE`, `ARCANTIS_SIG_EVIDENCE`, `ARCANTIS_ARENA_OUT`) sowie `battle-result.spec.ts` – ebenfalls **simuliert** (`docs/reviews/2026-12-M3C-final.md`).
 
 ## Geplant
 

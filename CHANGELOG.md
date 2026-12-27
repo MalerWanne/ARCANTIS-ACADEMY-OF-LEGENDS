@@ -32,7 +32,7 @@ Aus der Server-Engine wird ein spielbarer, inszenierter Kampf im Browser. Die Ve
 - Gate-Assets mit Restfarbsäumen (Nr. 84/88), Spielfigur stilistisch fremd neben den gemalten Figuren, Klänge nicht nach Gehör geprüft, Gegner-/Oberflächenklänge prozedural (Nr. 51, `ASSET_LICENSES.md`)
 - Wackeltests `world.spec.ts:556` (Joystick) und `hud.spec.ts:199` (Nr. 87)
 - Nr. 56–99 im Einzelnen
-- Tests: siehe Abschlussbericht und `PROGRESS.md` (Regression vom 27.12.2026)
+- Tests (Regression vom 27.12.2026): PHPUnit 646 / 64 197 Zusicherungen (1 bewusst übersprungen), PHPStan Level 8 ohne Fehler, Vitest 993, Playwright 125 bestanden / 93 übersprungen / 0 rot von 218 – Browserprüfungen nur Emulation; Einzelheiten im Abschlussbericht und in `PROGRESS.md`
 
 ## Unveröffentlicht – M3-B (Kampf-Engine, Server, 18.12.2026)
 
