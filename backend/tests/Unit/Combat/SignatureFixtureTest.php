@@ -11,7 +11,7 @@ use Arcantis\Domain\Combat\Engine\RoundResolver;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Seeds von e2e/battle-signatures.spec.ts (M3-C Task 21): je Schule eine Figur der Stufe 5 mit Signatur- und
+ * Seeds von e2e/battle-signatures.spec.ts (M3-C Task 21, ab Task 22 alle acht Schulen außer Inferno, das Gate): je Schule eine Figur der Stufe 5 mit Signatur- und
  * Grundzauber gegen den Feuergeist des Testinhalts (backend/tests/Support/fixtures/content-gate). Plan: aussetzen, bis
  * der Signaturzauber auf der Hand und bezahlbar ist, dann wirken. Geprüft wird, dass die Figur dabei lebt – so fällt
  * eine Balanceänderung hier auf statt erst im langen Browserlauf.
@@ -24,6 +24,10 @@ final class SignatureFixtureTest extends TestCase
         'tempest' => ['tempest.auge_des_sturms', 'tempest.blitzschlag', 1],
         'nature' => ['nature.waechter_des_weltenbaums', 'nature.lebensfunke', 5],
         'umbra' => ['umbra.fluch_der_finsternis', 'umbra.schattenklinge', 10],
+        // Task 22
+        'celestial' => ['celestial.ruf_des_sonnenphoenix', 'celestial.lichtstrahl', 1],
+        'astral' => ['astral.sternenkatastrophe', 'astral.sternenfunke', 3],
+        'chronos' => ['chronos.zerbrochene_ewigkeit', 'chronos.zeitimpuls', 5],
     ];
 
     public function testSeedsReachTheSignatureAlive(): void

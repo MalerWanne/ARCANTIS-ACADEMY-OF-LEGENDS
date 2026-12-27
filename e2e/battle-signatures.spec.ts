@@ -6,14 +6,15 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { APPEARANCE, apiSession, uniqueEmail, uniqueName, PASSWORD, clearRateLimits } from './helpers';
 
-// Signaturzauber Teil D (M3-C Task 21): Zorn des Frosttitans, Auge des Sturms, Wächter des Weltenbaums, Fluch der
-// Finsternis – je ein echter Kampf gegen die Gate-Instanz (Projekt `gate`, Testinhalt
+// Signaturzauber Teil D (M3-C Task 21 und 22): Zorn des Frosttitans, Auge des Sturms, Wächter des Weltenbaums, Fluch der
+// Finsternis, Ruf des Sonnenphönix, Sternenkatastrophe, Zerbrochene Ewigkeit – je ein echter Kampf gegen die Gate-Instanz (Projekt `gate`, Testinhalt
 // backend/tests/Support/fixtures/content-gate/, Feuergeist am Spawn gate_fire_spirit; Ruling 4: nur Testinhalt).
 // Eine Figur der Schule (Stufe 5, Deck: Signaturzauber + Grundzauber) setzt aus, bis der Signaturzauber bezahlbar ist,
 // und wirkt ihn dann. Aufgenommen werden ein Bildstreifen (alle ~300 ms ein Bild über die ganze Choreografie) und ein
 // Video bzw. ein Schlüsselbild je Viewport. Alle Viewports sind Browser-Emulation, keine echten Geräte.
 // Ausgabe: ARCANTIS_SIG_OUT (Standard test-results/battle-signatures, nicht im Repository).
-// ARCANTIS_SIG_EVIDENCE=1 schaltet die Bildmatrix (667×375, 844×390, 1180×820, 1920×1080) und Profil Niedrig ein.
+// ARCANTIS_SIG_EVIDENCE=1 schaltet die Bildmatrix (667×375, 844×390, 1180×820, 1920×1080), Profil Niedrig und (ab
+// Task 22) ein Schlüsselbild mit reduzierter Bewegung ein.
 
 const OUT = process.env.ARCANTIS_SIG_OUT ?? 'test-results/battle-signatures';
 const EVIDENCE = process.env.ARCANTIS_SIG_EVIDENCE === '1';
@@ -27,7 +28,13 @@ const SIGS: Sig[] = [
   { school: 'tempest', key: 'tempest.auge_des_sturms', name: 'Auge des Sturms', basic: 'tempest.blitzschlag', keyFrameMs: 2700, summon: false, seed: 1 },
   { school: 'nature', key: 'nature.waechter_des_weltenbaums', name: 'Wächter des Weltenbaums', basic: 'nature.lebensfunke', keyFrameMs: 2700, summon: true, seed: 5 },
   { school: 'umbra', key: 'umbra.fluch_der_finsternis', name: 'Fluch der Finsternis', basic: 'umbra.schattenklinge', keyFrameMs: 2450, summon: true, seed: 10 },
+  // Task 22: Schlüsselbild Sturzflug des Phönix, Einschlag der Sternenfragmente, Zerspringen des Zifferblatts.
+  { school: 'celestial', key: 'celestial.ruf_des_sonnenphoenix', name: 'Ruf des Sonnenphönix', basic: 'celestial.lichtstrahl', keyFrameMs: 3150, summon: true, seed: 1 },
+  { school: 'astral', key: 'astral.sternenkatastrophe', name: 'Sternenkatastrophe', basic: 'astral.sternenfunke', keyFrameMs: 2750, summon: false, seed: 3 },
+  { school: 'chronos', key: 'chronos.zerbrochene_ewigkeit', name: 'Zerbrochene Ewigkeit', basic: 'chronos.zeitimpuls', keyFrameMs: 3350, summon: true, seed: 5 },
 ];
+/** Neue Schulen aus Task 22 (zusätzlich ein Schlüsselbild mit reduzierter Bewegung). */
+const TASK22 = new Set(['celestial', 'astral', 'chronos']);
 
 type Hooks = {
   position(): { map: string; x: number; y: number } | null;
@@ -204,6 +211,14 @@ test.describe('Signaturzauber Teil D – Aufnahmen (ARCANTIS_SIG_EVIDENCE=1)', (
         test.setTimeout(240_000);
         const r = await fight(browser, { tag: `${sig.school}-key`, sig, vp, profile: 'high', keyFrame: true });
         expect(r.keyFrame).not.toBeNull();
+      });
+    }
+    if (TASK22.has(sig.school)) {
+      test(`${sig.name}: Schlüsselbild 844×390 Hoch, reduzierte Bewegung`, async ({ browser }) => {
+        test.setTimeout(240_000);
+        const r = await fight(browser, { tag: `${sig.school}-key-reduced`, sig, vp: { width: 844, height: 390, touch: true, dpr: 1 }, profile: 'high', keyFrame: true, reducedMotion: true });
+        expect(r.keyFrame).not.toBeNull();
+        if (sig.summon) expect(r.summonsSeen, 'Beschwörung auch ohne Bewegung').toBe(1);
       });
     }
     test(`${sig.name}: Profil Niedrig 844×390 (Bildstreifen)`, async ({ browser }) => {
