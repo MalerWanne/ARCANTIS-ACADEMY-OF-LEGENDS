@@ -265,22 +265,31 @@ export const ENEMY_RIGS: Record<string, EnemyRigDef> = {
     flinch: [['head', 0.12], ['torso', 0.05]], fall: 'crumble',
   }),
 
-  // Boss „The Forgotten Guardian“: Archivhüter in Robe mit goldenem Kragen, Helm mit glühenden Augen,
-  // Grimoire in der einen, Stab mit Kristall in der anderen Hand, goldener Reif.
-  forgotten_guardian: rig('forgotten_guardian', 'neutral', 1.55, [
-    { id: 'crest', pivot: [0.5, 0.5], parent: 'head', z: 0, at: [0, -14], size: [52, 52], shape: 'ring', color: GOLD, minProfile: 'high', deco: ['glow'] },
-    { id: 'robe', pivot: [0.5, 1], z: 1, at: [0, 0], size: [60, 64], shape: 'drape', color: ROYAL, deco: ['runes'] },
-    { id: 'staff', pivot: [0.5, 0.7], parent: 'armR', z: 1, at: [0, 32], size: [6, 90], shape: 'capsule', color: '#6b4a1c' },
-    { id: 'staffGem', pivot: [0.5, 0.5], parent: 'staff', z: 2, at: [0, -62], size: [12, 16], shape: 'diamond', color: VIOLET, deco: ['glow'] },
-    { id: 'armR', pivot: [0.5, 0.08], parent: 'torso', z: 2, at: [21, -28], rot: -0.2, size: [12, 36], shape: 'capsule', color: '#4a3680' },
-    { id: 'torso', pivot: [0.5, 1], z: 3, at: [0, -58], size: [38, 34], shape: 'roundRect', color: '#4a3680' },
-    { id: 'mantle', pivot: [0.5, 0.5], parent: 'torso', z: 4, at: [0, -30], size: [56, 22], shape: 'crescent', color: GOLD },
-    { id: 'head', pivot: [0.5, 0.9], parent: 'torso', z: 5, at: [0, -32], size: [24, 28], shape: 'ellipse', color: '#1a1230', deco: ['glowEyes'] },
-    { id: 'armL', pivot: [0.5, 0.08], parent: 'torso', z: 6, at: [-21, -28], rot: 0.3, size: [12, 36], shape: 'capsule', color: '#4a3680' },
-    { id: 'tome', pivot: [0.5, 0.3], parent: 'armL', z: 7, at: [0, 34], size: [30, 22], shape: 'book', color: '#7a3b2a', deco: ['runes'] },
+  // Boss „The Forgotten Guardian“ (gemalt, Task 24): Wächter aus Bücherregalen und Stein – Kapuzenkopf mit goldenen
+  // Augen, Brustregal mit arkanem Herz, Schulterkronen voller Bücher, Steinarme, Bronzestab mit schwebendem Folianten,
+  // Beine aus Regalbrettern mit Buchseiten. Teile aus dem Zerlegen von boss/forgotten_guardian.png (battleArt.json).
+  // Deutlich größer als jeder reguläre Gegner (scale 1,8; Runengolem 1,25); auf kleinen Bildschirmen deckelt fitFigure.
+  forgotten_guardian: rig('forgotten_guardian', 'neutral', 1.8, [
+    cutPart('forgotten_guardian', { id: 'legs', z: 0, shape: 'drape', color: ROYAL, deco: ['runes'] }, { pivot: [0.46, 0.93], at: [0, -1], size: [44, 59] }),
+    cutPart('forgotten_guardian', { id: 'armR', parent: 'torso', z: 1, shape: 'capsule', color: STONE }, { pivot: [0.54, 0.12], at: [17, -18], size: [14, 43] }),
+    cutPart('forgotten_guardian', { id: 'torso', parent: 'legs', z: 2, shape: 'roundRect', color: WOOD, deco: ['runes'] }, { pivot: [0.41, 0.97], at: [-1, -54], size: [38, 41] }),
+    cutPart('forgotten_guardian', { id: 'staff', parent: 'armL', z: 3, shape: 'capsule', color: '#6b4a1c' }, { pivot: [0.64, 0.3], at: [-10, 7], size: [8, 89] }),
+    cutPart('forgotten_guardian', { id: 'armL', parent: 'torso', z: 4, shape: 'capsule', color: STONE }, { pivot: [0.89, 0.22], at: [-11, -14], size: [16, 18] }),
+    cutPart('forgotten_guardian', { id: 'head', parent: 'torso', z: 5, shape: 'ellipse', color: STONE_DARK, deco: ['glowEyes'] }, { pivot: [0.46, 0.97], at: [1, -29], size: [15, 17] }),
+    cutPart('forgotten_guardian', { id: 'page', parent: 'legs', z: 6, shape: 'book', color: LINEN }, { pivot: [0.47, 0.49], at: [-23, -15], size: [10, 10] }),
+    cutPart('forgotten_guardian', { id: 'tome', parent: 'staff', z: 7, shape: 'book', color: VIOLET, deco: ['glow'] }, { pivot: [0.52, 0.5], at: [0, -33], size: [14, 14] }),
   ], {
-    period: 3200, breathe: 'torso', heavy: true, sway: [['staff', 0.04]], strike: [['armR', 0.9], ['armL', 0.5]], lunge: 8,
-    raise: [['armL', 2.0], ['armR', -0.6]], fall: 'dissolve',
+    // Nähte (battleArt.json): Stab–Beine und Arm–Rumpf liegen in einer Kette – Rumpf + Arm + Stab bleiben ≤ SEAM_ROT_LIMIT.
+    // Foliant und Seite schweben frei und dürfen weiter pendeln.
+    period: 3400, breathe: 'torso', heavy: true,
+    sway: [['tome', 0.1], ['page', 0.35], ['staff', 0.03], ['head', 0.03], ['armR', 0.025]],
+    strike: [['armL', 0.16], ['torso', -0.05], ['tome', 0.3]], lunge: 7, raise: [['armL', -0.16], ['head', -0.07], ['tome', -0.35]],
+    flinch: [['head', 0.1], ['torso', 0.04], ['page', 0.5]], fall: 'crumble',
+    extra: {
+      idle: [{ t: 0, part: 'tome', y: 0 }, { t: 1700, part: 'tome', y: -2.5 }, { t: 3400, part: 'tome', y: 0 },
+        { t: 0, part: 'page', y: 0 }, { t: 1700, part: 'page', y: -3 }, { t: 3400, part: 'page', y: 0 }],
+      cast: [{ t: 0, part: 'tome', y: 0 }, { t: 300, part: 'tome', y: -6 }, { t: 600, part: 'tome', y: -6 }, { t: 850, part: 'tome', y: 0 }],
+    },
   }),
 
   // Arkaner Kristall (gemalt, Task 20; Beschwörung des Bosses): schwebender Kristall mit Lichtring, zwei kreisende

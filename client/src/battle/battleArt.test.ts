@@ -138,8 +138,8 @@ describe('Feuerwyrm (Beschwörung, zerlegt)', () => {
   });
 });
 
-/** Gegner der Serienproduktion (Task 20): gemalt, zerlegt, je acht Animationen. */
-const SERIES = ['training_dummy', 'enchanted_broom', 'book_wyrm', 'shadow_spirit', 'frostling', 'crystal_warden', 'rune_golem', 'arcane_crystal'] as const;
+/** Gegner der Serienproduktion (Task 20, Boss Task 24): gemalt, zerlegt, je acht Animationen. */
+const SERIES = ['training_dummy', 'enchanted_broom', 'book_wyrm', 'shadow_spirit', 'frostling', 'crystal_warden', 'rune_golem', 'arcane_crystal', 'forgotten_guardian'] as const;
 /** Gemalte Teile je Gegner (alle übrigen Teile sind prozedurale Lichtscheine ohne Bild). */
 const SERIES_PARTS: Record<(typeof SERIES)[number], string[]> = {
   training_dummy: ['armL', 'armR', 'base', 'head', 'torso'],
@@ -150,6 +150,7 @@ const SERIES_PARTS: Record<(typeof SERIES)[number], string[]> = {
   crystal_warden: ['armL', 'body', 'head', 'shards', 'shield'],
   rune_golem: ['armL', 'armR', 'head', 'legs', 'torso'],
   arcane_crystal: ['crystal', 'shardA', 'shardB', 'sigil'],
+  forgotten_guardian: ['armL', 'armR', 'head', 'legs', 'page', 'staff', 'tome', 'torso'],
 };
 
 describe.each(SERIES)('Gegner %s (gemalt, zerlegt, Task 20)', (key) => {

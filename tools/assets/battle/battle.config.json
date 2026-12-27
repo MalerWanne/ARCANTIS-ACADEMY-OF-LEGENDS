@@ -118,6 +118,21 @@
    ]
   },
   {
+   "name": "forgotten_guardian", "raw": "series", "src": "boss/forgotten_guardian.png", "dir": "enemies/forgotten_guardian", "keyPrefix": "enemy:forgotten_guardian:", "keyTol": [60, 120],
+   "minIsland": 30000, "unitsPerPx": 0.0714, "res": 6, "foot": [520, 1460], "underlap": 26, "feather": 7,
+   "unmixPink": [[[80, 0], [330, 0], [330, 300], [80, 300]], [[380, 360], [600, 360], [600, 640], [380, 640]], [[540, 190], [660, 190], [660, 330], [540, 330]]],
+   "parts": [
+    { "id": "tome", "z": 7, "parent": "staff", "free": true, "pivot": [205, 125], "poly": [[90, 0], [335, 0], [335, 222], [90, 222]] },
+    { "id": "page", "z": 6, "parent": "legs", "free": true, "pivot": [200, 1235], "poly": [[126, 1166], [282, 1166], [282, 1306], [126, 1306]] },
+    { "id": "head", "z": 5, "parent": "torso", "pivot": [520, 288], "poly": [[400, 50], [635, 50], [635, 255], [602, 292], [440, 294], [400, 255]] },
+    { "id": "armL", "z": 4, "parent": "torso", "pivot": [352, 492], "poly": [[150, 462], [330, 440], [374, 470], [374, 700], [262, 700], [150, 668]] },
+    { "id": "staff", "z": 3, "parent": "armL", "pivot": [208, 592], "fill": [[[195, 1166], [228, 1166], [228, 1306], [195, 1306]]], "poly": [[130, 222], [262, 222], [262, 330], [240, 330], [240, 1470], [176, 1470], [176, 330], [130, 330]] },
+    { "id": "torso", "z": 2, "parent": "legs", "pivot": [505, 690], "poly": [[280, 230], [400, 230], [400, 50], [635, 50], [835, 150], [835, 395], [655, 395], [655, 600], [700, 650], [705, 705], [300, 705], [280, 470]] },
+    { "id": "armR", "z": 1, "parent": "torso", "pivot": [738, 440], "poly": [[655, 395], [850, 395], [850, 975], [692, 975], [692, 650], [655, 600]] },
+    { "id": "legs", "z": 0, "pivot": [520, 1450], "rest": true }
+   ]
+  },
+  {
    "name": "arcane_crystal", "raw": "series", "src": "enemies/arcane_crystal.png", "dir": "enemies/arcane_crystal", "keyPrefix": "enemy:arcane_crystal:", "keyTol": [60, 120],
    "minIsland": 60, "unitsPerPx": 0.1205, "res": 4, "foot": [500, 900], "underlap": 24, "feather": 6, "unmixPink": [[[250, 280], [800, 280], [800, 560], [250, 560]], [[320, 830], [690, 830], [690, 940], [320, 940]]],
    "parts": [
