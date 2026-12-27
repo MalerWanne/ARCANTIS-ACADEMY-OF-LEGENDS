@@ -90,7 +90,7 @@ export const SUMMON_RIGS: Record<string, EnemyRigDef> = {
   // Riesige magische Uhr (Task 22): Zahnradring mit Turmspitze, Zifferblatt aus Glas, zwei frei drehbare Zeiger
   // (Pipeline: free, das Zifferblatt darunter übermalt), Pendel. Im Leerlauf läuft der Minutenzeiger rückwärts, das
   // Pendel schwingt; Wirken = Stundenzeiger dreht zurück, Angriff = Zeiger schnellen vor.
-  giant_clock: summonRig('giant_clock', 2.1, [
+  giant_clock: summonRig('giant_clock', 2.6, [
     cutPart('giant_clock', { id: 'pendant', parent: 'ring', z: 1, shape: 'capsule', color: '#c9a050' }, { pivot: [0.5, 0.13], at: [0, 29], size: [15, 38] }),
     cutPart('giant_clock', { id: 'ring', z: 2, shape: 'ellipse', color: '#c9a050' }, { pivot: [0.5, 0.58], at: [0, -61], size: [62, 69] }),
     cutPart('giant_clock', { id: 'dial', parent: 'ring', z: 3, shape: 'ellipse', color: '#1f6f78' }, { pivot: [0.5, 0.5], at: [0, 0], size: [45, 45] }),

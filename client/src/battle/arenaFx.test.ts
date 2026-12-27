@@ -31,7 +31,7 @@ function fakeScene() {
   const cam = { zoom: 1, cx: 0, cy: 0, resetFX: vi.fn(), setZoom(z: number) { this.zoom = z; return this; }, centerOn(x: number, y: number) { this.cx = x; this.cy = y; return this; }, zoomTo: vi.fn(), pan: vi.fn(), shake: vi.fn(), setBounds: vi.fn(), removeBounds: vi.fn() };
   const scene = {
     scale: { width: 1000, height: 600 },
-    textures: { exists: () => false, addImage: vi.fn() },
+    textures: { exists: (k: string): boolean => k.length < 0, addImage: vi.fn() },
     cameras: { main: cam },
     tweens,
     add: {

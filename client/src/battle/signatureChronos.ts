@@ -38,8 +38,8 @@ export class ChronosFx extends SigPart {
       this.k.later(i * tick, () => {
         if (!grey.active) return;
         grey.setAlpha(base * (i % 2 ? 0.85 : 0.55));
-        const ring = this.k.ground(scene.add.ellipse(w / 2, h * 0.62, 40, 14).setStrokeStyle(2, GLASS, 0.5).setBlendMode(Phaser.BlendModes.ADD));
-        this.tw({ targets: ring, scale: w / 40, alpha: 0, duration: tick * 0.9, ease: 'Linear', onComplete: () => ring.destroy() });
+        const ring = this.k.ground(scene.add.ellipse(w / 2, h * 0.62, 40, 14).setStrokeStyle(1.5, GLASS, 0.22).setBlendMode(Phaser.BlendModes.ADD));
+        this.tw({ targets: ring, scale: w / 50, alpha: 0, duration: tick * 0.9, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
       });
     }
   }
@@ -97,7 +97,7 @@ export class ChronosFx extends SigPart {
 
   /** Zahnräder (Messing, durchbrochen) schweben langsam durch die Arena und drehen sich, große langsam, kleine schnell. */
   gearDrift(dur: number, count: number, style: FxStyle): void {
-    const { scene, overlay } = this.k;
+    const { scene } = this.k;
     const { width: w, height: h } = scene.scale;
     const s = this.k.fxUnit();
     const c = this.k.color(style, '#d9b45a');
@@ -106,7 +106,8 @@ export class ChronosFx extends SigPart {
     const n = this.k.low ? Math.max(2, Math.ceil(count / 2)) : count;
     for (let i = 0; i < n; i++) {
       const rad = (14 + r() * 26) * s;
-      const g = this.k.track(scene.add.graphics({ x: w * (0.08 + r() * 0.84), y: top + (h - top) * (0.1 + r() * 0.55) }), overlay);
+      // Auf der Bühne hinter Figuren und Namen: schwebende Zahnräder verdecken nie Lebenspunkte.
+      const g = this.k.ground(scene.add.graphics({ x: w * (0.08 + r() * 0.84), y: top + (h - top) * (0.1 + r() * 0.55) }));
       drawGear(g, rad, 8 + Math.floor(rad / (5 * s)), i % 3 === 0 ? c : BRASS);
       g.setAlpha(0);
       const delay = r() * dur * 0.3;
@@ -130,7 +131,8 @@ export class ChronosFx extends SigPart {
     const n = this.k.low ? Math.max(2, Math.ceil(count / 2)) : count;
     for (let i = 0; i < n; i++) {
       const size = (10 + r() * 14) * s;
-      const shard = this.k.track(scene.add.graphics(), overlay).setBlendMode(Phaser.BlendModes.ADD);
+      // Schwebende Splitter hinter Figuren und Namen; nur die aufs Ziel schießenden liegen darüber.
+      const shard = (mode === 'burst' ? this.k.track(scene.add.graphics(), overlay) : this.k.ground(scene.add.graphics())).setBlendMode(Phaser.BlendModes.ADD);
       const tri: Point[] = [{ x: 0, y: -size }, { x: size * 0.45, y: size * (0.2 + r() * 0.5) }, { x: -size * 0.4, y: size * 0.6 }];
       shard.fillStyle(i % 2 ? GLASS : c, 0.45).fillPoints(V(tri), true);
       shard.lineStyle(1.4 * s, GLASS, 0.9).strokePoints(V(tri), true);

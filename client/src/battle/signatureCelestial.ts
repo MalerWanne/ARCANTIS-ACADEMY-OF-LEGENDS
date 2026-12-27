@@ -6,7 +6,7 @@
 // reduzierte Bewegung: nichts fliegt oder wandert – Formen blenden nur ein und aus. Keine Kampfinformation hier.
 import Phaser from 'phaser';
 import { ACTOR_BOX } from './layout';
-import { shaftTexture, vignetteTexture } from './softTextures';
+import { puffTexture, shaftTexture, vignetteTexture } from './softTextures';
 import type { FxStyle, Point } from './stepRunner';
 import type { FxFighter } from './arenaFx';
 import { rng, SigPart, V } from './sigKit';
@@ -26,7 +26,7 @@ export class CelestialFx extends SigPart {
     const { width: w, height: h } = scene.scale;
     const fadeIn = Math.max(80, Math.min(600, dur * 0.15));
     const veil = this.k.ground(scene.add.rectangle(0, 0, w, h, 0x140c02, 1).setOrigin(0).setAlpha(0));
-    this.tw({ targets: veil, alpha: Math.min(0.45, 0.22 * (strength / 0.5)), duration: fadeIn });
+    this.tw({ targets: veil, alpha: Math.min(0.5, 0.3 * (strength / 0.5)), duration: fadeIn });
     this.fadeOut(veil, dur, 0.2);
     const shaft = shaftTexture(scene);
     if (shaft) {
@@ -47,7 +47,7 @@ export class CelestialFx extends SigPart {
           this.tw({ targets: beam, scaleY: full, duration: dur * 0.25, delay: i * 180, ease: 'Cubic.easeOut' });
           this.tw({ targets: beam, rotation: beam.rotation + 0.09, x: x + w * 0.03, duration: dur * 0.7, delay: dur * 0.2, ease: 'Sine.easeInOut' });
         }
-        this.tw({ targets: beam, alpha: 0.3, duration: fadeIn * 1.5, delay: i * 120 });
+        this.tw({ targets: beam, alpha: 0.42, duration: fadeIn * 1.5, delay: i * 120 });
         this.fadeOut(beam, dur, 0.22);
       }
     }
@@ -111,9 +111,14 @@ export class CelestialFx extends SigPart {
     const r = rng(at.x * 3 + count);
     const n = this.k.low ? Math.max(2, Math.ceil(count / 2)) : count;
     const top = this.k.hudBottom();
-    const pool = this.k.ground(scene.add.ellipse(at.x, at.y, 220 * s, 60 * s, c, 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0));
-    this.tw({ targets: pool, alpha: 0.4, duration: Math.max(80, dur * 0.2) });
-    if (this.k.motion) this.tw({ targets: pool, scaleX: 1.15, duration: 700, yoyo: true, repeat: Math.max(0, Math.floor(dur / 1400) - 1), delay: dur * 0.2 });
+    // Lichtsee: weicher Fleck (ohne Textur eine schwache Ellipse – nie eine harte Scheibe).
+    const puff = puffTexture(scene);
+    const pool = this.k.ground(puff
+      ? scene.add.image(at.x, at.y, puff).setDisplaySize(260 * s, 70 * s).setTint(c)
+      : scene.add.ellipse(at.x, at.y, 220 * s, 60 * s, c, 0.5));
+    pool.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.tw({ targets: pool, alpha: puff ? 0.7 : 0.25, duration: Math.max(80, dur * 0.2) });
+    if (this.k.motion) this.tw({ targets: pool, scaleX: pool.scaleX * 1.15, duration: 700, yoyo: true, repeat: Math.max(0, Math.floor(dur / 1400) - 1), delay: dur * 0.2 });
     this.fadeOut(pool, dur, 0.25);
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * 46 * s + (r() - 0.5) * 18 * s;
@@ -203,9 +208,10 @@ export class CelestialFx extends SigPart {
       const upto = Math.max(1, Math.floor(u * 24));
       const tail = Math.max(0, upto - 10);
       const part = pts.slice(tail, upto + 1);
-      g.lineStyle(width * s * 1.6, c, 0.3).strokePoints(V(part));
-      g.lineStyle(width * s * 0.7, GOLD, 0.8).strokePoints(V(part));
-      g.lineStyle(width * s * 0.25, SUN_WHITE, 1).strokePoints(V(part));
+      // Goldene Flammenspur: breiter, schwacher Schein, darin Gold und ein schmaler heller Kern.
+      g.lineStyle(width * s * 1.2, c, 0.18).strokePoints(V(part));
+      g.lineStyle(width * s * 0.55, GOLD, 0.6).strokePoints(V(part));
+      g.lineStyle(width * s * 0.18, WARM, 0.95).strokePoints(V(part));
     };
     if (this.k.motion) {
       const st = { u: 0 };

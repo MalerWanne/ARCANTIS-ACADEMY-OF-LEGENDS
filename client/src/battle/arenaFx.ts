@@ -845,13 +845,19 @@ export class ArenaFx implements StepHost {
   featherStorm(at: Point, count: number, dur: number, style: FxStyle): void { this.sig.celestial.featherStorm(at, count, dur, style); }
   sunDive(from: Point, to: Point, dur: number, width: number, style: FxStyle): void { this.sig.celestial.sunDive(from, to, dur, width, style); }
   sunHalo(slot: number, dur: number, style: FxStyle): void { this.sig.celestial.sunHalo(slot, dur, style); }
-  cosmicRift(at: Point, dur: number, scale: number, style: FxStyle): void { this.sig.astral.cosmicRift(at, dur, scale, style); }
+  cosmicRift(base: Point, lift: number, dur: number, scale: number, style: FxStyle): void { this.sig.astral.cosmicRift(base, lift, dur, scale, style); }
   constellation(points: Point[], dur: number, style: FxStyle): void { this.sig.astral.constellation(points, dur, style); }
-  starFall(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void { this.sig.astral.starFall(from, targets, count, dur, style); }
+  starFall(base: Point, lift: number, targets: Point[], count: number, dur: number, style: FxStyle): void { this.sig.astral.starFall(base, lift, targets, count, dur, style); }
   novaRing(points: Point[], radius: number, dur: number, style: FxStyle): void { this.sig.astral.novaRing(points, radius, dur, style); }
   gearDrift(dur: number, count: number, style: FxStyle): void { this.sig.chronos.gearDrift(dur, count, style); }
   timeShards(mode: 'drift' | 'burst', from: Point, to: Point | null, count: number, dur: number, style: FxStyle): void { this.sig.chronos.timeShards(mode, from, to, count, dur, style); }
-  dialCrack(at: Point, radius: number, dur: number, style: FxStyle): void { this.sig.chronos.dialCrack(at, radius, dur, style); }
+  dialCrack(at: Point, radius: number, dur: number, style: FxStyle): void {
+    // Steht die Uhr, folgen die Sprünge ihrem Zifferblatt (Größe aus dem Rig), sonst `radius` in Einheiten.
+    const clock = [...this.summons.values()].reverse().find((l) => l.rig.def.key === 'giant_clock');
+    const size = clock?.rig.def.parts.find((p) => p.id === 'dial')?.size;
+    const px = clock && size ? (Math.min(size[0], size[1]) / 2) * clock.k * Math.abs(clock.holder.scaleX) : radius * this.d.unit();
+    this.sig.chronos.dialCrack(at, px / this.d.unit(), dur, style);
+  }
 
   /** Lebende Figuren derselben Seite wie `slot` (für Flächenzauber). */
   teamSlots(slot: number): number[] {

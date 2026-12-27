@@ -5,7 +5,7 @@
     { "kind": "light", "at": 0, "dur": 5600, "params": { "mood": "stasis", "strength": 0.5 } },
     { "kind": "rune_circle", "at": 0, "dur": 800, "params": { "at": "actor", "scale": 1, "color": "#5fe0d2" } },
     { "kind": "sfx", "at": 200, "dur": 0, "params": { "sound": "spellfx.chronos.freeze" } },
-    { "kind": "summon", "at": 500, "dur": 4600, "params": { "rig": "giant_clock", "toward": 0.4, "scale": 1.1, "rise": 900, "emerge": "unfold" } },
+    { "kind": "summon", "at": 500, "dur": 4600, "params": { "rig": "giant_clock", "toward": 0.4, "scale": 1.4, "rise": 900, "emerge": "unfold" } },
     { "kind": "sfx", "at": 600, "dur": 0, "params": { "sound": "summon.giant_clock.tick" } },
     { "kind": "gear_drift", "at": 900, "dur": 4000, "params": { "count": 8 } },
     { "kind": "camera_path", "at": 1000, "dur": 3000, "params": { "move": "tick_push", "on": "target" } },
@@ -24,7 +24,7 @@
   ],
   "short": [
     { "kind": "light", "at": 0, "dur": 2400, "params": { "mood": "stasis", "strength": 0.4 } },
-    { "kind": "summon", "at": 0, "dur": 2300, "params": { "rig": "giant_clock", "toward": 0.4, "scale": 1.1, "rise": 400, "emerge": "unfold" } },
+    { "kind": "summon", "at": 0, "dur": 2300, "params": { "rig": "giant_clock", "toward": 0.4, "scale": 1.4, "rise": 400, "emerge": "unfold" } },
     { "kind": "sfx", "at": 0, "dur": 0, "params": { "sound": "summon.giant_clock.tick" } },
     { "kind": "gear_drift", "at": 200, "dur": 2000, "params": { "count": 4 } },
     { "kind": "dial_crack", "at": 500, "dur": 800, "params": { "at": "summon", "radius": 74 } },

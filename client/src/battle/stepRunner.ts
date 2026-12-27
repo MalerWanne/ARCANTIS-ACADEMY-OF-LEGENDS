@@ -123,12 +123,15 @@ export interface StepHost {
   sunDive(from: Point, to: Point, dur: number, width: number, style: FxStyle): void;
   /** Sonnenring senkt sich auf die Figur (`slot`) und legt sich um sie (Heilung/Schild des Wirkers). */
   sunHalo(slot: number, dur: number, style: FxStyle): void;
-  /** Kosmischer Riss am Himmel über `at`: Sternenfeld im Spalt, Nebelschein. */
-  cosmicRift(at: Point, dur: number, scale: number, style: FxStyle): void;
+  /**
+   * Kosmischer Riss am Himmel über dem Bodenpunkt `base`: `lift` = Höhe zwischen Boden (0) und Unterkante der
+   * Kampfleiste (1). Sternenfeld im Spalt, Nebelschein.
+   */
+  cosmicRift(base: Point, lift: number, dur: number, scale: number, style: FxStyle): void;
   /** Sternbild: Sterne über den Zielen, durch Linien verbunden (markiert die Einschlagpunkte). */
   constellation(points: Point[], dur: number, style: FxStyle): void;
-  /** Sternenfragmente stürzen aus dem Riss (`from`) in die Ziele, dazu `count` freie Einschläge in der Arena. */
-  starFall(from: Point, targets: Point[], count: number, dur: number, style: FxStyle): void;
+  /** Sternenfragmente stürzen aus dem Riss (über `base`, Höhe `lift`) in die Ziele, dazu `count` freie Einschläge. */
+  starFall(base: Point, lift: number, targets: Point[], count: number, dur: number, style: FxStyle): void;
   /** Druckwelle magischer Energie an jedem Einschlag. */
   novaRing(points: Point[], radius: number, dur: number, style: FxStyle): void;
   /** Zahnräder schweben drehend durch die Arena (`count`). */
@@ -280,23 +283,16 @@ export const RUNNERS: { readonly [K in StepKind]: Runner } = {
   },
   sun_dive: (c) => { const a = c.at('from', 'actor', 'center'), b = c.at('to', 'target', 'center'); if (a && b) c.host.sunDive(a, b, c.item.dur, clamp(num(c.p.width) ?? 22, 4, 80), c.style); },
   sun_halo: (c) => { const slot = c.p.on === 'target' ? c.target : c.actor; if (slot !== null) c.host.sunHalo(slot, c.item.dur, c.style); },
-  cosmic_rift: (c) => {
-    // Riss am Himmel: über dem Punkt zwischen Wirker und Ziel (toward), in Höhe `lift` × Bühnenhöhe über dem Boden.
-    const base = between(c, num(c.p.toward) ?? 0.6);
-    const sky = c.host.center();
-    const lift = clamp(num(c.p.lift) ?? 0.5, 0, 1);
-    c.host.cosmicRift({ x: base.x, y: base.y + (sky.y - base.y) * (1 + lift) }, c.item.dur, clamp(num(c.p.scale) ?? 1, 0.2, 4), c.style);
-  },
+  // Riss am Himmel: über dem Bodenpunkt zwischen Wirker und Ziel (toward); die Höhe rechnet die Effektschicht aus.
+  cosmic_rift: (c) => c.host.cosmicRift(between(c, num(c.p.toward) ?? 0.6), clamp(num(c.p.lift) ?? 0.7, 0, 1), c.item.dur, clamp(num(c.p.scale) ?? 1, 0.2, 4), c.style),
   constellation: (c) => {
     const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'head'); return p ? [p] : []; });
     if (pts.length > 0) c.host.constellation(pts, c.item.dur, c.style);
   },
   star_fall: (c) => {
-    const base = between(c, num(c.p.toward) ?? 0.6);
-    const sky = c.host.center();
-    const from = { x: base.x, y: base.y + (sky.y - base.y) * (1 + clamp(num(c.p.lift) ?? 0.5, 0, 1)) };
-    const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'center'); return p ? [p] : []; });
-    c.host.starFall(from, pts, budget(c, c.p.extra, 6, 0), c.item.dur, c.style);
+    // Ziele am Fußpunkt: die Fragmente schlagen vor den Figuren in den Boden ein.
+    const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'foot'); return p ? [p] : []; });
+    c.host.starFall(between(c, num(c.p.toward) ?? 0.6), clamp(num(c.p.lift) ?? 0.7, 0, 1), pts, budget(c, c.p.extra, 6, 0), c.item.dur, c.style);
   },
   nova_ring: (c) => {
     const pts = targets(c).flatMap((slot) => { const p = c.host.slotPoint(slot, 'foot'); return p ? [p] : []; });

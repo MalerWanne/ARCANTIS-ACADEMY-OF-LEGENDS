@@ -49,9 +49,9 @@ function host() {
     featherStorm: (at, n) => calls.push(`feathers ${at.x},${at.y} ${n}`),
     sunDive: (a, b) => calls.push(`dive ${a.x}->${b.x}`),
     sunHalo: (slot) => calls.push(`halo ${slot}`),
-    cosmicRift: (at, _d, k) => calls.push(`cosmic ${at.x},${at.y} ${k}`),
+    cosmicRift: (at, lift, _d, k) => calls.push(`cosmic ${at.x},${at.y} ${lift} ${k}`),
     constellation: (pts) => calls.push(`constellation ${pts.map((p) => p.x).join('+')}`),
-    starFall: (from, pts, n) => calls.push(`starfall ${from.x},${from.y} ${pts.map((p) => p.x).join('+')} ${n}`),
+    starFall: (from, lift, pts, n) => calls.push(`starfall ${from.x},${from.y} ${lift} ${pts.map((p) => p.x).join('+')} ${n}`),
     novaRing: (pts, r) => calls.push(`nova ${pts.map((p) => p.x).join('+')} ${r}`),
     gearDrift: (_d, n) => calls.push(`gears ${n}`),
     timeShards: (mode, from, to, n) => calls.push(`shards ${mode} ${from.x}${to ? `->${to.x}` : ''} ${n}`),
@@ -180,9 +180,8 @@ describe('StepRunner', () => {
     await run('dial_crack', { at: 'summon', radius: 74 });
     await run('time_shards', { mode: 'burst', from: 'summon', count: 4 });
     expect(calls.filter((c) => !c.startsWith('wait'))).toEqual([
-      // Bodenpunkt zwischen Wirker und Ziel (100,200), über die Bühnenmitte hinaus verlängert (lift 0,5):
-      // 200 + (300 − 200) × 1,5 = 350 (im Test-Host liegt die Mitte unter dem Boden); Maßstab gedeckelt auf 4.
-      'cosmic 100,350 4', 'constellation 200+300', 'nova 200+300 140', 'halo 0',
+      // Bodenpunkt zwischen Wirker und Ziel (100,200) mit Höhe; Maßstab gedeckelt auf 4.
+      'cosmic 100,200 0.5 4', 'constellation 200+300', 'nova 200+300 140', 'halo 0',
       // Beschwörung des Casts: Kopf (Austritt) für Sturzflug und Splitter, Leibmitte (Zifferblatt) für die Sprünge.
       'dive 77->200', 'crack 70,10 74', 'shards burst 77->200 4',
     ]);
