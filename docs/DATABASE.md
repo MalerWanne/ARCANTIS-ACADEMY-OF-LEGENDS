@@ -1,6 +1,6 @@
 # Datenbank
 
-> Status: Grundfassung, aus `database/migrations/0001_core_accounts.up.sql` und `0002_totp_replay.up.sql` abgeleitet – Stand M1. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt.
+> Status: aus den Migrationen abgeleitet – Stand Paketabschluss M3-C (27.12.2026): Migrationen 0001–0009, zuletzt 0008 `combat_recovery_flags` (Notausgang `engine_error`, ausstehende Belohnung `reward_pending`) und 0009 `combat_reward_pending_index`. Der Kampf-Client aus M3-C brachte keine weitere Migration. **Implementiert (Mx)** und **Geplant (Mx)** sind getrennt.
 
 ## Konventionen (Implementiert)
 

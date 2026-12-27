@@ -1,9 +1,13 @@
 # ARCANTIS – Kampfsystem
 
-> Status: **M3-B implementiert (serverseitig, 18.12.2026).** Die Kampf-Engine, der Kampfdienst, die HTTP-Endpunkte,
-> die Recovery und `sim:combat` existieren und sind getestet (Belege in `PROGRESS.md`, Abschnitt „M3-B“). **Noch nicht
-> vorhanden:** jede Darstellung (Arena, Karten-Oberfläche, Animation – M3-C), die Platzierung der Gegner in den Karten
-> (M3-D), Koop (M6), PvP (M9) und die weiteren Schulen-Zauber (M4). Abschnitte 1–13 beschreiben die Regeln; wo der
+> Status: **M3-B (Server, 18.12.2026) und M3-C (Kampf-Client, Paketabschluss 27.12.2026) implementiert.** Die
+> Kampf-Engine, der Kampfdienst, die HTTP-Endpunkte, die Recovery und `sim:combat` (M3-B) sowie Arena, Kartenhand,
+> Zielwahl, Choreografien aller 24 Zauber und vier Reaktionen, Boss-Inszenierung, Ergebnis-Bildschirme und die sieben
+> regulären Gegner in der Welt (M3-C) existieren und sind getestet (Belege in `PROGRESS.md`, Abschnitte „M3-B“ und
+> „M3-C“; alle Browserprüfungen Emulation, keine echten Geräte). **Noch nicht vorhanden:** Runengolem und Boss in der
+> Welt (Karte „Stilles Archiv“, Bossquest), Kampfprotokoll-Panel und Kampftutorial als Quest (M3-D), Koop (M6), PvP
+> (M9) und die weiteren Schulen-Zauber (M4). Kristallschild liegt mit Zustimmung des Nutzers (Gate 26.12.2026) bei
+> 125 % des Kartenbudgets (`BALANCING.md` §8). Abschnitte 1–13 beschreiben die Regeln; wo der
 > ursprüngliche Entwurf vom Umgesetzten abweicht, steht das im Abschnitt „15 · Stand M3-B: Umgesetzte Regeln und Abweichungen vom Entwurf“ am Ende,
 > und dieser **hat Vorrang**. Die Zahlen aller 24 Zauber, 15 Statuseffekte und 4 Reaktionen stehen in `BALANCING.md` §8, die Simulation in §9.
 
@@ -187,10 +191,12 @@ POST /api/v1/combat/action   Kopf: Idempotency-Key: <uuid v4>
 
 ## 11 · Darstellung
 
-- Arena in Phaser; Karten/HUD in React (`SpellCard`, `EnergyGems`, `ResourceBar` existieren bereits
-  als Komponenten).
-- Animationsgeschwindigkeit 1× / 2× / Kurz; Modus „Reduzierte Effekte“ (gekoppelt an die
-  Einstellung „Reduzierte Bewegung“).
+- Arena als Phaser-Szene `BattleScene` im selben Spielobjekt wie die Welt; Kartenhand, HUD und Ergebnis in React
+  über der Leinwand (`client/src/battle/ui/*`: `CardHand`, `SpellCard`, `CardDetail`, `BattleHud`, `TurnTimer`,
+  `EssenceCrystals`, `BattleResult`, `EmergencyExit`). Aufbau im Einzelnen: `ARCHITECTURE.md`, „Implementiert (M3-C)“.
+- Animationsgeschwindigkeit 1× / 2× / Kurz (Einstellungsmenü, im Kampf über ein Zahnrad, M3-C Task 26); „Reduzierte
+  Bewegung“ ersetzt Bewegung durch Blenden, ohne Information zu entfernen. Grafikprofile Niedrig/Hoch/Ultra filtern
+  nur Effekte, nie Zahl, Statussymbol oder Text.
 - Konstellationswechsel und Resonanzstufe sind immer als Text sichtbar, nicht nur als Effekt.
 - Choreografien sind Daten (`client/src/battle/vfx/<zauberschlüssel>.json`, Schema `schema.json`): alle 24 Zauber
   haben eine eigene Datei (M3-C Task 23), Gegnerzauber laufen über `_fallback.json`. Grund- und Zweitzauber sind
@@ -212,7 +218,14 @@ POST /api/v1/combat/action   Kopf: Idempotency-Key: <uuid v4>
 Solo-PvE, Koop 2–4, Bossphasen (Phasenwechsel bei HP-Schwellen); PvP 1v1 ab M9.
 Karten: **24 Zauber in M3** (je Schule Grundzauber, zweiter Zauber, Signaturzauber), weitere in M4.
 
-## 13 · Abnahmekriterien M3 (Server: umgesetzt, Stand M3-B)
+## 13 · Abnahmekriterien M3 (Server: umgesetzt, Stand M3-B; Client: M3-C)
+
+Client (M3-C): Vitest für Planung, Choreografie-Parser, Ereignisabdeckung je Profil, Store und Abgleich; Playwright
+für Kampfstart, Übergang, Karten- und Zielwahl auf sechs Viewports, alle Signaturzauber, alle vier Reaktionen bis zum
+Sieg, Boss über die Testinhaltswurzel, Sieg/Niederlage/Flucht, Wiederverbindung, App-Wechsel, zweiter Tab und
+Asset-Ausfälle (Abdeckungsmatrix `TESTING.md`) – alles **Browser-Emulation**, keine echten Geräte.
+
+Server:
 
 - PHPUnit-Tests für jede Formel und jeden Baustein, inkl. Caps und Rundung.
 - Integrationstests: parallele Anfragen (`HttpRaceTest`) lösen genau einmal auf; Belohnung genau einmal; Timeout;

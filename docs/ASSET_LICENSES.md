@@ -1,6 +1,8 @@
 # Asset-Lizenzen und Herkunft
 
-> Status: gepflegt – Stand M3-C Task 18 (26.12.2026; Kampf-Gate-Assets und Arenen Teil D ergänzt; ForgeGUI-Abschnitt 17.12.2026, sonst Stand M2 Quality Task 10). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
+> Status: gepflegt – Stand Paketabschluss M3-C (27.12.2026; Kampf-Gate-Assets Task 14, Serienassets Teil D Tasks 18–24, eingebundene ForgeGUI-Klänge Task 11, prozedurale Klänge und Effekte; sonst Stand M2 Quality Task 10). Jedes Asset im Repository steht hier mit Herkunft und Lizenz. Neue Assets ohne Eintrag dürfen nicht gemergt werden.
+>
+> **Übersicht M3-C (Kampf):** 55 Figma-`generate_image`-Aufrufe, alle vom Controller der Paketausführung: Gate-Set 11 (Task 14), Arenen 6 (Task 18), Kartenillustrationen 22 (Task 19, davon „Auge des Sturms“ zweimal), Gegner und Arkaner Kristall 8 (Task 20), Beschwörungen und Effekte 7 (Tasks 21/22), Boss 1 (Task 24). Ausgeliefert unter `client/public/battle/` (Arenen `<arena>/`, `cards/`, `enemies/<schlüssel>/`, `summons/<schlüssel>/`, `fx/`, `manifest.json`); die Rohbilder liegen gitignored unter `.superpowers/`. Klang: 23 ForgeGUI-Klänge aus bereits erzeugten Aufträgen (keine neue Generierung in M3-C, Ruling 14: ForgeGUI Teil 2 nicht freigegeben), alle übrigen Kampfklänge prozedural über WebAudio (`client/src/audio/cues.ts`). Boss-Musik = vorhandener Entwurf `music/boss-draft` mit prozeduralem Rückfall (Ruling 19). **Im Repository stehen keine Figma- oder ForgeGUI-Speicher-URLs** (geprüft 27.12.2026 mit `git grep` nach Figma-, ForgeGUI- und Speicher-Domains; einziger Treffer ist der Verweis auf die öffentliche ForgeGUI-Tarif- und AGB-Seite im Spec `2026-12-16-m3-first-duel-design.md`, keine Datei-URL).
 
 ## Grundsätze
 
@@ -747,6 +749,8 @@ A single glowing feather made of warm golden light, softly curved, with tiny spa
 | Klänge der Signaturzauber Teil D (Frosttitan, Wächter, Schattenhand, acht Effektklänge; prozedural über Web Audio, kein KI-Werkzeug, 27.12.2026) | `client/src/audio/cues.ts` | wie Code |
 | Effekte der Grund- und Zweitzauber und der vier Elementarreaktionen (Blitz, Klinge, Seelenfäden, Himmelsstrahl, Siegel, Raumwelle, Zeitkäfig, Feuerwalze, Blätter/Ranken, Splittersalve, Lichtfunken, Feuerbögen, Kristallhülle, Betäubungssterne, schwarze Sonne, Lebensraubstrom, Raumzeitspalt, Dauerpfeile; Phaser-Grafikprimitive, eigener Code, keine neuen Bilder, 27.12.2026) | `client/src/battle/spellFx.ts` | wie Code |
 | Klänge der Grund- und Zweitzauber (neun Effektklänge) und eigene Klangfarben der vier Reaktionen (prozedural über Web Audio, kein KI-Werkzeug, kein Generator, 27.12.2026; Wildfeuer behält zusätzlich seine Datei) | `client/src/audio/cues.ts` | wie Code |
+| Boss-Inszenierung „The Forgotten Guardian“ (Erwachen aus dem Bücherregal, Runenschild als Schulsymbol, Kristallstrahlen, Druckwellen, Phasenband, Aura, Urteilszähler und gebrochenes Siegel, Zerfall in Buchseiten; Phaser-Grafikprimitive, von Hand programmiert, kein KI-Werkzeug, 27.12.2026 – Task 24) | `client/src/battle/bossFx.ts` | wie Code |
+| Ergebnis-Bildschirme (Sieg-/Niederlagenbanner, EP-Leiste, Lichtstrahl beim Stufenaufstieg; CSS, kein Bild, 27.12.2026 – Task 25); Gegner in der Welt nutzen die gemalten Kampffiguren aus `client/public/battle/enemies/` (keine neuen Bilder) | `client/src/battle/ui/BattleResult.tsx`, `battle.css`, `client/src/game/worldEnemies.ts` | wie Code |
 
 ## Audio
 

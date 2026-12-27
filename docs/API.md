@@ -1,6 +1,6 @@
 # HTTP-API
 
-> Status: aus `backend/src/Kernel/App.php` und den Controllern abgeleitet – Stand M3-B (Kampfendpunkte). **Implementiert (M1)** und **Geplant (Mx)** sind getrennt.
+> Status: aus `backend/src/Kernel/App.php` und den Controllern abgeleitet – Stand Paketabschluss M3-C (27.12.2026): Kampfendpunkte aus M3-B, ergänzt um `POST combat/abandon` (E2), ausstehende Belohnung (E1), `cards`, `spellNames`, `rewards.progress`/`unlockedCards`, `summary` und in `world/state` `rewardPending`/`spawnCooldowns`. **Implementiert (M1)** und **Geplant (Mx)** sind getrennt.
 
 Basis-Pfad: `/api/v1`. Alle Antworten sind JSON (`Content-Type: application/json; charset=utf-8`) mit `Cache-Control: no-store`. Request-Bodys sind JSON-Objekte (max. 64 KiB werden gelesen, Verschachtelungstiefe max. 16).
 

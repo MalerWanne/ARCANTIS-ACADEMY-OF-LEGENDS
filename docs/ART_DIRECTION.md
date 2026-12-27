@@ -1,6 +1,6 @@
 # ARCANTIS – Art Direction & Stilbibel
 
-> Status: Entwurf (Konzept) – Stand M1. Nichts hiervon ist über M1 hinaus implementiert, sofern nicht ausdrücklich vermerkt.
+> Status: Stand Paketabschluss M3-C (27.12.2026). §1–3 sind die Stilbibel (Konzept); umgesetzt ist nur, was ausdrücklich als vorhanden vermerkt ist – für den Kampf §3a (Kampf-Stilregeln, im Qualitäts-Gate vom 26.12.2026 vom Nutzer freigegeben), §4 und §6.
 
 Ergänzt [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (UI) um die Bildsprache von Illustrationen, Figuren,
 Welt und Effekten. Herkunftsnachweise je Asset gehören in `docs/ASSET_LICENSES.md`.
@@ -104,9 +104,23 @@ Heute umgesetzt ist davon: KI für Titel, Ladebilder, ein Porträt und eine Kart
 eigene SVGs für Schulsiegel, Rangabzeichen, Rahmenecken und die Paperdoll; Musik und Klänge
 prozedural über WebAudio (`client/src/audio/engine.ts`). Seit M3-C Task 19 (26.12.2026) haben alle
 24 Zauberkarten eine gemalte Illustration (`client/public/battle/cards/`, Übersicht `client/cards.html`, nur Dev).
-Seit M3-C Task 20 sind alle neun regulären Gegner außer dem Boss (Puppe, Besen, Feuergeist, Bücherwurm,
+Seit M3-C Task 20 sind alle acht Gegner außer dem Boss (Puppe, Besen, Feuergeist, Bücherwurm,
 Schattengeist, Frostling, Kristallwächter, Runengolem) und der Arkane Kristall gemalte, in 4–6 Teile zerlegte Figuren
 mit acht Animationen (`client/public/battle/enemies/`, Übersicht `client/enemies.html`, nur Dev).
+
+**Stand Paketabschluss M3-C (27.12.2026):** Im Kampf ist alles Bildmaterial gemalt (Figma `generate_image`, Stil
+„Arkane Buchmalerei“ nach §3a, je Bild in der Regel ein Versuch, Herkunft und Prompt in `ASSET_LICENSES.md`): vier
+Arenen (Trainingsarena, Bibliothek der Geheimnisse, Verzauberter Innenhof, Stilles Archiv, je Hinter- und Vordergrund),
+24 Kartenillustrationen, acht Gegner, der Arkane Kristall, der Boss „The Forgotten Guardian“ (Task 24), sechs
+Beschwörungen der Signaturzauber (Feuerwyrm, Frosttitan, Wächter des Weltenbaums, Schattenhand, Sonnenphönix, riesige
+Uhr) und fünf Effekttexturen. Farbsäume werden nach der Gate-Entscheidung über eine Farbkorrektur in der Pipeline
+(`unmixPink` in `tools/assets/battle/battle.config.json`) behoben, nicht durch Neuerzeugung; die Serienassets nutzen
+sie, die **Gate-Assets selbst wurden nach dem Gate nicht neu verarbeitet** – rosa Lichthof am Laternenglas und
+lachsrosa Flügelspitzen des Wyrms sind weiter offen (KNOWN_ISSUES Nr. 84/88). Effekte, Kampfkreise, Runen,
+Boss-Inszenierung und Ersatzgrafik zeichnet der Code. Kampfklänge: ForgeGUI-Dateien (Schulklänge, Wildfeuer, Kampf-,
+Sieg-, Niederlagen- und Tutorialmusik, Boss-Musik als Entwurf) plus prozedurale WebAudio-Klänge für alles andere;
+ForgeGUI Teil 2 ist nicht freigegeben. Offene Stilpunkte: Spielfigur (Paperdoll, §6.2) wirkt neben den gemalten
+Figuren fremd; Restfarbstiche einzelner Beschwörungen (KNOWN_ISSUES Nr. 88, 92, 93).
 
 ## 5 · Asset-Verarbeitung
 
@@ -184,7 +198,7 @@ erhalten, damit gespeicherte Aussehensdaten (`appearance`-JSON) gültig bleiben.
 | Weltpanoramen / Ladebilder | alle 9 Gebiete von Arcantis | M2/M5 |
 | Isometrische Tiles & Props | Akademie, Garten, Katakomben | M2 |
 | Kartenillustrationen | 24 (M3, geliefert), 48 (M4) | M3/M4 |
-| Gegner- und Bossbilder | 9 Kampfgegner + Arkaner Kristall (M3-C, geliefert bis auf den Boss), 25 Gegner, 6 Bosse | M3-C/M5 |
+| Gegner- und Bossbilder | 8 Kampfgegner, Arkaner Kristall und Boss „The Forgotten Guardian“ (M3-C, geliefert), 25 Gegner, 6 Bosse | M3-C/M5 |
 | Zaubereffekte | Partikel/Shader je Schule | M3/M4 |
 
 Vor jedem größeren Paket: Test-Batch (z. B. 3 Porträts + 3 Kartenbilder) zur Prüfung von Qualität

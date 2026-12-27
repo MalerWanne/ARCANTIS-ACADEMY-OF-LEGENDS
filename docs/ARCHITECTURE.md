@@ -1,6 +1,6 @@
 # Architektur
 
-> Status: Grundfassung, aus dem Code abgeleitet – Stand M1. Abschnitte sind als **Implementiert (M1)** oder **Geplant (Mx)** gekennzeichnet.
+> Status: aus dem Code abgeleitet – Grundfassung M1, ergänzt um M3-A, M3-B und den Kampf-Client aus M3-C (Paketabschluss 27.12.2026). Abschnitte sind als **Implementiert (Mx)** oder **Geplant (Mx)** gekennzeichnet; die Ordnertabelle unten ist im Kern M1-Stand (neue Kampfordner siehe „Implementiert (M3-C)“).
 
 ARCANTIS besteht aus einem statisch ausgelieferten Browser-Client (React 19 + TypeScript + Vite 8, Phaser 4 als Abhängigkeit vorgesehen) und einem abhängigkeitsfreien PHP-8.2+-Backend mit MariaDB/MySQL. Zielplattform ist Hetzner-Webhosting (Apache, PHP, SSH, Cron) – **ohne** Node-, Redis- oder WebSocket-Prozesse im Produktionsbetrieb.
 
@@ -127,11 +127,39 @@ Bildschirmfolge: `loading → title → characters → create → enter → worl
 - **Recovery:** `CombatRecovery::sweep` (Cron, ≤ 50 Kämpfe je Lauf) und `checkCharacter` (eigene Transaktion vor jedem schreibenden Kampfaufruf und im Hook von `WorldService::lockWorld`); Abbruchgründe `inactive`, `combat_invalid`, `character_deleted`, `operator_release` (Details `COMBAT_SYSTEM.md` §15.3). Unerwartete Ausnahmen beim Nachholen brechen als `combat_invalid` ab, scheiternde Kämpfe rücken ans Ende der Reihenfolge (Nr. 48, behoben in der Abschlussreview-Welle).
 - **Fehlerpolitik beim Speichern und Notausgang (M3-C Task 1, Entscheidung E2):** Speichern, Kampfende und Aufbau der Antwort im Kampf-POST laufen hinter `SAVEPOINT combat_save`; ein Fehler, der aus dem Zustand stammt (z. B. `JsonException`), springt zum Savepoint zurück und bricht den Kampf als `combat_invalid` mit `combat_sessions.engine_error = 1` ab (`409` statt dauerhaftem `500`). `CombatRecovery::mustPropagate` prüft die ganze `getPrevious()`-Kette (verpackte Datenbankfehler bleiben `500`). `POST combat/abandon` beendet nur einen vom Server selbst als nicht ladbar/nicht fortsetzbar erkannten oder als `engine_error` markierten eigenen Kampf (sonst `409 not_abandonable`) – idempotent, Ratenklasse `combat`, Audit `combat.abandon`; ein gesunder Kampf endet ohne Niederlage weiterhin nur über die Flucht. `combat:release` bleibt CLI-Werkzeug (Audit `combat.release`, Akteur `NULL`, Grund `CLI`).
 - **Konfiguration:** `paths.content` (optional, Ruling 32) und `combat.allowTestSeed` (Standard `false`) in `config/config.example.php`; `paths.content` wird nicht überall beachtet (Nr. 49).
-- **Client:** unverändert; spielt erst in M3-C das Ereignisprotokoll ab.
+- **Client:** in M3-B unverändert; seit M3-C spielt er das Ereignisprotokoll ab (nächster Abschnitt).
+
+## Implementiert (M3-C) – Kampf-Client
+
+Grundsatz: Der Server bleibt einzige Autorität. Der Client spielt ausschließlich `combat_events` und `CombatView` ab,
+rechnet keine Werte und erfindet keine Ereignisse; jede Information (Zahl, Status, Text) hat eine vom Grafikprofil
+unabhängige Darstellung.
+
+| Baustein | Datei(en) | Aufgabe |
+|---|---|---|
+| Netz und Zustand | `client/src/battle/combatApi.ts`, `combatActions.ts`, `combatStore.ts` (zustand) | Typisierte Kampfendpunkte; ein `Idempotency-Key` (UUID v4) je Aktion, Wiederholung nach Netzfehler (0,5/1/2 s) **mit demselben Schlüssel**; nach `409 stale_state`/`round_mismatch` werden die verpassten Ereignisse per `since` geholt und abgespielt; Oberflächenzustand (wählen, bestätigen, auflösen, Ende) |
+| Arena-Szene | `BattleScene.ts`, `transition.ts`, `layout.ts`, `arenas.ts`, `arenaThemes/*.ts`, `assets.ts` | Phaser-Szene **im selben Spielobjekt wie `WorldScene`**, darüber gelegt; Übergang Welt→Arena (voll 2,2 s, kurz 0,8 s, bei reduzierter Bewegung nur Blende); vier Arenen; Bilder je Kampf erst beim Kampfbeginn aus `client/public/battle/manifest.json` (Ruling 16: ≤ 2,5 MB je Kampf, ≤ 6 MB gesamt), für jedes fehlende Bild prozeduraler Ersatz, `loadBattleAssets` wirft nie |
+| Abspielen | `eventPlayer.ts` (Planung, rein), `stepRunner.ts` (Ausführung), `vfx/*.json` + `vfx/choreography.ts` (Parser), `arenaFx.ts`, `spellFx.ts`, `signatureFx.ts`, `signature*.ts`, `feedback.ts` | Ereignisse → zeitlich geplanter Ablauf; Choreografien sind **Daten** (eine JSON-Datei je Zauber, je Reaktion, Urteil des Bosses, `_fallback.json`), kein ausführbarer Code; Schritte nach Profil `low/high/ultra`, „Kurze Animationen“ und „Reduzierte Bewegung“ gefiltert, informationstragende Schritte (Zahl, Statussymbol, Banner) nie; bedingte Schritte nur bei gemeldetem Ereignis; DOM-Spiegel `role="log"` für Bildschirmleser und E2E |
+| Figuren | `enemyRig.ts`, `enemyManifest.ts`, `enemyPaint.ts`, `playerBattleAnim.ts`, `summonManifest.ts`, `participantView.ts` | Teile-Rig für gemalte Gegner und Beschwörungen (Gelenke aus `battleArt.json`, acht Animationen), Spielfigur (Paperdoll) mit Kampfanimationen |
+| Boss | `bossStaging.ts` (Ereignis → Hinweis, rein), `bossFx.ts` (Zeichnen) | Erwachen, Runenschild, Kristalle, Zwischenspiele, Urteilszähler, Zerfall; Phasenname aus `content/enemies.json` |
+| Oberfläche (React über der Leinwand) | `battle/ui/*` (`BattleHud`, `CardHand`, `SpellCard`, `CardDetail`, `TurnTimer`, `EssenceCrystals`, `BattleResult`, `EmergencyExit`) | Kampfleiste, Kartenhand (≤ 28 % Höhe auf 667×375), Zielwahl, Wirken/Aussetzen/Tauschen/Flucht, Ergebnis-Bildschirme, Notausgang nur nach Serverantwort `invalid` |
+| Robustheit | `battleSync.ts`, `net/connection.ts`, `tweenSafety.ts` | ADR-15: App-Wechsel/Wiederverbindung → `POST combat/resume` + `GET combat/state?since`, verpasste Choreografie wird übersprungen; Verbindungsanzeige; Endlos-Tweens enden mit ihrem Ziel; WebGL-Kontextverlust mit Hinweis |
+| Klang | `client/src/audio/combatAudio.ts`, `cues.ts` | Dateien (Opus/AAC) erst bei Kampfbeginn, für jeden Cue prozeduraler WebAudio-Rückfall (nie Stille wegen eines Ladefehlers) |
+| Welt | `client/src/game/worldEnemies.ts`, `WorldController.ts` | Sieben reguläre Gegner als gemalte Figuren auf eigenen Plätzen (Trainingsarena, Bibliothek, Akademieplatz), Herausfordern, Abklingzeit, ausstehende Belohnung |
+| Entwicklerseiten (nur Dev-Server) | `client/cards.html`, `client/enemies.html`, `battle/dev/*` | Karten- und Gegnerübersicht; nicht im Produktions-Build |
+
+- **Testinhalt statt Weltinhalt (E3, Ruling 4):** Runengolem, Boss und die festen Test-Seeds sind nur über eine
+  Test-Inhaltswurzel erreichbar (`paths.content` = `backend/tests/Support/fixtures/content-gate`, eigene API-Instanz
+  8081 und Vite 5174 im Playwright-Projekt `gate`, `combat.allowTestSeed` nur dort). Der reguläre Inhalt
+  (`content/maps`) enthält keinen Boss.
+- **Bundle:** Der Kampfcode (≈ 298 KB minifiziert) liegt in den Welt-Chunks und lädt mit der Welt; einen eigenen
+  Kampf-Chunk gibt es nicht (KNOWN_ISSUES Nr. 99 d).
+- **Grenzen:** Alle Viewport- und Leistungsprüfungen sind Browser-Emulation (Playwright, Headless-Chromium mit
+  Software-Rendering), keine echten Geräte (`PERFORMANCE.md`, KNOWN_ISSUES Nr. 99).
 
 ## Geplant
 
-- **Kampf-Darstellung (M3-C/M3-D):** die Engine steht (siehe oben); der Client spielt das Ereignisprotokoll ab, Arena und Gegnerplatzierung fehlen.
+- **Kampf in der Welt, Rest (M3-D):** Karte „Stilles Archiv“ mit Runengolem und Boss, Bossquest, Kampfprotokoll-Panel (Spec §9.5), Kampftutorial als Quest; eigener Kampf-Chunk (KNOWN_ISSUES Nr. 99).
 - **Sync/Multiplayer (M6)** – siehe `MULTIPLAYER.md`.
 - **Control Center `/admin` (M7/M8)** – eigener Vite-Entry, Ordner `admin/` ist noch leer.
 - **Versionierte Inhalte (M8)** – `content/` enthält bisher die Welt-Startinhalte als Dateien; Entwurf/Freigabe/Rollback folgen, siehe `CONTENT_EDITORS.md`.

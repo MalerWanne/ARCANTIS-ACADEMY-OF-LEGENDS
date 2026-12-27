@@ -2,6 +2,38 @@
 
 Format angelehnt an „Keep a Changelog“. Versionen folgen den Meilensteinen.
 
+## Unveröffentlicht – M3-C „The Spectacle of Magic“ (Kampf-Client, 27.12.2026)
+
+Aus der Server-Engine wird ein spielbarer, inszenierter Kampf im Browser. Die Version bleibt 0.3.0-m2q (0.4.0-m3 folgt am Ende von M3). Abschlussbericht: `docs/reviews/2026-12-M3C-final.md`. **Alle Browserprüfungen sind Emulation (Playwright, Headless-Chromium), nichts wurde auf echten Geräten geprüft.**
+
+### Hinzugefügt
+- Server-Restpunkte (Teil A): Notausgang `POST /api/v1/combat/abandon` nur für vom Server als beschädigt erkannte Kämpfe (E2), Fehlerpolitik beim Speichern (`combat_invalid` statt `500`), Ereignisse `status_resist` und `announce_cancel`, ausstehende Belohnung nach einem Cron-Sieg (E1, genau einmal bei der nächsten eigenen Anfrage), Kartendefinitionen `cards` aus dem Kampf-Snapshot, elementare Gegnerangriffe mit wirksamen Resistenzen
+- Migration 0008 `combat_recovery_flags` (`combat_sessions.engine_error`, `reward_pending`) und 0009 `combat_reward_pending_index`
+- Kampf-Client: Arena-Szene im selben Spiel wie die Welt, Übergang Welt→Arena (2,2 s / kurz 0,8 s / Blende), Kartenhand mit Zielwahl, Wirken/Aussetzen/Tauschen/Flucht, Rundentimer, Essenz, Kampfleiste mit Statussymbolen, schwebende Rückmeldungen mit zugänglichem DOM-Spiegel
+- Datengetriebene Choreografien: eigene Choreografie für alle 24 Zauber (acht Signaturzauber mit Beschwörung bzw. eigenem Zeichenmodul), vier Elementarreaktionen, Urteil des Bosses; Grafikprofile Niedrig/Hoch/Ultra, „Kurze Animationen“, „Reduzierte Bewegung“, Geschwindigkeit 1×/2×/Kurz
+- Vier gemalte Arenen (Trainingsarena, Bibliothek der Geheimnisse, Verzauberter Innenhof, Stilles Archiv), 24 Kartenillustrationen, acht gemalte Gegner und der Arkane Kristall als Teile-Rigs mit acht Animationen, sechs gemalte Beschwörungen, fünf Effekttexturen (Figma `generate_image`, Herkunft in `ASSET_LICENSES.md`)
+- Boss „The Forgotten Guardian“ inszeniert (Erwachen, Runenschild, Kristalle, Zwischenspiele, Urteilszähler, Zerfall) – **nur über die Test-Inhaltswurzel erreichbar** (E3), in der Welt erst mit M3-D
+- Die sieben regulären Gegner stehen in der Welt (Trainingsarena, Bibliothek, Akademieplatz) mit Herausfordern, Abklingzeit und Rückkehr an die Serverposition; Sieg-, Niederlagen- und Belohnungsbildschirm (`rewards.progress`, `unlockedCards`, `summary`; `world/state` mit `rewardPending`, `spawnCooldowns`)
+- Kampfklang: 23 vorhandene ForgeGUI-Klänge eingebunden (Schulklänge, Wildfeuer, Musik; keine neue Generierung), prozeduraler WebAudio-Rückfall für jeden Cue; Boss-Musik = vorhandener Entwurf
+- Mobile Robustheit: App-Wechsel und Wiederverbindung mit `POST combat/resume` und Abgleich über `since` (ADR-15), Verbindungsanzeige, WebGL-Kontextverlust, Asset-Ausfälle mit Ersatzgrafik, Kampfgeschwindigkeit im Einstellungsmenü
+- E2E-Suite nach Direktive 12 (Abdeckungsmatrix `TESTING.md`), Messwerkzeuge `tools/perf/bundle-report.mjs` und `tools/perf/profile-battle.mjs`, Entwicklerübersichten `client/cards.html` und `client/enemies.html` (nur Dev)
+
+### Geändert
+- Kristallschild als Elementarschutz (25 %, nur gegen die acht Schulen) mit Schild 62 – **125 % des Kartenbudgets, vom Nutzer am Gate freigegeben**; Boss fordert durch Taktik statt Fehlschläge (Normalangriffe 60 % Treffer)
+- Abspielzugabe der ersten Runde serverseitig um Übergang und Boss-Erwachen erweitert
+- Gegnerplätze in Trainingsarena, Bibliothek und Akademieplatz (vorher nur Übungspuppen)
+
+### Behoben
+- Nach `409 stale_state`/`round_mismatch` holt der Client die verpassten Ereignisse per `since` und spielt sie ab (zweiter Tab, KNOWN_ISSUES Nr. 98)
+- Verlorene Antwort auf den Kampfstart führte zurück in die Welt, obwohl der Server den Kampf schon begonnen hatte
+
+### Bekannte Probleme
+- Leistung nur simuliert: Hoch 12,8–25 fps, Ultra 8–15 fps, Niedrig in Signaturzaubern und Bossphase 3 teils unter 50 fps bei 4× CPU-Drosselung; kein eigener Kampf-Chunk, keine Kompression konfiguriert (Nr. 99)
+- Gate-Assets mit Restfarbsäumen (Nr. 84/88), Spielfigur stilistisch fremd neben den gemalten Figuren, Klänge nicht nach Gehör geprüft, Gegner-/Oberflächenklänge prozedural (Nr. 51, `ASSET_LICENSES.md`)
+- Wackeltests `world.spec.ts:556` (Joystick) und `hud.spec.ts:199` (Nr. 87)
+- Nr. 56–99 im Einzelnen
+- Tests: siehe Abschlussbericht und `PROGRESS.md` (Regression vom 27.12.2026)
+
 ## Unveröffentlicht – M3-B (Kampf-Engine, Server, 18.12.2026)
 
 Serverseitiges Solo-PvE-Kampfsystem. Die Version bleibt 0.3.0-m2q. **Nur Serverseite:** keine Kampfoberfläche, keine Arena, keine Gegner in den Karten (M3-C/M3-D); im Client gibt es weiterhin nur den Hinweis „Übungskämpfe folgen mit M3.“
