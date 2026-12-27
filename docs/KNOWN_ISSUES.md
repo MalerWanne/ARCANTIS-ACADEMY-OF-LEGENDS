@@ -61,7 +61,7 @@ Behoben am selben Tag: TOTP-Wettlauf, Registrierung im Wartungsmodus, nicht atom
 
 ## Offene Punkte aus M3-A (17.12.2026)
 
-Quellen: Reviews der Tasks 5–7 (`.superpowers/sdd/2026-12-17-m3a-preflight/`). Alle Bildraten unten sind **headless/simuliert** (SwiftShader, Software-Rasterung), nicht auf echten Geräten gemessen.
+Quellen: Reviews der Tasks 5–7 (`.superpowers/sdd/2026-12-17-m3a-preflight/`, nicht versioniertes Arbeitsprotokoll, nicht im Repository). Alle Bildraten unten sind **headless/simuliert** (SwiftShader, Software-Rasterung), nicht auf echten Geräten gemessen.
 
 ### Laden und Fehlerseite (Task 5)
 

@@ -47,8 +47,8 @@ Stand-Begriffe (Triage des Abschlussreviews): **erledigt** (in einem späteren T
 (nach dem Abschlussreview, §3) · **bleibt (geringfügig)** (vom Abschlussreview als vertretbar eingestuft, kein eigener
 KI-Eintrag) · **zur Kenntnis** (kein Handlungsbedarf).
 
-Befunde, die ein Task ausdrücklich an einen späteren Task weitergereicht hat („carry to …“), sind dort bearbeitet
-worden und hier nicht einzeln aufgeführt.
+Befunde, die ein Task ausdrücklich an einen späteren Task weitergereicht hat („carry to …“), wurden dort bearbeitet
+oder erneut zurückgestellt; sie sind hier nur aufgeführt, wenn sie danach offen blieben (Nachprüfung des Fix-Durchgangs).
 
 | Task | Kleinbefund | Stand |
 |---|---|---|
@@ -77,6 +77,9 @@ worden und hier nicht einzeln aufgeführt.
 | 13 | Nicht-Überlappen nur bei gleicher Dauer/Kurve; Spaltenlebensdauer max(300, Dauer); Krit/Immun nur im Unit-Test; PROGRESS nicht aktualisiert | bleibt dokumentiert (KI 80, 78) / PROGRESS erledigt |
 | 14 | Nahttest deckt nur von der Pipeline gemeldete Nähte ab (Ausnahme armL); Vorschaubögen drehen flach 8°; übrige Kleinbefunde | bleibt dokumentiert (KI 84) |
 | 15 | Schildablauf nur im Unit-Test; prozedurales Brüllen/Atem ungehört; übrige Kleinbefunde | bleibt dokumentiert (KI 72) |
+| 14 → Gate | Optische Kleinbefunde (Laternenschein, Flügelspitzen-Tönung, Nahtlinie) wurden am Gate erneut zurückgestellt, nicht behoben | bleibt dokumentiert (KI 84) |
+| 16 → 17 | Die Gate-Testserver starten bei jedem e2e-Lauf mit (`playwright.config.ts`), auch wenn kein Gate-Spec läuft | bleibt (geringfügig); kostet Startzeit, kein Fehlverhalten |
+| 16 → 17 | Statuschips nur nach Schlüssel unterschieden (`key`) | bleibt (geringfügig) |
 | 17 | `fxUnit`-Verstärkung ungetestet, `cssPx`-Rückfall 1 → ~1,16 statt 1,3 auf 2×-Leinwand; voller e2e nach Task 17 nicht wiederholt | bleibt (geringfügig); voller e2e seither mehrfach gelaufen (Task 29, Fix-Durchgang) |
 | 18 | Trainingsplan nicht per Test festgehalten; KI 89 sollte das Zurücksetzen der Ratenbegrenzung im battle-arenas-Spec nennen; Staubgeschwindigkeit der Bibliothek nicht skaliert; Name `arcane_crystal` ungenutzt; Leistung von unmixPink (Begrenzungsrahmen); Glyphen-Ähnlichkeiten ∞/Gesicht (optisch in Ordnung) | bleibt (geringfügig) |
 | 19 | KNOWN_ISSUES Nr. 66 sagte noch „Task 19 liefert den Kartentext“ (Widerspruch zu 90 b) | erledigt |

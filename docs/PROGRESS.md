@@ -230,7 +230,7 @@ Vollständig in `KNOWN_ISSUES.md` (Nr. 18, 28, 32–44). Kurzfassung:
 
 ### Fix-Welle nach dem Gesamtreview (17.12.2026)
 
-Review `.superpowers/sdd/2026-12-17-m3a-preflight/final-review.md`, alle vier „Important“-Befunde behoben:
+Review `.superpowers/sdd/2026-12-17-m3a-preflight/final-review.md` (nicht versioniertes Arbeitsprotokoll, nicht im Repository), alle vier „Important“-Befunde behoben:
 
 | Befund | Änderung | Status | Belege |
 |---|---|---|---|

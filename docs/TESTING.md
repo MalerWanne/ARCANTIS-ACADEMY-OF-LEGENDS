@@ -153,7 +153,7 @@ Profil Niedrig, reduzierte Bewegung) sind per Umgebungsvariable zuschaltbar und 
 | Kampfstart aus der Spielwelt | `battle-enter` (667×375, 1920×1080: Herausfordern → 201, Serverfehler beim Start; 844×390: alle sieben regulären Gegner der regulären Welt herausgefordert, Arena mit diesem Gegner, Flucht zurück), `battle-result` (Gegner in der Welt, 4 Viewports), `battle-gate` | – |
 | Arenenübergang | `battle-enter` (Übergang, Neuladen mitten im Kampf → nur Blende), `battle-arenas` (4 Arenen × Niedrig/Hoch/Ultra × 4 Viewports, gate) | – |
 | Kartenauswahl, Zielauswahl | `battle-cards` (alle 6 Viewports: Karte → Ziel → Wirken → LP = Server, Aussetzen, Tausch; nicht bezahlbare Karte) | – |
-| Zauberanimation | `battle-signatures` (8 Signaturzauber, gate), `battle-reactions` (14 Grund-/Zweitzauber: 7 in den Reaktionsläufen, 7 einzeln), `battle-gate` | – |
+| Zauberanimation | `battle-signatures` (7 Signaturzauber, gate), `battle-reactions` (14 Grund-/Zweitzauber: 7 in den Reaktionsläufen, 7 einzeln), `battle-gate` | – |
 | Statuseffekte | `battle-feedback` (667×375, 1920×1080: jede Rückmeldung = Serverereignis), `battle-enemies` (Gegnerzustände, gate) | – |
 | Elementarreaktionen, je ein Lauf (Spec §14.3) | `battle-reactions` „Elementarreaktionen (Task 23)“: Wildfeuer, Kristallentladung, Arkane Finsternis, Raumzeitbruch – je ein Kampf mit festem Seed | **Lücke gefüllt:** jeder Lauf kämpft jetzt nach der Reaktion bis zum **Sieg** weiter (vorher Abbruch nach der Reaktion); Seed-Gegenprobe `ReactionStagingFixtureTest::testSeedsReachVictory` |
 | Sieg | `battle-cards` „Kampfende“ (844×390), `battle-result` (4 Viewports), `battle-gate`, `battle-boss`, `battle-reactions`, `battle-suite` (740×360, reduzierte Grafik) | 740×360 neu |
