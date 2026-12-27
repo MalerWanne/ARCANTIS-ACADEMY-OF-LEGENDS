@@ -114,6 +114,42 @@ Summe: 2 × 2 + 4 + 1 + 3 + 10 × 2 = **32 Tests** (Lauf vom 14.12.2026: 32 von 
 
 Die Welt-Tests steuern die Figur über die DEV-Testschnittstelle `window.__arcantisTest` (nur `import.meta.env.DEV`, nicht im Produktions-Build): `walkTo` nutzt dieselbe Wegfindung wie das Antippen, `pagePoint(x, y)` liefert die Seitenkoordinaten einer Kachel für echtes Antippen/Klicken, `robePoint()` die Robenmitte der Spielfigur für die Pixelprobe.
 
+### M3-C E2E-Suite: Abdeckungsmatrix (Task 27, 27.12.2026)
+
+Direktive 12 und Spec §14.3 gegen die vorhandenen Playwright-Specs. **Alle Viewports sind Browser-Emulation**
+(Playwright, Chromium mit Software-Rendering, Touch per `hasTouch`/`isMobile`), **keine echten Geräte**; Notch,
+App-Wechsel, Netzabbruch und Asset-Ausfälle sind nachgestellt (CDP, `visibilitychange`, `setOffline`, Routing).
+Projekte: `desktop` (Hauptinstanz 8080/5173) und `gate` (Gate-Instanz 8081/5174 mit Testinhaltswurzel
+`backend/tests/Support/fixtures/content-gate`, Ruling 4 / E3: Testgegner nur dort). Nachweis-Läufe (Bildmatrix,
+Profil Niedrig, reduzierte Bewegung) sind per Umgebungsvariable zuschaltbar und **im Standardlauf übersprungen**
+(`ARCANTIS_GATE_EVIDENCE`, `ARCANTIS_SIG_EVIDENCE`, `ARCANTIS_REACT_EVIDENCE`, `ARCANTIS_BOSS_EVIDENCE`).
+
+| Punkt (Direktive 12 / Brief Task 27) | Abgedeckt durch (Standardlauf) | Task 27 |
+|---|---|---|
+| Kampfstart aus der Spielwelt | `battle-enter` (667×375, 1920×1080: Herausfordern → 201, Serverfehler beim Start), `battle-result` (Gegner in der Welt, 4 Viewports), `battle-gate` | – |
+| Arenenübergang | `battle-enter` (Übergang, Neuladen mitten im Kampf → nur Blende), `battle-arenas` (4 Arenen × Niedrig/Hoch/Ultra × 4 Viewports, gate) | – |
+| Kartenauswahl, Zielauswahl | `battle-cards` (alle 6 Viewports: Karte → Ziel → Wirken → LP = Server, Aussetzen, Tausch; nicht bezahlbare Karte) | – |
+| Zauberanimation | `battle-signatures` (8 Signaturzauber, gate), `battle-reactions` (14 Grund-/Zweitzauber: 7 in den Reaktionsläufen, 7 einzeln), `battle-gate` | – |
+| Statuseffekte | `battle-feedback` (667×375, 1920×1080: jede Rückmeldung = Serverereignis), `battle-enemies` (Gegnerzustände, gate) | – |
+| Elementarreaktionen, je ein Lauf (Spec §14.3) | `battle-reactions` „Elementarreaktionen (Task 23)“: Wildfeuer, Kristallentladung, Arkane Finsternis, Raumzeitbruch – je ein Kampf mit festem Seed | **Lücke gefüllt:** jeder Lauf kämpft jetzt nach der Reaktion bis zum **Sieg** weiter (vorher Abbruch nach der Reaktion); Seed-Gegenprobe `ReactionStagingFixtureTest::testSeedsReachVictory` |
+| Sieg | `battle-cards` „Kampfende“ (844×390), `battle-result` (4 Viewports), `battle-gate`, `battle-boss`, `battle-reactions`, `battle-suite` (740×360, reduzierte Grafik) | 740×360 neu |
+| Niederlage | `battle-result` (4 Viewports, echte Niederlage über Gift bei 1 LP – LP per CLI-Fixture `battle-result.php`) | – |
+| Flucht | `battle-cards` (alle 6 Viewports: Rückfrage → `POST combat/flee` 200 → Welt an der Startposition) | – |
+| Wiederverbindung mitten im Kampf | `battle-robust` (Netzabbruch + Wiederverbindung mit Abgleich, App-Wechsel mitten in der Choreografie, Rückkehr nach abgelaufener Frist per `resume`), `battle-enter` (Neuladen) | – |
+| Gleichzeitige und wiederholte Requests | `battle-robust` (offline: Wiederholungen mit demselben Schlüssel); serverseitig PHPUnit `ConcurrencyTest`, `IdempotencyStoreTest`, Suite `http-race` | **Lücke gefüllt** (`battle-suite`): verlorene Antwort → Wiederholung mit demselben `Idempotency-Key` und Inhalt, gespeicherte Antwort, genau eine Wirkung, Ereignisse genau einmal abgespielt; Doppeltipp „Wirken“ → eine Anfrage; **zweiter Tab** → `409 stale_state`, verpasste Ereignisse per `since` abgespielt, keine veraltete Hand (deckte einen Fehler auf, KNOWN_ISSUES Nr. 98) |
+| Fehlerhafte Assets | `battle-robust` (404, hängende Antwort, kaputtes Bild), `loading.spec` (Welt) | **Lücke gefüllt** (`battle-suite`, 667×375): Route-Abbruch (`abort('failed')`) für jedes Bild unter `/battle/` inkl. Kartenbilder → Ersatz, Meldung, Kampf läuft |
+| Reduzierte Grafikqualität | `battle-robust` (Energiesparmodus → Niedrig), `battle-arenas` (Niedrig), `graphics.spec` | **Lücke gefüllt** (`battle-suite`, 740×360): Niedrig + reduzierte Bewegung + kurze Animationen, ganzer Kampf bis zum Sieg, alle Informationen im DOM-Spiegel |
+| Alle 6 Viewports (667×375, 740×360, 844×390, 932×430, 1180×820, 1920×1080) | Kern-Kampfablauf `battle-cards` auf allen sechs; die übrigen Specs auf 2–4 davon (siehe Spalte 2) | – |
+| Boss über Testinhaltswurzel | `battle-boss` (gate, Testinhalt, alle drei Phasen, Urteilsabbruch, Sieg, 1180×820; 4 Viewports nur im Nachweismodus) | – |
+
+Lauf (27.12.2026, `npm run e2e -- --trace off` nach `ratelimit:clear`): **124 bestanden, 93 übersprungen
+(Nachweis-Läufe), 1 fehlgeschlagen** – der bekannte Wackeltest KNOWN_ISSUES Nr. 87 (`world.spec.ts:556`,
+`phone-landscape-sim`), einzeln wiederholt grün. 51,6 min, lokale Cloud-Umgebung, Emulation.
+
+Bewusst nicht ergänzt (ehrlich): Niederlage, Flucht und Boss laufen nicht zusätzlich auf allen sechs Viewports –
+das Layout dieser Abläufe ist dasselbe Kampf-HUD, das `battle-cards` auf allen sechs prüft. Echte Geräte, echte
+Mobilfunknetze und echte App-Wechsel (iOS/Android) sind nicht geprüft.
+
 ### Screenshots
 `node tools/screenshot.mjs <url> <datei> [breite] [höhe]` – für die visuelle Prüfung auf 667×375, 844×390, 1180×820, 1920×1080, seit M2-Quality zusätzlich 740×360 und 932×430 (Ausgabe in `screenshots/`, gitignored). Die Abnahme-Screenshots von Task 15 (`screenshots/t15-*`) entstanden mit einem Ablaufskript außerhalb des Repos (Headless-Chromium, Gerätefaktor 1, Touch-Emulation unter 1000 px Breite) – **simuliert**.
 
