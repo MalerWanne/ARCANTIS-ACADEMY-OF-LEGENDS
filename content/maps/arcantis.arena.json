@@ -628,7 +628,7 @@
     0,
     0,
     0,
-    37,
+    38,
     0,
     0,
     26,
@@ -748,7 +748,7 @@
     0,
     0,
     0,
-    37,
+    38,
     0,
     0,
     26,
@@ -1314,7 +1314,7 @@
     },
     {
      "id": 19,
-     "name": "dummy_ne",
+     "name": "broom_ne",
      "type": "enemy_spawn",
      "x": 560,
      "y": 208,
@@ -1326,7 +1326,7 @@
       {
        "name": "enemyKey",
        "type": "string",
-       "value": "training_dummy"
+       "value": "enchanted_broom"
       },
       {
        "name": "zoneKey",
@@ -1336,7 +1336,7 @@
       {
        "name": "cooldownSeconds",
        "type": "int",
-       "value": 0
+       "value": 60
       }
      ],
      "point": true
@@ -1372,7 +1372,7 @@
     },
     {
      "id": 21,
-     "name": "dummy_se",
+     "name": "fire_spirit_se",
      "type": "enemy_spawn",
      "x": 560,
      "y": 368,
@@ -1384,7 +1384,7 @@
       {
        "name": "enemyKey",
        "type": "string",
-       "value": "training_dummy"
+       "value": "runaway_fire_spirit"
       },
       {
        "name": "zoneKey",
@@ -1394,7 +1394,7 @@
       {
        "name": "cooldownSeconds",
        "type": "int",
-       "value": 0
+       "value": 60
       }
      ],
      "point": true
@@ -1438,7 +1438,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 26,
+   "tilecount": 27,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -2033,6 +2033,29 @@
        "name": "name",
        "type": "string",
        "value": "dummy"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "image": "../../tools/content/tiled-preview/enemy_post.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "enemy_post"
       },
       {
        "name": "kind",

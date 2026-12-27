@@ -731,6 +731,13 @@ final class CombatRecoveryTest extends DbTestCase
     }
 
     /** @return array{status: int, data: array<string, mixed>} schreibende Weltanfrage über den echten Router (Bewegung ohne Wegpunkte) */
+    /** @return array<string, mixed> */
+    private function worldState(): array
+    {
+        $body = self::body($this->request('GET', '/api/v1/world/state', null, ['arc_sid' => $this->sid]));
+        return (array) ($body['data'] ?? []);
+    }
+
     private function worldSync(): array
     {
         $this->clock->advance(1.0);
@@ -773,12 +780,18 @@ final class CombatRecoveryTest extends DbTestCase
         $ref = $this->cronVictory();
         $xpBefore = (int) self::connection()->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]);
 
+        // Task 25: GET world/state (nur lesend) meldet die ausstehende Belohnung, vergibt sie aber nicht.
+        self::assertTrue($this->worldState()['rewardPending']);
+        self::assertSame(['rewards' => 0, 'ledger' => 0, 'pending' => 1], $this->grantRows($ref));
+
         // Nächste eigene Anfrage (schreibende Weltanfrage): vergibt genau einmal, die Antwort trägt rewardsGranted.
         $first = $this->worldSync();
         self::assertSame(200, $first['status'], json_encode($first, JSON_THROW_ON_ERROR));
-        self::assertSame(['combatRefs' => [$ref], 'xp' => 30, 'gold' => 6, 'unlocked' => [], 'levelUp' => false, 'milestones' => []],
+        self::assertSame(['combatRefs' => [$ref], 'xp' => 30, 'gold' => 6, 'unlocked' => [], 'levelUp' => false, 'milestones' => [], 'unlockedCards' => [],
+            'progress' => ['before' => ['level' => 1, 'xp' => $xpBefore, 'xpLevelStart' => 0, 'xpNext' => 100], 'after' => ['level' => 1, 'xp' => $xpBefore + 30, 'xpLevelStart' => 0, 'xpNext' => 100]]],
             $first['data']['rewardsGranted']);
         self::assertSame(['rewards' => 1, 'ledger' => 1, 'pending' => 0], $this->grantRows($ref));
+        self::assertFalse($this->worldState()['rewardPending']);
         self::assertSame($xpBefore + 30, (int) self::connection()->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]));
         self::assertSame(6, (int) self::connection()->scalar('SELECT gold FROM character_wallets WHERE character_id = ?', [$this->charId]));
         $after = $this->rewardSnapshot();

@@ -116,14 +116,17 @@ final class MapGridTest extends TestCase
         self::assertSame(600, $map->enemySpawns['boss']['cooldownSeconds']);
     }
 
-    /** Optionale Spawn-Eigenschaften requiresFlag und cooldownSeconds (Trainingspuppen: 0). */
+    /** Optionale Spawn-Eigenschaften requiresFlag und cooldownSeconds (Trainingspuppen: 0, Standardgegner 60 s, Spec 6.3). */
     public function testArenaDummiesHaveNoCooldown(): void
     {
-        $arena = (new ContentRepository())->map('arcantis.arena');
-        self::assertNotNull($arena);
-        foreach ($arena->enemySpawns as $name => $s) {
-            self::assertSame(0, $s['cooldownSeconds'], $name);
-            self::assertNull($s['requiresFlag'], $name);
+        $repo = new ContentRepository();
+        foreach (['arcantis.arena', 'arcantis.library', 'arcantis.plaza'] as $key) {
+            $map = $repo->map($key);
+            self::assertNotNull($map);
+            foreach ($map->enemySpawns as $name => $s) {
+                self::assertSame($s['enemyKey'] === 'training_dummy' ? 0 : 60, $s['cooldownSeconds'], "$key:$name");
+                self::assertNull($s['requiresFlag'], $name);
+            }
         }
     }
 
@@ -137,11 +140,11 @@ final class MapGridTest extends TestCase
         self::assertNotNull($zone);
         self::assertSame(1, $zone['minLevel']);
         self::assertSame('training_dummies', $zone['enemyGroup']);
-        $dummies = array_filter($arena->enemySpawns, static fn (array $s): bool => $s['zoneKey'] === 'arena.training');
-        self::assertGreaterThanOrEqual(3, count($dummies));
-        foreach ($dummies as $s) {
-            self::assertSame('training_dummy', $s['enemyKey']);
-        }
+        $spawns = array_filter($arena->enemySpawns, static fn (array $s): bool => $s['zoneKey'] === 'arena.training');
+        // Task 25 (E3): zwei Puppen, dazu Verzauberter Besen und Entlaufener Feuergeist.
+        $keys = array_values(array_map(static fn (array $s): string => $s['enemyKey'], $spawns));
+        sort($keys);
+        self::assertSame(['enchanted_broom', 'runaway_fire_spirit', 'training_dummy', 'training_dummy'], $keys);
         foreach (self::maps() as [$file]) {
             $map = $repo->map(basename($file, '.json'));
             self::assertNotNull($map);

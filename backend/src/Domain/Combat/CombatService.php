@@ -593,10 +593,11 @@ final class CombatService
                 $this->repo->save((int) $row['id'], $state, $events, null, $actions);
             }
             $rewards = $this->finishIfDecided($characterId, $row, $state);
-            $view = CombatView::for($state, $slot, $row, $events, $nowMs, $rewards === false ? null : $rewards);
+            $view = CombatView::for($state, $slot, $row, $events, $nowMs, is_array($rewards) ? $this->presentRewards($rewards) : null);
             if ($rewards === false) {
                 $view['rewardPending'] = true;
             }
+            $view = $this->withSummary($view, $row, $state, $slot);
         } catch (\Throwable $e) {
             if (CombatRecovery::mustPropagate($e)) {
                 throw $e;
@@ -745,8 +746,8 @@ final class CombatService
      * springt nur sie zum SAVEPOINT combat_pending zurück, reward_pending bleibt 1, Logzeile combat_reward_pending_failed,
      * und die Anfrage des Spielers läuft normal weiter (kein dauerhafter 500, KNOWN_ISSUES). Datenbankfehler verlassen
      * die Methode.
-     * @return array{combatRefs: list<string>, xp: int, gold: int, unlocked: list<string>, levelUp: bool, milestones: list<string>}|null
-     *         Summe der in DIESER Anfrage vergebenen Belohnungen, null = nichts vergeben
+     * @return array<string, mixed>|null
+     *         {combatRefs, xp, gold, unlocked, levelUp, milestones, unlockedCards, progress?}: Summe der in DIESER Anfrage vergebenen Belohnungen, null = nichts vergeben
      */
     public function grantPendingRewards(int $characterId): ?array
     {
@@ -775,8 +776,13 @@ final class CombatService
             if ($reward === null) {
                 continue;
             }
-            $granted ??= ['combatRefs' => [], 'xp' => 0, 'gold' => 0, 'unlocked' => [], 'levelUp' => false, 'milestones' => []];
+            $granted ??= ['combatRefs' => [], 'xp' => 0, 'gold' => 0, 'unlocked' => [], 'levelUp' => false, 'milestones' => [], 'unlockedCards' => []];
             $granted['combatRefs'][] = $reward['combatRef'];
+            // Erfahrungsleiste (Task 25): Stand vor der ersten und nach der letzten Vergabe dieser Anfrage.
+            if ($reward['progress'] !== null) {
+                $granted['progress'] = ['before' => $granted['progress']['before'] ?? $reward['progress']['before'], 'after' => $reward['progress']['after']];
+            }
+            $granted['unlockedCards'] += $this->unlockedCards($reward['unlocks']);
             $granted['xp'] += $reward['xp'];
             $granted['gold'] += $reward['gold'];
             $granted['unlocked'] = [...$granted['unlocked'], ...$reward['unlocks']];
@@ -788,7 +794,7 @@ final class CombatService
 
     /**
      * Eine ausstehende Belohnung (Sitzung $id) unter Sitzungssperre auszahlen und die Markierung entfernen.
-     * @return array{combatRef: string, xp: int, gold: int, unlocks: list<string>, levelUp: ?int, milestones: list<string>}|null
+     * @return array{combatRef: string, xp: int, gold: int, unlocks: list<string>, levelUp: ?int, milestones: list<string>, progress: array<string, mixed>|null}|null
      *         null = nichts (mehr) zu vergeben (parallel schon ausgezahlt oder durch das Tor als erledigt erkannt)
      */
     private function grantPending(int $characterId, int $id): ?array
@@ -817,6 +823,7 @@ final class CombatService
             'unlocks' => $unlocks,
             'levelUp' => is_int($levelUp) ? $levelUp : null,
             'milestones' => $milestones,
+            'progress' => is_array($reward['progress'] ?? null) ? $reward['progress'] : null,
         ];
     }
 
@@ -838,6 +845,55 @@ final class CombatService
             $result['body']['rewardsGranted'] = $granted;
         }
         return $result;
+    }
+
+    /**
+     * Belohnung für die Antwort (Task 25): wie vom RewardService, dazu `unlockedCards` – die Kartendefinitionen der
+     * freigeschalteten Zauber aus dem aktuellen Content (CombatView::cardDef), damit der Siegbildschirm Namen und Karte
+     * zeigt, ohne etwas zu erfinden.
+     * @param array<string, mixed> $rewards
+     * @return array<string, mixed>
+     */
+    private function presentRewards(array $rewards): array
+    {
+        if (!is_array($rewards['unlocks'] ?? null)) {
+            return $rewards; // {alreadyDone: true}: nichts vergeben, nichts anzuzeigen
+        }
+        $rewards['unlockedCards'] = $this->unlockedCards(array_values(array_filter($rewards['unlocks'], 'is_string')));
+        return $rewards;
+    }
+
+    /**
+     * @param list<string> $keys
+     * @return array<string, array<string, mixed>>
+     */
+    private function unlockedCards(array $keys): array
+    {
+        $out = [];
+        foreach ($keys as $key) {
+            try {
+                $out[$key] = CombatView::cardDef($key, $this->content->spell($key));
+            } catch (\UnexpectedValueException) {
+                // Unbekannter Zauber (Content geändert): ohne Karte, der Schlüssel bleibt in `unlocks`.
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Kampfstatistik für Sieg- und Niederlagenbildschirm (Spec 9.4, Task 25) aus ALLEN gespeicherten Ereignissen dieses
+     * Kampfes (combat_events), nur wenn die Antwort das Ende trägt (victory/defeat). Reine Auswertung, schreibt nichts.
+     * @param array<string, mixed> $view
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function withSummary(array $view, array $row, BattleState $state, int $slot): array
+    {
+        if (!in_array($view['result'] ?? null, ['victory', 'defeat'], true)) {
+            return $view;
+        }
+        $view['summary'] = CombatSummary::of($this->repo->events((int) $row['id'], 0), $state, $slot);
+        return $view;
     }
 
     private function seed(?string $testSeed): string

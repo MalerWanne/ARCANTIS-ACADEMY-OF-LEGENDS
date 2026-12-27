@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 19,
+ "nextobjectid": 22,
  "properties": [
   {
    "name": "key",
@@ -568,7 +568,7 @@
     20,
     0,
     0,
-    0,
+    38,
     0,
     0,
     0,
@@ -630,7 +630,7 @@
     0,
     0,
     0,
-    0,
+    38,
     0,
     0,
     26,
@@ -1299,6 +1299,92 @@
     },
     {
      "id": 17,
+     "name": "library.stacks",
+     "type": "combat_zone",
+     "x": 32,
+     "y": 64,
+     "width": 672,
+     "height": 448,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "library.stacks"
+      },
+      {
+       "name": "minLevel",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "enemyGroup",
+       "type": "string",
+       "value": "library_creatures"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "book_wyrm_west",
+     "type": "enemy_spawn",
+     "x": 112,
+     "y": 144,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "book_wyrm"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "library.stacks"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 60
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 19,
+     "name": "shadow_spirit_east",
+     "type": "enemy_spawn",
+     "x": 624,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "shadow_spirit"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "library.stacks"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 60
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 20,
      "name": "orrery",
      "type": "prop",
      "x": 352,
@@ -1316,7 +1402,7 @@
      ]
     },
     {
-     "id": 18,
+     "id": 21,
      "name": "to_catacombs_barrier",
      "type": "prop",
      "x": 288,
@@ -1342,7 +1428,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 26,
+   "tilecount": 27,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -1937,6 +2023,29 @@
        "name": "name",
        "type": "string",
        "value": "dummy"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "image": "../../tools/content/tiled-preview/enemy_post.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "enemy_post"
       },
       {
        "name": "kind",

@@ -177,7 +177,8 @@ final class CombatApiTest extends DbTestCase
             $view = self::data($this->act($view, self::nextAction($view)));
         }
         self::assertSame('victory', $view['result'] ?? null);
-        self::assertSame(['xp' => 2, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => []], $view['rewards']);
+        // Task 25: Stand der Erfahrungsleiste vor/nach der Belohnung und Karten der Freischaltungen (hier keine).
+        self::assertSame(['xp' => 2, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => [], 'progress' => ['before' => ['level' => 1, 'xp' => 0, 'xpLevelStart' => 0, 'xpNext' => 100], 'after' => ['level' => 1, 'xp' => 2, 'xpLevelStart' => 0, 'xpNext' => 100]], 'unlockedCards' => []], $view['rewards']);
         self::assertSame(1, $this->rows('combat_rewards'));
         self::assertSame(['inCombat' => false], self::data($this->call('GET', 'state')));
         self::assertSame(0, $this->rows('anti_cheat_events'));

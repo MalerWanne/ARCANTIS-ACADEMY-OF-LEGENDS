@@ -65,7 +65,7 @@ final class RewardService
 
     /**
      * @param array<string, mixed> $enemy Gegnerdefinition aus dem Kampf-Snapshot (key, reward{xp, gold})
-     * @return array{xp: int, gold: int, levelUp: ?int, unlocks: list<string>, milestones: list<string>, alreadyDone?: bool}
+     * @return array{xp: int, gold: int, levelUp: ?int, unlocks: list<string>, milestones: list<string>, alreadyDone?: bool, progress?: array{before: array{level: int, xp: int, xpLevelStart: int, xpNext: int}, after: array{level: int, xp: int, xpLevelStart: int, xpNext: int}}}
      */
     public function grantVictory(int $characterId, int $combatId, string $combatRef, array $enemy, string $kind): array
     {
@@ -90,7 +90,7 @@ final class RewardService
         }
 
         $this->payGold($characterId, $gold, 'combat_victory', $combatRef);
-        ['levelUp' => $levelUp, 'unlocks' => $unlocks] = $this->addXp($characterId, $xp);
+        ['levelUp' => $levelUp, 'unlocks' => $unlocks, 'progress' => $progress] = $this->addXp($characterId, $xp);
 
         $milestones = [];
         if ($kind === 'boss' && $this->milestone($characterId, self::BOSS_MILESTONE, 'victory')) {
@@ -102,14 +102,14 @@ final class RewardService
             'UPDATE combat_rewards SET unlocks = ? WHERE combat_id = ? AND character_id = ?',
             [json_encode($unlocks, JSON_THROW_ON_ERROR), $combatId, $characterId],
         );
-        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $levelUp, 'unlocks' => $unlocks, 'milestones' => $milestones];
+        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $levelUp, 'unlocks' => $unlocks, 'milestones' => $milestones, 'progress' => $progress];
     }
 
     /**
      * Sieg im Kampftutorial: beim ersten Abschluss Meilenstein (source victory) + Flag + drei Freischaltungen + EP/Gold
      * aus `tutorialReward`; danach (auch nach Überspringen) nur {alreadyDone: true} ohne jede Zeile.
      * @param array<string, mixed> $enemy Gegnerdefinition aus dem Kampf-Snapshot (key, tutorialReward{xp, gold})
-     * @return array{xp: int, gold: int, levelUp: ?int, unlocks: list<string>, milestones: list<string>}|array{alreadyDone: true}
+     * @return array{xp: int, gold: int, levelUp: ?int, unlocks: list<string>, milestones: list<string>, progress: array{before: array{level: int, xp: int, xpLevelStart: int, xpNext: int}, after: array{level: int, xp: int, xpLevelStart: int, xpNext: int}}}|array{alreadyDone: true}
      */
     public function grantTutorial(int $characterId, int $combatId, string $combatRef, array $enemy): array
     {
@@ -127,13 +127,13 @@ final class RewardService
             [$combatId, $characterId, $xp, $gold, $this->clock->sql()],
         );
         $this->payGold($characterId, $gold, 'tutorial_victory', $combatRef);
-        ['levelUp' => $levelUp, 'unlocks' => $levelUnlocks] = $this->addXp($characterId, $xp);
+        ['levelUp' => $levelUp, 'unlocks' => $levelUnlocks, 'progress' => $progress] = $this->addXp($characterId, $xp);
         $unlocks = [...$this->completeTutorial($characterId), ...$levelUnlocks];
         $this->db->run(
             'UPDATE combat_rewards SET unlocks = ? WHERE combat_id = ? AND character_id = ?',
             [json_encode($unlocks, JSON_THROW_ON_ERROR), $combatId, $characterId],
         );
-        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $levelUp, 'unlocks' => $unlocks, 'milestones' => [self::TUTORIAL_MILESTONE]];
+        return ['xp' => $xp, 'gold' => $gold, 'levelUp' => $levelUp, 'unlocks' => $unlocks, 'milestones' => [self::TUTORIAL_MILESTONE], 'progress' => $progress];
     }
 
     /**
@@ -199,7 +199,7 @@ final class RewardService
 
     /**
      * EP gutschreiben (Charakterzeile FOR UPDATE), Stufenaufstieg nach xpCurve, Freischaltungen je erreichter Stufe.
-     * @return array{levelUp: ?int, unlocks: list<string>}
+     * @return array{levelUp: ?int, unlocks: list<string>, progress: array{before: array{level: int, xp: int, xpLevelStart: int, xpNext: int}, after: array{level: int, xp: int, xpLevelStart: int, xpNext: int}}}
      */
     private function addXp(int $characterId, int $xp): array
     {
@@ -209,6 +209,7 @@ final class RewardService
         $newXp = (int) $char['xp'] + $xp;
         $newLevel = max($oldLevel, self::levelFor($newXp));
         $this->db->run('UPDATE characters SET xp = ?, level = ? WHERE id = ?', [$newXp, $newLevel, $characterId]);
+        $progress = ['before' => self::progressOf($oldLevel, (int) $char['xp']), 'after' => self::progressOf($newLevel, $newXp)];
 
         $unlocks = [];
         for ($level = $oldLevel + 1; $level <= $newLevel; $level++) {
@@ -218,7 +219,20 @@ final class RewardService
                 }
             }
         }
-        return ['levelUp' => $newLevel > $oldLevel ? $newLevel : null, 'unlocks' => $unlocks];
+        return ['levelUp' => $newLevel > $oldLevel ? $newLevel : null, 'unlocks' => $unlocks, 'progress' => $progress];
+    }
+
+    /**
+     * Stand der Erfahrungsleiste (M3-C Task 25, Siegbildschirm): Stufe, EP und Schwellen der Stufe laut stats.json.
+     * @return array{level: int, xp: int, xpLevelStart: int, xpNext: int}
+     */
+    public static function progressOf(int $level, int $xp): array
+    {
+        /** @var list<int> $curve */
+        $curve = SharedData::load('stats')['xpCurve'];
+        $level = max(1, min(CharacterStats::MAX_LEVEL, $level));
+        $start = $curve[$level - 1] ?? 0;
+        return ['level' => $level, 'xp' => max(0, $xp), 'xpLevelStart' => $start, 'xpNext' => $curve[$level] ?? $start];
     }
 
     /** Höchste Stufe, deren Schwelle in stats.json xpCurve erreicht ist (1 … MAX_LEVEL). */

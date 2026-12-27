@@ -536,6 +536,31 @@ final class WorldApiTest extends DbTestCase
         self::assertSame(1, (int) self::$db?->scalar('SELECT COUNT(*) FROM character_wallets WHERE character_id = ?', [$this->charId]));
     }
 
+    /**
+     * Task 25: GET world/state nennt laufende Abklingzeiten der Gegner der aktuellen Karte (Spawnname → Sekunden,
+     * aufgerundet) – fremde Karten und abgelaufene Einträge fehlen – und ob eine Siegbelohnung aussteht. Nur lesend.
+     */
+    public function testStateListsSpawnCooldownsOfTheCurrentMapAndPendingReward(): void
+    {
+        $this->player();
+        $this->placeAt('arcantis.arena', 16.5, 6.5);
+        $db = self::connection();
+        $at = fn (float $s): string => $this->clock->sql((int) $s);
+        $db->run('INSERT INTO character_spawn_cooldowns (character_id, spawn_key, available_at) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)', [
+            $this->charId, 'arcantis.arena:broom_ne', $at(42),
+            $this->charId, 'arcantis.arena:fire_spirit_se', $at(-5),
+            $this->charId, 'arcantis.plaza:frostling_east', $at(30),
+        ]);
+        $state = $this->data($this->call('GET', 'state'));
+        self::assertSame(['broom_ne' => 42], $state['spawnCooldowns']);
+        self::assertFalse($state['rewardPending']);
+        $this->clock->advance(41.5);
+        self::assertSame(['broom_ne' => 1], $this->data($this->call('GET', 'state'))['spawnCooldowns']);
+        $this->clock->advance(1);
+        self::assertSame([], $this->data($this->call('GET', 'state'))['spawnCooldowns']);
+        self::assertSame(3, (int) $db->scalar('SELECT COUNT(*) FROM character_spawn_cooldowns WHERE character_id = ?', [$this->charId]), 'GET schreibt nichts');
+    }
+
     public function testArrivalFlagIsIdempotent(): void
     {
         $this->player(arrived: false);

@@ -11,7 +11,7 @@
  "tilewidth": 64,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 31,
+ "nextobjectid": 34,
  "properties": [
   {
    "name": "key",
@@ -1038,7 +1038,7 @@
     0,
     0,
     0,
-    0,
+    38,
     0,
     0,
     0,
@@ -1050,7 +1050,7 @@
     0,
     0,
     0,
-    0,
+    38,
     0,
     0,
     0,
@@ -1810,6 +1810,92 @@
     },
     {
      "id": 25,
+     "name": "plaza.courtyard",
+     "type": "combat_zone",
+     "x": 32,
+     "y": 32,
+     "width": 864,
+     "height": 576,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "plaza.courtyard"
+      },
+      {
+       "name": "minLevel",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "enemyGroup",
+       "type": "string",
+       "value": "courtyard_spirits"
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "frostling_east",
+     "type": "enemy_spawn",
+     "x": 720,
+     "y": 432,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "frostling"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "plaza.courtyard"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 60
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 27,
+     "name": "crystal_warden_west",
+     "type": "enemy_spawn",
+     "x": 176,
+     "y": 464,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "enemyKey",
+       "type": "string",
+       "value": "crystal_warden"
+      },
+      {
+       "name": "zoneKey",
+       "type": "string",
+       "value": "plaza.courtyard"
+      },
+      {
+       "name": "cooldownSeconds",
+       "type": "int",
+       "value": 60
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 28,
      "name": "sky",
      "type": "creature_path",
      "x": 0,
@@ -1821,7 +1907,7 @@
      "properties": []
     },
     {
-     "id": 26,
+     "id": 29,
      "name": "fountain",
      "type": "prop",
      "x": 384,
@@ -1839,7 +1925,7 @@
      ]
     },
     {
-     "id": 27,
+     "id": 30,
      "name": "entrance_facade",
      "type": "prop",
      "x": 0,
@@ -1857,7 +1943,7 @@
      ]
     },
     {
-     "id": 28,
+     "id": 31,
      "name": "arena_gate",
      "type": "prop",
      "x": 128,
@@ -1875,7 +1961,7 @@
      ]
     },
     {
-     "id": 29,
+     "id": 32,
      "name": "market_gate",
      "type": "prop",
      "x": 576,
@@ -1893,7 +1979,7 @@
      ]
     },
     {
-     "id": 30,
+     "id": 33,
      "name": "to_garden_barrier",
      "type": "prop",
      "x": 768,
@@ -1919,7 +2005,7 @@
    "name": "arcantis-procedural",
    "tilewidth": 64,
    "tileheight": 96,
-   "tilecount": 26,
+   "tilecount": 27,
    "columns": 0,
    "margin": 0,
    "spacing": 0,
@@ -2514,6 +2600,29 @@
        "name": "name",
        "type": "string",
        "value": "dummy"
+      },
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "block"
+      },
+      {
+       "name": "walkable",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "image": "../../tools/content/tiled-preview/enemy_post.png",
+     "imagewidth": 64,
+     "imageheight": 96,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "enemy_post"
       },
       {
        "name": "kind",

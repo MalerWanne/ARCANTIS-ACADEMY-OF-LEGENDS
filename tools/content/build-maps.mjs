@@ -40,6 +40,9 @@ const TILES = [
   [36, 'barrier', 'block', false, '#'],
   // Übungspuppe: steht auf einem eigenen Block (niemand läuft hindurch); dazu gehört je ein enemy_spawn (siehe buildMap).
   [37, 'dummy', 'block', false, 'D'],
+  // Gegnerplatz (M3-C Task 25): flacher Runenkreis, auf dem ein Standardgegner wartet (der Client zeichnet die Figur
+  // darüber); blockierend wie die Puppe, dazu gehört je ein enemy_spawn eines anderen Gegners als der Puppe.
+  [38, 'enemy_post', 'block', false, 'E'],
 ];
 
 // Versperrte Bereiche: dahinter liegt (noch) keine Karte. Die Flags setzt kein Code – der Server
@@ -163,9 +166,17 @@ function buildMap(def) {
       throw new Error(`${def.key}: Übungspuppe ${e.name} steht nicht mittig auf einer Puppenkachel`);
     }
   }
+  for (const e of def.enemySpawns ?? []) {
+    if (e.enemyKey !== 'training_dummy' && (e.x % 1 !== 0.5 || e.y % 1 !== 0.5 || charAt(Math.floor(e.x), Math.floor(e.y)) !== 'E')) {
+      throw new Error(`${def.key}: Gegner ${e.name} steht nicht mittig auf einem Gegnerplatz`);
+    }
+  }
   def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === 'D' && !(def.enemySpawns ?? []).some((e) => e.enemyKey === 'training_dummy' && Math.floor(e.x) === x && Math.floor(e.y) === y)) {
       throw new Error(`${def.key}: Puppenkachel ${x},${y} ohne Spawn`);
+    }
+    if (ch === 'E' && !(def.enemySpawns ?? []).some((e) => e.enemyKey !== 'training_dummy' && Math.floor(e.x) === x && Math.floor(e.y) === y)) {
+      throw new Error(`${def.key}: Gegnerplatz ${x},${y} ohne Spawn`);
     }
   }));
   if (def.creatureArea && def.ambient !== 'outdoor') throw new Error(`${def.key}: Kreaturen nur über Außenkarten`);
@@ -402,8 +413,8 @@ const plaza = buildMap({
     'WW,,,,,,,,,,~FFF~,,,,,,,,,,,H',
     'WW""""::,,,,,~~~,,,,,,,::"""H',
     'WH"""::,,,,,,,,,,,,,,,,,::""H',
-    'WH""::,,,,,,,,,,,,,,,,,,,:"TH',
-    'W""":,,,,,,,,,,,,,,,,,,,,:""H',
+    'WH""::,,,,,,,,,,,,,,,,E,,:"TH',
+    'W""":E,,,,,,,,,,,,,,,,,,,:""H',
     'WL"":,,,,X,,,,,,,,,,,,,,,"""H',
     'W""""::,XX,,,,,,,,,,,,,::"""H',
     'W""Y""::,,,,::::::::,,::"""YH',
@@ -450,6 +461,13 @@ const plaza = buildMap({
     { name: 'banner_west_wall_2', x: 0, y: 14, face: 'se', color: '#5A3A9A' },
   ],
   creatureArea: { x: 0, y: 0, w: 29, h: 20 },
+  // M3-C Task 25: Frostling (Osten, vor den Hecken) und Kristallwächter (Südwesten, bei den Kisten) – abseits der
+  // Durchgänge, der Wanderbereiche von Cassian und Mirela und der Entdeckungen (Platzierungstest client/src/game/combat.test.ts).
+  combatZones: [{ zoneKey: 'plaza.courtyard', x: 1, y: 1, w: 27, h: 18, minLevel: 1, enemyGroup: 'courtyard_spirits' }],
+  enemySpawns: [
+    { name: 'frostling_east', x: 22.5, y: 13.5, enemyKey: 'frostling', zoneKey: 'plaza.courtyard', cooldownSeconds: 60 },
+    { name: 'crystal_warden_west', x: 5.5, y: 14.5, enemyKey: 'crystal_warden', zoneKey: 'plaza.courtyard', cooldownSeconds: 60 },
+  ],
 });
 
 // Bibliothek: Wenna Quill, Regalreihen, Orrery. In der Rückwand die verschlossene Tür zu den Katakomben.
@@ -465,9 +483,9 @@ const library = buildMap({
     'WBBBBB_L____L__BBBBB_BB',
     'W_____________________R',
     'W_BBB__BBB____BBB__BBBR',
-    'W_____________________R',
+    'W__E__________________R',
     'W_BBB__BBB____BBB__BBBR',
-    'W__________==_________R',
+    'W__________==______E__R',
     'WL________====________L',
     'W_K__K___==QQ==___K__KR',
     'W________==QQ==_______R',
@@ -509,6 +527,13 @@ const library = buildMap({
     { name: 'banner_back_2', x: 14, y: 0, face: 'sw', color: '#1F5E5A' },
     { name: 'banner_side_1', x: 0, y: 4, face: 'se', color: '#5A3A9A' },
     { name: 'banner_side_2', x: 0, y: 11, face: 'se', color: '#5A3A9A' },
+  ],
+  // M3-C Task 25: Bücherwurm (Westflügel, zwischen den Regalreihen) und Schattengeist (Ostflügel, vor den Regalen), außerhalb von Wennas
+  // Wanderbereich und abseits der Entdeckungen.
+  combatZones: [{ zoneKey: 'library.stacks', x: 1, y: 2, w: 21, h: 14, minLevel: 1, enemyGroup: 'library_creatures' }],
+  enemySpawns: [
+    { name: 'book_wyrm_west', x: 3.5, y: 4.5, enemyKey: 'book_wyrm', zoneKey: 'library.stacks', cooldownSeconds: 60 },
+    { name: 'shadow_spirit_east', x: 19.5, y: 6.5, enemyKey: 'shadow_spirit', zoneKey: 'library.stacks', cooldownSeconds: 60 },
   ],
 });
 
@@ -587,12 +612,12 @@ const arena = buildMap({
     'W,,RRRRRRRR,,RRRRRRRR,,R',
     'W,,R' + ':'.repeat(16) + 'R,,R',
     'WS,R' + ':'.repeat(16) + 'R,SR',
-    'W,,R::D' + ':'.repeat(10) + 'D::R,,R',
+    'W,,R::D' + ':'.repeat(10) + 'E::R,,R',
     'W,,R' + ':'.repeat(16) + 'R,,R',
     'W,,R::::::****::::::R,,R',
     'W,,R::::::****::::::R,,R',
     'W,,R' + ':'.repeat(16) + 'R,,R',
-    'W,,R::D' + ':'.repeat(10) + 'D::R,,R',
+    'W,,R::D' + ':'.repeat(10) + 'E::R,,R',
     'WS,R' + ':'.repeat(16) + 'R,SR',
     'W,,R' + ':'.repeat(16) + 'R,,R',
     'W,,RRRRRRRR,,RRRRRRRR,,R',
@@ -616,15 +641,15 @@ const arena = buildMap({
   ],
   flags: SCHOOL_KEYS.map((key, i) => ({ name: `banner_${key}`, x: arenaBanners[i], y: 0, face: 'sw', color: schoolColor(key) })),
   creatureArea: { x: 0, y: 0, w: 24, h: 17 },
-  // Übungsfläche im Geländerring: vier Puppen an den Ecken, die Sternbild-Runen in der Mitte bleiben frei.
-  // Kämpfe beginnen hier erst mit M3; die Puppen sagen das ehrlich („Übungskämpfe folgen mit M3.“).
-  // Übungspuppen haben keine Abklingzeit (cooldownSeconds 0, Spec 6.3).
+  // Übungsfläche im Geländerring: an den Ecken zwei Puppen (Westseite) sowie der Verzauberte Besen und der Entlaufene
+  // Feuergeist (Ostseite, M3-C Task 25); die Sternbild-Runen in der Mitte bleiben frei.
+  // Übungspuppen haben keine Abklingzeit (cooldownSeconds 0), die übrigen Gegner 60 s nach einem Sieg (Spec 6.3).
   combatZones: [{ zoneKey: 'arena.training', x: 4, y: 4, w: 16, h: 10, minLevel: 1, enemyGroup: 'training_dummies' }],
   enemySpawns: [
     { name: 'dummy_nw', x: 6.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
-    { name: 'dummy_ne', x: 17.5, y: 6.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
+    { name: 'broom_ne', x: 17.5, y: 6.5, enemyKey: 'enchanted_broom', zoneKey: 'arena.training', cooldownSeconds: 60 },
     { name: 'dummy_sw', x: 6.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
-    { name: 'dummy_se', x: 17.5, y: 11.5, enemyKey: 'training_dummy', zoneKey: 'arena.training', cooldownSeconds: 0 },
+    { name: 'fire_spirit_se', x: 17.5, y: 11.5, enemyKey: 'runaway_fire_spirit', zoneKey: 'arena.training', cooldownSeconds: 60 },
   ],
 });
 

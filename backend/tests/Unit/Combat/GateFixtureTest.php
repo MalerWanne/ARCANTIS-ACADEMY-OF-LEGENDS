@@ -25,9 +25,9 @@ final class GateFixtureTest extends TestCase
     private const SPAWN = 'gate_fire_spirit';
     /** Testspawns der Arenen (Task 18): Name im Testinhalt → [Spawn in content/, Gegner]. */
     private const ARENA_SPAWNS = [
-        'gate_book_wyrm' => ['dummy_ne', 'book_wyrm'],
+        'gate_book_wyrm' => ['broom_ne', 'book_wyrm'],
         'gate_frostling' => ['dummy_sw', 'frostling'],
-        'gate_rune_golem' => ['dummy_se', 'rune_golem'],
+        'gate_rune_golem' => ['fire_spirit_se', 'rune_golem'],
     ];
     /** Zusätzlicher Bossspawn (Task 24), nur im Testinhalt: Objekt-ID und Gegner. */
     public const BOSS_SPAWN = 'gate_forgotten_guardian';

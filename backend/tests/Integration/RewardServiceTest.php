@@ -73,7 +73,8 @@ final class RewardServiceTest extends DbTestCase
         self::assertSame(['frost.eissplitter'], $this->spells());
         // 100 EP → Stufe 2: zweiter Schulzauber.
         $r = $this->grant(['key' => 'test_enemy', 'reward' => ['xp' => 100, 'gold' => 0]]);
-        self::assertSame(['xp' => 100, 'gold' => 0, 'levelUp' => 2, 'unlocks' => ['frost.kristallschild'], 'milestones' => []], $r);
+        self::assertSame(['xp' => 100, 'gold' => 0, 'levelUp' => 2, 'unlocks' => ['frost.kristallschild'], 'milestones' => [],
+            'progress' => ['before' => ['level' => 1, 'xp' => 0, 'xpLevelStart' => 0, 'xpNext' => 100], 'after' => ['level' => 2, 'xp' => 100, 'xpLevelStart' => 100, 'xpNext' => 250]]], $r);
         // +200 EP → 300 ≥ 250: Stufe 3, Signaturzauber.
         $r = $this->grant(['key' => 'test_enemy', 'reward' => ['xp' => 200, 'gold' => 0]]);
         self::assertSame([3, ['frost.zorn_des_frosttitans']], [$r['levelUp'], $r['unlocks']]);

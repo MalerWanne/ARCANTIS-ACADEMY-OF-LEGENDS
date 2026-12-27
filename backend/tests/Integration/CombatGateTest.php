@@ -145,7 +145,7 @@ final class CombatGateTest extends DbTestCase
         self::assertSame($first, $second);
         self::assertSame(1, $this->sessions);
         // Anderer Inhalt unter demselben Schlüssel → 422.
-        $this->expectHttp(422, 'idempotency_conflict', fn () => $this->begin(self::KEY_A, 'arcantis.arena:dummy_ne'));
+        $this->expectHttp(422, 'idempotency_conflict', fn () => $this->begin(self::KEY_A, 'arcantis.arena:dummy_sw'));
     }
 
     public function testFailingCreateSessionLeavesCharacterIdle(): void

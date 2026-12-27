@@ -32,35 +32,59 @@ describe('Kampfzonen und Gegner-Startpunkte (MapData)', () => {
   });
 
   it('Karten ohne Kampfobjekte haben leere Listen', () => {
-    expect(MAPS['arcantis.library']!.combatZones).toEqual([]);
-    expect(MAPS['arcantis.library']!.enemySpawns).toEqual([]);
+    for (const key of ['arcantis.portal_hall', 'arcantis.entrance_hall', 'arcantis.school_hall', 'arcantis.market', 'arcantis.quiet_archive']) {
+      expect(MAPS[key]!.combatZones, key).toEqual([]);
+      expect(MAPS[key]!.enemySpawns, key).toEqual([]);
+    }
   });
 
-  it('Trainingsarena: Zone arena.training mit mindestens drei Übungspuppen darin', () => {
+  it('Trainingsarena: Zone arena.training mit zwei Übungspuppen, Besen und Feuergeist darin', () => {
     const arena = MAPS['arcantis.arena']!;
     const zone = arena.combatZones.find((z) => z.key === 'arena.training');
     expect(zone).toBeDefined();
     expect(zone!.minLevel).toBe(1);
     expect(zone!.enemyGroup).toBe('training_dummies');
-    const dummies = arena.enemySpawns.filter((s) => s.zoneKey === 'arena.training');
-    expect(dummies.length).toBeGreaterThanOrEqual(3);
-    for (const s of dummies) {
-      expect(s.enemyKey).toBe('training_dummy');
+    const spawns = arena.enemySpawns.filter((s) => s.zoneKey === 'arena.training');
+    expect(spawns.map((s) => s.enemyKey).sort()).toEqual(['enchanted_broom', 'runaway_fire_spirit', 'training_dummy', 'training_dummy']);
+    for (const s of spawns) {
       expect(rectDistance(zone!, s.x, s.y), s.name).toBe(0);
       expect(ENEMY_NAMES[s.enemyKey], s.enemyKey).toBeTruthy();
     }
   });
+
+  it('Entscheidung E3: die sieben Standardgegner stehen in Arena, Bibliothek und Akademieplatz – Runengolem und Boss nicht', () => {
+    const where = (key: string) => Object.values(MAPS).filter((m) => m.enemySpawns.some((s) => s.enemyKey === key)).map((m) => m.key);
+    expect(where('training_dummy')).toEqual(['arcantis.arena']);
+    expect(where('enchanted_broom')).toEqual(['arcantis.arena']);
+    expect(where('runaway_fire_spirit')).toEqual(['arcantis.arena']);
+    expect(where('book_wyrm')).toEqual(['arcantis.library']);
+    expect(where('shadow_spirit')).toEqual(['arcantis.library']);
+    expect(where('frostling')).toEqual(['arcantis.plaza']);
+    expect(where('crystal_warden')).toEqual(['arcantis.plaza']);
+    expect(where('rune_golem')).toEqual([]);
+    expect(where('forgotten_guardian')).toEqual([]);
+    expect(where('arcane_crystal')).toEqual([]);
+  });
 });
 
-describe('Platzierung der Übungspuppen', () => {
+describe('Platzierung der Gegner (Puppen und Standardgegner)', () => {
   const all = Object.values(MAPS).flatMap((m) => m.enemySpawns.map((s) => ({ map: m, s })));
 
-  it('jeder Spawn gehört zu einer Zone seiner Karte; Puppen stehen auf einem eigenen Block', () => {
+  it('jeder Spawn gehört zu einer Zone seiner Karte; Puppen und Gegner stehen auf einem eigenen Block', () => {
     expect(all.length).toBeGreaterThan(0);
     for (const { map, s } of all) {
       expect(map.combatZones.some((z) => z.key === s.zoneKey), `${map.key}/${s.name}`).toBe(true);
       expect(isWalkable(map, s.x, s.y), `${s.name} blockiert`).toBe(false);
-      expect(map.blocks[Math.floor(s.y)]![Math.floor(s.x)], s.name).toBe('dummy');
+      expect(map.blocks[Math.floor(s.y)]![Math.floor(s.x)], s.name).toBe(s.enemyKey === 'training_dummy' ? 'dummy' : 'enemy_post');
+    }
+  });
+
+  it('Distanzregel: zwei Gegner einer Karte konkurrieren nie um denselben Standplatz', () => {
+    for (const m of Object.values(MAPS)) {
+      for (const a of m.enemySpawns) for (const b of m.enemySpawns) {
+        if (a === b) continue;
+        expect(Math.hypot(a.x - b.x, a.y - b.y), `${m.key}: ${a.name} ↔ ${b.name}`).toBeGreaterThan(2 * ENEMY_RANGE);
+      }
     }
   });
 

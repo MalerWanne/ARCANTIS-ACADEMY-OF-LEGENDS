@@ -6,6 +6,7 @@ namespace Arcantis\Domain\World;
 
 use Arcantis\Domain\Character\CharacterStats;
 use Arcantis\Domain\Combat\CombatLock;
+use Arcantis\Domain\Combat\CombatRepository;
 use Arcantis\Domain\Combat\CombatState;
 use Arcantis\Domain\Content\SharedData;
 use Arcantis\Infra\Clock;
@@ -737,8 +738,40 @@ final class WorldService
             'discoveries' => $this->discoveryProgress($flags),
             // Nur lesend (fehlende Zeile = idle); eine Kampfoberfläche folgt mit M3.
             'combat' => ['status' => $this->combat->isInCombat($char['id']) ? 'in_combat' : 'idle'],
+            // Task 25: ausstehende Siegbelohnung (E1) – der Client holt sie mit seiner nächsten schreibenden Anfrage ab.
+            'rewardPending' => CombatRepository::pendingRewardIds($this->db, $char['id']) !== [],
+            'spawnCooldowns' => $this->spawnCooldowns($char['id'], $map->key),
             'serverTime' => $this->clock->micro(),
         ];
+    }
+
+    /**
+     * Laufende Abklingzeiten der Gegner dieser Karte für die Figur (Task 25, Anzeige in der Welt): Spawnname →
+     * verbleibende Sekunden (aufgerundet, ≥ 1). Nur lesend; die Prüfung beim Herausfordern bleibt ChallengeRules.
+     * @return array<string, int>
+     */
+    private function spawnCooldowns(int $characterId, string $mapKey): array
+    {
+        $now = $this->clock->micro();
+        $out = [];
+        $prefix = $mapKey . ':';
+        foreach ($this->db->all('SELECT spawn_key, available_at FROM character_spawn_cooldowns WHERE character_id = ?', [$characterId]) as $r) {
+            $key = (string) $r['spawn_key'];
+            if (!str_starts_with($key, $prefix)) {
+                continue;
+            }
+            $at = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s.u', (string) $r['available_at'], new \DateTimeZone('UTC'))
+                ?: \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', (string) $r['available_at'], new \DateTimeZone('UTC'));
+            if ($at === false) {
+                continue;
+            }
+            $left = (float) $at->format('U.u') - $now;
+            if ($left > 0) {
+                $out[substr($key, strlen($prefix))] = max(1, (int) ceil($left - 1e-9));
+            }
+        }
+        ksort($out);
+        return $out;
     }
 
     /**

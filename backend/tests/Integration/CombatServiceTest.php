@@ -255,9 +255,15 @@ final class CombatServiceTest extends DbTestCase
         self::assertSame('victory', $view['result'] ?? null);
         self::assertSame('victory', $this->session()['status']);
         self::assertNotNull($this->session()['ended_at']);
-        self::assertSame(['xp' => 2, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => []], $view['rewards']);
+        self::assertSame(['xp' => 2, 'gold' => 0, 'levelUp' => null, 'unlocks' => [], 'milestones' => [], 'progress' => ['before' => ['level' => 1, 'xp' => 0, 'xpLevelStart' => 0, 'xpNext' => 100], 'after' => ['level' => 1, 'xp' => 2, 'xpLevelStart' => 0, 'xpNext' => 100]], 'unlockedCards' => []], $view['rewards']);
         self::assertSame(1, $this->rows('combat_rewards'));
-        self::assertSame(2, (int) self::connection()->scalar('SELECT xp FROM characters WHERE id = ?', [$this->charId]));
+        // Task 25: Kampfstatistik aus allen gespeicherten Ereignissen (Siegbildschirm).
+        $summary = $view['summary'] ?? null;
+        self::assertIsArray($summary);
+        self::assertSame(['rounds', 'damageDealt', 'damageTaken', 'healing', 'crits', 'reactions'], array_keys($summary));
+        self::assertSame($view['round'], $summary['rounds']);
+        $foe = array_values(array_filter($view['participants'], static fn (array $p): bool => $p['team'] === 'enemy'))[0];
+        self::assertGreaterThanOrEqual($foe['hpMax'], $summary['damageDealt'], 'die Puppe fiel durch eigenen Schaden');
         self::assertSame(0, $this->rows('character_wallet_ledger'));
         self::assertSame('idle', $this->combatRow()['status']);
         self::assertNull($this->combatRow()['combat_id']);
