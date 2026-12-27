@@ -101,6 +101,32 @@
 
 .bt-flee { display: grid; justify-items: end; gap: 2px; pointer-events: auto; }
 .bt-reason { max-width: 140px; font-size: 0.66rem; color: var(--c-ink-dim); text-align: right; }
+/* Einstellungen (Kampfgeschwindigkeit u. a., Task 26) neben der Flucht: ohne Tastatur erreichbar. */
+.bt-corner { display: flex; gap: 6px; align-items: center; }
+.bt-seal--menu { padding: 4px 8px; }
+.bt-seal--menu .bt-seal-icon { width: 22px; height: 22px; }
+
+/* ---------- Verbindung (Task 26) ---------- */
+.bt-conn {
+  position: absolute; top: calc(var(--safe-t) + 72px); left: 50%; transform: translateX(-50%); z-index: 5;
+  display: inline-flex; align-items: center; gap: 8px; max-width: min(80vw, 520px); margin: 0; padding: 5px 12px;
+  font-size: 0.8rem; text-align: center; border-radius: 2px; pointer-events: none;
+}
+.bt-conn.is-lost { color: #ffe0e6; background: rgba(45, 12, 22, 0.95); border: 1px solid #e07a8e; }
+.bt-conn.is-back { color: #dff7e4; background: rgba(14, 40, 26, 0.95); border: 1px solid #7fcf98; }
+.bt-conn-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: currentColor; }
+.bt-conn.is-lost .bt-conn-dot { background: #ff8a9c; animation: bt-conn-blink 1.2s ease-in-out infinite; }
+.bt-conn.is-back .bt-conn-dot { background: #7fcf98; }
+.bt.is-still .bt-conn-dot { animation: none; }
+@keyframes bt-conn-blink { 50% { opacity: 0.25; } }
+.bt-conn ~ .bt-toast { top: calc(var(--safe-t) + 108px); }
+
+/* ---------- Notausgang (Entscheidung E2, Task 26) ---------- */
+.bt-exit-backdrop { z-index: 70; }
+.bt-exit { max-width: 520px; }
+.bt-exit .bt-end-title { font-size: var(--t-xl); letter-spacing: 0.02em; }
+.bt-exit-note { color: var(--c-ink-dim); font-size: 0.82rem; }
+.bt-exit-error { margin: 0; padding: 4px 10px; color: #ffe0e6; background: rgba(45, 12, 22, 0.9); border: 1px solid #e07a8e; font-size: 0.82rem; }
 
 /* ---------- Siegel (statt Standardknöpfen) ---------- */
 .bt-seal {
@@ -546,6 +572,12 @@
   .bt-deck-text { display: none; }
   .bt-hint { font-size: 0.66rem; padding: 2px 8px; }
   .bt-toast { top: calc(var(--safe-t) + 58px); }
+  .bt-conn { top: calc(var(--safe-t) + 56px); font-size: 0.68rem; padding: 3px 9px; }
+  .bt-conn ~ .bt-toast { top: calc(var(--safe-t) + 84px); }
+  .bt-seal--menu { padding: 2px 6px; }
+  .bt-seal--menu .bt-seal-icon { width: 18px; height: 18px; }
+  .bt-exit .bt-end-title { font-size: var(--t-lg); }
+  .bt-exit .bt-end-line { font-size: 0.8rem; }
   .bt-detail { padding: 10px 12px; gap: 12px; }
   .bt-detail-card { --cw: min(200px, calc((100vh - 50px) * 0.72), 30vw); }
   .bt-detail-text { gap: 4px; max-height: calc(100vh - 44px); }

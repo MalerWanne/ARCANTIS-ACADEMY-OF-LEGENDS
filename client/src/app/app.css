@@ -438,6 +438,17 @@
   box-shadow: var(--glow-gold), var(--shadow-deep);
 }
 .hud-interact:disabled { opacity: 0.6; }
+/* Gegner erholt sich (Task 26): ruhiger, nicht klickbar wirkend – die Zahl steht im Text. */
+.hud-interact.is-cooling { filter: grayscale(0.85); opacity: 0.8; cursor: not-allowed; }
+/* WebGL-Kontextverlust (Task 26): ehrlicher Hinweis über allem, mit „Neu laden“. */
+.world-context-lost {
+  position: absolute; inset: 0; z-index: 90; display: grid; place-items: center;
+  padding: calc(var(--s-4) + var(--safe-t)) calc(var(--s-4) + var(--safe-r)) calc(var(--s-4) + var(--safe-b)) calc(var(--s-4) + var(--safe-l));
+  background: rgba(6, 8, 18, 0.9);
+}
+.world-context-lost section { max-width: 520px; display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
+.world-context-lost h2 { margin: 0; font-family: var(--f-display); color: var(--c-gold-bright); font-size: var(--t-xl); }
+.world-context-lost p { margin: 0; color: var(--c-ink); }
 .hud-interact-key { display: inline-grid; place-items: center; min-width: 26px; height: 26px; font-size: var(--t-sm); border: 1px solid rgba(11, 16, 32, 0.5); }
 .hud-interact-key:empty { display: none; }
 

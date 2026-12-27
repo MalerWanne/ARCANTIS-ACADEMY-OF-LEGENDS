@@ -63,12 +63,25 @@ interface CombatStore {
    */
   markPlayed: (seq: number) => void;
   clearError: () => void;
+  /**
+   * Der Server meldet den laufenden Kampf als nicht ladbar (GET state `invalid: true`): Referenz für den Notausgang
+   * (Entscheidung E2). Der Dialog erscheint nur auf diese Serverantwort hin; null = kein beschädigter Kampf bekannt.
+   */
+  invalidRef: string | null;
+  markInvalid: (combatRef: string) => void;
+  clearInvalid: () => void;
+  /**
+   * Der Server führt keinen Kampf mehr (GET state `inCombat: false`, z. B. von der Wiederherstellung beendet, während der
+   * Client offline war): Ergebnis unbekannt, also kein Sieg-/Niederlagebildschirm, sondern der neutrale Abschluss.
+   */
+  endedOnServer: boolean;
+  endOnServer: () => void;
   reset: () => void;
 }
 
 const initial = {
   view: null, shown: null, boss: null as BossShown | null, queue: [], lastSeq: 0, ui: 'idle' as CombatUi, handRevealed: false, selectedCard: null, selectedTarget: null,
-  pending: null as PendingAction | null, error: null as string | null,
+  pending: null as PendingAction | null, error: null as string | null, invalidRef: null as string | null, endedOnServer: false,
 };
 
 const asNames = (v: unknown): Record<string, string> => {
@@ -157,7 +170,10 @@ export const useCombat = create<CombatStore>((set, get) => ({
       const cards: Record<string, CardDef> | undefined = v.cards ?? (sameCombat ? s.view?.cards : undefined);
       // Zaubernamen aus Ereignissen sammeln sich über Antworten hinweg (ein Delta nennt nur seine eigenen).
       const names = { ...(sameCombat ? asNames(s.view?.spellNames) : {}), ...asNames(v.spellNames) };
-      const view: CombatView = { ...v, ...(cards ? { cards } : {}), spellNames: names };
+      // Beendeter Kampf ohne Sicht (CombatView::ended: inCombat false, status, result): bisherige Teilnehmer und Hand
+      // bleiben stehen, damit der Abschluss (BattleEnd) über dem letzten bekannten Stand erscheint.
+      const base = sameCombat && v.inCombat === false && s.view ? { ...s.view, ...v } : v;
+      const view: CombatView = { ...base, ...(cards ? { cards } : {}), spellNames: names };
       if (!sameCombat) {
         return { ...initial, view, shown: view, boss: bossBefore(view, fresh), queue: fresh, lastSeq: newest, ui: 'entering' as CombatUi };
       }
@@ -216,5 +232,8 @@ export const useCombat = create<CombatStore>((set, get) => ({
       return { ...(boss ?? {}), ...playValues(s, e) };
     }),
   clearError: () => set({ error: null }),
+  markInvalid: (invalidRef) => set({ invalidRef }),
+  clearInvalid: () => set({ invalidRef: null }),
+  endOnServer: () => set((s) => (s.view ? { endedOnServer: true, ui: 'result' as CombatUi, queue: [], pending: null, shown: s.view } : {})),
   reset: () => set({ ...initial }),
 }));

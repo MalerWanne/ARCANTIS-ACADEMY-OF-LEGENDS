@@ -140,6 +140,11 @@ export class AudioEngine {
     }
   }
 
+  /** Zustand des Audiokontexts ('none' = noch keiner angelegt) – Tests (App-Wechsel hält ihn an, Task 26). */
+  contextState(): AudioContextState | 'none' {
+    return this.ctx?.state ?? 'none';
+  }
+
   /** Hintergrund (visibilitychange: hidden): Kontext anhalten und die Planungs-Timer der Welt löschen. */
   suspend() {
     try { this.world?.pause(); } catch { /* nie werfen */ }

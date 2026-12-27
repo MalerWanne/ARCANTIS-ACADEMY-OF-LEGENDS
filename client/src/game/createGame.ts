@@ -41,6 +41,14 @@ export interface GameHandle {
   setFrameLimit(fps: number): void;
   /** Arena-Szene, solange sie läuft (DEV-Testschnittstelle). */
   battle(): BattleScene | null;
+  /**
+   * WebGL-Kontext verloren (true) bzw. wiederhergestellt (false) – Task 26. Phaser hält die Zeichenschleife an und baut
+   * seine GL-Objekte bei der Wiederherstellung neu auf; der Bildschirm zeigt solange einen ehrlichen Hinweis mit
+   * „Neu laden“. Liefert die Abmeldung.
+   */
+  onContextChange(fn: (lost: boolean) => void): () => void;
+  /** Nur DEV/Tests: Kontextverlust auslösen bzw. beenden (WEBGL_lose_context); false = nicht möglich (kein WebGL). */
+  loseContext(lose: boolean): boolean;
   destroy(): void;
 }
 
@@ -97,6 +105,19 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('sceneFail') === 'hang') return;
     game.scene.add('world', WorldScene, true, init);
   });
+  const contextListeners = new Set<(lost: boolean) => void>();
+  const emitContext = (lost: boolean) => contextListeners.forEach((fn) => { try { fn(lost); } catch { /* Anzeige blockiert nie */ } });
+  game.events.on('contextlost', () => emitContext(true));
+  game.events.once(Phaser.Core.Events.READY, () => {
+    // Nur der WebGL-Renderer kennt die Wiederherstellung (Canvas-Renderer verliert keinen Kontext).
+    const r = game.renderer as unknown as { on?: (ev: string, fn: () => void) => void } | null;
+    r?.on?.('restorewebgl', () => {
+      // Nach der Wiederherstellung die Szenen einmal neu ausmessen (Texturen lädt Phaser selbst wieder hoch).
+      fitCanvas();
+      emitContext(false);
+    });
+  });
+  let loseExt: { loseContext(): void; restoreContext(): void } | null = null;
   const observer = new ResizeObserver(fitCanvas);
   observer.observe(parent);
 
@@ -140,6 +161,14 @@ export function createGame(parent: HTMLElement, init: SceneInit, rigs: RigSet[],
     setPixelRatio: (ratio) => { if (ratio > 0 && ratio !== dpr) { dpr = ratio; fitCanvas(); } },
     setFrameLimit: (fps) => { if (!destroyed && game.loop.fpsLimit !== fps) game.loop.setFPSLimit(fps); },
     battle: () => (game.scene.isActive(BATTLE_SCENE_KEY) ? (game.scene.getScene(BATTLE_SCENE_KEY) as BattleScene) : null),
+    onContextChange: (fn) => { contextListeners.add(fn); return () => contextListeners.delete(fn); },
+    loseContext: (lose) => {
+      const gl = (game.renderer as unknown as { gl?: WebGLRenderingContext } | null)?.gl;
+      loseExt ??= (gl?.getExtension('WEBGL_lose_context') as { loseContext(): void; restoreContext(): void } | null) ?? null;
+      if (!loseExt) return false;
+      if (lose) loseExt.loseContext(); else loseExt.restoreContext();
+      return true;
+    },
     destroy: () => { destroyed = true; offBus.forEach((off) => off()); observer.disconnect(); game.destroy(true); },
   };
 }

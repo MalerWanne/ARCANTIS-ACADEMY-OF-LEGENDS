@@ -19,6 +19,7 @@ import { Glyph } from './SpellCard';
 import { TurnTimer } from './TurnTimer';
 import { DefeatScreen, VictoryScreen } from './BattleResult';
 import { rewardFromCombat } from '../result';
+import { useConnection } from '../../net/connection';
 import type { CardDef, CombatParticipant, CombatView } from '../types';
 import './battle.css';
 
@@ -31,6 +32,36 @@ export interface BattleHudProps {
   profile: GraphicsProfile;
   /** Einstellung „Kurze Animationen“: Ergebnis-Bildschirm enthüllt schneller. */
   shortAnimations?: boolean;
+  /** Einstellungen öffnen (Kampfgeschwindigkeit, Grafik, Klang) – auch mitten im Kampf, ohne Tastatur (Task 26). */
+  onSettings?: () => void;
+}
+
+/**
+ * Verbindungsanzeige der Arena (Task 26): offline mit Countdown bis zum nächsten Versuch, nach der Wiederverbindung kurz
+ * „Wieder verbunden“, während der Kampfstand per GET combat/state abgeglichen wird. Das Banner oben ruht so lange.
+ */
+function ConnectionPill() {
+  const { online, retryIn, restoredAt } = useConnection(useShallow((s) => ({ online: s.online, retryIn: s.retryIn, restoredAt: s.restoredAt })));
+  // „Wieder verbunden“ 2,5 s lang: abgelaufen ist die Meldung, deren Zeitpunkt in `expired` steht.
+  const [expired, setExpired] = useState<number | null>(null);
+  const fresh = restoredAt !== null && expired !== restoredAt;
+  useEffect(() => {
+    const off = useConnection.getState().setSuppressed;
+    off(1);
+    return () => off(-1);
+  }, []);
+  useEffect(() => {
+    if (restoredAt === null) return;
+    const t = window.setTimeout(() => setExpired(restoredAt), 2500);
+    return () => window.clearTimeout(t);
+  }, [restoredAt]);
+  if (online && !fresh) return null;
+  return (
+    <p className={`bt-conn ${online ? 'is-back' : 'is-lost'}`} role="status" aria-live="polite" data-online={online}>
+      <span className="bt-conn-dot" aria-hidden="true" />
+      {online ? 'Wieder verbunden – Kampfstand abgeglichen' : `Verbindung unterbrochen · neuer Versuch in ${retryIn} s`}
+    </p>
+  );
 }
 
 function Statuses({ p }: { p: CombatParticipant }) {
@@ -147,10 +178,26 @@ function TargetMarkers({ view, card, chosen, interactive, locate, onChoose }: {
 
 const RESULT_TITLE: Record<string, string> = { victory: 'Sieg', defeat: 'Niederlage', fled: 'Geflohen', aborted: 'Kampf abgebrochen' };
 
-/** Kampfende ohne eigenen Bildschirm (abgebrochen): Ergebnis und Rückweg. Sieg/Niederlage: BattleResult.tsx. */
-function BattleEnd({ view, onLeave }: { view: CombatView; onLeave: () => void }) {
-  const r = view.result ?? 'aborted';
+/**
+ * Kampfende ohne eigenen Bildschirm (abgebrochen, oder vom Server beendet, während der Client weg war): Ergebnis und
+ * Rückweg. Sieg/Niederlage: BattleResult.tsx.
+ */
+function BattleEnd({ view, onLeave, onServer = false }: { view: CombatView; onLeave: () => void; onServer?: boolean }) {
   const rewards = view.rewards;
+  if (onServer) {
+    return (
+      <div className="bt-end-backdrop">
+        <section className="bt-end bt-end--server" role="dialog" aria-modal="true" aria-labelledby="bt-end-title">
+          <h2 id="bt-end-title" className="bt-end-title">Kampf beendet</h2>
+          <p className="bt-end-line">Der Server hat diesen Kampf beendet, während die Verbindung unterbrochen war. Ein fälliger Sieg wird mit deiner nächsten Aktion gutgeschrieben.</p>
+          <button type="button" className="bt-seal bt-seal--wide" onClick={onLeave} autoFocus>
+            <span className="bt-seal-label">Zurück in die Welt</span>
+          </button>
+        </section>
+      </div>
+    );
+  }
+  const r = view.result ?? 'aborted';
   return (
     <div className="bt-end-backdrop">
       <section className={`bt-end bt-end--${r}`} role="dialog" aria-modal="true" aria-labelledby="bt-end-title">
@@ -169,10 +216,10 @@ function BattleEnd({ view, onLeave }: { view: CombatView; onLeave: () => void })
   );
 }
 
-export function BattleHud({ locate, reducedMotion, profile, shortAnimations = false }: BattleHudProps) {
-  const { view, shown, ui, selectedCard, selectedTarget, pending, error, handRevealed, bossShown } = useCombat(useShallow((s) => ({
+export function BattleHud({ locate, reducedMotion, profile, shortAnimations = false, onSettings }: BattleHudProps) {
+  const { view, shown, ui, selectedCard, selectedTarget, pending, error, handRevealed, bossShown, endedOnServer } = useCombat(useShallow((s) => ({
     view: s.view, shown: s.shown, ui: s.ui, selectedCard: s.selectedCard, selectedTarget: s.selectedTarget, pending: s.pending, error: s.error,
-    handRevealed: s.handRevealed, bossShown: s.boss,
+    handRevealed: s.handRevealed, bossShown: s.boss, endedOnServer: s.endedOnServer,
   })));
   const [detail, setDetail] = useState<string | null>(null);
   const [fleeAsk, setFleeAsk] = useState(false);
@@ -206,7 +253,9 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
   const selectedDef = selectedEntry ? cards[selectedEntry.spell] ?? null : null;
   const paused = !!shown?.paused;
 
-  if (!view || !shown || !you) return null;
+  if (!view || !shown) return null;
+  // Ohne eigene Figur in der Sicht (beendet, bevor je ein voller Zustand kam): wenigstens Abschluss und Rückweg.
+  if (!you) return ui === 'result' ? <div className="bt" data-ui={ui}><BattleEnd view={view} onLeave={leave} onServer={endedOnServer} /><ConnectionPill /></div> : null;
 
   const ready = castReadiness(selectedDef, selectedTarget, shown);
   const exch = exchangeState(you, selectedDef !== null);
@@ -244,6 +293,12 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
           ) : foes.map((p) => <Plate key={p.slot} p={p} you={false} />)}
         </div>
         <div className="bt-flee">
+          <div className="bt-corner">
+          {onSettings && (
+            <button type="button" className="bt-seal bt-seal--small bt-seal--menu" onClick={onSettings} aria-label="Einstellungen (Kampfgeschwindigkeit, Grafik, Klang)">
+              <svg className="bt-seal-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.6-1.9.4a6.6 6.6 0 0 1-.7 1.7l1.1 1.6-1.6 1.6-1.6-1.1a6.6 6.6 0 0 1-1.7.7l-.4 1.9h-2.3l-.4-1.9a6.6 6.6 0 0 1-1.7-.7l-1.6 1.1-1.6-1.6 1.1-1.6a6.6 6.6 0 0 1-.7-1.7l-1.9-.4v-2.3l1.9-.4c.15-.6.4-1.2.7-1.7L4.8 7.1l1.6-1.6 1.6 1.1c.5-.3 1.1-.55 1.7-.7l.4-1.9h2.3l.4 1.9c.6.15 1.2.4 1.7.7l1.6-1.1 1.6 1.6-1.1 1.6c.3.5.55 1.1.7 1.7l1.9.4v2.3Z" fill="currentColor" /></svg>
+            </button>
+          )}
           <button
             type="button" className="bt-seal bt-seal--small bt-seal--flee"
             disabled={!flee.enabled || !choosing && !paused || busy} aria-describedby={flee.reason ? 'bt-flee-reason' : undefined}
@@ -251,6 +306,7 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
           >
             <Glyph name="flee" className="bt-seal-icon" /><span className="bt-seal-label">Flucht</span>
           </button>
+          </div>
           {flee.reason && <span id="bt-flee-reason" className="bt-reason">{flee.reason}</span>}
         </div>
       </header>
@@ -307,6 +363,7 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
         onSelect={(id) => { if (id !== null) playCue('ui.select'); useCombat.getState().selectCard(id); }} onDetail={setDetail}
       />
 
+      <ConnectionPill />
       {error && <p className="bt-toast" role="alert">{error}</p>}
 
       {detailDef && <CardDetail card={detailDef} blocked={cardBlockReason(detailDef, you)} shimmer={shimmer} onClose={closeDetail} />}
@@ -324,15 +381,15 @@ export function BattleHud({ locate, reducedMotion, profile, shortAnimations = fa
         </div>
       )}
 
-      {ui === 'result' && view.result === 'victory' && (
+      {ui === 'result' && !endedOnServer && view.result === 'victory' && (
         <VictoryScreen
           reward={rewardFromCombat(view.rewards)} pending={!!view.rewardPending} alreadyDone={!!view.rewards?.alreadyDone}
           milestones={view.rewards?.milestones ?? []} summary={view.summary}
           reducedMotion={reducedMotion} short={shortAnimations} shimmer={shimmer} onLeave={leave}
         />
       )}
-      {ui === 'result' && view.result === 'defeat' && <DefeatScreen summary={view.summary} reducedMotion={reducedMotion} onLeave={leave} />}
-      {ui === 'result' && (view.result === 'aborted' || view.result === undefined) && <BattleEnd view={view} onLeave={leave} />}
+      {ui === 'result' && !endedOnServer && view.result === 'defeat' && <DefeatScreen summary={view.summary} reducedMotion={reducedMotion} onLeave={leave} />}
+      {ui === 'result' && (endedOnServer || view.result === 'aborted' || view.result === undefined) && <BattleEnd view={view} onLeave={leave} onServer={endedOnServer} />}
     </div>
   );
 }

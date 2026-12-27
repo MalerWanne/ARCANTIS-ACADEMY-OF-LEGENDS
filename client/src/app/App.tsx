@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Api, onConnectionChange, type ServerStatus } from '../net/api';
-import { backoffDelay } from '../net/reconnect';
+import { useShallow } from 'zustand/react/shallow';
+import { Api, type ServerStatus } from '../net/api';
+import { startConnectionWatch, useConnection } from '../net/connection';
 import { useSession } from '../state/session';
 import { useActiveGraphics, useSettings } from '../state/settings';
 import { audio } from '../audio/engine';
@@ -14,27 +15,11 @@ import { EnterScreen } from './screens/EnterScreen';
 // Die Welt (HUD, Karten, Figuren-Rendering und das noch größere Phaser-Paket) wird erst beim Betreten geladen.
 const WorldScreen = lazy(() => import('./screens/WorldScreen').then((m) => ({ default: m.WorldScreen })));
 
+/** Verbindungsbanner oben (Welt, Menüs); in der Arena zeigt BattleHud den Zustand kompakt selbst (net/connection.ts). */
 function ConnectionBanner() {
-  const [offline, setOffline] = useState(false);
-  const [retryIn, setRetryIn] = useState(0);
-  useEffect(() => onConnectionChange((online) => setOffline(!online)), []);
-  useEffect(() => {
-    if (!offline) return;
-    let attempt = 0, cancelled = false, timer = 0, countdown = 0;
-    const schedule = () => {
-      const delay = backoffDelay(attempt++);
-      let left = Math.ceil(delay / 1000);
-      setRetryIn(left);
-      countdown = window.setInterval(() => setRetryIn(--left > 0 ? left : 0), 1000);
-      timer = window.setTimeout(async () => {
-        window.clearInterval(countdown);
-        try { await Api.status(); } catch { if (!cancelled) schedule(); }
-      }, delay);
-    };
-    schedule();
-    return () => { cancelled = true; window.clearTimeout(timer); window.clearInterval(countdown); };
-  }, [offline]);
-  if (!offline) return null;
+  const { online, retryIn, suppressed } = useConnection(useShallow((s) => ({ online: s.online, retryIn: s.retryIn, suppressed: s.suppressBanner > 0 })));
+  useEffect(() => startConnectionWatch(), []);
+  if (online || suppressed) return null;
   return <div className="conn-banner" role="status">Verbindung zum Spielserver unterbrochen. Neuer Versuch in {retryIn} s …</div>;
 }
 

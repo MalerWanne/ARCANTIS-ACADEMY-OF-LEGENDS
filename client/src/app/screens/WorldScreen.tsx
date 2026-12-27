@@ -36,6 +36,10 @@ import { PendingRewardDialog } from '../../battle/ui/BattleResult';
 import { rewardFromGrant } from '../../battle/result';
 import { DiscoveryReader } from '../hud/discovery';
 import { BattleHud } from '../../battle/ui/BattleHud';
+import { EmergencyExit, type ExitOutcome } from '../../battle/ui/EmergencyExit';
+import { resyncCombat } from '../../battle/battleSync';
+import { useConnection } from '../../net/connection';
+import { cooldownLeft } from '../../game/worldEnemies';
 import '../hud/hud.css';
 
 const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -139,7 +143,35 @@ export function WorldScreen() {
     else gameRef.current?.scene()?.enterPortal(action.portal.name);
   }, [enterBattle]);
   const closeReading = useCallback(() => ctrlRef.current?.closeReading(), []);
+
+  // Notausgang (E2): nur auf die Serverantwort `invalid` hin sichtbar (combatStore.invalidRef).
+  const invalidRef = useCombat((s) => s.invalidRef);
+  const onExit = useCallback((out: ExitOutcome) => {
+    const combat = useCombat.getState();
+    combat.clearInvalid();
+    if (out.kind === 'resume') {
+      // Der Server sagt: der Kampf läuft fehlerfrei → zurück hinein, mit seinem Stand.
+      if (inBattleRef.current) { combat.applyResponse(out.view); gameRef.current?.battle()?.catchUp(); }
+      else enterBattle(out.view, true);
+      useWorld.getState().showToast('Der Server hat den Kampf geprüft: er läuft fehlerfrei weiter.');
+      return;
+    }
+    useWorld.getState().showToast(out.kind === 'abandoned' ? 'Der Kampf wurde beendet – ohne Belohnung und ohne Verlust.' : 'Der Kampf ist bereits beendet.');
+    // In der Arena: über „leaving“ zurück (Abo unten ruft afterBattle); sonst Welt direkt neu vom Server.
+    if (inBattleRef.current) combat.setUi('leaving');
+    else { gameRef.current?.scene()?.setFrozen(false); void ctrlRef.current?.afterBattle(); }
+  }, [enterBattle]);
+
+  // WebGL-Kontextverlust (Task 26): ehrlicher Hinweis mit „Neu laden“; verschwindet, wenn Phaser wiederherstellt.
+  const [contextLost, setContextLost] = useState<null | 'lost' | 'failed'>(null);
+  useEffect(() => {
+    if (!contextLost || contextLost === 'failed') return;
+    const t = window.setTimeout(() => setContextLost('failed'), 6000);
+    return () => window.clearTimeout(t);
+  }, [contextLost]);
   const currentScene = useCallback(() => gameRef.current?.scene() ?? null, []);
+  const locateSlot = useCallback((slot: number) => gameRef.current?.battle()?.slotScreen(slot) ?? null, []);
+  const openSettings = useCallback(() => setMenu('settings'), []);
   // Nach dem Lesen zurück auf den (neu eingehängten) Interaktionsknopf, damit Tastaturnutzer nicht neu durchs HUD tabben.
   const interactRef = useRef<HTMLButtonElement>(null);
   const returnInteractFocus = useCallback(() => interactRef.current, []);
@@ -407,6 +439,9 @@ export function WorldScreen() {
             gameRef.current?.restart(sceneInit(s));
           },
           lost: (reason) => { if (reason === 'session') { void logout(); } else { go('characters'); } },
+          // Server kämpft, die Welt wusste es nicht (verlorene Startantwort, 409 in_combat): in die Arena.
+          combat: (view, fresh) => { if (!inBattleRef.current) enterBattle(view, !fresh); },
+          invalid: (ref) => useCombat.getState().markInvalid(ref),
         });
         ctrlRef.current = ctrl;
         // Ohne arrival_seen beginnt die Welt mit der Ankunftssequenz (der Server hat die Figur an den Ankunftspunkt gestellt).
@@ -436,6 +471,10 @@ export function WorldScreen() {
           throw new LoadFailure('scene', 'scene', 1, errorMessage(e));
         }
         ctrl.start();
+        offs.push(gameRef.current.onContextChange((lost) => {
+          setContextLost(lost ? 'lost' : null);
+          if (lost) void reportClientError({ kind: 'scene', asset: 'webgl:context', message: 'WebGL-Kontext verloren' });
+        }));
         await firstReady.ready;
         if (cancelled) return;
         setLoadProgress(null);
@@ -443,7 +482,9 @@ export function WorldScreen() {
         if (!needsArrival && loadedState.combat?.status === 'in_combat') {
           try {
             const view = await combatApi.state();
-            if (!cancelled && view.inCombat && view.combatRef) enterBattle(view, true);
+            // Beschädigter Kampf (Server: invalid): keine leere Arena, sondern der Notausgang (E2).
+            if (!cancelled && view.inCombat && view.combatRef && view.invalid) useCombat.getState().markInvalid(view.combatRef);
+            else if (!cancelled && view.inCombat && view.combatRef) enterBattle(view, true);
           } catch (e) {
             if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Der laufende Kampf konnte nicht geladen werden.');
           }
@@ -542,7 +583,9 @@ export function WorldScreen() {
       // In der Arena gibt es keine Welt-Interaktion (Kampfsteuerung: Task 10); Escape öffnet weiter das Menü.
       if (inBattleRef.current) { if (e.key === 'Escape') setMenu('main'); return; }
       const action = interactionFor(w.nearNpc, w.nearPortal, w.nearDiscovery, w.nearEnemy);
-      if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy) {
+      // Gegner erholt sich noch: Taste E wie der gesperrte Knopf (der Server lehnte ohnehin mit 409 ab).
+      const resting = action && 'enemy' in action && w.cooldowns.map === w.state?.map.key && cooldownLeft(w.cooldowns.until[action.enemy.name], Date.now()) > 0;
+      if ((e.key === 'e' || e.key === 'E' || e.key === ' ') && action && !w.dialogue && !w.busy && !resting && !useCombat.getState().invalidRef) {
         e.preventDefault();
         interact(action);
       }
@@ -554,9 +597,9 @@ export function WorldScreen() {
 
   // Menü, Gespräche und das Lesefenster halten die Figur an.
   useEffect(() => {
-    frozenRef.current = !!menu || !!world.dialogue || !!world.reading || arrival !== 'off' || inBattle;
+    frozenRef.current = !!menu || !!world.dialogue || !!world.reading || arrival !== 'off' || inBattle || !!invalidRef;
     gameRef.current?.scene()?.setFrozen(frozenRef.current);
-  }, [menu, world.dialogue, world.reading, arrival, inBattle]);
+  }, [menu, world.dialogue, world.reading, arrival, inBattle, invalidRef]);
 
   // Arena verlassen: sobald der Kampfzustand „leaving“ meldet (Ergebnis/Flucht, Task 10/25), läuft die Welt weiter.
   useEffect(() => useCombat.subscribe((c) => {
@@ -567,6 +610,26 @@ export function WorldScreen() {
     // Position (Niederlage: Spawn), Gold/EP und Kampfstatus neu vom Server.
     void ctrlRef.current?.afterBattle();
   }), [setInBattle]);
+
+  // App-Wechsel in der Arena (Task 26, Review Focus 2): im Hintergrund die laufende Choreografie abbrechen (Klang
+  // ruht ohnehin: App.tsx hält den Audiokontext an); zurück im Vordergrund GET combat/state?since abgleichen und genau
+  // diesen Stand zeigen. Außerhalb der Arena: ein begonnener Kampf, von dem die Welt nichts weiß, wird aufgenommen.
+  useEffect(() => {
+    const onVis = () => {
+      if (!inBattleRef.current) { if (!document.hidden && ctrlRef.current?.combatPending) void ctrlRef.current.checkCombat(); return; }
+      if (document.hidden) { gameRef.current?.battle()?.catchUp(); return; }
+      void resyncCombat().then((out) => { if (out === 'synced') gameRef.current?.battle()?.catchUp(); });
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  // Wiederverbindung (net/connection.ts): Arena gleicht ab, die Welt prüft auf einen begonnenen Kampf.
+  const restoredAt = useConnection((s) => s.restoredAt);
+  useEffect(() => {
+    if (restoredAt === null) return;
+    if (inBattleRef.current) void resyncCombat().then((out) => { if (out === 'synced') gameRef.current?.battle()?.catchUp(); });
+    else if (ctrlRef.current?.combatPending) void ctrlRef.current.checkCombat();
+  }, [restoredAt]);
 
   // Profilwechsel wirkt sofort: Szene derselben Karte mit den neuen Werten neu aufbauen (Leinwandauflösung,
   // Lichter, Partikel, Schatten, Umgebung werden beim Aufbau festgelegt). Nicht während der Ankunftssequenz oder
@@ -645,6 +708,10 @@ export function WorldScreen() {
       worldEnemies: () => gameRef.current?.scene()?.enemies() ?? [],
       /** Ausstehende, eben ausgezahlte Belohnung (E1) im Bildschirm; null = keine Anzeige. */
       granted: () => useWorld.getState().granted,
+      /** Task 26: Notausgang offen (Kampfreferenz) oder null; Audiokontext; Kontextverlust auslösen/beenden. */
+      invalidRef: () => useCombat.getState().invalidRef,
+      audioState: () => audio.contextState(),
+      loseContext: (lose: boolean) => gameRef.current?.loseContext(lose) ?? false,
       /** Zustand der Kampfoberfläche (combatStore: idle|entering|choosing|…). */
       combatUi: () => useCombat.getState().ui,
       /** Statusschlüssel einer Figur laut CombatView (Strategie im Reaktions-E2E, Task 23). */
@@ -702,7 +769,9 @@ export function WorldScreen() {
   const minimapWidth = useMinimapWidth();
   const action = interactionFor(world.nearNpc, world.nearPortal, world.nearDiscovery, world.nearEnemy);
   const reading = world.reading;
-  const playing = arrival === 'off' && !dialogue && !menu && !reading && !inBattle;
+  const playing = arrival === 'off' && !dialogue && !menu && !reading && !inBattle && !invalidRef;
+  // Gegner erholt sich (Abklingzeit laut Server): Knopf zeigt das und ist gesperrt; der Server entscheidet weiter (409).
+  const cooling = useCooldownLeft(action && 'enemy' in action ? action.enemy.name : null, mapKey);
   const hiddenKey = map ? hiddenPortals(map, world.flags).join(',') : '';
   const minimapHidden = useMemo(() => (hiddenKey ? hiddenKey.split(',') : []), [hiddenKey]);
   const showPerf = useMemo(() => perfOverlayRequested(window.location.search), []);
@@ -776,10 +845,13 @@ export function WorldScreen() {
       {world.toast && <p className="hud-toast" role="status">{world.toast}</p>}
 
       {action && playing && (
-        <button ref={interactRef} className="hud-interact" disabled={world.busy} onClick={() => interact(action)} aria-label={interactionLabel(action)} data-kind={action.kind}>
-          <span className="hud-interact-key" aria-hidden="true">{coarsePointer ? '' : 'E'}</span>
+        <button
+          ref={interactRef} className={`hud-interact ${cooling > 0 ? 'is-cooling' : ''}`} disabled={world.busy || cooling > 0} onClick={() => interact(action)}
+          aria-label={cooling > 0 ? `${action.name} erholt sich noch ${cooling} s` : interactionLabel(action)} data-kind={action.kind} data-cooldown={cooling > 0 ? cooling : undefined}
+        >
+          <span className="hud-interact-key" aria-hidden="true">{coarsePointer || cooling > 0 ? '' : 'E'}</span>
           <span className="hud-interact-text" aria-hidden="true">
-            <span className="hud-interact-verb">{action.verb}</span>
+            <span className="hud-interact-verb">{cooling > 0 ? `Erholt sich · ${cooling} s` : action.verb}</span>
             {action.name && <span className="hud-interact-name">{action.kind === 'npc' ? NPCS.find((n) => n.key === action.npc)?.short ?? action.name : action.name}</span>}
           </span>
         </button>
@@ -805,7 +877,21 @@ export function WorldScreen() {
         </div>
       )}
 
-      {inBattle && <BattleHud locate={(slot) => gameRef.current?.battle()?.slotScreen(slot) ?? null} reducedMotion={settings.reducedMotion} profile={graphics.profile} shortAnimations={settings.shortAnimations} />}
+      {inBattle && <BattleHud locate={locateSlot} reducedMotion={settings.reducedMotion} profile={graphics.profile} shortAnimations={settings.shortAnimations} onSettings={openSettings} />}
+      {invalidRef && <div className="bt"><EmergencyExit combatRef={invalidRef} onDone={onExit} onReload={() => window.location.reload()} /></div>}
+      {contextLost && (
+        <div className="world-context-lost" role="alertdialog" aria-modal="true" aria-labelledby="ctx-title">
+          <section>
+            <h2 id="ctx-title">{contextLost === 'lost' ? 'Grafik wird wiederhergestellt …' : 'Grafik konnte nicht wiederhergestellt werden'}</h2>
+            <p>
+              {contextLost === 'lost'
+                ? 'Das Gerät hat die Spielgrafik zurückgesetzt (z. B. wegen Speichermangel oder eines App-Wechsels). Sie wird gerade neu aufgebaut.'
+                : 'Lade die Seite neu. Dein Fortschritt und ein laufender Kampf liegen sicher auf dem Server – du kehrst an dieselbe Stelle zurück.'}
+            </p>
+            <Button onClick={() => window.location.reload()} autoFocus>Neu laden</Button>
+          </section>
+        </div>
+      )}
       {!inBattle && grantedShown && (
         <PendingRewardDialog
           reward={grantedShown} reducedMotion={settings.reducedMotion} short={settings.shortAnimations}
@@ -828,6 +914,19 @@ export function WorldScreen() {
       {menu === 'settings' && <SettingsPanel onClose={() => setMenu(null)} />}
     </div>
   );
+}
+
+/** Restliche Abklingzeit (s) eines Gegners der aktuellen Karte laut Server, sekündlich heruntergezählt; 0 = bereit. */
+function useCooldownLeft(name: string | null, mapKey: string): number {
+  const until = useWorld((s) => (name && s.cooldowns.map === mapKey ? s.cooldowns.until[name] : undefined));
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until === undefined || until <= Date.now()) return;
+    const first = window.setTimeout(() => setNow(Date.now()), 0);
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, [until]);
+  return cooldownLeft(until, now);
 }
 
 /** Breite der Minimap-Raute: klein auf niedrigen Querformaten, größer ab Tablet. */
