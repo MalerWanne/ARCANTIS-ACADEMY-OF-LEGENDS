@@ -1,0 +1,18 @@
+{
+  "key": "umbra.seelenraub",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.umbra.whisper"}},
+    {"kind": "projectile", "at": 150, "dur": 400, "params": {"from": "actor", "to": "target", "color": "#5a2a8a"}},
+    {"kind": "wait_for_event", "at": 550, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "area", "at": 550, "dur": 350, "params": {"at": "target", "radius": 60, "color": "#3a1a5a"}},
+    {"kind": "hit_react", "at": 550, "dur": 400, "params": {}},
+    {"kind": "drain", "at": 600, "dur": 1100, "params": {"count": 10, "color": "#c8a8ff"}}
+  ],
+  "short": [
+    {"kind": "projectile", "at": 0, "dur": 250, "params": {"from": "actor", "to": "target", "color": "#5a2a8a"}},
+    {"kind": "wait_for_event", "at": 250, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 250, "dur": 250, "params": {}},
+    {"kind": "drain", "at": 250, "dur": 650, "params": {"count": 6, "color": "#c8a8ff"}}
+  ]
+}

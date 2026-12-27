@@ -1,0 +1,18 @@
+{
+  "key": "nature.lebensfunke",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.nature.rustle"}},
+    {"kind": "sprout", "at": 0, "dur": 900, "params": {"on": "actor", "mode": "leaves", "count": 10, "color": "#7ee07a"}},
+    {"kind": "wait_for_event", "at": 500, "dur": 0, "params": {"event": "heal"}},
+    {"kind": "area", "at": 500, "dur": 400, "params": {"at": "actor", "radius": 70, "color": "#7ee07a"}},
+    {"kind": "sprout", "at": 520, "dur": 800, "params": {"foes": true, "mode": "vines", "count": 4, "color": "#5fbf4a"}},
+    {"kind": "hit_react", "at": 700, "dur": 300, "params": {"foes": true}}
+  ],
+  "short": [
+    {"kind": "sprout", "at": 0, "dur": 500, "params": {"on": "actor", "mode": "leaves", "count": 6, "color": "#7ee07a"}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "heal"}},
+    {"kind": "sprout", "at": 300, "dur": 500, "params": {"foes": true, "mode": "vines", "count": 3, "color": "#5fbf4a"}},
+    {"kind": "hit_react", "at": 400, "dur": 300, "params": {"foes": true}}
+  ]
+}

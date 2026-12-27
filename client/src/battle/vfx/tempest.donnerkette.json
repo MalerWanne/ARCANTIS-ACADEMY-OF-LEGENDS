@@ -1,0 +1,18 @@
+{
+  "key": "tempest.donnerkette",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.tempest.crackle"}},
+    {"kind": "rune_circle", "at": 0, "dur": 500, "params": {"scale": 0.9, "color": "#a8c8ff"}, "minProfile": "high"},
+    {"kind": "bolt", "at": 280, "dur": 900, "params": {"chain": true, "all": true, "count": 2, "color": "#8fb8ff"}},
+    {"kind": "wait_for_event", "at": 360, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "flash", "at": 360, "dur": 100, "params": {"alpha": 0.15, "color": "#e8f0ff"}, "minProfile": "high"},
+    {"kind": "particles", "at": 360, "dur": 500, "params": {"at": "target", "burst": 12, "color": "#e8f0ff"}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 360, "dur": 500, "params": {"all": true}}
+  ],
+  "short": [
+    {"kind": "bolt", "at": 0, "dur": 500, "params": {"chain": true, "all": true, "count": 1, "color": "#8fb8ff"}},
+    {"kind": "wait_for_event", "at": 150, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 150, "dur": 300, "params": {"all": true}}
+  ]
+}

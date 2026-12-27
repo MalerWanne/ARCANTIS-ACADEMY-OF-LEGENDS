@@ -1,0 +1,16 @@
+{
+  "key": "reaction.spacetime_rift",
+  "signature": false,
+  "full": [
+    {"kind": "spacetime_tear", "at": 0, "dur": 1300, "params": {"count": 8}},
+    {"kind": "wait_for_event", "at": 560, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "flash", "at": 560, "dur": 100, "params": {"alpha": 0.2, "color": "#5fe0d2"}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 560, "dur": 350, "params": {}},
+    {"kind": "skew_marks", "at": 700, "dur": 900, "params": {"count": 2, "when": {"event": "status_tick", "effect": "modify_duration"}}}
+  ],
+  "short": [
+    {"kind": "spacetime_tear", "at": 0, "dur": 650, "params": {"count": 5}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "skew_marks", "at": 350, "dur": 600, "params": {"count": 1, "when": {"event": "status_tick", "effect": "modify_duration"}}}
+  ]
+}

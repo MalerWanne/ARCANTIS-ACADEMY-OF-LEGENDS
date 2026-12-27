@@ -1,0 +1,19 @@
+{
+  "key": "umbra.schattenklinge",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.umbra.slash"}},
+    {"kind": "darken", "at": 0, "dur": 600, "params": {"alpha": 0.25}, "minProfile": "high"},
+    {"kind": "slash", "at": 200, "dur": 600, "params": {"count": 2, "color": "#8a4fd8"}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "particles", "at": 300, "dur": 450, "params": {"at": "target", "burst": 10, "color": "#6a2fb8"}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 300, "dur": 350, "params": {}},
+    {"kind": "glyph", "at": 650, "dur": 700, "params": {"sigil": "eye", "color": "#8a4fd8"}}
+  ],
+  "short": [
+    {"kind": "slash", "at": 0, "dur": 400, "params": {"count": 2, "color": "#8a4fd8"}},
+    {"kind": "wait_for_event", "at": 120, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 120, "dur": 250, "params": {}},
+    {"kind": "glyph", "at": 350, "dur": 500, "params": {"sigil": "eye", "color": "#8a4fd8"}}
+  ]
+}

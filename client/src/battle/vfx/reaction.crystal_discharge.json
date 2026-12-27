@@ -1,0 +1,17 @@
+{
+  "key": "reaction.crystal_discharge",
+  "signature": false,
+  "full": [
+    {"kind": "crystal_burst", "at": 0, "dur": 1100, "params": {"count": 10}},
+    {"kind": "wait_for_event", "at": 620, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "flash", "at": 620, "dur": 100, "params": {"alpha": 0.22, "color": "#cfeeff"}, "minProfile": "high"},
+    {"kind": "shake", "at": 620, "dur": 200, "params": {"intensity": 0.005}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 620, "dur": 350, "params": {}},
+    {"kind": "stun_stars", "at": 700, "dur": 1100, "params": {"count": 5, "when": {"event": "status_add", "key": "stun"}}}
+  ],
+  "short": [
+    {"kind": "crystal_burst", "at": 0, "dur": 600, "params": {"count": 6}},
+    {"kind": "wait_for_event", "at": 330, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "stun_stars", "at": 350, "dur": 600, "params": {"count": 4, "when": {"event": "status_add", "key": "stun"}}}
+  ]
+}

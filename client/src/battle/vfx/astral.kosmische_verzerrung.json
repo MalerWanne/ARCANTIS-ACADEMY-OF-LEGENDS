@@ -1,0 +1,19 @@
+{
+  "key": "astral.kosmische_verzerrung",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.astral.twinkle"}},
+    {"kind": "darken", "at": 0, "dur": 700, "params": {"alpha": 0.3}, "minProfile": "high"},
+    {"kind": "ripple", "at": 100, "dur": 1100, "params": {"count": 4, "size": 1.2, "color": "#9a7cff"}},
+    {"kind": "beam", "at": 350, "dur": 300, "params": {"from": "actor", "to": "target", "width": 6, "color": "#d8c8ff"}},
+    {"kind": "wait_for_event", "at": 600, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "flash", "at": 600, "dur": 120, "params": {"alpha": 0.18, "color": "#b89cff"}, "minProfile": "high"},
+    {"kind": "shake", "at": 600, "dur": 220, "params": {"intensity": 0.005}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 600, "dur": 450, "params": {}}
+  ],
+  "short": [
+    {"kind": "ripple", "at": 0, "dur": 600, "params": {"count": 3, "size": 1.0, "color": "#9a7cff"}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 300, "dur": 300, "params": {}}
+  ]
+}

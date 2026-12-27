@@ -24,8 +24,9 @@ describe('Klang-Hinweise (CUES)', () => {
     const keys = Object.keys(CUES) as CueKey[];
     // 24 Zauber × 2 + 10 Gegner × 3 + 4 Reaktionen + 6 Oberfläche + 5 Musik + Stufenaufstieg + Übergang
     // + Feuerwyrm (Brüllen, Atem) + Frosttitan, Wächter, Schattenhand (je 2) + 8 Effektklänge der Signaturzauber
-    // + Task 22: Sonnenphönix, Uhr (je 2) + 5 Effektklänge (Chor, Riss, Einschlag, Zeitstillstand, Zerspringen) = 120
-    expect(keys.length).toBe(120);
+    // + Task 22: Sonnenphönix, Uhr (je 2) + 5 Effektklänge (Chor, Riss, Einschlag, Zeitstillstand, Zerspringen)
+    // + Task 23: 9 Effektklänge der Grund- und Zweitzauber = 129
+    expect(keys.length).toBe(129);
     for (const k of keys) {
       const p = CUES[k]!.procedural;
       expect(p, k).toBeDefined();
@@ -48,6 +49,11 @@ describe('Klang-Hinweise (CUES)', () => {
     expect([...cueSpells].sort()).toEqual([...spells].sort());
   });
 
+  it('jede Elementarreaktion hat eine eigene prozedurale Klangfarbe (Task 23)', () => {
+    const specs = REACTIONS.map((r) => JSON.stringify(CUES[`reaction.${r}`]?.procedural));
+    expect(new Set(specs).size).toBe(REACTIONS.length);
+  });
+
   it('deckt alle Gegner (Angriff, Treffer, Besiegt) und alle Reaktionen ab', () => {
     const enemies = readJson<{ enemies: { key: string }[] }>('content/enemies.json').enemies.map((e) => e.key);
     expect([...ENEMIES].sort()).toEqual([...enemies].sort());
@@ -65,7 +71,9 @@ describe('Klang-Hinweise (CUES)', () => {
       'spellfx.frost.freeze', 'spellfx.frost.shatter', 'spellfx.tempest.thunder', 'spellfx.tempest.wind', 'spellfx.nature.roots',
       'spellfx.nature.bloom', 'spellfx.umbra.rift', 'spellfx.umbra.curse',
       'summon.sun_phoenix.cry', 'summon.sun_phoenix.dive', 'summon.giant_clock.tick', 'summon.giant_clock.toll',
-      'spellfx.celestial.choir', 'spellfx.astral.rift', 'spellfx.astral.impact', 'spellfx.chronos.freeze', 'spellfx.chronos.shatter']) {
+      'spellfx.celestial.choir', 'spellfx.astral.rift', 'spellfx.astral.impact', 'spellfx.chronos.freeze', 'spellfx.chronos.shatter',
+      'spellfx.inferno.blaze', 'spellfx.frost.tinkle', 'spellfx.tempest.crackle', 'spellfx.nature.rustle', 'spellfx.umbra.slash',
+      'spellfx.umbra.whisper', 'spellfx.celestial.chime', 'spellfx.astral.twinkle', 'spellfx.chronos.tick']) {
       expect(isCueKey(k), k).toBe(true);
     }
     expect(isCueKey('spell.inferno.gibtsnicht.cast')).toBe(false);

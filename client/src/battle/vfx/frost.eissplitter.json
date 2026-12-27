@@ -1,0 +1,19 @@
+{
+  "key": "frost.eissplitter",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.frost.tinkle"}},
+    {"kind": "rune_circle", "at": 0, "dur": 420, "params": {"scale": 0.7, "color": "#9fdcff"}, "minProfile": "high"},
+    {"kind": "volley", "at": 200, "dur": 600, "params": {"count": 4, "texture": "ice_shard", "color": "#bfe8ff"}},
+    {"kind": "wait_for_event", "at": 700, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "glyph", "at": 700, "dur": 700, "params": {"sigil": "snowflake", "color": "#9fdcff"}},
+    {"kind": "particles", "at": 700, "dur": 450, "params": {"at": "target", "burst": 10, "texture": "ice_shard"}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 700, "dur": 360, "params": {}}
+  ],
+  "short": [
+    {"kind": "volley", "at": 0, "dur": 400, "params": {"count": 3, "texture": "ice_shard", "color": "#bfe8ff"}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "glyph", "at": 300, "dur": 500, "params": {"sigil": "snowflake", "color": "#9fdcff"}},
+    {"kind": "hit_react", "at": 300, "dur": 250, "params": {}}
+  ]
+}

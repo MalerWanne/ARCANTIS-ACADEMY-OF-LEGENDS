@@ -1,0 +1,19 @@
+{
+  "key": "chronos.zeitimpuls",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.chronos.tick"}},
+    {"kind": "rune_circle", "at": 0, "dur": 450, "params": {"scale": 0.8, "color": "#5fe0d2"}, "minProfile": "high"},
+    {"kind": "projectile", "at": 150, "dur": 350, "params": {"from": "actor", "to": "target", "color": "#5fe0d2"}},
+    {"kind": "wait_for_event", "at": 500, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "area", "at": 500, "dur": 300, "params": {"at": "target", "radius": 60, "color": "#5fe0d2"}},
+    {"kind": "hit_react", "at": 500, "dur": 300, "params": {}},
+    {"kind": "glyph", "at": 520, "dur": 800, "params": {"sigil": "clock", "color": "#5fe0d2"}}
+  ],
+  "short": [
+    {"kind": "projectile", "at": 0, "dur": 220, "params": {"from": "actor", "to": "target", "color": "#5fe0d2"}},
+    {"kind": "wait_for_event", "at": 220, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "glyph", "at": 220, "dur": 500, "params": {"sigil": "clock", "color": "#5fe0d2"}},
+    {"kind": "hit_react", "at": 220, "dur": 250, "params": {}}
+  ]
+}

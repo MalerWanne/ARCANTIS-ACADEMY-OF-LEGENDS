@@ -1,0 +1,20 @@
+{
+  "key": "tempest.blitzschlag",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.tempest.crackle"}},
+    {"kind": "flash", "at": 300, "dur": 80, "params": {"alpha": 0.2, "color": "#e8f0ff"}, "minProfile": "high"},
+    {"kind": "bolt", "at": 300, "dur": 320, "params": {"count": 3, "color": "#a8c8ff"}},
+    {"kind": "wait_for_event", "at": 360, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "area", "at": 360, "dur": 300, "params": {"at": "target", "radius": 70, "color": "#a8c8ff"}},
+    {"kind": "shake", "at": 360, "dur": 160, "params": {"intensity": 0.004}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 360, "dur": 300, "params": {}},
+    {"kind": "motes", "at": 600, "dur": 600, "params": {"on": "actor", "mode": "rise", "count": 8, "color": "#ffe066"}}
+  ],
+  "short": [
+    {"kind": "bolt", "at": 0, "dur": 200, "params": {"count": 2, "color": "#a8c8ff"}},
+    {"kind": "wait_for_event", "at": 120, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 120, "dur": 250, "params": {}},
+    {"kind": "motes", "at": 200, "dur": 400, "params": {"on": "actor", "mode": "rise", "count": 5, "color": "#ffe066"}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "key": "astral.sternenfunke",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.astral.twinkle"}},
+    {"kind": "glyph", "at": 0, "dur": 600, "params": {"sigil": "star", "color": "#b89cff"}},
+    {"kind": "projectile", "at": 250, "dur": 400, "params": {"from": "actor", "to": "target", "color": "#b89cff"}},
+    {"kind": "wait_for_event", "at": 650, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "particles", "at": 650, "dur": 500, "params": {"at": "target", "burst": 14, "color": "#d8c8ff"}, "minProfile": "high"},
+    {"kind": "ripple", "at": 650, "dur": 500, "params": {"count": 2, "size": 0.6, "color": "#b89cff"}},
+    {"kind": "hit_react", "at": 650, "dur": 350, "params": {}}
+  ],
+  "short": [
+    {"kind": "projectile", "at": 0, "dur": 250, "params": {"from": "actor", "to": "target", "color": "#b89cff"}},
+    {"kind": "wait_for_event", "at": 250, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "ripple", "at": 250, "dur": 400, "params": {"count": 2, "size": 0.6, "color": "#b89cff"}},
+    {"kind": "hit_react", "at": 250, "dur": 250, "params": {}}
+  ]
+}

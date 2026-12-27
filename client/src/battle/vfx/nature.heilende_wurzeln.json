@@ -1,0 +1,17 @@
+{
+  "key": "nature.heilende_wurzeln",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.nature.rustle"}},
+    {"kind": "rune_circle", "at": 0, "dur": 600, "params": {"at": "target", "scale": 1.0, "color": "#7ee07a"}},
+    {"kind": "sprout", "at": 150, "dur": 900, "params": {"mode": "vines", "count": 6, "color": "#6fcf5a"}},
+    {"kind": "wait_for_event", "at": 700, "dur": 0, "params": {"event": "heal"}},
+    {"kind": "motes", "at": 700, "dur": 800, "params": {"mode": "rise", "count": 12, "color": "#b8ffb0"}},
+    {"kind": "ground_effect", "at": 700, "dur": 800, "params": {"at": "target", "radius": 80, "color": "#3a9a3a"}, "minProfile": "high"}
+  ],
+  "short": [
+    {"kind": "sprout", "at": 0, "dur": 450, "params": {"mode": "vines", "count": 4, "color": "#6fcf5a"}},
+    {"kind": "wait_for_event", "at": 350, "dur": 0, "params": {"event": "heal"}},
+    {"kind": "motes", "at": 350, "dur": 500, "params": {"mode": "rise", "count": 6, "color": "#b8ffb0"}}
+  ]
+}

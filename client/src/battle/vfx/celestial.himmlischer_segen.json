@@ -1,0 +1,17 @@
+{
+  "key": "celestial.himmlischer_segen",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.celestial.chime"}},
+    {"kind": "glyph", "at": 0, "dur": 900, "params": {"sigil": "sun", "size": 1.2, "color": "#ffd56a"}},
+    {"kind": "motes", "at": 200, "dur": 900, "params": {"mode": "fall", "count": 14, "color": "#ffe8a0"}},
+    {"kind": "wait_for_event", "at": 600, "dur": 0, "params": {"event": "status_add"}},
+    {"kind": "rune_circle", "at": 600, "dur": 600, "params": {"at": "target", "scale": 1.2, "color": "#ffd56a"}},
+    {"kind": "ground_effect", "at": 600, "dur": 700, "params": {"at": "target", "radius": 70, "color": "#ffe8a0"}, "minProfile": "high"}
+  ],
+  "short": [
+    {"kind": "glyph", "at": 0, "dur": 500, "params": {"sigil": "sun", "color": "#ffd56a"}},
+    {"kind": "wait_for_event", "at": 250, "dur": 0, "params": {"event": "status_add"}},
+    {"kind": "motes", "at": 250, "dur": 500, "params": {"mode": "fall", "count": 8, "color": "#ffe8a0"}}
+  ]
+}

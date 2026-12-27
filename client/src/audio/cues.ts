@@ -11,7 +11,10 @@ export type MusicCue = 'battle' | 'boss' | 'victory' | 'defeat' | 'tutorial';
 export type SummonSound = 'roar' | 'breath' | 'smash' | 'rise' | 'lash' | 'grasp' | 'cry' | 'dive' | 'tick' | 'toll';
 /** Prozedurale Effektklänge der Signaturzauber ohne Beschwörung bzw. für Arenaeffekte (Choreografie-Schritt `sfx`). */
 export type SpellFxSound = 'frost.freeze' | 'frost.shatter' | 'tempest.thunder' | 'tempest.wind' | 'nature.roots' | 'nature.bloom' | 'umbra.rift' | 'umbra.curse'
-  | 'celestial.choir' | 'astral.rift' | 'astral.impact' | 'chronos.freeze' | 'chronos.shatter';
+  | 'celestial.choir' | 'astral.rift' | 'astral.impact' | 'chronos.freeze' | 'chronos.shatter'
+  // Grund- und Zweitzauber (Task 23): kurze, leise Klangfarben je Schule.
+  | 'inferno.blaze' | 'frost.tinkle' | 'tempest.crackle' | 'nature.rustle' | 'umbra.slash' | 'umbra.whisper'
+  | 'celestial.chime' | 'astral.twinkle' | 'chronos.tick';
 
 export type CueKey =
   | `spell.${string}.cast` | `spell.${string}.hit`
@@ -131,6 +134,29 @@ const SPELLFX_PROC: Record<SpellFxSound, ProceduralSpec> = {
   // Zeitstillstand (Sinus, Tonhöhe fällt fast auf null – die Zeit dehnt sich) und zerspringendes Zifferblatt (Glas, abwärts).
   'chronos.freeze': { wave: 'sine', freq: 440, freqEnd: 110, dur: 1.6, gain: 0.1, filter: 2000 },
   'chronos.shatter': { wave: 'square', freq: 2637, dur: 0.12, gain: 0.08, filter: 7000, notes: [0, -2, -7, -3, -12, -14], step: 0.045 },
+  // Task 23 – Grund- und Zweitzauber, bewusst kürzer und leiser als die Signaturklänge:
+  // Feuerwalze (rauschendes Auflodern), Splitterklirren, Knistern der Entladung, Blätterrascheln, Klingenzischen,
+  // Seelenflüstern, heller Glockenton, Sternfunkeln, Uhrticken.
+  'inferno.blaze': { wave: 'noise', freq: 700, freqEnd: 300, dur: 0.7, gain: 0.12, filter: 1800 },
+  'frost.tinkle': { wave: 'triangle', freq: 2637, dur: 0.08, gain: 0.07, filter: 9000, notes: [0, 3, 7, 12], step: 0.06 },
+  'tempest.crackle': { wave: 'noise', freq: 3000, dur: 0.25, gain: 0.12, filter: 6000, notes: [0, 0, 0], step: 0.07 },
+  'nature.rustle': { wave: 'noise', freq: 1800, dur: 0.4, gain: 0.07, filter: 3500 },
+  'umbra.slash': { wave: 'noise', freq: 4000, freqEnd: 900, dur: 0.18, gain: 0.1, filter: 5000, notes: [0, 0], step: 0.14 },
+  'umbra.whisper': { wave: 'sine', freq: 220, freqEnd: 140, dur: 0.9, gain: 0.08, filter: 900, notes: [0, 1], step: 0.25 },
+  'celestial.chime': { wave: 'sine', freq: 1568, dur: 0.5, gain: 0.07, filter: 8000, notes: [0, 7], step: 0.12 },
+  'astral.twinkle': { wave: 'sine', freq: 1975, dur: 0.12, gain: 0.06, filter: 8000, notes: [0, 5, 9, 14], step: 0.07 },
+  'chronos.tick': { wave: 'square', freq: 1318, dur: 0.03, gain: 0.06, filter: 4000, notes: [0, 0, 0], step: 0.18 },
+};
+
+/**
+ * Elementarreaktionen: je Reaktion eine eigene prozedurale Klangfarbe (Wildfeuer zusätzlich mit Datei): Auflodern,
+ * klirrende Entladung, tiefes Verschlucken, verzerrter Zeitsprung.
+ */
+const REACTION_PROC: Record<(typeof REACTIONS)[number], ProceduralSpec> = {
+  wildfire: { wave: 'sawtooth', freq: 220, dur: 0.5, gain: 0.12, filter: 2600, notes: [0, 7, 12], step: 0.12 },
+  crystal_discharge: { wave: 'triangle', freq: 1760, dur: 0.14, gain: 0.1, filter: 9000, notes: [0, 6, -1, 11, -6], step: 0.06 },
+  arcane_eclipse: { wave: 'sawtooth', freq: 98, freqEnd: 196, dur: 0.9, gain: 0.12, filter: 1200, notes: [0, 4], step: 0.3 },
+  spacetime_rift: { wave: 'sine', freq: 330, freqEnd: 990, dur: 0.35, gain: 0.1, filter: 5000, notes: [0, -12, 7], step: 0.16 },
 };
 
 /** Klangfarbe je Schule für den prozeduralen Rückfall. */
@@ -209,7 +235,7 @@ function build(): Record<CueKey, CueDef> {
     out[`enemy.${enemy}.defeat`] = { bus: 'sfx', procedural: { wave: 'triangle', freq: f * 2, freqEnd: f / 2, dur: 0.9, gain: 0.12, filter: 2000 } };
   }
   for (const r of REACTIONS) {
-    out[`reaction.${r}`] = { file: REACTION_FILES[r], bus: 'sfx', procedural: { wave: 'sawtooth', freq: 220, dur: 0.5, gain: 0.12, filter: 2600, notes: [0, 7, 12], step: 0.12 } };
+    out[`reaction.${r}`] = { file: REACTION_FILES[r], bus: 'sfx', procedural: REACTION_PROC[r] };
   }
   for (const key of SUMMONS) {
     for (const [sound, spec] of Object.entries(SUMMON_PROC[key]) as [SummonSound, ProceduralSpec][]) out[`summon.${key}.${sound}`] = { bus: 'sfx', procedural: spec };

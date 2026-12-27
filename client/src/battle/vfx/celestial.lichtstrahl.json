@@ -1,0 +1,18 @@
+{
+  "key": "celestial.lichtstrahl",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.celestial.chime"}},
+    {"kind": "sky_beam", "at": 200, "dur": 700, "params": {"count": 6, "color": "#ffe8a0"}},
+    {"kind": "flash", "at": 250, "dur": 120, "params": {"alpha": 0.2, "color": "#fff1cf"}, "minProfile": "high"},
+    {"kind": "wait_for_event", "at": 380, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "area", "at": 380, "dur": 400, "params": {"at": "target", "radius": 80, "color": "#ffd56a"}},
+    {"kind": "hit_react", "at": 380, "dur": 350, "params": {}},
+    {"kind": "motes", "at": 700, "dur": 600, "params": {"on": "actor", "mode": "rise", "count": 6, "color": "#ffffff"}}
+  ],
+  "short": [
+    {"kind": "sky_beam", "at": 0, "dur": 450, "params": {"count": 3, "color": "#ffe8a0"}},
+    {"kind": "wait_for_event", "at": 150, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 150, "dur": 250, "params": {}}
+  ]
+}

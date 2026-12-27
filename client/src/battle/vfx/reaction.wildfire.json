@@ -1,0 +1,16 @@
+{
+  "key": "reaction.wildfire",
+  "signature": false,
+  "full": [
+    {"kind": "flash", "at": 0, "dur": 120, "params": {"alpha": 0.2, "color": "#ff9a3c"}, "minProfile": "high"},
+    {"kind": "wildfire_leap", "at": 0, "dur": 1300, "params": {"foes": true, "count": 10}},
+    {"kind": "wait_for_event", "at": 500, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "shake", "at": 500, "dur": 250, "params": {"intensity": 0.006}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 550, "dur": 400, "params": {"foes": true}}
+  ],
+  "short": [
+    {"kind": "wildfire_leap", "at": 0, "dur": 700, "params": {"foes": true, "count": 6}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 300, "dur": 250, "params": {"foes": true}}
+  ]
+}

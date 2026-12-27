@@ -1,0 +1,17 @@
+{
+  "key": "chronos.zeitgefaengnis",
+  "signature": false,
+  "full": [
+    {"kind": "sfx", "at": 0, "dur": 0, "params": {"sound": "spellfx.chronos.tick"}},
+    {"kind": "cage", "at": 200, "dur": 1200, "params": {"count": 3, "color": "#5fe0d2"}},
+    {"kind": "wait_for_event", "at": 560, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "flash", "at": 560, "dur": 100, "params": {"alpha": 0.15, "color": "#cff6ff"}, "minProfile": "high"},
+    {"kind": "particles", "at": 560, "dur": 500, "params": {"at": "target", "burst": 10, "color": "#5fe0d2"}, "minProfile": "high"},
+    {"kind": "hit_react", "at": 560, "dur": 400, "params": {}}
+  ],
+  "short": [
+    {"kind": "cage", "at": 0, "dur": 700, "params": {"count": 2, "color": "#5fe0d2"}},
+    {"kind": "wait_for_event", "at": 250, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 250, "dur": 300, "params": {}}
+  ]
+}
