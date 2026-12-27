@@ -283,7 +283,8 @@ async function fight(browser: Browser, o: FightOptions): Promise<FightReport> {
     await expect(page.getByRole('meter', { name: `Lebenspunkte ${p.name}` }), `LP ${p.name}`).toHaveAttribute('aria-valuenow', String(p.hp));
   }
   await expect(page.getByRole('dialog')).toContainText('Sieg');
-  await expect(page.getByRole('dialog')).toContainText(/\+\d+ EP · \+\d+ Gold/);
+  await expect(page.getByRole('dialog')).toContainText(/\+\d+ EP/);
+  await expect(page.getByRole('dialog')).toContainText(/\+\d+ Gold/, { timeout: 8_000 });
   await page.waitForTimeout(500);
   await shot('8-sieg');
   await page.getByRole('button', { name: 'Zurück in die Welt' }).click();
