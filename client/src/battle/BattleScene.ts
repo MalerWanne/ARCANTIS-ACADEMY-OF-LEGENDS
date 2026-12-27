@@ -53,6 +53,8 @@ export interface BattleProbe {
   shields: number[]; summons: number;
   /** Beginn der abgespielten Zauber (performance.now(), höchstens die letzten 20) – Zeitbezug für Aufnahmen im Gate-Test. */
   casts: { seq: number; spell: string; t: number }[];
+  /** Kamera und Zeitlupe (Aufnahmen: zeigt, ob Beben und Zeitlupe gerade laufen). */
+  camera: { shaking: boolean; zoom: number; timeScale: number };
 }
 
 interface Fighter {
@@ -173,6 +175,7 @@ export class BattleScene extends Phaser.Scene {
     return {
       arena: this.def.key, arenaName: this.def.name, ready: this.ready, missing: [...this.missing],
       shields: this.effects?.shieldSlots ?? [], summons: this.effects?.summonCount ?? 0, casts: [...this.castLog],
+      camera: { shaking: this.cameras.main.shakeEffect.isRunning, zoom: this.cameras.main.zoom, timeScale: this.tweens.timeScale },
       participants: this.fighters.map((f) => ({ slot: f.p.slot, team: f.p.team, name: f.p.name, x: f.node.x, y: f.node.y, visible: f.node.visible && f.node.alpha > 0.5 && this.stage.alpha > 0.5 })),
     };
   }

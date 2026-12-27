@@ -39,7 +39,7 @@ const TASK22 = new Set(['celestial', 'astral', 'chronos']);
 type Hooks = {
   position(): { map: string; x: number; y: number } | null;
   walkTo(x: number, y: number): boolean;
-  battle(): { ready: boolean; summons: number; casts: { seq: number; spell: string; t: number }[] } | null;
+  battle(): { ready: boolean; summons: number; casts: { seq: number; spell: string; t: number }[]; camera?: { shaking: boolean; zoom: number; timeScale: number } } | null;
   combatUi(): string;
 };
 type Win = { __arcantisTest?: Hooks };
@@ -47,7 +47,13 @@ const combatUi = (page: Page) => page.evaluate(() => (window as unknown as Win).
 const position = (page: Page) => page.evaluate(() => (window as unknown as Win).__arcantisTest?.position() ?? null);
 
 interface Vp { width: number; height: number; touch: boolean; dpr: number }
-interface Options { tag: string; sig: Sig; vp: Vp; profile: 'high' | 'low'; video?: boolean; strip?: boolean; keyFrame?: boolean; reducedMotion?: boolean }
+interface Options {
+  tag: string; sig: Sig; vp: Vp; profile: 'high' | 'low' | 'ultra'; video?: boolean; strip?: boolean; keyFrame?: boolean; reducedMotion?: boolean;
+  /** Abstand der Bildstreifen-Aufnahmen (Standard 300 ms; Ultra dichter, damit kurze Beben getroffen werden). */
+  stepMs?: number;
+}
+/** Kamerazustand je Aufnahme (Ultra-Streifen): Beben läuft, Zoom, Zeitlupe (Tween-Zeitmaß). */
+interface CamSample { t: number; shaking: boolean; zoom: number; timeScale: number }
 
 async function walk(page: Page, x: number, y: number): Promise<void> {
   await page.waitForFunction(() => !!(window as unknown as Win).__arcantisTest?.position());
@@ -70,7 +76,7 @@ function atSpell(page: Page, spell: string, offset: number): Promise<number> {
   }), [spell, offset] as const);
 }
 
-async function fight(browser: Browser, o: Options): Promise<{ rounds: number; frames: string[]; keyFrame: string | null; video: string | null; summonsSeen: number }> {
+async function fight(browser: Browser, o: Options): Promise<{ rounds: number; frames: string[]; keyFrame: string | null; video: string | null; summonsSeen: number; cams: CamSample[] }> {
   const dir = join(OUT, o.tag);
   mkdirSync(dir, { recursive: true });
   const settings = { graphicsProfile: o.profile, ...(o.reducedMotion ? { reducedMotion: true } : {}) };
@@ -123,6 +129,7 @@ async function fight(browser: Browser, o: Options): Promise<{ rounds: number; fr
   let keyFrame: string | null = null;
   let summonsSeen = 0;
   let rounds = 0;
+  const cams: CamSample[] = [];
   for (; rounds < 14; rounds++) {
     await expect.poll(() => combatUi(page), { timeout: 30_000 }).toMatch(/^(choosing|result)$/);
     if (await combatUi(page) === 'result') break;
@@ -140,15 +147,21 @@ async function fight(browser: Browser, o: Options): Promise<{ rounds: number; fr
     expect((await action).status()).toBe(200);
     if (o.strip) {
       // Bildstreifen: ab Beginn des Zaubers alle ~300 ms ein Bild (Aufnahme dauert selbst Zeit; Zeitstempel im Namen).
+      // Im Dateinamen stehen Zeit und Kamerazustand (S = Beben läuft, Z = Zoom, T = Zeitlupe < 1).
       await atSpell(page, o.sig.key, 0);
-      for (let i = 0; i < 22; i++) {
-        const t = await atSpell(page, o.sig.key, i * 300);
+      const step = o.stepMs ?? 300;
+      for (let i = 0; i < Math.ceil(6400 / step); i++) {
+        const t = await atSpell(page, o.sig.key, i * step);
         if (t > 6400) break;
-        const file = join(dir, `f${String(i).padStart(2, '0')}-${Math.round(t)}ms.jpg`);
+        const cam = await page.evaluate(() => (window as unknown as Win).__arcantisTest!.battle()?.camera ?? null);
+        const tag = cam ? `${cam.shaking ? '-S' : ''}${cam.zoom > 1.001 ? `-Z${cam.zoom.toFixed(2)}` : ''}${cam.timeScale < 0.999 ? `-T${cam.timeScale.toFixed(2)}` : ''}` : '';
+        if (cam) cams.push({ t: Math.round(t), ...cam });
+        const file = join(dir, `f${String(i).padStart(2, '0')}-${Math.round(t)}ms${tag}.jpg`);
         await grab(file);
         frames.push(file);
         summonsSeen = Math.max(summonsSeen, await page.evaluate(() => (window as unknown as Win).__arcantisTest!.battle()?.summons ?? 0));
       }
+      if (cams.length > 0) writeFileSync(join(dir, 'camera.json'), JSON.stringify(cams, null, 1));
     } else if (o.keyFrame) {
       const t = await atSpell(page, o.sig.key, o.sig.keyFrameMs);
       keyFrame = join(dir, `key-${o.vp.width}x${o.vp.height}-${Math.round(t)}ms.jpg`);
@@ -173,7 +186,7 @@ async function fight(browser: Browser, o: Options): Promise<{ rounds: number; fr
   await ctx.close();
   let videoFile: string | null = null;
   if (video) { videoFile = join(dir, `${o.tag}.webm`); await video.saveAs(videoFile); await video.delete(); }
-  return { rounds, frames, keyFrame, video: videoFile, summonsSeen };
+  return { rounds, frames, keyFrame, video: videoFile, summonsSeen, cams };
 }
 
 /** Kontaktbogen: Bilder verkleinert in Zeilen zu je vier, Zeitstempel aus dem Dateinamen. */
@@ -181,8 +194,9 @@ async function contactSheet(files: string[], out: string, vp: Vp): Promise<void>
   const w = 420, h = Math.round((420 * vp.height) / vp.width), cols = 4;
   const rows = Math.ceil(files.length / cols);
   const tiles = await Promise.all(files.map(async (f, i) => {
-    const label = /-(\d+)ms\.jpg$/.exec(f)?.[1] ?? '';
-    const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect x="0" y="0" width="90" height="22" fill="rgba(0,0,0,0.7)"/><text x="6" y="16" font-size="15" fill="#fff">${label} ms</text></svg>`);
+    const m = /-(\d+)ms((?:-[A-Z][\d.]*)*)\.jpg$/.exec(f);
+    const label = m ? `${m[1]} ms${m[2] ? ` ${m[2].slice(1).replace(/-/g, ' ')}` : ''}` : '';
+    const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect x="0" y="0" width="${Math.max(90, label.length * 9)}" height="22" fill="rgba(0,0,0,0.7)"/><text x="6" y="16" font-size="15" fill="#fff">${label}</text></svg>`);
     return { input: await sharp(f).resize(w, h).composite([{ input: svg }]).png().toBuffer(), left: (i % cols) * w, top: Math.floor(i / cols) * h };
   }));
   await sharp({ create: { width: cols * w, height: rows * h, channels: 3, background: '#000' } }).composite(tiles).jpeg({ quality: 85 }).toFile(out);
@@ -219,6 +233,16 @@ test.describe('Signaturzauber Teil D – Aufnahmen (ARCANTIS_SIG_EVIDENCE=1)', (
         const r = await fight(browser, { tag: `${sig.school}-key-reduced`, sig, vp: { width: 844, height: 390, touch: true, dpr: 1 }, profile: 'high', keyFrame: true, reducedMotion: true });
         expect(r.keyFrame).not.toBeNull();
         if (sig.summon) expect(r.summonsSeen, 'Beschwörung auch ohne Bewegung').toBe(1);
+      });
+    }
+    if (TASK22.has(sig.school)) {
+      // Nur Ultra erlaubt Kamerabeben und Zeitlupe (profileParams): dichter Bildstreifen mit Kamerazustand je Bild.
+      test(`${sig.name}: Profil Ultra 844×390 (Bildstreifen, Beben${sig.school === 'chronos' ? ' und Zeitlupe' : ''})`, async ({ browser }) => {
+        test.setTimeout(300_000);
+        const r = await fight(browser, { tag: `${sig.school}-strip-844x390-ultra`, sig, vp: { width: 844, height: 390, touch: true, dpr: 1 }, profile: 'ultra', strip: true, stepMs: 150 });
+        expect(r.frames.length).toBeGreaterThanOrEqual(16);
+        expect(r.cams.some((c) => c.shaking), 'Beben in mindestens einer Aufnahme').toBe(true);
+        if (sig.school === 'chronos') expect(r.cams.some((c) => c.timeScale < 0.999), 'Zeitlupe in mindestens einer Aufnahme').toBe(true);
       });
     }
     test(`${sig.name}: Profil Niedrig 844×390 (Bildstreifen)`, async ({ browser }) => {
