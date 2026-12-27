@@ -10,6 +10,7 @@
 //               („Unterlappung“, deckt Fugen beim Drehen); höhere Teile blenden an der Grenze zu tieferen über feather
 //               Pixel weich ein. Danach je Teil zuschneiden, auf res Ausgabepixel je Rig-Einheit skalieren, WebP.
 //               Gelenk (pivot) und Lage (at, relativ zum Elternteil bzw. Fußpunkt) in Rig-Einheiten → battleArt.json.
+//               fill (je Teil, Polygone): verdeckte Fläche unter frei drehbaren Teilen mit Umgebungsfarbe übermalen.
 // Karten:       auf cardSize² verkleinern, WebP (deckend) → cards/<spellKey>.webp.
 // Effekte:      schwarzer Grund → Alpha: a = max(R, G, B), Farbe = RGB / a (entmultipliert). Mit ADD-Mischung ergibt
 //               das exakt das Original auf Schwarz, mit NORMAL-Mischung einen freigestellten Effekt; danach zuschneiden.
@@ -350,6 +351,10 @@ async function buildRig(def) {
       // Naht: ein fremdes Teil berührt dieses (≤ 3 px) – Paar für die Winkelprüfung (battleArt.json seams).
       if (owner[i] !== pi && !part.free && !parts[owner[i]].free && dOwn[i] <= 3) seams.add([part.id, parts[owner[i]].id].sort().join('|'));
     }
+    // fill: Flächen, die ein frei bewegliches Teil darüber verdeckt (Zeiger auf dem Zifferblatt), bekommt dieses Teil
+    // deckend mit der Farbe seiner Umgebung (Diffusion) – sonst zeigte es beim Drehen des oberen Teils dessen gemalte
+    // Kopie bzw. ein Loch. Kostenfreie Pipeline-Nachbearbeitung (Ruling 13), keine Neuerzeugung.
+    const src = part.fill ? inpaint(img, alpha, owner, pi, part.fill, a) : img.data;
     const box = bbox(a, w, h);
     const pad = 2;
     const x0 = Math.max(0, box.x0 - pad), y0 = Math.max(0, box.y0 - pad);
@@ -357,7 +362,7 @@ async function buildRig(def) {
     const rgba = Buffer.alloc(cw * ch * 4);
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
       const s = (y + y0) * w + (x + x0), o = (y * cw + x) * 4;
-      rgba[o] = img.data[s * 4]; rgba[o + 1] = img.data[s * 4 + 1]; rgba[o + 2] = img.data[s * 4 + 2];
+      rgba[o] = src[s * 4]; rgba[o + 1] = src[s * 4 + 1]; rgba[o + 2] = src[s * 4 + 2];
       rgba[o + 3] = Math.round(a[s] * 255);
     }
     const ow = Math.max(1, Math.round(cw * k)), oh = Math.max(1, Math.round(ch * k));
@@ -377,6 +382,45 @@ async function buildRig(def) {
   }
   if (PREVIEW) await rigSheet(def, pieces, w, h);
   return { parts: geometry, seams: [...seams].sort().map((s) => s.split('|')) };
+}
+
+/**
+ * Übermalt die Polygone `polys` im Bild eines Teils mit seiner Umgebungsfarbe: Pixel darin, die das Teil selbst nicht
+ * sauber besitzt, werden deckend (Alpha des Motivs) und übernehmen in Durchgängen den Mittelwert ihrer schon bekannten
+ * Nachbarn (bekannt = eigene Pixel außerhalb der Polygone). Setzt `a` dort auf die Deckkraft des Motivs; liefert eine
+ * Kopie der Bilddaten mit den gefüllten Farben.
+ */
+function inpaint(img, alpha, owner, pi, polys, a) {
+  const { w, h } = img;
+  const data = Uint8Array.from(img.data);
+  const mask = new Uint8Array(w * h);
+  let n = 0;
+  for (const poly of polys) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    for (let y = Math.max(0, Math.min(...ys)); y <= Math.min(h - 1, Math.max(...ys)); y++) {
+      for (let x = Math.max(0, Math.min(...xs)); x <= Math.min(w - 1, Math.max(...xs)); x++) {
+        const i = y * w + x;
+        if (alpha[i] > 0 && !mask[i] && inPoly(x + 0.5, y + 0.5, poly)) { mask[i] = 1; n++; }
+      }
+    }
+  }
+  let known = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) known[i] = owner[i] === pi && !mask[i] ? 1 : 0;
+  let left = n;
+  for (let step = 0; step < 80 && left > 0; step++) {
+    const next = Uint8Array.from(known);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!mask[i] || known[i]) continue;
+      let k = 0, r = 0, g = 0, b = 0;
+      for (const q of [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1]) if (known[q]) { k++; r += data[q * 4]; g += data[q * 4 + 1]; b += data[q * 4 + 2]; }
+      if (k) { data[i * 4] = r / k; data[i * 4 + 1] = g / k; data[i * 4 + 2] = b / k; next[i] = 1; left--; }
+    }
+    known = next;
+  }
+  for (let i = 0; i < w * h; i++) if (mask[i] && known[i]) a[i] = alpha[i];
+  console.log(`füllen ${n} Pixel übermalt`);
+  return data;
 }
 
 /* ------------------------------------------------------------------ Karten, Effekte */
