@@ -1,6 +1,5 @@
 // Kampfoberfläche über der Arena (React über Phaser): Teilnehmerleisten, Rundentimer, Essenz, Kartenhand, Zielwahl,
-// Aktionen (Wirken, Aussetzen, Tauschen, Flucht) und ein schlichtes Endpanel (die Ergebnis-Bildschirme folgen mit
-// Task 25). Angezeigt wird `shown` (Serverstand bis zum zuletzt abgespielten Ereignis); gesendet wird über
+// Aktionen (Wirken, Aussetzen, Tauschen, Flucht) und die Ergebnis-Bildschirme (Sieg/Niederlage, Task 25, BattleResult). Angezeigt wird `shown` (Serverstand bis zum zuletzt abgespielten Ereignis); gesendet wird über
 // combatActions, der Server entscheidet.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -18,6 +17,8 @@ import { CardHand } from './CardHand';
 import { EssenceCrystals } from './EssenceCrystals';
 import { Glyph } from './SpellCard';
 import { TurnTimer } from './TurnTimer';
+import { DefeatScreen, VictoryScreen } from './BattleResult';
+import { rewardFromCombat } from '../result';
 import type { CardDef, CombatParticipant, CombatView } from '../types';
 import './battle.css';
 
@@ -28,6 +29,8 @@ export interface BattleHudProps {
   locate: Locate;
   reducedMotion: boolean;
   profile: GraphicsProfile;
+  /** Einstellung „Kurze Animationen“: Ergebnis-Bildschirm enthüllt schneller. */
+  shortAnimations?: boolean;
 }
 
 function Statuses({ p }: { p: CombatParticipant }) {
@@ -144,7 +147,7 @@ function TargetMarkers({ view, card, chosen, interactive, locate, onChoose }: {
 
 const RESULT_TITLE: Record<string, string> = { victory: 'Sieg', defeat: 'Niederlage', fled: 'Geflohen', aborted: 'Kampf abgebrochen' };
 
-/** Schlichtes, ehrliches Kampfende bis zu den Ergebnis-Bildschirmen (Task 25): Ergebnis, Belohnung vom Server, Rückweg. */
+/** Kampfende ohne eigenen Bildschirm (abgebrochen): Ergebnis und Rückweg. Sieg/Niederlage: BattleResult.tsx. */
 function BattleEnd({ view, onLeave }: { view: CombatView; onLeave: () => void }) {
   const r = view.result ?? 'aborted';
   const rewards = view.rewards;
@@ -166,7 +169,7 @@ function BattleEnd({ view, onLeave }: { view: CombatView; onLeave: () => void })
   );
 }
 
-export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
+export function BattleHud({ locate, reducedMotion, profile, shortAnimations = false }: BattleHudProps) {
   const { view, shown, ui, selectedCard, selectedTarget, pending, error, handRevealed, bossShown } = useCombat(useShallow((s) => ({
     view: s.view, shown: s.shown, ui: s.ui, selectedCard: s.selectedCard, selectedTarget: s.selectedTarget, pending: s.pending, error: s.error,
     handRevealed: s.handRevealed, bossShown: s.boss,
@@ -320,7 +323,15 @@ export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
         </div>
       )}
 
-      {ui === 'result' && view.result !== 'fled' && <BattleEnd view={view} onLeave={leave} />}
+      {ui === 'result' && view.result === 'victory' && (
+        <VictoryScreen
+          reward={rewardFromCombat(view.rewards)} pending={!!view.rewardPending} alreadyDone={!!view.rewards?.alreadyDone}
+          milestones={view.rewards?.milestones ?? []} summary={view.summary}
+          reducedMotion={reducedMotion} short={shortAnimations} shimmer={shimmer} onLeave={leave}
+        />
+      )}
+      {ui === 'result' && view.result === 'defeat' && <DefeatScreen summary={view.summary} reducedMotion={reducedMotion} onLeave={leave} />}
+      {ui === 'result' && (view.result === 'aborted' || view.result === undefined) && <BattleEnd view={view} onLeave={leave} />}
     </div>
   );
 }

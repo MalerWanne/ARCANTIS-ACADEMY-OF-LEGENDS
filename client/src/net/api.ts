@@ -48,6 +48,28 @@ function notify(online: boolean) {
   listeners.forEach((fn) => fn(online));
 }
 
+/**
+ * Ausstehende Siegbelohnung (Entscheidung E1, M3-C Task 25): Der Server zahlt sie mit der nächsten eigenen schreibenden
+ * Anfrage aus und hängt sie als `rewardsGranted` an genau diese Antwort (Welt: oberste Ebene; Kampf: in der Sicht bzw.
+ * bei einer Ablehnung in `details.state`). api() reicht jede solche Meldung an die Zuhörer weiter, damit der Bildschirm
+ * sie unabhängig vom Endpunkt zeigt. Der Client erfindet nichts: angezeigt wird nur, was in der Antwort steht.
+ */
+export type GrantListener = (granted: Record<string, unknown>) => void;
+const grantListeners = new Set<GrantListener>();
+export function onRewardsGranted(fn: GrantListener): () => void {
+  grantListeners.add(fn);
+  return () => grantListeners.delete(fn);
+}
+function grantedIn(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object') return null;
+  const g = (v as { rewardsGranted?: unknown }).rewardsGranted;
+  return g && typeof g === 'object' && !Array.isArray(g) ? (g as Record<string, unknown>) : null;
+}
+function announceGrant(data: unknown, details?: Record<string, unknown>): void {
+  const g = grantedIn(data) ?? grantedIn(details?.state);
+  if (g) grantListeners.forEach((fn) => { try { fn(g); } catch { /* Anzeige blockiert nie die Anfrage */ } });
+}
+
 export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown, timeoutMs = 12000, extraHeaders: Record<string, string> = {}): Promise<T> {
   if (method !== 'GET') await ensureCsrf();
   const ctrl = new AbortController();
@@ -80,8 +102,10 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknow
   }
   if (!res.ok || !payload.ok) {
     const e = payload.error ?? { code: 'unknown', message: 'Unbekannter Fehler.' };
+    announceGrant(undefined, e.details);
     throw new ApiError(res.status, e.code, e.message, e.details ?? {});
   }
+  announceGrant(payload.data);
   return payload.data as T;
 }
 
@@ -135,6 +159,10 @@ export interface WorldState {
   discoveries: { found: number; total: number };
   /** Kampfzustand (Vorbereitung M3, nur lesend); in M2 gibt es dafür noch keine Oberfläche. */
   combat?: { status: 'idle' | 'in_combat' };
+  /** Ausstehende Siegbelohnung (E1); ausgezahlt wird mit der nächsten schreibenden Anfrage (Task 25). */
+  rewardPending?: boolean;
+  /** Laufende Abklingzeiten der Gegner dieser Karte: Spawnname → Sekunden (Task 25). */
+  spawnCooldowns?: Record<string, number>;
   serverTime: number;
 }
 export interface Discovery { key: string; title: string; text: string; kind: 'book' | 'inscription' | 'crystal' | 'viewpoint' | 'secret' }

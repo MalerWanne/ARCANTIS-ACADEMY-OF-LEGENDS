@@ -20,6 +20,7 @@ import { CAST_SHADOW, OCCLUDES, blockCanvas, castShadowCanvas, columnCanvas, gro
 import { NPC_TALK_RANGE, PORTAL_RANGE, discoveryInReach, enemyInReach } from './reach';
 import { perfStats, setPerfFactor, type PerfFactor, type PerfStats } from './perfProbe';
 import { DomLabelLayer, type DomLabel } from './domLabels';
+import { WorldEnemies, type WorldEnemyProbe } from './worldEnemies';
 
 export { RIGS_REGISTRY };
 /** NPC-Positionen an HUD (Minimap) höchstens so oft melden – kein React-Rendern pro Bild. */
@@ -79,6 +80,8 @@ export interface SceneInit {
    * ihr Erscheinen ist der Schritt „appear“ der Sequenz (playCut).
    */
   arrival?: boolean;
+  /** Abklingzeiten der Gegner dieser Karte als Date.now()-Zeitpunkte (state/world.ts cooldowns, Task 25). */
+  enemyCooldowns?: Record<string, number>;
 }
 
 export interface SceneHandle {
@@ -138,6 +141,12 @@ export interface SceneHandle {
   battleRestore(): void;
   /** Lebende Partikel und Objekte der Szene (Messanzeige ?perf=1). */
   liveCounts(): { particles: number; objects: number };
+  /** Abklingzeiten der Gegner (Date.now()-Zeitpunkte je Spawnname) vom Server übernehmen (Task 25). */
+  setEnemyCooldowns(until: Record<string, number>): void;
+  /** Gegner der Karte mit Figur, Animation und Abklingzeit (DEV-Testschnittstelle). */
+  enemies(): WorldEnemyProbe[];
+  /** Prozedural ersetzte Gegnerteile dieser Karte (DEV-Testschnittstelle). */
+  enemyArtMissing(): string[];
 }
 
 /** Dunkelblau der Abblende (wie der Hintergrund der Außenkarten). */
@@ -217,6 +226,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   private nearDiscovery: { key: string; found: boolean } | null = null;
   /** Name des nächsten Gegner-Startpunkts (Übungspuppe) in Reichweite. */
   private nearEnemy: string | null = null;
+  /** Gegnerfiguren der Karte (worldEnemies.ts, Task 25). */
+  private worldEnemies: WorldEnemies | null = null;
   /** Zwei-Finger-Geste: Abstand beim Start (bzw. nach der letzten Stufe); null = keine Geste. */
   private pinch: { startDist: number } | null = null;
   private lastWheelAt = 0;
@@ -294,6 +305,12 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     const bg = Phaser.Display.Color.HexStringToColor(outdoor ? '#0d1226' : '#0a0a16');
     this.game.config.backgroundColor.setTo(bg.red, bg.green, bg.blue, 255);
     this.buildMap();
+    this.worldEnemies = new WorldEnemies(this, this.map, {
+      motion: this.motion, quality: this.quality,
+      depth: (x, y) => actorDepth(x, y, this.propBoxes),
+      label: (text) => this.labels!.add('name', text, '#ffc7a8'),
+    });
+    this.worldEnemies.setCooldowns(data.enemyCooldowns ?? {}, Date.now());
     this.buildLights(outdoor);
     for (const npc of data.npcs) this.addNpc(npc);
     this.player = this.addActor(data.playerRig, null, false, data.playerSchool);
@@ -342,6 +359,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
       for (const done of [...this.cut.waits]) done();
       this.ambience?.destroy();
       this.ambience = null;
+      this.worldEnemies?.destroy();
+      this.worldEnemies = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
     });
     this.placeActor(this.player, this.px, this.py);
@@ -417,6 +436,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
         const s = toScreen(x + 0.5, y + 0.5);
         const b = this.map.blocks[y]![x]!;
         if (!b || covered.has(`${x},${y}`)) continue;
+        // Übungspuppen sind seit Task 25 gemalte Figuren (worldEnemies.ts) statt eines Blocks.
+        if (b === 'dummy') continue;
         // Schwebende Kristalle zeichnet ambience.ts (Sockel + schwebender Teil); ohne Sprite der Rückfall hier.
         if (b === 'crystal' && this.sprites.has('crystal')) continue;
         const bs = this.blockSprites.get(b);
@@ -427,6 +448,8 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
           const key = `b:${b}:${(x + y) % 2}`;
           img = this.add.image(s.x, s.y, key).setOrigin(0.5, this.blockOrigins.get(key) ?? 0.8).setScale(0.5).setDepth(x + y + 1);
         }
+        // Bannkreis des Gegnerplatzes liegt flach am Boden, unter Figuren und Schatten.
+        if (b === 'enemy_post') img.setDepth(-9000);
         if (OCCLUDES.has(b)) this.occluders.push({ img, x: x + 0.5, y: y + 0.5, size: 1 });
       }
     }
@@ -968,6 +991,7 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
     this.placeActor(this.player, this.px, this.py);
     this.player.rig.update(deltaMs, moved ? Math.hypot(this.px - fromX, this.py - fromY) : 0);
     this.updateNpcs(now, deltaMs);
+    this.worldEnemies?.update(deltaMs, Date.now());
     this.updateNearNpc();
     this.updateNearPortal();
     this.updateNearDiscovery();
@@ -1002,6 +1026,18 @@ export class WorldScene extends Phaser.Scene implements SceneHandle {
   }
 
   /** Lebende Partikel aller Emitter und Objektzahl der Szene (Messanzeige ?perf=1; billig genug für 2×/s). */
+  setEnemyCooldowns(until: Record<string, number>): void {
+    this.worldEnemies?.setCooldowns(until, Date.now());
+  }
+
+  enemies(): WorldEnemyProbe[] {
+    return this.worldEnemies?.probe(Date.now()) ?? [];
+  }
+
+  enemyArtMissing(): string[] {
+    return this.worldEnemies?.missing() ?? [];
+  }
+
   liveCounts(): { particles: number; objects: number } {
     let particles = 0;
     for (const o of this.children.list) if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) particles += o.getAliveParticleCount();

@@ -77,8 +77,22 @@ export interface CardDef {
   text: string;
 }
 
-export interface CombatRewards { xp: number; gold: number; levelUp: boolean; unlocks: string[]; milestones: string[] }
-export interface RewardsGranted { combatRefs: string[]; xp: number; gold: number; unlocked: string[]; levelUp: boolean; milestones: string[] }
+/** Stand der Erfahrungsleiste (RewardService::progressOf): Stufe, EP und Schwellen der Stufe. */
+export interface XpProgress { level: number; xp: number; xpLevelStart: number; xpNext: number }
+/** levelUp: neue Stufe (Zahl) oder null. progress/unlockedCards seit Task 25. */
+export interface CombatRewards {
+  xp: number; gold: number; levelUp: number | null; unlocks: string[]; milestones: string[];
+  progress?: { before: XpProgress; after: XpProgress };
+  unlockedCards?: Record<string, CardDef>;
+  alreadyDone?: true;
+}
+export interface RewardsGranted {
+  combatRefs: string[]; xp: number; gold: number; unlocked: string[]; levelUp: boolean; milestones: string[];
+  progress?: { before: XpProgress; after: XpProgress };
+  unlockedCards?: Record<string, CardDef>;
+}
+/** Kampfstatistik (CombatSummary.php) in der Antwort, die das Ende (Sieg/Niederlage) trägt. */
+export interface CombatSummary { rounds: number; damageDealt: number; damageTaken: number; healing: number; crits: number; reactions: number }
 
 export interface CombatView {
   inCombat: boolean;
@@ -100,6 +114,7 @@ export interface CombatView {
   rewards?: CombatRewards;
   rewardPending?: true;
   rewardsGranted?: RewardsGranted;
+  summary?: CombatSummary;
   /** Nur bei vollem Zustand, nicht bei `since`-Deltas. */
   cards?: Record<string, CardDef>;
   /** Anzeigenamen der Zauber aus den ausgelieferten Ereignissen und offenen Ankündigungen (auch Gegnerzauber). */

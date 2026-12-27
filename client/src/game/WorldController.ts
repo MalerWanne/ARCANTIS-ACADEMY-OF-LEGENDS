@@ -199,11 +199,41 @@ export class WorldController {
         const scene = this.hooks.scene();
         useWorld.getState().setState(state);
         if (!scene || scene.position().map !== state.position.map) await this.hooks.changeMap(state);
-        else scene.snap(state.position);
+        else {
+          // Rückkehr auf die Serverposition (Niederlage: sicherer Ort; Sieg/Flucht: Platz vor dem Gegner).
+          scene.snap(state.position);
+          // Nach einem Sieg erholt sich der Gegner (Abklingzeit laut Server).
+          scene.setEnemyCooldowns(useWorld.getState().cooldowns.until);
+        }
+        // Ausstehende Belohnung (E1): mit der nächsten schreibenden Anfrage abholen (siehe claimPendingReward).
+        if (state.rewardPending) await this.claimNow();
       } catch (e) {
         this.handle(e);
       }
     }).then(() => undefined);
+  }
+
+  /**
+   * Ausstehende Siegbelohnung abholen (Entscheidung E1, Task 25): GET world/state meldet sie nur (rein lesend); die
+   * Auszahlung geschieht serverseitig in der nächsten schreibenden Anfrage. Dafür reicht ein Abgleich ohne Wegpunkte
+   * (POST world/sync mit leerem Pfad) – die Antwort trägt `rewardsGranted`, das api() an den Bildschirm meldet.
+   */
+  claimPendingReward(): Promise<void> {
+    return this.enqueue(() => this.claimNow()).then(() => undefined);
+  }
+
+  private async claimNow(): Promise<void> {
+    const scene = this.hooks.scene();
+    if (!scene) return;
+    // Erst gesammelte Wegpunkte, sonst ein leerer Abgleich an der aktuellen Position.
+    const p = scene.position();
+    const move = scene.takeMove() ?? { map: p.map, path: [], dir: p.dir };
+    try {
+      const res = await Api.worldSync(move);
+      if (res.corrected) this.hooks.scene()?.snap(res.position);
+    } catch (e) {
+      this.handle(e);
+    }
   }
 
   /** Lesefenster schließen; die Figur darf wieder laufen. */

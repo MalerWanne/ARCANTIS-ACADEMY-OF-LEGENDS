@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { DialogueNode, DiscoverResult, TutorialState, WorldState } from '../net/api';
+import type { RewardsGranted } from '../battle/types';
 import type { NearDiscovery, NearEnemy, NearPortal } from '../game/bus';
 
 interface WorldStore {
@@ -18,7 +19,15 @@ interface WorldStore {
   nearDiscovery: NearDiscovery | null;
   /** Nächste Übungspuppe in Reichweite (nur für den Interaktionsknopf). */
   nearEnemy: NearEnemy | null;
+  /**
+   * Abklingzeiten der Gegner der aktuellen Karte als Zeitpunkt (Date.now()-Millisekunden), umgerechnet beim Empfang aus
+   * spawnCooldowns (Sekunden laut Server). Überdauert so einen Neuaufbau der Szene ohne neue Serverantwort (Task 25).
+   */
+  cooldowns: { map: string; until: Record<string, number> };
+  /** Vom Server in einer Antwort gemeldete, eben ausgezahlte ausstehende Belohnung (E1); null = keine Anzeige. */
+  granted: RewardsGranted | null;
   setState: (s: WorldState) => void;
+  setGranted: (g: RewardsGranted | null) => void;
   setProgress: (flags: string[], tutorial: TutorialState) => void;
   setDialogue: (d: DialogueNode | null) => void;
   /**
@@ -48,7 +57,10 @@ export const useWorld = create<WorldStore>((set) => ({
   nearPortal: null,
   nearDiscovery: null,
   nearEnemy: null,
-  setState: (state) => set({ state, flags: state.flags, tutorial: state.tutorial }),
+  cooldowns: { map: '', until: {} },
+  granted: null,
+  setState: (state) => set({ state, flags: state.flags, tutorial: state.tutorial, cooldowns: cooldownsOf(state, Date.now()) }),
+  setGranted: (granted) => set({ granted }),
   setProgress: (flags, tutorial) => set({ flags, tutorial }),
   setDialogue: (dialogue) => set({ dialogue }),
   openReading: (reading) => set((s) => {
@@ -64,5 +76,14 @@ export const useWorld = create<WorldStore>((set) => ({
   setNearPortal: (nearPortal) => set({ nearPortal }),
   setNearDiscovery: (nearDiscovery) => set({ nearDiscovery }),
   setNearEnemy: (nearEnemy) => set({ nearEnemy }),
-  reset: () => set({ state: null, flags: [], tutorial: { current: null, done: [] }, dialogue: null, reading: null, busy: false, toast: null, nearNpc: null, nearPortal: null, nearDiscovery: null, nearEnemy: null }),
+  reset: () => set({ state: null, flags: [], tutorial: { current: null, done: [] }, dialogue: null, reading: null, busy: false, toast: null, nearNpc: null, nearPortal: null, nearDiscovery: null, nearEnemy: null, cooldowns: { map: '', until: {} }, granted: null }),
 }));
+
+/** spawnCooldowns (Sekunden) → Zeitpunkte ab nowMs; ungültige Werte entfallen. */
+export function cooldownsOf(state: WorldState, nowMs: number): { map: string; until: Record<string, number> } {
+  const until: Record<string, number> = {};
+  for (const [name, sec] of Object.entries(state.spawnCooldowns ?? {})) {
+    if (typeof sec === 'number' && Number.isFinite(sec) && sec > 0) until[name] = nowMs + sec * 1000;
+  }
+  return { map: state.map?.key ?? state.position?.map ?? '', until };
+}

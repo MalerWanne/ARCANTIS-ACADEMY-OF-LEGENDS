@@ -8,7 +8,7 @@ const H = 32 * RES; // Rautenhöhe
 /** Höhe (in 1×-Pixeln) der Aufbauten über dem Boden – bestimmt Bildgröße und Verdeckung. */
 export const BLOCK_HEIGHT: Record<string, number> = {
   wall: 78, bookshelf: 58, hedge: 24, pillar: 86, tree: 96, lamp: 58, railing: 16, fountain: 16, statue: 74,
-  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60, barrier: 92, dummy: 70,
+  desk: 20, dais: 8, crates: 26, orrery: 52, gate: 92, flowerbed: 12, crystal: 60, barrier: 92, dummy: 70, enemy_post: 1,
 };
 /** Hohe Aufbauten werden durchscheinend, wenn die Figur dahinter steht. */
 export const OCCLUDES = new Set(['wall', 'bookshelf', 'pillar', 'tree', 'statue', 'gate', 'orrery', 'lamp', 'barrier']);
@@ -379,6 +379,23 @@ const BLOCKS: Record<string, (ctx: CanvasRenderingContext2D, baseY: number, r: (
     const top = by - H - BLOCK_HEIGHT.dais! * RES;
     diamond(ctx, W / 2, top + 10, W - 24, H - 20);
     ctx.strokeStyle = 'rgba(178,140,255,0.8)'; ctx.lineWidth = 2; ctx.shadowColor = '#9a6ce0'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+  },
+  enemy_post(ctx, by) {
+    // Gegnerplatz (Task 25): flacher Bannkreis mit Runenstrichen am Boden; die Figur zeichnet worldEnemies.ts darüber.
+    const cx = W / 2, cy = by - H / 2;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(1, 0.5);
+    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, W * 0.42);
+    glow.addColorStop(0, 'rgba(176,120,255,0.28)'); glow.addColorStop(1, 'rgba(176,120,255,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, W * 0.42, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(214,186,255,0.75)'; ctx.lineWidth = 3; ctx.shadowColor = '#9a6ce0'; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(0, 0, W * 0.36, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, W * 0.27, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * W * 0.28, Math.sin(a) * W * 0.28); ctx.lineTo(Math.cos(a + 0.18) * W * 0.35, Math.sin(a + 0.18) * W * 0.35); ctx.stroke();
+    }
+    ctx.restore();
   },
   crates(ctx, by) {
     box(ctx, by, 22, { top: '#9a7448', left: '#6a4c2c', right: '#5a3e22' }, 0.25);

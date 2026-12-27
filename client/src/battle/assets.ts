@@ -93,7 +93,20 @@ function defaultReport(failed: string[]): void {
 }
 
 export async function loadBattleAssets(arena: ArenaKey, deps: BattleAssetDeps = {}, enemies: readonly string[] = [], summons: readonly string[] = [], fx: readonly string[] = []): Promise<{ ok: boolean; missing: string[] }> {
-  const keys = battleAssetKeys(arena, enemies, summons, fx);
+  return loadAssetKeys(battleAssetKeys(arena, enemies, summons, fx), deps);
+}
+
+/**
+ * Nur die gemalten Teile der genannten Gegner (M3-C Task 25: Gegner in der Welt). Gleiche Quelle, gleicher Ersatz und
+ * gleiche Texturschlüssel wie in der Arena – lädt die Welt einen Gegner, findet die Arena ihn schon vor (Ruling 16:
+ * nur, was die Karte bzw. der Kampf braucht).
+ */
+export function loadEnemyArt(enemies: readonly string[], deps: BattleAssetDeps = {}): Promise<{ ok: boolean; missing: string[] }> {
+  return loadAssetKeys([...new Set(enemies)].flatMap((e) => enemyPartTextures(e)), deps);
+}
+
+/** Lädt die Schlüssel laut Manifest, ersetzt Fehlendes prozedural und meldet nicht ladbare Dateien. Wirft nie. */
+export async function loadAssetKeys(keys: readonly string[], deps: BattleAssetDeps = {}): Promise<{ ok: boolean; missing: string[] }> {
   const report = deps.report ?? defaultReport;
   const paint = deps.paint ?? ((key: string) => paintFallback(key));
   const install = deps.install ?? (() => undefined);

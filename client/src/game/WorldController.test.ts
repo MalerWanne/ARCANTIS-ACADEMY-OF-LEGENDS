@@ -46,7 +46,7 @@ describe('WorldController: Kampf', () => {
   afterEach(() => { useWorld.getState().reset(); useCombat.getState().reset(); vi.restoreAllMocks(); });
   const enemy = { name: 'dummy_nw', key: 'training_dummy', x: 6.5, y: 6.5 } as never;
   const sceneWith = (map = 'arcantis.arena') => ({
-    ...sceneStub(), position: vi.fn(() => ({ map, x: 7.5, y: 6.5, dir: 's' })), snap: vi.fn(),
+    ...sceneStub(), position: vi.fn(() => ({ map, x: 7.5, y: 6.5, dir: 's' })), snap: vi.fn(), setEnemyCooldowns: vi.fn(),
   }) as unknown as SceneHandle & { snap: ReturnType<typeof vi.fn> };
 
   it('zweite Herausforderung (Doppelklick) startet keinen zweiten Kampf', async () => {
@@ -80,5 +80,36 @@ describe('WorldController: Kampf', () => {
     const ctrl = new WorldController({ scene: () => scene, changeMap, lost: vi.fn() });
     await ctrl.afterBattle();
     expect(changeMap).toHaveBeenCalledWith(state);
+  });
+
+  it('afterBattle übergibt die Abklingzeiten des Servers an die Szene (Task 25)', async () => {
+    const state = { map: { key: 'arcantis.arena', name: 'Arena' }, position: { map: 'arcantis.arena', x: 3, y: 4, dir: 'n' }, flags: [], tutorial: {}, spawnCooldowns: { broom_ne: 30 } } as unknown as WorldState;
+    vi.spyOn(Api, 'worldState').mockResolvedValue(state);
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const scene = sceneWith() as ReturnType<typeof sceneWith> & { setEnemyCooldowns: ReturnType<typeof vi.fn> };
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    await ctrl.afterBattle();
+    expect(scene.setEnemyCooldowns).toHaveBeenCalledWith({ broom_ne: 1_030_000 });
+    expect(useWorld.getState().cooldowns).toEqual({ map: 'arcantis.arena', until: { broom_ne: 1_030_000 } });
+  });
+
+  it('ausstehende Belohnung: afterBattle holt sie mit einem leeren Abgleich ab (E1)', async () => {
+    const state = { map: { key: 'arcantis.arena', name: 'Arena' }, position: { map: 'arcantis.arena', x: 3, y: 4, dir: 'n' }, flags: [], tutorial: {}, rewardPending: true } as unknown as WorldState;
+    vi.spyOn(Api, 'worldState').mockResolvedValue(state);
+    const sync = vi.spyOn(Api, 'worldSync').mockResolvedValue({ position: state.position, corrected: false } as never);
+    const scene = sceneWith();
+    (scene as unknown as { takeMove: () => null }).takeMove = () => null;
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    await ctrl.afterBattle();
+    expect(sync).toHaveBeenCalledWith({ map: 'arcantis.arena', path: [], dir: 's' });
+  });
+
+  it('ohne ausstehende Belohnung kein zusätzlicher Abgleich', async () => {
+    const state = { map: { key: 'arcantis.arena', name: 'Arena' }, position: { map: 'arcantis.arena', x: 3, y: 4, dir: 'n' }, flags: [], tutorial: {}, rewardPending: false } as unknown as WorldState;
+    vi.spyOn(Api, 'worldState').mockResolvedValue(state);
+    const sync = vi.spyOn(Api, 'worldSync');
+    const ctrl = new WorldController({ scene: () => sceneWith(), changeMap: vi.fn(), lost: vi.fn() });
+    await ctrl.afterBattle();
+    expect(sync).not.toHaveBeenCalled();
   });
 });

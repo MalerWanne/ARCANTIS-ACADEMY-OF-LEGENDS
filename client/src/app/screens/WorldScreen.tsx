@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { defaultAppearance, type Appearance, type SchoolKey } from '@shared/data';
-import { Api, ApiError, type WorldState } from '../../net/api';
+import { Api, ApiError, onRewardsGranted, type WorldState } from '../../net/api';
 import { useSession } from '../../state/session';
 import { useActiveGraphics, useSettings } from '../../state/settings';
 import { frameLimit, renderPixelRatio, useAutoProfile, type GraphicsProfile, type ProfileParams } from '../../state/graphicsProfile';
@@ -31,7 +31,9 @@ import { interactionFor, interactionLabel, type Interaction } from '../hud/inter
 import { useCombat } from '../../battle/combatStore';
 import { combatApi } from '../../battle/combatApi';
 import { arenaForParticipants } from '../../battle/arenas';
-import type { CombatView } from '../../battle/types';
+import type { CombatView, RewardsGranted } from '../../battle/types';
+import { PendingRewardDialog } from '../../battle/ui/BattleResult';
+import { rewardFromGrant } from '../../battle/result';
 import { DiscoveryReader } from '../hud/discovery';
 import { BattleHud } from '../../battle/ui/BattleHud';
 import '../hud/hud.css';
@@ -81,6 +83,9 @@ async function npcRigOrPlaceholder(n: { key: string; appearance: Appearance; sch
 export function WorldScreen() {
   const { go, logout } = useSession();
   const settings = useSettings();
+  // Ausstehende Belohnung (E1), eben vom Server ausgezahlt; nur außerhalb des Kampfes zeigen (Task 25).
+  const granted = useWorld((s) => s.granted);
+  const grantedShown = useMemo(() => rewardFromGrant(granted), [granted]);
   const world = useWorld();
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<GameHandle | null>(null);
@@ -184,6 +189,7 @@ export function WorldScreen() {
       profile: graphicsRef.current.profile,
       graphics: graphicsRef.current.params,
       pixelRatio: graphicsRef.current.pixelRatio,
+      enemyCooldowns: (() => { const c = useWorld.getState().cooldowns; return c.map === state.map.key ? c.until : {}; })(),
     };
   }, []);
 
@@ -204,6 +210,8 @@ export function WorldScreen() {
       bus.on('nearPortal', (p) => useWorld.getState().setNearPortal(p)),
       bus.on('nearDiscovery', (d) => useWorld.getState().setNearDiscovery(d)),
       bus.on('nearEnemy', (e) => useWorld.getState().setNearEnemy(e)),
+      // Ausstehende Belohnung (E1), ausgezahlt in irgendeiner eigenen Antwort: anzeigen, sobald die Welt frei ist.
+      onRewardsGranted((g) => useWorld.getState().setGranted(g as unknown as RewardsGranted)),
       bus.on('enteredPortal', (name) => { void ctrlRef.current?.portal(name); }),
       bus.on('arrivedAtNpc', (npc) => { void ctrlRef.current?.talk(npc); }),
       bus.on('sceneReady', (mapKey) => {
@@ -436,6 +444,8 @@ export function WorldScreen() {
             if (!cancelled) useWorld.getState().showToast(e instanceof Error ? e.message : 'Der laufende Kampf konnte nicht geladen werden.');
           }
         }
+        // Ausstehende Siegbelohnung (E1) beim Betreten: GET meldet sie nur, ein leerer Abgleich zahlt sie aus (Task 25).
+        if (!needsArrival && loadedState.rewardPending && loadedState.combat?.status !== 'in_combat') void ctrl.claimPendingReward();
         if (sceneReady) {
           await sceneReady;
           if (!cancelled) await playArrival(ctrl);
@@ -627,6 +637,10 @@ export function WorldScreen() {
       robePoint: () => gameRef.current?.scene()?.robePoint() ?? null,
       /** Arena: Name, Übergang fertig, Teilnehmer (Position, sichtbar), prozedural ersetzte Grafiken; null außerhalb. */
       battle: () => gameRef.current?.battle()?.probe() ?? null,
+      /** Gegner der Karte (Task 25): Name, Gegnerart, sichtbar, Animation, Abklingzeit (s), Deckkraft, Schildtext. */
+      worldEnemies: () => gameRef.current?.scene()?.enemies() ?? [],
+      /** Ausstehende, eben ausgezahlte Belohnung (E1) im Bildschirm; null = keine Anzeige. */
+      granted: () => useWorld.getState().granted,
       /** Zustand der Kampfoberfläche (combatStore: idle|entering|choosing|…). */
       combatUi: () => useCombat.getState().ui,
       /** Statusschlüssel einer Figur laut CombatView (Strategie im Reaktions-E2E, Task 23). */
@@ -787,7 +801,13 @@ export function WorldScreen() {
         </div>
       )}
 
-      {inBattle && <BattleHud locate={(slot) => gameRef.current?.battle()?.slotScreen(slot) ?? null} reducedMotion={settings.reducedMotion} profile={graphics.profile} />}
+      {inBattle && <BattleHud locate={(slot) => gameRef.current?.battle()?.slotScreen(slot) ?? null} reducedMotion={settings.reducedMotion} profile={graphics.profile} shortAnimations={settings.shortAnimations} />}
+      {!inBattle && grantedShown && (
+        <PendingRewardDialog
+          reward={grantedShown} reducedMotion={settings.reducedMotion} short={settings.shortAnimations}
+          shimmer={graphics.profile !== 'low' && !settings.reducedMotion} onClose={() => useWorld.getState().setGranted(null)}
+        />
+      )}
 
       {reading && <DiscoveryReader reading={reading} total={world.state?.discoveries.total ?? reading.count} onClose={closeReading} returnFocus={returnInteractFocus} />}
 
