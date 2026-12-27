@@ -126,6 +126,40 @@
     { "id": "sigil", "z": 0, "free": true, "pivot": [500, 875], "poly": [[320, 842], [690, 842], [690, 935], [320, 935]] },
     { "id": "crystal", "z": 2, "pivot": [500, 520], "rest": true }
    ]
+  },
+  {
+   "name": "frost_titan", "raw": "series", "src": "summons/frost_titan.png", "dir": "summons/frost_titan", "keyPrefix": "summon:frost_titan:", "keyTol": [60, 120],
+   "minIsland": 60, "unitsPerPx": 0.1047, "res": 5, "foot": [465, 985], "underlap": 28, "feather": 8,
+   "parts": [
+    { "id": "head", "z": 4, "parent": "torso", "pivot": [555, 365], "poly": [[428, 140], [640, 140], [668, 372], [600, 380], [545, 372], [478, 300], [428, 250]] },
+    { "id": "armL", "z": 1, "parent": "torso", "pivot": [318, 405], "poly": [[30, 0], [318, 0], [312, 280], [334, 330], [334, 505], [30, 505]] },
+    { "id": "armR", "z": 5, "parent": "torso", "pivot": [705, 568], "poly": [[700, 525], [1010, 525], [1010, 800], [705, 800], [688, 700], [692, 600]] },
+    { "id": "torso", "z": 3, "parent": "base", "pivot": [515, 715], "poly": [[230, 135], [810, 135], [810, 525], [700, 525], [692, 600], [688, 700], [660, 745], [350, 745], [300, 505]] },
+    { "id": "base", "z": 2, "pivot": [470, 960], "rest": true }
+   ]
+  },
+  {
+   "name": "world_tree_guardian", "raw": "series", "src": "summons/world_tree_guardian.png", "dir": "summons/world_tree_guardian", "keyPrefix": "summon:world_tree_guardian:", "keyTol": [60, 120],
+   "demagenta": [{ "mode": "neutral", "regions": [[[340, 0], [680, 0], [680, 1024], [250, 1024], [250, 160], [340, 160]]] }],
+   "minIsland": 60, "unitsPerPx": 0.1047, "res": 5, "foot": [500, 985], "underlap": 28, "feather": 8,
+   "parts": [
+    { "id": "head", "z": 4, "parent": "torso", "pivot": [535, 205], "poly": [[360, 5], [625, 5], [625, 192], [565, 200], [522, 215], [470, 192], [372, 172]] },
+    { "id": "armL", "z": 5, "parent": "torso", "pivot": [425, 300], "poly": [[315, 330], [395, 292], [440, 320], [455, 440], [470, 560], [482, 735], [315, 735]] },
+    { "id": "armR", "z": 1, "parent": "torso", "pivot": [600, 405], "poly": [[594, 392], [710, 392], [710, 745], [596, 745], [586, 560]] },
+    { "id": "torso", "z": 3, "parent": "trunk", "pivot": [520, 625], "poly": [[380, 185], [630, 185], [630, 640], [430, 640], [455, 440]] },
+    { "id": "trunk", "z": 2, "pivot": [500, 960], "rest": true }
+   ]
+  },
+  {
+   "name": "shadow_hand", "raw": "series", "src": "summons/shadow_hand.png", "dir": "summons/shadow_hand", "keyPrefix": "summon:shadow_hand:", "keyTol": [60, 120],
+   "demagenta": [{ "mode": "violet", "regions": [[[0, 0], [1024, 0], [1024, 1024], [0, 1024]]] }],
+   "minIsland": 60, "unitsPerPx": 0.1047, "res": 5, "foot": [500, 985], "underlap": 28, "feather": 8,
+   "parts": [
+    { "id": "fingers", "z": 4, "parent": "palm", "pivot": [630, 355], "poly": [[488, 0], [800, 0], [800, 300], [740, 322], [690, 345], [620, 352], [560, 342], [498, 290]] },
+    { "id": "thumb", "z": 4, "parent": "palm", "pivot": [398, 368], "poly": [[330, 195], [445, 195], [445, 330], [422, 372], [380, 384], [330, 365]] },
+    { "id": "palm", "z": 3, "parent": "smoke", "pivot": [520, 560], "poly": [[320, 280], [810, 280], [810, 565], [320, 565]] },
+    { "id": "smoke", "z": 2, "pivot": [500, 960], "rest": true }
+   ]
   }
  ],
  "cards": [

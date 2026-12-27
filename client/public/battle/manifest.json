@@ -62,6 +62,20 @@
   "summon:feuerwyrm:neck": "summons/feuerwyrm/neck.webp",
   "summon:feuerwyrm:tail": "summons/feuerwyrm/tail.webp",
   "summon:feuerwyrm:wingFar": "summons/feuerwyrm/wingFar.webp",
-  "summon:feuerwyrm:wingNear": "summons/feuerwyrm/wingNear.webp"
+  "summon:feuerwyrm:wingNear": "summons/feuerwyrm/wingNear.webp",
+  "summon:frost_titan:armL": "summons/frost_titan/armL.webp",
+  "summon:frost_titan:armR": "summons/frost_titan/armR.webp",
+  "summon:frost_titan:base": "summons/frost_titan/base.webp",
+  "summon:frost_titan:head": "summons/frost_titan/head.webp",
+  "summon:frost_titan:torso": "summons/frost_titan/torso.webp",
+  "summon:shadow_hand:fingers": "summons/shadow_hand/fingers.webp",
+  "summon:shadow_hand:palm": "summons/shadow_hand/palm.webp",
+  "summon:shadow_hand:smoke": "summons/shadow_hand/smoke.webp",
+  "summon:shadow_hand:thumb": "summons/shadow_hand/thumb.webp",
+  "summon:world_tree_guardian:armL": "summons/world_tree_guardian/armL.webp",
+  "summon:world_tree_guardian:armR": "summons/world_tree_guardian/armR.webp",
+  "summon:world_tree_guardian:head": "summons/world_tree_guardian/head.webp",
+  "summon:world_tree_guardian:torso": "summons/world_tree_guardian/torso.webp",
+  "summon:world_tree_guardian:trunk": "summons/world_tree_guardian/trunk.webp"
  }
 }

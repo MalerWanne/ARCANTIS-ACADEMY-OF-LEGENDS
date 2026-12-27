@@ -59,6 +59,7 @@ async function keyed(def) {
   // true: ganzes Bild; Liste von Polygonen: nur dort (Lichthöfe um Flammen, ohne violette Kristalle anzutasten).
   if (def.unmixPink) unmixPink(img, soft, Array.isArray(def.unmixPink) ? def.unmixPink : null);
   if (def.warmHalo) warmHalo(img, soft, def.warmHalo, def.haloTint);
+  for (const fix of def.demagenta ?? []) demagenta(img, soft, fix);
   return { img, alpha: soft };
 }
 
@@ -176,6 +177,38 @@ function unmixPink(img, alpha, regions = null) {
     n++;
   }
   console.log(`rosa   ${n} Pixel entmischt`);
+}
+
+/**
+ * Magentastich im Motiv (Ruling 13: Farbkorrektur statt Neuerzeugung), nur in den angegebenen Polygonen:
+ * mode "neutral" – dünne Zweige und Blattränder, durch die der Generator Magenta gemischt hat (Holz ist rot > grün > blau):
+ * bei Magentastich (min(R, B) − G > 12) wird Blau auf 0,9 × Grün gesenkt, Rot um die Hälfte des entfernten Blaus, und
+ * der Stich gilt als durchscheinender Schlüssel: Alpha × (1 − 0,5 · Stich/255). Lila wird Braun; Grün bleibt unberührt.
+ * mode "violet" – violetter Rauch auf Magenta (Schattenhand): Rot wird auf höchstens 0,6 × Blau gesenkt (Magenta →
+ * Violett der Palette), und der entfernte Rotanteil gilt als durchscheinender Schlüssel: Alpha × (1 − 0,6 · ΔR/255).
+ */
+function demagenta(img, alpha, { mode, regions }) {
+  const { data, w, h } = img;
+  let n = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (alpha[i] <= 0) continue;
+    if (!regions.some((poly) => inPoly((i % w) + 0.5, Math.floor(i / w) + 0.5, poly))) continue;
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    if (mode === 'neutral') {
+      const spill = Math.min(r, b) - g;
+      if (spill <= 12 || b <= g) continue;
+      const nb = Math.round(g * 0.9);
+      data[i * 4] = Math.max(0, Math.round(r - (b - nb) * 0.5)); data[i * 4 + 2] = nb;
+      alpha[i] *= 1 - (0.5 * spill) / 255;
+    } else {
+      const max = Math.round(b * 0.6);
+      if (r <= max) continue;
+      data[i * 4] = max;
+      alpha[i] *= 1 - (0.6 * (r - max)) / 255;
+    }
+    n++;
+  }
+  console.log(`magenta ${n} Pixel korrigiert (${mode})`);
 }
 
 /* ------------------------------------------------------------------ Hintergrund, Vordergrund */

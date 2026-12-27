@@ -610,6 +610,43 @@ A heavy rune golem from an ancient archive, facing left: a broad stone colossus 
 A floating arcane crystal, a tall faceted violet and pale blue gemstone hovering upright, glowing softly from within, two small orbiting shards circling it, a faint ring of light below it, clearly separated main crystal and orbiting shards, magical object, no pink, no magenta on the object.
 ```
 
+## Kampf-Serienassets Teil D – Beschwörungen der Signaturzauber (Figma, `generate_image`) – M3-C Task 21
+
+Die Beschwörungen von „Zorn des Frosttitans“ (Frosttitan), „Wächter des Weltenbaums“ (Wächter) und „Fluch der Finsternis“ (Schattenhand) als gemalte, zerlegte Figuren. „Auge des Sturms“ hat keine Beschwörung: Wolken, Blitze und Sturmwirbel zeichnet der Code (`client/src/battle/signatureFx.ts`). Ausgeliefert unter `client/public/battle/summons/<Schlüssel>/<Teil>.webp` mit Einträgen in `manifest.json`; Gelenke, Lage und Größe schreibt die Pipeline in `client/src/battle/battleArt.json` (gelesen von `client/src/battle/summonManifest.ts`). Geladen werden die Teile nur in Kämpfen einer Figur der passenden Schule (Ruling 16). Fehlt ein Bild, malt `enemyPaint.ts` das Teil prozedural.
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3), ein Versuch je Bild, 3 Aufrufe für diese Aufgabe (Figma-AI-Credits, keine ForgeGUI-Credits, kein anderer Generator). In Task 21 selbst wurde kein Generator aufgerufen. Geliefert 1024×1024 auf flachem Magenta.
+- **Datum:** 26.12.2026 (Erzeugung), 27.12.2026 (Verarbeitung)
+- **Rohbilder:** `.superpowers/series-assets/raw/summons/<Schlüssel>.png` (gitignored); Versuchsprotokoll und Prompts daneben (`attempts.md`, `prompts.json`, Schlüssel `summon_<Schlüssel>`).
+- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge `frost_titan`, `world_tree_guardian`, `shadow_hand` in `rigs`, `"raw": "series"`): freigestellt (Toleranz-Key 60–120, Despill, Inseln ab 60 px, Kantenaufweichung), per Polygon in 4–5 Teile zerlegt (Unterlappung 28 px, weiche Kante 8 px), je Teil auf 5 Ausgabepixel je Rig-Einheit verkleinert (Lanczos3), WebP q82/α90. Farbsäume nur über die kostenfreie Farbkorrektur der Pipeline (Ruling 13, neue Option `demagenta`): Wächter – Magentastich in Zweigen und Blattkränzen der Krone und Schultern (Polygon) nach Braun gezogen, Stich als durchscheinender Schlüssel; Schattenhand – Magenta im Rauch auf das Violett der Palette gesenkt (Rot ≤ 0,6 × Blau), entfernter Rotanteil als Transparenz. Keine Neuerzeugung, keine Retusche, kein Übermalen. Die übrigen Ausgaben der Pipeline sind dabei byte-gleich geblieben.
+- **Prompt-Aufbau:** Stilblock + Leerzeichen + Sprite-Block (beide wörtlich wie im Abschnitt „Kampf-Gate-Assets“) + Leerzeichen + Motiv; je Beschwörung per Teilstring-Vergleich geprüft, dass der gespeicherte Prompt genau `Stilblock + " " + Sprite-Block + " " + Motiv` ist.
+- **Prüfung (27.12.2026):** alle drei Bilder in voller Größe und als Kontaktbogen der Pipeline (zusammengesetzt, mit gedrehten Gelenken, Teile einzeln auf hellem und dunklem Grund) gesichtet: keine Schrift, keine Ziffern, kein Rahmen. Bekannte Restfarbe: Der untere Rauch der Schattenhand bleibt kräftig violett (gewollt), die Krone des Wächters hat vereinzelt rotbraune Zweige; ein winziger violetter Punkt am Kristallhügel des Titanen (Ausschnitt-Kante).
+
+| Ausgabe (`client/public/battle/`) | Rohbild (`.superpowers/series-assets/raw/`) | Figma-Knoten | Versuche | Prompt | Verarbeitung |
+|---|---|---|---|---|---|
+| `summons/frost_titan/{base,torso,head,armL,armR}.webp` | summons/frost_titan.png | 5:10 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, in 5 Teile zerlegt, 5 px je Rig-Einheit |
+| `summons/world_tree_guardian/{trunk,torso,head,armL,armR}.webp` | summons/world_tree_guardian.png | 5:11 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, `demagenta` neutral (Krone, Schultern), in 5 Teile zerlegt, 5 px je Rig-Einheit |
+| `summons/shadow_hand/{smoke,palm,thumb,fingers}.webp` | summons/shadow_hand.png | 5:12 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, `demagenta` violett (ganzes Bild), in 4 Teile zerlegt, 5 px je Rig-Einheit |
+
+**Motive (wörtlich, nach Stilblock und Sprite-Block):**
+
+*summon_frost_titan* – Frosttitan (Zorn des Frosttitans)
+
+```text
+A colossal summoned frost titan made of rough glacial ice and frozen rock, facing right, upper body rising as if from the ground, broad shoulders with jagged ice crystal spikes, a stern bearded head of frost with glowing pale blue eyes, one huge ice fist raised high, the other arm forward, clearly separated head, torso, left arm and right arm, majestic and heroic not frightening, ice blue and white, no pink, no magenta on the character.
+```
+
+*summon_world_tree_guardian* – Wächter des Weltenbaums
+
+```text
+An ancient summoned nature guardian of living wood, facing right, tall and broad, bark skin covered with moss and small glowing green flowers, a crown of leafy branches on its head, kind glowing green eyes, long arms ending in root-like fingers, legs merging into spreading roots, clearly separated head, torso, arms and legs, gentle and protective, emerald and warm brown, no pink, no magenta on the character.
+```
+
+*summon_shadow_hand* – Schattenhand (Fluch der Finsternis)
+
+```text
+A gigantic open hand made of swirling violet-black shadow smoke reaching upward, seen from the side, long elegant fingers slightly curled, glowing pale violet lines along the knuckles, the wrist dissolving into dark mist at the bottom, clearly separated palm, fingers and misty wrist, eerie but age 12 friendly, no pink, no magenta on the character.
+```
+
 ## Eigene Grafiken (im Code erstellt)
 
 | Asset | Datei | Lizenz |
@@ -627,6 +664,8 @@ A floating arcane crystal, a tall faceted violet and pale blue gemstone hovering
 | Ersatztexturen der Kampfgrafik (Arena-Hintergrund, Boden, Kampfkreis, Kristall, Flammenzunge; Gegner- und Beschwörungsteile als Silhouetten) – gezeichnet, wenn ein Bild fehlt oder nicht lädt | `client/src/battle/assets.ts`, `client/src/battle/enemyPaint.ts` | wie Code |
 | Arenathemen Teil D (Kampfkreise je Arena mit eigenen Runen aus Bögen, Ringen und Punkten; schwebendes Buch der Bibliothek; Blütenblatt des Innenhofs; Siegelkreis des Archivs; Canvas, von Hand programmiert, kein KI-Werkzeug, 26.12.2026) | `client/src/battle/arenaThemes/*.ts` | wie Code |
 | Kampfeffekte der Choreografie-Engine (Runenkreis, Geschoss, Strahl, Fläche, Portal, Beschwörungssäule, Bodeneffekt, Blitz; Phaser-Grafikprimitive) | `client/src/battle/arenaFx.ts` | wie Code |
+| Effekte der Signaturzauber Teil D (Arenalicht und Randschatten, Kamerafahrten, Eisboden, Kristallspitzen, Eisprisma, Sturmwolken, Blitze, Sturmwirbel, Wurzeln, Lebensenergie, Schattenriss, Schattenranken; weiche Ballen- und Vignettentextur im Canvas; Phaser-Grafikprimitive, von Hand programmiert, kein KI-Werkzeug, 27.12.2026) | `client/src/battle/signatureFx.ts`, `client/src/battle/softTextures.ts` | wie Code |
+| Klänge der Signaturzauber Teil D (Frosttitan, Wächter, Schattenhand, acht Effektklänge; prozedural über Web Audio, kein KI-Werkzeug, 27.12.2026) | `client/src/audio/cues.ts` | wie Code |
 
 ## Audio
 
