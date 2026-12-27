@@ -31,6 +31,17 @@ final class CombatEngine
     ];
 
     /**
+     * Abspielzugabe der ersten Runde zusätzlich zu ihren Ereignissen (M3-C Task 26): Der Client zeigt vor den
+     * Startereignissen den Übergang Welt → Arena (Spec §8.1, volle Fassung 2,2 s; client/src/battle/transition.ts) und im
+     * Bosskampf das Erwachen des Bosses (volle Fassung 3,8 s; client/src/battle/bossStaging.ts introDuration). Ohne diese
+     * Zugabe verkürzte die Inszenierung die Entscheidungszeit von Runde 1 (Befund Task 24: 24 s statt 30 s). Die Summe
+     * bleibt unter animationGraceMsMax gedeckelt; der Client verlängert die Frist nie selbst (er zeigt deadlineAt).
+     * Kurze Animationen und reduzierte Bewegung brauchen weniger – die Zugabe richtet sich nach der längsten Fassung.
+     */
+    public const OPENING_GRACE_MS = 2200;
+    public const BOSS_INTRO_GRACE_MS = 3800;
+
+    /**
      * Legt einen Kampf an, friert die Definitionen ein und führt Runde 1 bis SELECT_ACTION aus.
      * @param list<array{characterId: int, name: string, school: string, level: int, deck: list<string>, hpMax?: int, manaMax?: int, initiative?: int}> $players
      * @param list<array{enemyKey: string}> $enemies
@@ -86,6 +97,7 @@ final class CombatEngine
         }
         RoundResolver::openRound($s, $rng, $log);
         self::finish($s, $rng, $log, $nowMs);
+        $s->animationGraceMs = self::openingGraceMs($s, $log->all());
         $s->version = 1;
         $s->validateAgainstSnapshot();
         return ['state' => $s, 'events' => $log->all()];
@@ -257,6 +269,19 @@ final class CombatEngine
     public static function graceMs(BattleState $s, array $events): int
     {
         $sum = 0;
+        foreach ($events as $e) {
+            $sum += self::GRACE_MS[$e['type']] ?? 0;
+        }
+        return min(RoundResolver::config($s, 'animationGraceMsMax'), $sum);
+    }
+
+    /**
+     * Abspielzugabe der ersten Runde: Startereignisse + Übergang (+ Erwachen im Bosskampf), gedeckelt animationGraceMsMax.
+     * @param list<Event> $events
+     */
+    public static function openingGraceMs(BattleState $s, array $events): int
+    {
+        $sum = self::OPENING_GRACE_MS + ($s->kind === 'boss' ? self::BOSS_INTRO_GRACE_MS : 0);
         foreach ($events as $e) {
             $sum += self::GRACE_MS[$e['type']] ?? 0;
         }

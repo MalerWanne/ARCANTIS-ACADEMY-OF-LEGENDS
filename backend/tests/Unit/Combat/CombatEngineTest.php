@@ -267,6 +267,34 @@ final class CombatEngineTest extends TestCase
         self::assertSame($s->roundOpenedAtMs + 12000 + 30000, CombatEngine::deadlineMs($s));
     }
 
+    /**
+     * M3-C Task 26 (Befund Task 24): Runde 1 bekommt zusätzlich zur Abspielzeit ihrer Startereignisse den Übergang
+     * Welt → Arena und im Bosskampf das Erwachen des Bosses – die volle Entscheidungszeit bleibt nach der Inszenierung.
+     */
+    public function testOpeningGraceCoversTransitionAndBossIntro(): void
+    {
+        $created = CombatEngine::create('pve', [['characterId' => 7, 'name' => 'T', 'school' => 'frost', 'level' => 3,
+            'deck' => array_fill(0, 12, 'frost.eissplitter')]], [['enemyKey' => 'training_dummy']], F::content(), '5eed', 1000);
+        $pve = $created['state'];
+        $events = CombatEngine::graceMs($pve, $created['events']);
+        self::assertSame(min(12000, $events + CombatEngine::OPENING_GRACE_MS), $pve->animationGraceMs);
+        self::assertSame(1000 + $pve->animationGraceMs + 30000, CombatEngine::deadlineMs($pve));
+
+        $boss = CombatEngine::create('boss', [['characterId' => 7, 'name' => 'T', 'school' => 'frost', 'level' => 5,
+            'deck' => array_fill(0, 12, 'frost.eissplitter')]], [['enemyKey' => 'forgotten_guardian']], F::content(), '5eed', 1000);
+        $b = $boss['state'];
+        $expected = min(12000, CombatEngine::graceMs($b, $boss['events']) + CombatEngine::OPENING_GRACE_MS + CombatEngine::BOSS_INTRO_GRACE_MS);
+        self::assertSame($expected, $b->animationGraceMs);
+        // Übergang (2,2 s) + Erwachen (3,8 s) + Startereignisse passen unter die Deckelung: nichts wird abgeschnitten.
+        self::assertLessThan(12000, CombatEngine::graceMs($b, $boss['events']) + 6000);
+        self::assertGreaterThanOrEqual(6000 + CombatEngine::graceMs($b, $boss['events']), $b->animationGraceMs);
+        self::assertSame(1000 + $b->animationGraceMs + 30000, CombatEngine::deadlineMs($b));
+
+        // Spätere Runden: nur die eigenen Ereignisse (keine Übergangszugabe mehr).
+        $next = CombatEngine::act($b, 0, self::PASS, 5000);
+        self::assertSame(CombatEngine::graceMs($b, $next), $b->animationGraceMs);
+    }
+
     public function testSameSeedSameActionsGiveIdenticalEventsAndState(): void
     {
         $run = static function (string $seed): array {
