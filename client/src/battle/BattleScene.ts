@@ -17,7 +17,7 @@ import { ArenaFx, FONT_BODY, FONT_DISPLAY } from './arenaFx';
 import { FeedbackMirror } from './feedback';
 import { createFighterFigure, type FighterFigure } from './participantView';
 import type { RigCue } from './playerBattleAnim';
-import { planDuration, planPlayback, spellNamesOf } from './eventPlayer';
+import { planDuration, planPlayback, spellNamesOf, STAGGER } from './eventPlayer';
 import { loadChoreographies } from './vfx/choreography';
 import { castShadows, coverToCanvas, DEFAULT_SHADOW } from './arenaThemes/common';
 import { shieldChangeOf, shieldSlotsOf } from './shieldState';
@@ -80,6 +80,8 @@ interface Fighter {
   cast: Phaser.GameObjects.Ellipse | null;
   plate: Phaser.GameObjects.Text;
   slot: SlotPos;
+  /** Besiegte Beschwörung ausgeblendet (Figur, Schatten, Schild; Task 24: zersprungene Kristalle). */
+  gone?: boolean;
 }
 
 const hex = (c: string): number => parseInt(c.slice(1), 16);
@@ -220,7 +222,8 @@ export class BattleScene extends Phaser.Scene {
     for (const f of this.fighters) {
       f.figure?.update(delta);
       // Schilder folgen ihrer Figur (Gleiten, Einblenden), liegen aber über allen Figuren – kein Verdecken durch große Gegner.
-      f.plate.setPosition(f.node.x, f.node.y + f.plateDy).setAlpha(f.node.alpha).setVisible(f.node.visible);
+      // Der Boss trägt sein Schild groß in der Kampfleiste (BattleHud, Task 24): kein zweites Schild über der Figur.
+      f.plate.setPosition(f.node.x, f.node.y + f.plateDy).setAlpha(f.node.alpha).setVisible(f.node.visible && f.p.slot !== this.bossSlot);
     }
   }
 
@@ -321,8 +324,8 @@ export class BattleScene extends Phaser.Scene {
       const ordered = [...list].reverse().slice(-4);
       ordered.forEach((p, i) => this.fighters.push(this.makeFighter(p, t as 0 | 1, i, ordered.length)));
     });
-    // Der Boss erwacht erst (Einleitung): bis dahin unsichtbar.
-    if (this.introPending) for (const f of this.fighters) if (f.p.slot === this.bossSlot) f.node.setAlpha(0);
+    // Der Boss erwacht erst (Einleitung): bis dahin unsichtbar; besiegte Beschwörungen bleiben nach einem Neuaufbau weg.
+    for (const f of this.fighters) if (this.hidden(f)) { f.node.setAlpha(0); if (f.p.kind === 'summon') f.gone = true; }
     this.fighters.sort((a, b) => a.slot.y - b.slot.y).forEach((f) => this.stage.add(f.node));
     // Vordergrund (Säulen links/rechts) vor den Figuren, deckungsgleich mit dem Hintergrund skaliert; Schilder darüber.
     const frontKey = `arena:${this.def.key}:foreground`;
@@ -463,7 +466,7 @@ export class BattleScene extends Phaser.Scene {
     void Promise.all([done, this.assets]).then(() => {
       if (!this.sys.isActive()) return;
       // Ohne Gleiten (reduzierte Bewegung, Wiedereinstieg): Figuren stehen schon (der Boss erwacht gleich).
-      for (const f of this.fighters) f.node.setPosition(f.slot.x, f.slot.y).setAlpha(this.introPending && f.p.slot === this.bossSlot ? 0 : 1);
+      for (const f of this.fighters) f.node.setPosition(f.slot.x, f.slot.y).setAlpha(this.hidden(f) ? 0 : 1);
       this.stage.setAlpha(1);
       this.dim.setAlpha(1);
       this.cfg.onCovered?.();
@@ -515,7 +518,7 @@ export class BattleScene extends Phaser.Scene {
           const glide = !this.cfg.reducedMotion && !this.cfg.resume;
           for (const f of this.fighters) {
             const off = (f.team === 0 ? -1 : 1) * w * 0.22;
-            if (this.introPending && f.p.slot === this.bossSlot) { f.node.setPosition(f.slot.x, f.slot.y).setAlpha(0); continue; }
+            if (this.hidden(f)) { f.node.setPosition(f.slot.x, f.slot.y).setAlpha(0); continue; }
             f.node.setPosition(glide ? f.slot.x + off : f.slot.x, f.slot.y).setAlpha(glide ? 0 : 1);
           }
           this.tweens.add({ targets: this.stage, alpha: 1, duration: it.dur, ease: 'Sine.easeOut' });
@@ -525,7 +528,7 @@ export class BattleScene extends Phaser.Scene {
         void this.assets.then(() => {
           if (!this.sys.isActive()) return;
           this.fighters.forEach((f, i) => {
-            if (this.introPending && f.p.slot === this.bossSlot) return;
+            if (this.hidden(f)) return;
             this.tweens.add({ targets: f.node, x: f.slot.x, alpha: 1, duration: it.dur, delay: i * 40, ease: 'Cubic.easeOut' });
           });
         });
@@ -677,7 +680,11 @@ export class BattleScene extends Phaser.Scene {
         if (it.info) useCombat.getState().markPlayed(it.seq);
         // Bossbühne (Task 24): Hinweis aus dem Ereignis, Bossstand danach aus dem Store.
         const cue = it.info ? (it.params.boss as BossCue | undefined) : undefined;
-        if (cue) this.playBossCue(cue, it.dur + bossHold(cue, this.cfg.short));
+        if (cue) {
+          // Zeit bis zum nächsten Element: mit Haltezeit (Zwischenspiel, Beschwörung …) Abstand + Haltezeit, sonst die eigene Dauer.
+          const hold = bossHold(cue, this.cfg.short);
+          this.playBossCue(cue, hold > 0 ? hold + STAGGER[this.cfg.short ? 'short' : 'full'] : it.dur);
+        }
         // Schildblase folgt den Schild-Ereignissen (an, gebrochen, abgelaufen).
         const shield = shieldChangeOf(it);
         if (shield) this.setShield(shield.slot, shield.on, shield.how);
@@ -692,6 +699,23 @@ export class BattleScene extends Phaser.Scene {
     // Beschwörung: der Store kennt den Kristall schon (markPlayed), die Arena stellt ihn jetzt auf.
     if (cue.kind === 'summon') this.ensureFighters(s.shown?.participants ?? []);
     this.bossFx.cue(cue, s.boss, dur);
+    // Zersprungener Kristall: nach seinem Zerfall (Rig „dissolve“) samt Schatten und Schild ausblenden.
+    if (cue.kind === 'crystal_down') {
+      const f = this.fighters.find((x) => x.p.slot === cue.slot);
+      if (f) this.vanish(f, Math.max(500, Math.min(900, dur * 0.6)));
+    }
+  }
+
+  /** Unsichtbar zu halten: der Boss vor seinem Erwachen, besiegte Beschwörungen. */
+  private hidden(f: Fighter): boolean {
+    return (this.introPending && f.p.slot === this.bossSlot) || (f.p.kind === 'summon' && f.p.defeated);
+  }
+
+  private vanish(f: Fighter, delay: number): void {
+    if (f.gone) return;
+    f.gone = true;
+    if (delay <= 0 || !this.motion) { this.later(Math.max(0, delay), () => f.node.setAlpha(0)); return; }
+    this.tweens.add({ targets: f.node, alpha: 0, delay, duration: 320, ease: 'Sine.easeIn' });
   }
 
   private setShield(slot: number, on: boolean, how: 'add' | 'break' | 'expire' | 'sync'): void {
@@ -714,6 +738,7 @@ export class BattleScene extends Phaser.Scene {
       f.plate.setText(this.plateText(p));
       if (f.figure) f.figure.settle(p);
       else f.body.setAlpha(p.defeated ? 0.35 : 1);
+      if (p.kind === 'summon' && p.defeated) this.vanish(f, 0);
     }
     if (!this.introPending) this.bossFx?.sync(useCombat.getState().boss);
   }

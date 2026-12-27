@@ -67,6 +67,8 @@
 .bt-boss-chip--shield { border-color: rgba(221, 182, 107, 0.6); }
 .bt-boss-chip--judgement { background: rgba(120, 86, 20, 0.92); border-color: var(--c-gold); color: #ffe7a8; font-weight: 600; }
 .bt-boss-chip--judgement[data-in="0"] { background: rgba(170, 60, 30, 0.95); color: #fff1cf; }
+.bt-boss-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.bt-boss-row > ul { margin: 0; }
 .bt-minions { display: flex; gap: 6px; justify-content: flex-end; width: min(100%, 250px); }
 .bt-plate--minor { width: auto; flex: 1 1 0; min-width: 0; padding: 3px 7px 4px; gap: 2px; }
 .bt-plate--minor .bt-plate-name { font-size: 0.7rem; }
@@ -519,7 +521,12 @@
 @media (max-height: 430px) {
   .bt-plate { width: min(100%, 196px); padding: 3px 7px 4px; gap: 2px; }
   .bt-boss-chip { font-size: 0.58rem; padding: 0 4px; }
-  .bt-minions { width: min(100%, 196px); gap: 4px; }
+  /* Bosskampf auf kleinen Querformaten: breitere Bossleiste, Effekte sichtbar nur als Symbol mit Rundenzahl (Name für
+     Screenreader und als Tooltip), Kristalle ohne eigene Leiste – sie tragen ihr LP-Schild in der Arena. */
+  .bt-plate--boss { width: min(100%, 236px); }
+  .bt-plate--boss .bt-status-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bt-plate--boss .bt-status { gap: 2px; }
+  .bt-minions { display: none; }
   .bt-plate--minor { padding: 2px 5px 3px; }
   .bt-plate--minor .bt-plate-name { font-size: 0.6rem; }
   .bt-plate--minor .rbar { height: 10px; }

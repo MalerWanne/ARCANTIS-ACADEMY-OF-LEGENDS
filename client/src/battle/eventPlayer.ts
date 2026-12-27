@@ -221,7 +221,8 @@ export function stepVisible(step: Step, ctx: Pick<PlaybackContext, 'profile' | '
 }
 
 const INFO_DUR = { full: { number: 900, status_icon: 900, banner: 1200 }, short: { number: 500, status_icon: 500, banner: 700 } } as const;
-const STAGGER = { full: 150, short: 80 } as const;
+/** Abstand der Rückmeldungen eines Ereignisses; exportiert für die Bossbühne (Zeit bis zum nächsten Element). */
+export const STAGGER = { full: 150, short: 80 } as const;
 
 /**
  * Plant die Wiedergabe. Je Gruppe (Zauber): Choreografieschritte ab Gruppenbeginn, informationstragende Elemente der

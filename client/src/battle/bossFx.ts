@@ -171,7 +171,7 @@ export class BossFx {
   }
 
   private shieldPos(f: BossFighter, H: number): [number, number] {
-    return [f.x - H * 0.3, f.y - H * 0.52];
+    return [f.x - H * 0.34, f.y - H * 0.5];
   }
 
   private emblemPos(f: BossFighter, H: number): [number, number] {
@@ -296,11 +296,20 @@ export class BossFx {
   }
 
   /** Titelband: dunkles Band mit goldenen Linien, Name des Bosses aus CombatView, darunter „Bosskampf“. */
+  /**
+   * Höhe der Bänder (Titel, Phase): Unterkante knapp über dem Hinweis der Kampfoberfläche (≈ 0,68–0,75 der Höhe auf
+   * allen vier Viewports), sodass das Band höchstens die Beine des Bosses kreuzt. Nach Sichtung der Aufnahmen: ein Band auf
+   * Kopfhöhe verdeckte den Wächter, eins unter seinen Füßen lag unter dem Hinweis „Der Zug wird ausgespielt …“.
+   */
+  private bandY(bandH: number): number {
+    return this.d.scene.scale.height * 0.655 - bandH / 2;
+  }
+
   private titleBand(name: string, dur: number, delay: number): void {
     const { width: w, height: h } = this.d.scene.scale;
     const px = this.d.cssPx();
-    const y = Math.max(this.d.hudBottom() + 46 * px, h * 0.36);
     const bandH = Math.max(64 * px, h * 0.15);
+    const y = this.bandY(bandH);
     const c = this.track(this.d.scene.add.container(w / 2, y));
     const bg = this.d.scene.add.rectangle(0, 0, w, bandH, INK, 0.78);
     const lines = this.d.scene.add.graphics();
@@ -333,7 +342,8 @@ export class BossFx {
     const f = this.boss();
     if (!f) return;
     const H = this.height(f);
-    const R = Math.max(26 * this.d.cssPx(), H * 0.17);
+    // Groß vor dem Wächter, zwischen ihm und dem Spieler (nach Sichtung der Aufnahmen vergrößert: H·0,17 war zu klein).
+    const R = Math.max(32 * this.d.cssPx(), H * 0.24);
     const color = schoolColor(school);
     const root = this.track(this.d.scene.add.container(...this.shieldPos(f, H)));
     root.setName(`boss-shield-${school}`);
@@ -528,8 +538,8 @@ export class BossFx {
     }
     this.setAura(cue.to);
     // Phasenband: „Phase N“ (phase_change.to) und der Phasenname aus der Payload.
-    const y = Math.max(this.d.hudBottom() + 40 * px, h * 0.34);
     const bandH = Math.max(56 * px, h * 0.13);
+    const y = this.bandY(bandH);
     const c = this.track(this.d.scene.add.container(w / 2, y));
     c.setName('boss-phase-band');
     const bg = this.d.scene.add.rectangle(0, 0, w, bandH, INK, 0.8);

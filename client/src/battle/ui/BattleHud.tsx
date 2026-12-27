@@ -35,9 +35,9 @@ function Statuses({ p }: { p: CombatParticipant }) {
   return (
     <ul className="bt-statuses" aria-label={`Effekte auf ${p.name}`}>
       {p.statuses.map((s) => (
-        <li key={s.key} className={`bt-status bt-status--${statusIcon(s.key).side ?? 'neutral'}`}>
+        <li key={s.key} className={`bt-status bt-status--${statusIcon(s.key).side ?? 'neutral'}`} title={statusLabel(s.key)}>
           <img className="bt-status-icon" src={STATUS_ICON_URLS[statusIcon(s.key).icon]} alt="" aria-hidden="true" />
-          {statusLabel(s.key)}{s.stacks > 1 ? ` ×${s.stacks}` : ''}<span className="bt-status-turns">{s.turns}</span>
+          <span className="bt-status-label">{statusLabel(s.key)}{s.stacks > 1 ? ` ×${s.stacks}` : ''}</span><span className="bt-status-turns">{s.turns}</span>
         </li>
       ))}
     </ul>
@@ -73,8 +73,10 @@ function Plate({ p, you, mana, boss, minor }: { p: CombatParticipant; you: boole
       <ResourceBar kind="health" value={p.hp} max={p.hpMax} label={`Lebenspunkte ${p.name}`} />
       {mana && <ResourceBar kind="mana" value={mana.value} max={mana.max} label="Mana" />}
       {p.announce && <p className="bt-plate-announce">Kündigt einen Angriff an</p>}
-      {boss && <BossChips boss={boss} />}
-      <Statuses p={p} />
+      {boss ? (
+        // Bosszustand und Effekte in einer umbrechenden Zeile, damit die Leiste die große Figur nicht verdeckt.
+        <div className="bt-boss-row"><BossChips boss={boss} /><Statuses p={p} /></div>
+      ) : <Statuses p={p} />}
     </section>
   );
 }
@@ -228,9 +230,10 @@ export function BattleHud({ locate, reducedMotion, profile }: BattleHudProps) {
           {bossShown ? (
             <>
               {foes.filter((p) => p.slot === bossShown.slot).map((p) => <Plate key={p.slot} p={p} you={false} boss={bossShown} />)}
-              {foes.some((p) => p.slot !== bossShown.slot) && (
+              {/* Beschwörungen des Bosses (Kristalle); zersprungene verschwinden auch aus der Leiste. */}
+              {foes.some((p) => p.slot !== bossShown.slot && !p.defeated) && (
                 <div className="bt-minions">
-                  {foes.filter((p) => p.slot !== bossShown.slot).map((p) => <Plate key={p.slot} p={p} you={false} minor />)}
+                  {foes.filter((p) => p.slot !== bossShown.slot && !p.defeated).map((p) => <Plate key={p.slot} p={p} you={false} minor />)}
                 </div>
               )}
             </>
