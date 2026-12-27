@@ -710,10 +710,10 @@ export class BattleScene extends Phaser.Scene {
       useCombat.getState().playbackDone(queue.length);
       if (useCombat.getState().ui === 'result') resultAudio(useCombat.getState().view);
       this.refreshFighters();
-      // Während des Abspielens eingetroffene Ereignisse (z. B. verpasste Runden per `since`) folgen direkt – auch
-      // während der Eröffnung (`entering`): sonst bliebe die Oberfläche ohne Hand und Aktionen stehen (Befund Task 10).
+      // Während des Abspielens eingetroffene Ereignisse (z. B. verpasste Runden per `since`) folgen direkt; aus der
+      // Eröffnung (`entering`) führt playbackDone selbst nach `resolving` (Befund Task 10, combatStore.test.ts).
       const after = useCombat.getState();
-      if (after.queue.length > 0 && (after.ui === 'choosing' || after.ui === 'entering')) after.setUi('resolving');
+      if (after.queue.length > 0 && after.ui === 'choosing') after.setUi('resolving');
       this.maybePlay();
     };
     if (queue.length === 0) { finish(); return; }

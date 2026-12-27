@@ -219,6 +219,9 @@ export const useCombat = create<CombatStore>((set, get) => ({
       let ui = s.ui;
       if (ended) ui = 'result';
       else if (queue.length === 0 && (ui === 'entering' || ui === 'resolving')) ui = 'choosing';
+      // Während der Eröffnung eingetroffene Ereignisse (z. B. per `since`): weiter abspielen statt in `entering` zu
+      // verharren – dort zeigt das HUD weder Hand noch Aktionen (Befund Task 10, behoben in Task 26).
+      else if (queue.length > 0 && ui === 'entering') ui = 'resolving';
       return {
         queue, ui, shown: s.view, boss: bossShownOf(s.view, s.boss), handRevealed: false,
         selectedCard: inHand(s.view, s.selectedCard) ? s.selectedCard : null,

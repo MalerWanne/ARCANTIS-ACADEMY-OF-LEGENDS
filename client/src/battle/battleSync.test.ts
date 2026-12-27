@@ -98,4 +98,16 @@ describe('combatStore: Ende vom Server, Notausgang', () => {
     useCombat.getState().clearInvalid();
     expect(useCombat.getState().invalidRef).toBeNull();
   });
+
+  it('Ereignisse während der Eröffnung: playbackDone führt aus entering nach resolving (Befund: HUD blieb unsichtbar)', () => {
+    useCombat.getState().applyResponse(mk([ev(1), ev(2)]));
+    expect(useCombat.getState().ui).toBe('entering');
+    // Während die Startereignisse laufen, kommt eine Antwort mit weiteren Ereignissen.
+    useCombat.getState().applyResponse(mk([ev(1), ev(2), ev(3)]));
+    useCombat.getState().playbackDone(2);
+    expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([3]);
+    expect(useCombat.getState().ui).toBe('resolving');
+    useCombat.getState().playbackDone(1);
+    expect(useCombat.getState().ui).toBe('choosing');
+  });
 });
