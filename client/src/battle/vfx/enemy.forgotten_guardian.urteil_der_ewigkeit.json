@@ -1,0 +1,22 @@
+{
+  "key": "enemy.forgotten_guardian.urteil_der_ewigkeit",
+  "signature": false,
+  "full": [
+    {"kind": "darken", "at": 0, "dur": 1500, "params": {"alpha": 0.45}},
+    {"kind": "glyph", "at": 0, "dur": 900, "params": {"on": "actor", "sigil": "eye", "size": 1.6, "color": "#ffd56a"}},
+    {"kind": "glyph", "at": 350, "dur": 900, "params": {"sigil": "eye", "size": 1.2, "color": "#ffb36a"}},
+    {"kind": "sky_beam", "at": 600, "dur": 900, "params": {"count": 8, "size": 1.8, "color": "#ffb36a"}},
+    {"kind": "flash", "at": 700, "dur": 160, "params": {"alpha": 0.35, "color": "#fff1cf"}, "minProfile": "high"},
+    {"kind": "shake", "at": 700, "dur": 450, "params": {"pattern": "quake", "intensity": 0.008}, "minProfile": "high"},
+    {"kind": "sfx", "at": 700, "dur": 0, "params": {"sound": "spellfx.astral.impact"}},
+    {"kind": "wait_for_event", "at": 720, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "area", "at": 720, "dur": 500, "params": {"at": "target", "radius": 110, "color": "#ffd56a", "when": {"event": "damage"}}},
+    {"kind": "hit_react", "at": 720, "dur": 450, "params": {"style": "stagger", "when": {"event": "damage"}}}
+  ],
+  "short": [
+    {"kind": "darken", "at": 0, "dur": 800, "params": {"alpha": 0.35}},
+    {"kind": "sky_beam", "at": 150, "dur": 550, "params": {"count": 4, "size": 1.6, "color": "#ffb36a"}},
+    {"kind": "wait_for_event", "at": 300, "dur": 0, "params": {"event": "damage"}},
+    {"kind": "hit_react", "at": 300, "dur": 300, "params": {"style": "stagger", "when": {"event": "damage"}}}
+  ]
+}

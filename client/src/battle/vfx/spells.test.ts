@@ -161,7 +161,9 @@ describe('Grund- und Zweitzauber, Reaktionen: Format und Vollständigkeit', () =
     }
     expect(errors).toEqual([]);
     for (const s of CONTENT) expect(MAP.has(s.key), s.key).toBe(true);
-    expect(MAP.size).toBe(CONTENT.length + REACTIONS.length + 1);
+    // + _fallback + Urteil des Bosses (enemy.forgotten_guardian.urteil_der_ewigkeit, Task 24)
+    expect(MAP.size).toBe(CONTENT.length + REACTIONS.length + 2);
+    expect(MAP.has('enemy.forgotten_guardian.urteil_der_ewigkeit')).toBe(true);
   });
 
   it('der Parser prüft `when` (Ereignistyp, Felder) und die Spielarten der neuen Schritte', () => {
