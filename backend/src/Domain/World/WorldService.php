@@ -176,7 +176,7 @@ final class WorldService
     public function sync(int $accountId, string $mapKey, mixed $path, string $dir): array
     {
         $char = $this->selectedCharacter($accountId);
-        return $this->withGrant($this->db->transaction(function () use ($char, $mapKey, $path, $dir): array {
+        return $this->granting(fn (): array => $this->db->transaction(function () use ($char, $mapKey, $path, $dir): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $result = $this->applyMove($char, $pos, $mapKey, $path, $dir);
@@ -193,6 +193,18 @@ final class WorldService
     {
         $char = $this->selectedCharacter($accountId);
         $this->moveFirst($char, $mapKey, $path, $dir);
+        return $this->granting(function () use ($char, $portalName): array {
+            return $this->portalSnapshot($char, $portalName);
+        });
+    }
+
+    /**
+     * Portaltransaktion und Kartenschnappschuss (usePortal, innerhalb von granting()).
+     * @param array{id: int, name: string, school: string, level: int, xp: int, appearance: mixed, map_key: string} $char
+     * @return array<string, mixed>
+     */
+    private function portalSnapshot(array $char, string $portalName): array
+    {
         $pos = $this->db->transaction(function () use ($char, $portalName): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
@@ -218,7 +230,7 @@ final class WorldService
             return $new;
         });
         $char['map_key'] = $pos['map'];
-        return $this->withGrant($this->snapshot($char, $pos));
+        return $this->snapshot($char, $pos);
     }
 
     /**
@@ -229,7 +241,7 @@ final class WorldService
     {
         $char = $this->selectedCharacter($accountId);
         $this->moveFirst($char, $mapKey, $path, $dir);
-        return $this->withGrant($this->db->transaction(function () use ($char, $npcKey): array {
+        return $this->granting(fn (): array => $this->db->transaction(function () use ($char, $npcKey): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::TALK_RANGE);
@@ -254,7 +266,7 @@ final class WorldService
     public function choose(int $accountId, string $npcKey, string $nodeKey, int $choice): array
     {
         $char = $this->selectedCharacter($accountId);
-        return $this->withGrant($this->db->transaction(function () use ($char, $npcKey, $nodeKey, $choice): array {
+        return $this->granting(fn (): array => $this->db->transaction(function () use ($char, $npcKey, $nodeKey, $choice): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             $npc = $this->npcInRange($npcKey, $pos, self::DIALOGUE_RANGE);
@@ -297,11 +309,13 @@ final class WorldService
     public function completeProlog(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->db->transaction(function () use ($char): void {
-            $this->lockWorld($char['id']);
-            $this->setFlag($char['id'], 'prolog_seen');
+        return $this->granting(function () use ($char): array {
+            $this->db->transaction(function () use ($char): void {
+                $this->lockWorld($char['id']);
+                $this->setFlag($char['id'], 'prolog_seen');
+            });
+            return ['flags' => $this->flags($char['id'])];
         });
-        return $this->withGrant(['flags' => $this->flags($char['id'])]);
     }
 
     /**
@@ -311,11 +325,13 @@ final class WorldService
     public function completeArrival(int $accountId): array
     {
         $char = $this->selectedCharacter($accountId);
-        $this->db->transaction(function () use ($char): void {
-            $this->lockWorld($char['id']);
-            $this->setFlag($char['id'], self::ARRIVAL_FLAG);
+        return $this->granting(function () use ($char): array {
+            $this->db->transaction(function () use ($char): void {
+                $this->lockWorld($char['id']);
+                $this->setFlag($char['id'], self::ARRIVAL_FLAG);
+            });
+            return ['flags' => $this->flags($char['id'])];
         });
-        return $this->withGrant(['flags' => $this->flags($char['id'])]);
     }
 
     /**
@@ -330,7 +346,7 @@ final class WorldService
         $char = $this->selectedCharacter($accountId);
         $found = $this->content->discovery($key) ?? throw HttpException::notFound('Hier gibt es nichts zu entdecken.');
         $this->moveFirst($char, $mapKey, $path, $dir);
-        return $this->withGrant($this->db->transaction(function () use ($char, $found): array {
+        return $this->granting(fn (): array => $this->db->transaction(function () use ($char, $found): array {
             $this->lockWorld($char['id']);
             $pos = $this->lockPosition($char);
             if ($found['map'] !== $pos['map']) {
@@ -443,6 +459,22 @@ final class WorldService
             $this->report($char['id'], $violation + ['map' => $pos['map'], 'from' => [$pos['x'], $pos['y']], 'stoppedAt' => [$x, $y]]);
         }
         return ['pos' => $new, 'corrected' => $violation !== null];
+    }
+
+    /**
+     * Rahmen jeder schreibenden Weltanfrage mit Vergabe-Merker: Antwort per withGrant() ergänzen und den Merker auch
+     * auf Fehlerpfaden (Ausnahme in oder nach der Transaktion) leeren, damit ein langlebiger Prozess (Tests, Worker)
+     * keine zurückgerollte Vergabe in die nächste Antwort trägt.
+     * @param \Closure(): array<string, mixed> $work
+     * @return array<string, mixed>
+     */
+    private function granting(\Closure $work): array
+    {
+        try {
+            return $this->withGrant($work());
+        } finally {
+            $this->granted = null;
+        }
     }
 
     /**

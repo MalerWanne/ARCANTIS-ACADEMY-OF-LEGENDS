@@ -200,6 +200,30 @@ final class CombatLockTest extends DbTestCase
         }
     }
 
+    public function testGrantMarkerIsClearedWhenTheWorldWriteFails(): void
+    {
+        $this->player();
+        self::assertSame(200, $this->request('GET', '/api/v1/world/state', null, ['arc_sid' => $this->sid])->status);
+        $grants = 0;
+        // Vergabe-Haken liefert eine Auszahlung, danach scheitert die Anfrage (unbekannter Durchgang → 404, Rollback).
+        $world = new WorldService(self::connection(), $this->clock, new ContentRepository(), new CombatState(self::connection()), null, null,
+            function () use (&$grants): array {
+                $grants++;
+                return ['xp' => 5, 'gold' => 1];
+            });
+        $granted = new \ReflectionProperty(WorldService::class, 'granted');
+        foreach (['usePortal' => fn () => $world->usePortal($this->accountId, 'nirgendwo', 'arcantis.plaza', null, 's'),
+            'choose' => fn () => $world->choose($this->accountId, 'vaelorian', 'kein_knoten', 0)] as $name => $action) {
+            try {
+                $action();
+                self::fail($name . ' muss scheitern');
+            } catch (HttpException) {
+            }
+            self::assertNull($granted->getValue($world), $name . ': zurückgerollte Vergabe darf nicht im Merker bleiben');
+        }
+        self::assertSame(2, $grants);
+    }
+
     public function testWorldWriteInCombatIs409WithoutTouchingPosition(): void
     {
         $this->player();
