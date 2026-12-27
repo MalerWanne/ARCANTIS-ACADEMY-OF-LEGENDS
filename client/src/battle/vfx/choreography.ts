@@ -22,6 +22,39 @@ export const SUMMON_ANIMS = ['idle', 'attack', 'cast', 'hit', 'heal', 'defeat'] 
  * eigenes Licht (light.mood), ihre eigene Kamerafahrt (camera_path.move), ihr eigenes Beben (shake.pattern) und ihre
  * eigene Trefferreaktion (hit_react.style); ohne Angabe gelten die Gate-Formen (Wackeln, Zurückweichen).
  */
+/**
+ * Einordnung jeder Schrittart (Ruling 17): `drawn` = setzt eigenes Sichtbares ins Bild (Runenkreis, Geschoss, Eisboden,
+ * Blitze, Wurzeln …) – zwei Signaturzauber dürfen davon nur den Runenkreis teilen. `infrastructure` = allgemeine
+ * Bausteine (Licht, Kamera, Beben, Zeitlupe, Trefferreaktion, Beschwörungsrahmen, Klang, Trefferzeit-Marke und die
+ * Informationselemente aus den Ereignissen) – gemeinsam erlaubt, aber je Zauber mit eigenen Parametern.
+ * Record über alle StepKinds: eine neue Schrittart lässt sich ohne Einordnung nicht kompilieren.
+ */
+export const STEP_CLASS: Readonly<Record<StepKind, 'drawn' | 'infrastructure'>> = {
+  rune_circle: 'drawn', particles: 'drawn', projectile: 'drawn', beam: 'drawn', area: 'drawn', portal: 'drawn',
+  ground_effect: 'drawn', flash: 'drawn', darken: 'drawn', breath: 'drawn', converge: 'drawn',
+  ice_floor: 'drawn', crystal_spikes: 'drawn', encase: 'drawn', storm_clouds: 'drawn', lightning: 'drawn', vortex: 'drawn',
+  roots: 'drawn', life_bloom: 'drawn', void_rift: 'drawn', shadow_tendrils: 'drawn',
+  light: 'infrastructure', camera_path: 'infrastructure', camera_focus: 'infrastructure', camera_zoom: 'infrastructure',
+  shake: 'infrastructure', slowmo: 'infrastructure', hit_react: 'infrastructure', summon: 'infrastructure',
+  summon_anim: 'infrastructure', sfx: 'infrastructure', wait_for_event: 'infrastructure',
+  number: 'infrastructure', status_icon: 'infrastructure', banner: 'infrastructure',
+};
+
+/**
+ * Verhalten des Arenalichts je Stimmung (nicht nur Farbe): `curve` = Verlauf, `from` = Richtung, aus der es kommt.
+ * signatureFx.ts zeichnet je `curve` einen eigenen Ablauf.
+ * - creep: Reif senkt sich von oben über die Arena und steht dann still (Frost: Boden gefriert).
+ * - flicker: Dunkel unter der Wolkendecke, Wetterleuchten hellt es kurz auf (höchstens etwa 1,5 je Sekunde; Sturm).
+ * - swell: Lebensenergie steigt vom Boden auf und atmet langsam (Natur).
+ * - close: Finsternis zieht sich von den Rändern zusammen (Finsternis).
+ */
+export const LIGHT_BEHAVIOUR = {
+  frost: { curve: 'creep', from: 'top' },
+  storm: { curve: 'flicker', from: 'sky' },
+  verdant: { curve: 'swell', from: 'floor' },
+  eclipse: { curve: 'close', from: 'edges' },
+} as const;
+
 export const STEP_VARIANTS: Partial<Record<StepKind, { field: string; values: readonly string[]; required: boolean }>> = {
   light: { field: 'mood', values: ['frost', 'storm', 'verdant', 'eclipse'], required: true },
   camera_path: { field: 'move', values: ['crane_up', 'storm_sway', 'dolly_in', 'dutch_tilt'], required: true },

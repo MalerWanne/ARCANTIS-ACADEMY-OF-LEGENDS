@@ -1,7 +1,8 @@
 // Signaturzauber Teil D (M3-C Task 21): Zorn des Frosttitans, Auge des Sturms, Wächter des Weltenbaums, Fluch der
-// Finsternis. Prüft Schema, Parser, Dauern, die Reihenfolge je Direktive 06, dass kein Signaturzauber mehr als den
-// Runenkreis mit einem anderen teilt (Schrittfolgen verglichen, Ruf des Feuerwyrms eingeschlossen), Klänge, Beschwörungen,
-// und dass Profil Niedrig und reduzierte Bewegung keine Kampfinformation verlieren.
+// Finsternis. Prüft Schema, Parser, Dauern, die Reihenfolge je Direktive 06, Eigenständigkeit nach Ruling 17 (von den
+// gezeichneten Schrittarten teilen die fünf Signaturzauber samt Ruf des Feuerwyrms nur den Runenkreis; gemeinsame
+// Bausteine Licht, Kamerafahrt und Beben nie mit gleichem Parametersatz, Licht mit eigenem Verhalten je Stimmung),
+// Klänge, Beschwörungen, und dass Profil Niedrig und reduzierte Bewegung keine Kampfinformation verlieren.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ import frostJson from './frost.zorn_des_frosttitans.json';
 import tempestJson from './tempest.auge_des_sturms.json';
 import natureJson from './nature.waechter_des_weltenbaums.json';
 import umbraJson from './umbra.fluch_der_finsternis.json';
-import { DURATION_CAPS, loadChoreographies, parseChoreography, STEP_VARIANTS, type Choreography, type Step } from './choreography';
+import { DURATION_CAPS, LIGHT_BEHAVIOUR, loadChoreographies, parseChoreography, STEP_CLASS, STEP_KINDS, STEP_VARIANTS, type Choreography, type Step } from './choreography';
 import { planPlayback, type PlaybackContext } from '../eventPlayer';
 import type { CombatEvent } from '../types';
 import { SUMMON_RIGS, summonsForSchool } from '../summonManifest';
@@ -67,28 +68,21 @@ const ALL: [string, Choreography][] = [['inferno.ruf_des_feuerwyrms', WYRM], ...
 const end = (steps: readonly Step[]) => steps.reduce((m, s) => Math.max(m, s.at + s.dur), 0);
 const at = (steps: readonly Step[], kind: Step['kind'], pred: (s: Step) => boolean = () => true) => steps.find((s) => s.kind === kind && pred(s))?.at ?? Number.NaN;
 
+/** Gezeichnete Schrittarten einer Folge (STEP_CLASS, Ruling 17): nur die Art zählt, Farben und Parameter nicht. */
+const drawnKinds = (steps: readonly Step[]) => new Set(steps.filter((s) => STEP_CLASS[s.kind] === 'drawn').map((s) => s.kind));
+/** Einzige gezeichnete Schrittart, die Signaturzauber teilen dürfen. */
+const SHARED_DRAWN = new Set<Step['kind']>(['rune_circle']);
+/** Allgemeine Bausteine, deren Parametersatz je Zauber verschieden sein muss. */
+const PARAM_CHECKED = ['light', 'camera_path', 'shake'] as const;
+const sorted = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => x.localeCompare(y)));
 /**
- * Kennung eines Schritts für den Vergleich: Schrittart + ihre Spielart (STEP_VARIANTS: Licht, Kamerafahrt, Beben,
- * Trefferreaktion, Kristall-/Wurzelmodus, Auftauchen), Beschwörung je Rig, Beschwörungsbewegung je Rig und Bewegung,
- * Partikel je Textur, Klang je Cue. So gilt z. B. „Beben (quake)“ ≠ „Beben (thunder)“ ≠ das schlichte Beben des Wyrms.
+ * Vollständiger Parametersatz eines Bausteins: Parameter, Start und Dauer (Verlauf), beim Licht zusätzlich das
+ * Verhalten der Stimmung (LIGHT_BEHAVIOUR: Verlauf und Richtung).
  */
-function identities(steps: readonly Step[]): Set<string> {
-  const out = new Set<string>();
-  let rig = '';
-  for (const s of steps) {
-    const v = STEP_VARIANTS[s.kind];
-    let id: string = s.kind;
-    if (s.kind === 'summon') { rig = String(s.params.rig ?? ''); id = `summon:${rig}:${String(s.params.emerge ?? '')}`; }
-    else if (s.kind === 'summon_anim') id = `summon_anim:${rig}:${String(s.params.anim)}`;
-    else if (s.kind === 'sfx') id = `sfx:${String(s.params.sound)}`;
-    else if (s.kind === 'particles' || s.kind === 'converge' || s.kind === 'breath' || s.kind === 'projectile') id = `${s.kind}:${String(s.params.texture ?? '')}`;
-    else if (v) id = `${s.kind}:${String(s.params[v.field] ?? '')}`;
-    out.add(id);
-  }
-  return out;
+function paramSet(s: Step): string {
+  const behaviour = s.kind === 'light' ? LIGHT_BEHAVIOUR[s.params.mood as keyof typeof LIGHT_BEHAVIOUR] : null;
+  return JSON.stringify({ kind: s.kind, at: s.at, dur: s.dur, params: sorted(s.params), behaviour });
 }
-/** Erlaubte gemeinsame Schritte: der Runenkreis und die Trefferzeit-Marke `wait_for_event` (zeichnet nichts, Planer-Marke). */
-const SHARED_OK = new Set(['rune_circle', 'wait_for_event']);
 
 const choreos = new Map<string, Choreography>([['_fallback', parseChoreography(fallbackJson)], ['inferno.ruf_des_feuerwyrms', WYRM], ...KEYS.map((k) => [k, SIG[k]] as [string, Choreography])]);
 const ctx = (o: Partial<PlaybackContext> = {}): PlaybackContext => ({ speed: 1, profile: 'high', reducedMotion: false, choreos, onUnknownEvent: () => undefined, youSlot: 0, ...o });
@@ -160,35 +154,66 @@ describe('Signaturzauber Teil D: Format und Dauern', () => {
   });
 });
 
-describe('Signaturzauber Teil D: eigenständig (Direktive 06: keine umgefärbten Standardanimationen)', () => {
-  const pairs = ALL.flatMap(([a, ca], i) => ALL.slice(i + 1).map(([b, cb]) => [a, ca, b, cb] as const));
-  it.each(pairs.map(([a, , b]) => [a, b]))('%s und %s teilen höchstens den Runenkreis (voll und kurz)', (a, b) => {
+describe('Signaturzauber Teil D: eigenständig (Direktive 06, Ruling 17)', () => {
+  it('jede Schrittart ist ausdrücklich als gezeichnet oder Baustein eingeordnet', () => {
+    expect(Object.keys(STEP_CLASS).sort()).toEqual([...STEP_KINDS].sort());
+    for (const k of STEP_KINDS) expect(['drawn', 'infrastructure'], k).toContain(STEP_CLASS[k]);
+    for (const k of ['light', 'camera_path', 'shake', 'hit_react', 'summon', 'summon_anim', 'sfx', 'wait_for_event'] as const) expect(STEP_CLASS[k], k).toBe('infrastructure');
+    expect(STEP_CLASS.rune_circle).toBe('drawn');
+  });
+
+  const pairs = ALL.flatMap(([a], i) => ALL.slice(i + 1).map(([b]) => [a, b] as const));
+  it.each(pairs)('%s und %s: von den gezeichneten Schrittarten gemeinsam nur der Runenkreis (voll und kurz)', (a, b) => {
     const ca = ALL.find(([k]) => k === a)![1], cb = ALL.find(([k]) => k === b)![1];
     for (const v of ['full', 'short'] as const) {
-      const shared = [...identities(ca[v])].filter((id) => identities(cb[v]).has(id) && !SHARED_OK.has(id));
+      const other = drawnKinds(cb[v]);
+      const shared = [...drawnKinds(ca[v])].filter((k) => other.has(k) && !SHARED_DRAWN.has(k));
       expect(shared, `${a} / ${b} (${v})`).toEqual([]);
     }
   });
 
-  it('Gegenprobe: ein umgefärbter Wyrm (nur Farben und Rig getauscht) fiele durch', () => {
+  it('Gegenprobe: ein umgefärbter Wyrm und ein Frosttitan mit dem Bodenportal des Wyrms fielen durch', () => {
     const recolored = parseChoreography({ ...wyrmJson, key: 'x.recolor', full: wyrmJson.full.map((s) => ({ ...s, params: { ...(s.params ?? {}), color: '#00ffff' } })) });
-    const shared = [...identities(recolored.full)].filter((id) => identities(WYRM.full).has(id) && !SHARED_OK.has(id));
-    expect(shared.length).toBeGreaterThan(5);
+    expect([...drawnKinds(recolored.full)].filter((k) => drawnKinds(WYRM.full).has(k) && !SHARED_DRAWN.has(k)).length).toBeGreaterThan(4);
+    const borrowed = parseChoreography({ ...frostJson, key: 'x.borrow', full: [...frostJson.full, { kind: 'portal', at: 600, dur: 900, params: { color: '#9fdcff' } }] });
+    expect([...drawnKinds(borrowed.full)].filter((k) => drawnKinds(WYRM.full).has(k) && !SHARED_DRAWN.has(k))).toEqual(['portal']);
   });
 
-  it('jeder Signaturzauber hat eigenes Licht, eigene Kamera, eigenes Beben, eigene Trefferreaktion und eigenen Klang', () => {
+  it('Bausteine Licht, Kamerafahrt, Beben: kein Parametersatz (Werte, Start, Dauer, Lichtverhalten) bei zwei Zaubern gleich', () => {
+    for (const kind of PARAM_CHECKED) {
+      const owner = new Map<string, string>();
+      for (const [key, c] of ALL) {
+        for (const s of [...c.full, ...c.short].filter((x) => x.kind === kind)) {
+          const id = paramSet(s);
+          const prev = owner.get(id);
+          if (prev !== undefined && prev !== key) expect.fail(`${kind}: gleicher Parametersatz bei ${prev} und ${key}`);
+          owner.set(id, key);
+        }
+      }
+    }
+  });
+
+  it('Licht unterscheidet sich im Verhalten, nicht nur in der Farbe: jede Stimmung eigener Verlauf und eigene Richtung', () => {
+    const moods = KEYS.map((k) => String(SIG[k].full.find((s) => s.kind === 'light')?.params.mood));
+    expect(new Set(moods).size).toBe(KEYS.length);
+    expect(Object.keys(LIGHT_BEHAVIOUR).sort()).toEqual([...(STEP_VARIANTS.light?.values ?? [])].sort());
+    const behaviours = moods.map((m) => LIGHT_BEHAVIOUR[m as keyof typeof LIGHT_BEHAVIOUR]);
+    expect(new Set(behaviours.map((b) => b.curve)).size).toBe(KEYS.length);
+    expect(new Set(behaviours.map((b) => b.from)).size).toBe(KEYS.length);
+  });
+
+  it('jeder Signaturzauber hat eigene Kamerafahrt, eigenes Beben, eigene Trefferreaktion und eigene Klänge', () => {
     const variantOf = (c: Choreography, kind: Step['kind'], field: string) => c.full.find((s) => s.kind === kind)?.params[field];
-    const moods = KEYS.map((k) => variantOf(SIG[k], 'light', 'mood'));
     const moves = KEYS.map((k) => variantOf(SIG[k], 'camera_path', 'move'));
     const shakes = KEYS.filter((k) => SIG[k].full.some((s) => s.kind === 'shake')).map((k) => variantOf(SIG[k], 'shake', 'pattern'));
     const hits = KEYS.map((k) => variantOf(SIG[k], 'hit_react', 'style'));
-    for (const list of [moods, moves, shakes, hits]) {
+    for (const list of [moves, shakes, hits]) {
       expect(list.every((x) => typeof x === 'string')).toBe(true);
       expect(new Set(list).size).toBe(list.length);
     }
-    const sounds = KEYS.map((k) => new Set(SIG[k].full.filter((s) => s.kind === 'sfx').map((s) => String(s.params.sound))));
+    const sounds = ALL.map(([, c]) => new Set(c.full.filter((s) => s.kind === 'sfx').map((s) => String(s.params.sound))));
     for (const [i, a] of sounds.entries()) {
-      expect(a.size, KEYS[i]).toBeGreaterThanOrEqual(2);
+      expect(a.size, ALL[i]![0]).toBeGreaterThanOrEqual(2);
       for (const b of sounds.slice(i + 1)) expect([...a].filter((x) => b.has(x))).toEqual([]);
     }
   });

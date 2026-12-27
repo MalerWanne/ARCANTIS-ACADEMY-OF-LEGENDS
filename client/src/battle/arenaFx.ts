@@ -83,6 +83,8 @@ export class ArenaFx implements StepHost {
   private iconsRequested = false;
   /** Zähler der Kamerafokusse: nur der zuletzt begonnene löst am Ende die Kameragrenzen (überlappende Fokusse). */
   private focusGen = 0;
+  /** Aufbau-Generation: clear() zählt hoch, verzögerte Schritte älterer Generationen verfallen. */
+  private gen = 0;
 
   /** Zeichenmittel der Signaturzauber aus Teil D (signatureFx.ts). */
   private readonly sig: SignatureFx;
@@ -90,7 +92,7 @@ export class ArenaFx implements StepHost {
   constructor(private readonly d: ArenaFxDeps) {
     this.sig = new SignatureFx({
       scene: d.scene, overlay: d.overlay, stage: d.stage, unit: d.unit, fxUnit: () => this.fxUnit(), hudBottom: d.hudBottom, fighter: d.fighter,
-      color: (style, fallback) => this.color(style, fallback), track: (o, layer) => this.track(o, layer), ground: (o) => this.ground(o), later: d.later,
+      color: (style, fallback) => this.color(style, fallback), track: (o, layer) => this.track(o, layer), ground: (o) => this.ground(o), later: (ms, fn) => this.later(ms, fn),
       motion: d.motion, low: d.quality === 'low',
       cameraBounds: (releaseAfter) => {
         const gen = ++this.focusGen;
@@ -115,6 +117,8 @@ export class ArenaFx implements StepHost {
 
   /** Räumt alle laufenden Effekte und Rückmeldungen ab und setzt Kamera, Abdunkeln und Zeitlupe zurück. */
   clear(): void {
+    // Verzögerte Zeichen- und Kameraschritte gehören zum alten Aufbau: verwerfen (siehe later).
+    this.gen++;
     for (const s of this.summons.values()) s.rig.destroy();
     this.summons.clear();
     // Schildblasen hängen an den Figuren: beim Neuaufbau setzt die Szene sie aus ihrem Zustand neu (setShield).
@@ -129,6 +133,7 @@ export class ArenaFx implements StepHost {
       cam.resetFX();
       cam.setZoom(1);
       cam.setRotation?.(0);
+      cam.removeBounds?.();
       cam.centerOn(this.d.scene.scale.width / 2, this.d.scene.scale.height / 2);
     }
     this.d.scene.tweens.timeScale = 1;
@@ -167,6 +172,15 @@ export class ArenaFx implements StepHost {
     else if (layer === this.d.overlay) for (const l of this.labels) layer.bringToTop(l);
     o.once(Phaser.GameObjects.Events.DESTROY, () => { this.live.delete(o); this.labels.delete(o); });
     return o;
+  }
+
+  /**
+   * Verzögerter Effekt- oder Kameraschritt, der nur im aktuellen Aufbau gilt: Nach clear() (Resize, Ausrichtungswechsel,
+   * Szenenende) verfällt er, damit keine Kamerafahrt mit den alten Maßen nachläuft und nichts nach dem Abräumen zeichnet.
+   */
+  private later(ms: number, fn: () => void): void {
+    const gen = this.gen;
+    this.d.later(ms, () => { if (gen === this.gen) fn(); });
   }
 
   /** Auf die Bühne direkt unter die unterste Figur (über Hintergrund, Boden und Kampfkreis). */
@@ -588,7 +602,7 @@ export class ArenaFx implements StepHost {
     const full = Math.min(dist * 0.8, 260 * s) / texW;
     const normal = ang + Math.PI / 2;
     for (let i = 0; i < n; i++) {
-      this.d.later(i * every, () => {
+      this.later(i * every, () => {
         const jitter = this.d.motion ? (Math.sin(i * 2.3) * width * 0.4) * s : 0;
         const tx = to.x + Math.cos(normal) * jitter, ty = to.y + Math.sin(normal) * jitter;
         const img = scene.add.image(from.x, from.y, tex).setFlipX(true).setRotation(ang).setBlendMode(Phaser.BlendModes.ADD).setOrigin(0.8, 0.5);
@@ -767,7 +781,9 @@ export class ArenaFx implements StepHost {
     const t = Math.max(60, dur * 0.35);
     cam.zoomTo(z, t, 'Sine.easeInOut', true);
     cam.pan(tx, ty, t, 'Sine.easeInOut', true);
-    this.d.later(Math.max(t, dur - t), () => { cam.pan(w / 2, h / 2, t, 'Sine.easeInOut', true); cam.zoomTo(1, t, 'Sine.easeInOut', true); });
+    // Rückweg erst beim Auslösen messen und nach einem Neuaufbau (clear) verwerfen: sonst schwenkte die Kamera nach
+    // einem Resize zur alten Mitte zurück und die Arena bliebe verschoben.
+    this.later(Math.max(t, dur - t), () => { const sc = this.d.scene.scale; cam.pan(sc.width / 2, sc.height / 2, t, 'Sine.easeInOut', true); cam.zoomTo(1, t, 'Sine.easeInOut', true); });
     // Grenzen nach der Rückkehr wieder lösen (eine spätere Größenänderung soll keine alten Grenzen erben) – aber nur,
     // wenn inzwischen kein weiterer Fokus begonnen hat; sonst liefe dessen Zoom ohne Grenzen weiter.
     const gen = ++this.focusGen;
@@ -779,7 +795,7 @@ export class ArenaFx implements StepHost {
     const cam = this.d.scene.cameras.main;
     const t = Math.max(60, dur * 0.35);
     cam.zoomTo(factor, t, 'Sine.easeInOut', true);
-    this.d.later(Math.max(t, dur - t), () => cam.zoomTo(1, t, 'Sine.easeInOut', true));
+    this.later(Math.max(t, dur - t), () => cam.zoomTo(1, t, 'Sine.easeInOut', true));
   }
 
   sfx(sound: string, seq: number): void {

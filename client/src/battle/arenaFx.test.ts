@@ -8,15 +8,15 @@ import type { Feedback } from './feedback';
 
 /** Minimales Spielobjekt: merkt Lage, Kinder, Zerstörung. */
 class Obj {
-  x: number; y: number; alpha = 1; destroyed = false; width = 40; height = 24; children: Obj[] = [];
+  x: number; y: number; alpha = 1; destroyed = false; active = true; width = 40; height = 24; children: Obj[] = [];
   private handlers: (() => void)[] = [];
   constructor(x = 0, y = 0) { this.x = x; this.y = y; }
   setOrigin() { return this; } setBlendMode() { return this; } setAlpha(a: number) { this.alpha = a; return this; }
-  setScale() { return this; } setShadow() { return this; } setTint() { return this; } setDisplaySize() { return this; } setX(x: number) { this.x = x; return this; }
+  setScale() { return this; } setShadow() { return this; } setTint() { return this; } setDisplaySize() { return this; } setX(x: number) { this.x = x; return this; } setY(y: number) { this.y = y; return this; }
   add(o: Obj | Obj[]) { this.children.push(...(Array.isArray(o) ? o : [o])); return this; }
   bringToTop(o: Obj) { const i = this.children.indexOf(o); if (i >= 0) { this.children.splice(i, 1); this.children.push(o); } return this; }
   once(_e: string, fn: () => void) { this.handlers.push(fn); return this; }
-  destroy() { if (this.destroyed) return; this.destroyed = true; for (const h of this.handlers) h(); }
+  destroy() { if (this.destroyed) return; this.destroyed = true; this.active = false; for (const h of this.handlers) h(); }
 }
 
 function fakeScene() {
@@ -168,5 +168,92 @@ describe('ArenaFx', () => {
     t.fx.cameraFocus({ x: 700, y: 300 }, 1000);
     for (const p of pending) p.fn();
     expect(t.cam.removeBounds).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ArenaFx: Neuaufbau während eines Zaubers (Resize, Ausrichtungswechsel)', () => {
+  /** later sammelt verzögerte Schritte; run() spielt sie wie die Szene nachträglich ab. */
+  function withTimers() {
+    const pending: (() => void)[] = [];
+    const t = fx({ later: (_ms, fn) => { pending.push(fn); } });
+    const run = () => { for (const fn of pending.splice(0)) fn(); };
+    return { ...t, run };
+  }
+
+  it('Kamerafokus: nach clear() schwenkt die Kamera nicht mit den alten Maßen zurück', () => {
+    const t = withTimers();
+    t.fx.cameraFocus({ x: 900, y: 300 }, 1000);
+    expect(t.cam.pan).toHaveBeenCalledTimes(1);
+    t.scene.scale.width = 800; t.scene.scale.height = 400;
+    t.fx.clear();
+    t.run();
+    expect(t.cam.pan).toHaveBeenCalledTimes(1);
+    expect(t.cam.cx).toBe(400);
+    expect(t.cam.cy).toBe(200);
+  });
+
+  it('Kamerafokus ohne Neuaufbau: der Rückweg misst die Größe erst beim Auslösen', () => {
+    const t = withTimers();
+    t.fx.cameraFocus({ x: 900, y: 300 }, 1000);
+    t.scene.scale.width = 800; t.scene.scale.height = 400;
+    t.run();
+    expect(t.cam.pan).toHaveBeenLastCalledWith(400, 200, expect.any(Number), 'Sine.easeInOut', true);
+  });
+
+  it('Kamerafahrt eines Signaturzaubers (Sturm): nach clear() keine Schwenks und kein Heimweg mehr', () => {
+    const t = withTimers();
+    t.fx.cameraPath('storm_sway', { x: 700, y: 300 }, 3000);
+    const before = t.cam.pan.mock.calls.length;
+    t.fx.clear();
+    t.run();
+    expect(t.cam.pan.mock.calls.length).toBe(before);
+    expect(t.cam.cx).toBe(500);
+  });
+
+  it('Kamerafahrt ohne Neuaufbau kehrt zur aktuellen Mitte zurück', () => {
+    const t = withTimers();
+    t.fx.cameraPath('dolly_in', { x: 700, y: 300 }, 3000);
+    t.scene.scale.width = 800; t.scene.scale.height = 400;
+    t.run();
+    expect(t.cam.pan).toHaveBeenLastCalledWith(400, 200, expect.any(Number), 'Sine.easeInOut', true);
+  });
+});
+
+describe('ArenaFx: Licht der Signaturzauber hat je Stimmung eigenes Verhalten', () => {
+  const tweensOf = (t: ReturnType<typeof fx>, o: unknown) => t.tweens.configs.filter((c) => c.targets === o);
+  it('Frost senkt sich von oben, Natur steigt vom Boden, Sturm flackert, Finsternis schließt sich von den Rändern', () => {
+    const run = (mood: 'frost' | 'storm' | 'verdant' | 'eclipse') => {
+      const pending: (() => void)[] = [];
+      const t = fx({ later: (_ms, fn) => { pending.push(fn); } });
+      t.fx.light(mood, 5000, 0.5);
+      const veil = t.stage.children[0]!;
+      return { t, veil, pending };
+    };
+    const frost = run('frost');
+    expect(tweensOf(frost.t, frost.veil).some((c) => c.scaleY === 1)).toBe(true);
+    expect(frost.veil.y).toBe(0);
+    expect(frost.pending).toHaveLength(0);
+    const verdant = run('verdant');
+    expect(tweensOf(verdant.t, verdant.veil).some((c) => c.scaleY === 1)).toBe(true);
+    expect(verdant.veil.y).toBe(600);
+    const storm = run('storm');
+    expect(tweensOf(storm.t, storm.veil).some((c) => 'scaleY' in c)).toBe(false);
+    expect(storm.pending.length).toBeGreaterThanOrEqual(3);
+    for (const fn of storm.pending) fn();
+    expect(tweensOf(storm.t, storm.veil).filter((c) => c.yoyo === true).length).toBe(storm.pending.length);
+    const eclipse = run('eclipse');
+    expect(tweensOf(eclipse.t, eclipse.veil).some((c) => 'scaleY' in c)).toBe(false);
+    expect(eclipse.pending).toHaveLength(0);
+  });
+
+  it('ohne Bewegung: kein Flackern, kein Wachsen – nur Ein- und Ausblenden', () => {
+    for (const mood of ['frost', 'storm', 'verdant', 'eclipse'] as const) {
+      const pending: (() => void)[] = [];
+      const t = fx({ motion: false, later: (_ms, fn) => { pending.push(fn); } });
+      t.fx.light(mood, 5000, 0.5);
+      const veil = t.stage.children[0]!;
+      expect(pending, mood).toHaveLength(0);
+      expect(tweensOf(t, veil).some((c) => 'scaleY' in c || c.yoyo === true), mood).toBe(false);
+    }
   });
 });

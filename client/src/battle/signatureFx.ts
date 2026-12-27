@@ -7,6 +7,7 @@
 import Phaser from 'phaser';
 import { ACTOR_BOX } from './layout';
 import { puffTexture, vignetteTexture } from './softTextures';
+import { LIGHT_BEHAVIOUR } from './vfx/choreography';
 import type { CameraMove, FxStyle, HitStyle, LightMood, Point, ShakePattern } from './stepRunner';
 import type { FxFighter } from './arenaFx';
 
@@ -87,21 +88,45 @@ export class SignatureFx {
   light(mood: LightMood, dur: number, strength: number): void {
     const { scene } = this.k;
     const { width: w, height: h } = scene.scale;
+    const { curve } = LIGHT_BEHAVIOUR[mood];
     const tint = { frost: 0x0a2440, storm: 0x05070f, verdant: 0x06200c, eclipse: 0x05000a }[mood];
-    const veil = { frost: 0.32, storm: 0.55, verdant: 0.22, eclipse: 0.62 }[mood] * (strength / 0.5);
+    const veil = Math.min(0.75, { frost: 0.32, storm: 0.55, verdant: 0.22, eclipse: 0.62 }[mood] * (strength / 0.5));
     // Licht und Rand liegen unter den Figuren: die Arena verdunkelt sich, Figuren und Zahlen bleiben lesbar.
     const rect = this.k.ground(scene.add.rectangle(0, 0, w, h, tint, 1).setOrigin(0).setAlpha(0));
     const fadeIn = Math.max(80, Math.min(700, dur * 0.18));
-    this.tw({ targets: rect, alpha: Math.min(0.75, veil), duration: fadeIn, ease: 'Sine.easeOut' });
+    const move = this.k.motion;
+    if (curve === 'creep' && move) {
+      // Reif senkt sich von oben herab (Schleier wächst nach unten), danach still und klar.
+      rect.setScale(1, 0);
+      this.tw({ targets: rect, alpha: veil, duration: fadeIn, ease: 'Sine.easeOut' });
+      this.tw({ targets: rect, scaleY: 1, duration: Math.max(fadeIn, dur * 0.35), ease: 'Cubic.easeOut' });
+    } else if (curve === 'swell' && move) {
+      // Lebensenergie steigt vom Boden auf (Schleier wächst von unten nach oben).
+      rect.setOrigin(0, 1).setY(h).setScale(1, 0);
+      this.tw({ targets: rect, alpha: veil, duration: fadeIn, ease: 'Sine.easeOut' });
+      this.tw({ targets: rect, scaleY: 1, duration: Math.max(fadeIn, dur * 0.4), ease: 'Sine.easeInOut' });
+    } else {
+      this.tw({ targets: rect, alpha: veil, duration: fadeIn, ease: 'Sine.easeOut' });
+    }
+    if (curve === 'flicker' && move) {
+      // Wetterleuchten: der Schleier lichtet sich kurz, unregelmäßig, höchstens etwa alle 0,65 s.
+      const r = rng(w + h + dur);
+      for (let t = fadeIn + 250; t < dur * 0.8; t += 650 + r() * 450) {
+        this.k.later(t, () => {
+          if (!rect.active) return;
+          this.tw({ targets: rect, alpha: veil * 0.45, duration: 60, yoyo: true, hold: 40, ease: 'Quad.easeOut' });
+        });
+      }
+    }
     this.fadeOut(rect, dur, 0.2);
     const vig = vignetteTexture(scene);
     if (vig) {
-      // Rand: Frost = Reif (hell, additiv), Sturm/Finsternis = Dunkel, das von außen hereinkriecht, Natur = grüner Schein.
+      // Rand: Frost = Reif (hell, additiv), Sturm/Finsternis = Dunkel, Natur = grüner Schein.
       const edge = { frost: 0xdff4ff, storm: 0x000000, verdant: 0x2aff6a, eclipse: 0x000000 }[mood];
       const img = this.k.ground(scene.add.image(w / 2, h / 2, vig).setDisplaySize(w * 1.02, h * 1.02).setTint(edge).setAlpha(0));
       if (mood === 'frost' || mood === 'verdant') img.setBlendMode(Phaser.BlendModes.ADD);
       const peak = { frost: 0.55, storm: 0.75, verdant: 0.35, eclipse: 0.95 }[mood];
-      if (mood === 'eclipse' && this.k.motion) {
+      if (curve === 'close' && move) {
         // Die Finsternis zieht sich von den Rändern zusammen.
         img.setDisplaySize(w * 1.9, h * 1.9);
         this.tw({ targets: img, displayWidth: w * 1.02, displayHeight: h * 1.02, duration: dur * 0.45, ease: 'Sine.easeInOut' });
@@ -109,10 +134,13 @@ export class SignatureFx {
       this.tw({ targets: img, alpha: peak, duration: fadeIn * 1.4 });
       this.fadeOut(img, dur, 0.2);
     }
-    if (mood === 'verdant' && !this.k.low) {
-      // Lebensenergie von unten: ein grüner Schein über dem Boden.
+    if (curve === 'swell' && !this.k.low) {
+      // Grüner Schein über der Arena, der langsam atmet (nur mit Bewegung).
       const glow = this.k.ground(scene.add.rectangle(0, 0, w, h, 0x2aff6a, 1).setOrigin(0).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD));
       this.tw({ targets: glow, alpha: 0.1, duration: fadeIn * 2 });
+      const breaths = Math.floor((dur * 0.75 - fadeIn * 2) / 1600);
+      // Endlich viele Atemzüge, damit das Ausblenden am Ende nicht mit einer Endlosschleife ringt.
+      if (move && breaths > 0) this.tw({ targets: glow, alpha: 0.05, duration: 800, yoyo: true, repeat: breaths - 1, delay: fadeIn * 2, ease: 'Sine.easeInOut' });
       this.fadeOut(glow, dur, 0.25);
     }
   }
@@ -124,7 +152,7 @@ export class SignatureFx {
     const clampX = (x: number, z: number) => Math.min(w - w / (2 * z), Math.max(w / (2 * z), x));
     const clampY = (y: number, z: number) => Math.min(h - h / (2 * z), Math.max(h / (2 * z), y));
     const back = Math.max(120, dur * 0.18);
-    const home = () => { cam.pan(w / 2, h / 2, back, 'Sine.easeInOut', true); cam.zoomTo(1, back, 'Sine.easeInOut', true); };
+    const home = () => { const sc = this.k.scene.scale; cam.pan(sc.width / 2, sc.height / 2, back, 'Sine.easeInOut', true); cam.zoomTo(1, back, 'Sine.easeInOut', true); };
     if (move === 'dutch_tilt') {
       // Gekippter Horizont (Finsternis): Zoom genug, dass die gedrehten Ecken in der Arena bleiben.
       const z = 1.14, tilt = (at.x < w / 2 ? -1 : 1) * 0.035;
