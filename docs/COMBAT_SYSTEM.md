@@ -192,6 +192,17 @@ POST /api/v1/combat/action   Kopf: Idempotency-Key: <uuid v4>
 - Animationsgeschwindigkeit 1× / 2× / Kurz; Modus „Reduzierte Effekte“ (gekoppelt an die
   Einstellung „Reduzierte Bewegung“).
 - Konstellationswechsel und Resonanzstufe sind immer als Text sichtbar, nicht nur als Effekt.
+- Choreografien sind Daten (`client/src/battle/vfx/<zauberschlüssel>.json`, Schema `schema.json`): alle 24 Zauber
+  haben eine eigene Datei (M3-C Task 23), Gegnerzauber laufen über `_fallback.json`. Grund- und Zweitzauber sind
+  kleiner als Signaturzauber (voll ≤ 2 s, keine Beschwörung, kein Arenalicht, keine Kamerafahrt; `spellFx.ts`).
+- Elementarreaktionen haben eine eigene Inszenierung `vfx/reaction.<schlüssel>.json` (Schlüssel aus
+  `content/reactions.json`). Der Planer (`eventPlayer.ts`) spielt sie ab dem Ereignis `reaction` innerhalb der Gruppe des
+  auslösenden Zaubers; Schaden, Ausbreitung, Betäubung und Dauerverschiebung der Reaktion erscheinen mit ihrem
+  Treffermoment. Wirker und Ziel stammen aus der Payload (`contributors[0]`, `target`).
+- Bedingte Schritte (`params.when`): ein Schritt läuft nur, wenn in seinem Abschnitt (Zauber bis zur ersten Reaktion,
+  bzw. Reaktion bis zur nächsten) ein passendes Ereignis steht – z. B. Betäubungssterne nur, wenn die Kristallentladung
+  per Seed tatsächlich betäubt hat. Der Client erfindet dabei nichts: ohne Ereignis kein Schritt, die Information selbst
+  zeigt weiter das informationstragende Element des Ereignisses.
 
 ## 12 · Umfang der Alpha
 

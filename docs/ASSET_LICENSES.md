@@ -724,6 +724,8 @@ A single glowing feather made of warm golden light, softly curved, with tiny spa
 | Kampfeffekte der Choreografie-Engine (Runenkreis, Geschoss, Strahl, Fläche, Portal, Beschwörungssäule, Bodeneffekt, Blitz; Phaser-Grafikprimitive) | `client/src/battle/arenaFx.ts` | wie Code |
 | Effekte der Signaturzauber Teil D (Arenalicht und Randschatten, Kamerafahrten, Eisboden, Kristallspitzen, Eisprisma, Sturmwolken, Blitze, Sturmwirbel, Wurzeln, Lebensenergie, Schattenriss, Schattenranken; weiche Ballen- und Vignettentextur im Canvas; Phaser-Grafikprimitive, von Hand programmiert, kein KI-Werkzeug, 27.12.2026) | `client/src/battle/signatureFx.ts`, `client/src/battle/softTextures.ts` | wie Code |
 | Klänge der Signaturzauber Teil D (Frosttitan, Wächter, Schattenhand, acht Effektklänge; prozedural über Web Audio, kein KI-Werkzeug, 27.12.2026) | `client/src/audio/cues.ts` | wie Code |
+| Effekte der Grund- und Zweitzauber und der vier Elementarreaktionen (Blitz, Klinge, Seelenfäden, Himmelsstrahl, Siegel, Raumwelle, Zeitkäfig, Feuerwalze, Blätter/Ranken, Splittersalve, Lichtfunken, Feuerbögen, Kristallhülle, Betäubungssterne, schwarze Sonne, Lebensraubstrom, Raumzeitspalt, Dauerpfeile; Phaser-Grafikprimitive, eigener Code, keine neuen Bilder, 27.12.2026) | `client/src/battle/spellFx.ts` | wie Code |
+| Klänge der Grund- und Zweitzauber (neun Effektklänge) und eigene Klangfarben der vier Reaktionen (prozedural über Web Audio, kein KI-Werkzeug, kein Generator, 27.12.2026; Wildfeuer behält zusätzlich seine Datei) | `client/src/audio/cues.ts` | wie Code |
 
 ## Audio
 
