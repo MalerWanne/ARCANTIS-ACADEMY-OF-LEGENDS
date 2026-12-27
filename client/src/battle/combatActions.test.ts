@@ -4,7 +4,8 @@ const action = vi.fn();
 const exchange = vi.fn();
 const flee = vi.fn();
 const resume = vi.fn();
-vi.mock('./combatApi', () => ({ combatApi: { action: (a: unknown) => action(a), exchange: (a: unknown) => exchange(a), flee: (a: unknown) => flee(a), resume: (a: unknown) => resume(a) } }));
+const state = vi.fn();
+vi.mock('./combatApi', () => ({ combatApi: { action: (a: unknown) => action(a), exchange: (a: unknown) => exchange(a), flee: (a: unknown) => flee(a), resume: (a: unknown) => resume(a), state: (a: unknown) => state(a) } }));
 
 import { ApiError } from '../net/api';
 import { combatActions } from './combatActions';
@@ -20,7 +21,7 @@ const v = (o: Partial<CombatView> = {}): CombatView => ({
 const ready = () => { useCombat.getState().applyResponse(v()); useCombat.getState().setUi('choosing'); };
 
 describe('combatActions', () => {
-  beforeEach(() => { useCombat.getState().reset(); action.mockReset(); exchange.mockReset(); flee.mockReset(); resume.mockReset(); });
+  beforeEach(() => { useCombat.getState().reset(); action.mockReset(); exchange.mockReset(); flee.mockReset(); resume.mockReset(); state.mockReset(); });
 
   it('Wirken sendet Karte, Ziel, Runde und Version; Antwort → resolving', async () => {
     ready();
@@ -94,5 +95,43 @@ describe('combatActions', () => {
     await first;
     expect(action).toHaveBeenCalledTimes(1);
     expect(flee).not.toHaveBeenCalled();
+  });
+
+  it('409 stale_state (zweiter Tab): holt die verpassten Ereignisse per since und spielt sie ab, Hand vom Server', async () => {
+    ready();
+    useCombat.getState().applyResponse(v({ events: [{ seq: 4, round: 3, type: 'round_start', payload: {} }] }));
+    useCombat.getState().dequeue(1);
+    useCombat.getState().selectCard('c-1');
+    const fresh = v({ round: 4, stateVersion: 9, you: { ...v().you!, hand: [{ id: 'c-3', spell: 'a' }] } });
+    action.mockRejectedValue(new ApiError(409, 'stale_state', 'Der Kampf hat sich inzwischen geändert.', { state: { ...fresh, cards: { 'c-3': { key: 'a' } } } }));
+    state.mockResolvedValue({ ...fresh, events: [{ seq: 5, round: 3, type: 'cast', payload: { actor: 0 } }, { seq: 6, round: 4, type: 'round_start', payload: {} }] });
+    expect(await combatActions.cast(1)).toBe(false);
+    expect(state).toHaveBeenCalledWith(4);
+    const s = useCombat.getState();
+    expect(s.queue.map((e) => e.seq)).toEqual([5, 6]);
+    expect(s.ui).toBe('resolving');
+    expect(s.lastSeq).toBe(6);
+    expect(s.view?.stateVersion).toBe(9);
+    expect(s.view?.you?.hand.map((h) => h.id)).toEqual(['c-3']);
+    expect(s.view?.cards).toHaveProperty('c-3');
+  });
+
+  it('409 stale_state und das Nachholen scheitert: Zustand der Ablehnung gilt, zurück zur Auswahl', async () => {
+    ready();
+    useCombat.getState().selectCard('c-1');
+    action.mockRejectedValue(new ApiError(409, 'stale_state', 'geändert', { state: v({ stateVersion: 9 }) }));
+    state.mockRejectedValue(new ApiError(0, 'network', 'x'));
+    await combatActions.cast(1);
+    const s = useCombat.getState();
+    expect(s.ui).toBe('choosing');
+    expect(s.view?.stateVersion).toBe(9);
+  });
+
+  it('andere 409 (z. B. Essenz) fragt nicht nach verpassten Ereignissen', async () => {
+    ready();
+    useCombat.getState().selectCard('c-1');
+    action.mockRejectedValue(new ApiError(409, 'insufficient_essence', 'x', { state: v({ stateVersion: 9 }) }));
+    await combatActions.cast(1);
+    expect(state).not.toHaveBeenCalled();
   });
 });
