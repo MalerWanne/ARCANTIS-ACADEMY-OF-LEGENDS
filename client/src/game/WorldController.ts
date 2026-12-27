@@ -203,7 +203,13 @@ export class WorldController {
             if (this.stopped) return;
             const found = await this.findCombat(true, enter);
             if (found === 'entered') { useWorld.getState().showToast(null); return; }
-            if (found === 'none') break;
+            if (found === 'none') {
+              // Der Server hat geantwortet und kämpft nicht: keine allgemeine Netzmeldung, sondern was wirklich geschah.
+              this.hooks.scene()?.setFrozen(false);
+              useWorld.getState().showToast('Die Verbindung war kurz unterbrochen – der Kampf hat nicht begonnen. Versuche es noch einmal.');
+              return;
+            }
+            if (found === 'failed') break;
           }
           if (this.combatUnknown) {
             this.hooks.scene()?.setFrozen(false);
@@ -227,9 +233,10 @@ export class WorldController {
 
   /**
    * Läuft serverseitig ein Kampf? GET combat/state (rein lesend). Ja → Arena (bzw. Notausgang bei `invalid`).
+   * 'none' = der Server antwortet: kein Kampf; 'failed' = Serverfehler (Antwort ohne Kampfstand);
    * 'unknown' = keine Verbindung (combatUnknown bleibt gesetzt).
    */
-  private async findCombat(fresh: boolean, enter?: (view: CombatView) => void): Promise<'entered' | 'none' | 'unknown'> {
+  private async findCombat(fresh: boolean, enter?: (view: CombatView) => void): Promise<'entered' | 'none' | 'failed' | 'unknown'> {
     try {
       const view = await combatApi.state();
       this.combatUnknown = false;
@@ -242,7 +249,7 @@ export class WorldController {
     } catch (e) {
       if (e instanceof ApiError && e.isNetwork) { this.combatUnknown = true; return 'unknown'; }
       this.combatUnknown = false;
-      return 'none';
+      return 'failed';
     }
   }
 

@@ -171,7 +171,7 @@ describe('WorldController: verlorene Startantwort (Task 26, Befund Task 9)', () 
     expect(ctrl.combatPending).toBe(false);
   });
 
-  it('Server kämpft nicht: Welt läuft weiter mit Netzmeldung', async () => {
+  it('Server kämpft nicht: Welt läuft weiter mit der Meldung, dass kein Kampf begonnen hat (keine allgemeine Netzmeldung)', async () => {
     vi.spyOn(combatApi, 'start').mockRejectedValue(offline());
     vi.spyOn(combatApi, 'state').mockResolvedValue({ inCombat: false } as never);
     const scene = sceneWith();
@@ -180,7 +180,19 @@ describe('WorldController: verlorene Startantwort (Task 26, Befund Task 9)', () 
     await ctrl.challenge(enemy, enter);
     expect(enter).not.toHaveBeenCalled();
     expect(scene.setFrozen).toHaveBeenCalledWith(false);
-    expect(useWorld.getState().toast).toMatch(/Verbindung/);
+    expect(useWorld.getState().toast).toBe('Die Verbindung war kurz unterbrochen – der Kampf hat nicht begonnen. Versuche es noch einmal.');
+    expect(useWorld.getState().toast).not.toMatch(/letzten Schritte/);
+    expect(ctrl.combatPending).toBe(false);
+  });
+
+  it('Nachfrage scheitert mit Serverfehler: Welt läuft weiter mit der allgemeinen Meldung', async () => {
+    vi.spyOn(combatApi, 'start').mockRejectedValue(offline());
+    vi.spyOn(combatApi, 'state').mockRejectedValue(new ApiError(500, 'internal', 'Interner Fehler'));
+    const scene = sceneWith();
+    const ctrl = new WorldController({ scene: () => scene, changeMap: vi.fn(), lost: vi.fn() });
+    await ctrl.challenge(enemy, vi.fn());
+    expect(scene.setFrozen).toHaveBeenCalledWith(false);
+    expect(useWorld.getState().toast).toMatch(/letzten Schritte werden erneut abgeglichen/);
   });
 
   it('weiter offline: nach 4 Nachfragen frei, bei der nächsten Verbindung zurück in den begonnenen Kampf (Wiedereinstieg)', async () => {
