@@ -1,6 +1,7 @@
 // Arena-Szene: liegt über der Weltszene im selben Spiel. Spielt den Übergang (transition.ts), baut die Arena aus
 // Texturen (assets.ts, prozeduraler Ersatz je fehlendem Bild) und stellt die Teilnehmer auf ihre Kampfpositionen
 // (layout.ts). Angezeigt wird nur, was CombatView und die Ereignisse liefern; die Szene rechnet keine Werte.
+import { LoadGeneration } from './loadGeneration';
 import { safeTween } from './tweenSafety';
 import Phaser from 'phaser';
 import type { SchoolKey } from '@shared/data';
@@ -143,6 +144,8 @@ export class BattleScene extends Phaser.Scene {
   private skipStart = false;
   private lastSpeed: PlaybackSpeed | null = null;
   private skipCount = 0;
+  /** Ladegeneration über alle Kämpfe dieses Szenenobjekts (nicht in init() zurückgesetzt). */
+  private readonly loadGen = new LoadGeneration();
 
   constructor() {
     super({ key: BATTLE_SCENE_KEY });
@@ -187,10 +190,13 @@ export class BattleScene extends Phaser.Scene {
     // Beschwörungen nur für die Schule der eigenen Figur (ihr Signaturzauber): je Kampf geladen, nicht alle vorab (Ruling 16).
     // Dazu die gemalten Effekte, die nur der Signaturzauber dieser Schule braucht (Lichtfeder, Sternenfragment).
     const summons = summonsForSchool(this.cfg.playerSchool);
+    // Das Szenenobjekt dient jedem Kampf: ein noch laufendes Laden eines früheren Kampfes (langsames Netz) darf weder
+    // dessen Fehlliste noch den Aufbau in diesen Kampf tragen (Abschlussreview M3-C, Minor 1).
+    const token = this.loadGen.next();
     this.assets = loadBattleAssets(this.cfg.arena, { install: (key, src) => this.install(key, src) }, enemies, summons, fxForSchool(this.cfg.playerSchool))
-      .then((res) => { this.missing = res.missing; })
+      .then((res) => { this.loadGen.ifCurrent(token, () => { this.missing = res.missing; }); })
       .catch(() => undefined)
-      .then(() => { if (this.sys.isActive()) this.build(); });
+      .then(() => { this.loadGen.ifCurrent(token, () => { if (this.sys.isActive()) this.build(); }); });
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
     // Antworten auf Aktionen (ui resolving) abspielen, sobald sie im Store ankommen.
     this.unsubscribe = useCombat.subscribe(() => this.maybePlay());
