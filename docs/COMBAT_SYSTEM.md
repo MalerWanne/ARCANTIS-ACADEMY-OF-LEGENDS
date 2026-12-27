@@ -202,7 +202,10 @@ POST /api/v1/combat/action   Kopf: Idempotency-Key: <uuid v4>
 - Bedingte Schritte (`params.when`): ein Schritt läuft nur, wenn in seinem Abschnitt (Zauber bis zur ersten Reaktion,
   bzw. Reaktion bis zur nächsten) ein passendes Ereignis steht – z. B. Betäubungssterne nur, wenn die Kristallentladung
   per Seed tatsächlich betäubt hat. Der Client erfindet dabei nichts: ohne Ereignis kein Schritt, die Information selbst
-  zeigt weiter das informationstragende Element des Ereignisses.
+  zeigt weiter das informationstragende Element des Ereignisses. Geprüfte Felder: `key`, `reason`, `effect`, `side`.
+  Arkane Finsternis zeichnet die verschluckten Stärkungen (`eclipse` mode `purge`) nur bei `status_expire`
+  {reason: reaction}; Raumzeitbruch zeichnet die Dauerpfeile je Seite (`skew_marks` mode `debuff`/`buff`) nur bei
+  `status_tick` {effect: modify_duration, side} dieser Seite.
 
 ## 12 · Umfang der Alpha
 

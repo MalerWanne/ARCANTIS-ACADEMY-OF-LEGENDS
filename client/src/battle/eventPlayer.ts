@@ -286,7 +286,8 @@ function whenMet(step: Step, section: readonly CombatEvent[]): boolean {
   return section.some((e) => e.type === w.event
     && (w.key === undefined || e.payload?.key === w.key)
     && (w.reason === undefined || e.payload?.reason === w.reason)
-    && (w.effect === undefined || e.payload?.effect === w.effect));
+    && (w.effect === undefined || e.payload?.effect === w.effect)
+    && (w.side === undefined || e.payload?.side === w.side));
 }
 
 /** Gesamtdauer eines Plans in ms. */

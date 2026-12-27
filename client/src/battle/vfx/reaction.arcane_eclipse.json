@@ -3,13 +3,15 @@
   "signature": false,
   "full": [
     {"kind": "darken", "at": 0, "dur": 900, "params": {"alpha": 0.35}, "minProfile": "high"},
-    {"kind": "eclipse", "at": 0, "dur": 1100, "params": {"count": 6}},
+    {"kind": "eclipse", "at": 0, "dur": 1100, "params": {"mode": "disc"}},
+    {"kind": "eclipse", "at": 250, "dur": 450, "params": {"mode": "purge", "count": 6, "when": {"event": "status_expire", "reason": "reaction"}}},
     {"kind": "wait_for_event", "at": 500, "dur": 0, "params": {"event": "damage"}},
     {"kind": "hit_react", "at": 500, "dur": 350, "params": {}},
     {"kind": "siphon", "at": 650, "dur": 1000, "params": {"count": 12, "when": {"event": "heal"}}}
   ],
   "short": [
-    {"kind": "eclipse", "at": 0, "dur": 500, "params": {"count": 3}},
+    {"kind": "eclipse", "at": 0, "dur": 500, "params": {"mode": "disc"}},
+    {"kind": "eclipse", "at": 120, "dur": 250, "params": {"mode": "purge", "count": 3, "when": {"event": "status_expire", "reason": "reaction"}}},
     {"kind": "wait_for_event", "at": 250, "dur": 0, "params": {"event": "damage"}},
     {"kind": "siphon", "at": 300, "dur": 600, "params": {"count": 6, "when": {"event": "heal"}}}
   ]

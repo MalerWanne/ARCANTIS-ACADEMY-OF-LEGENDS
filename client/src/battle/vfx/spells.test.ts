@@ -100,7 +100,8 @@ function turn(spell: ContentSpell): CombatEvent[] {
   return out;
 }
 /** Zug mit Reaktion wie Reactions::resolve: Partnerzauber trifft, `reaction`, Folgeereignisse. */
-function reactionTurn(key: string, opts: { stun?: boolean; heal?: boolean; skew?: boolean } = {}): CombatEvent[] {
+type Skew = false | 'debuff' | 'buff' | 'both';
+function reactionTurn(key: string, opts: { stun?: boolean; heal?: boolean; purge?: boolean; skew?: Skew } = {}): CombatEvent[] {
   const spell = { wildfire: 'nature.lebensfunke', crystal_discharge: 'tempest.blitzschlag', arcane_eclipse: 'celestial.lichtstrahl', spacetime_rift: 'astral.sternenfunke' }[key]!;
   const school = spell.split('.')[0];
   const out = [
@@ -109,12 +110,15 @@ function reactionTurn(key: string, opts: { stun?: boolean; heal?: boolean; skew?
     ev('damage', { source: 0, target: 1, amount: 20, hp: 70, school, crit: false }),
     ev('reaction', { key, pair: [], contributors: [0], target: 1, consumed: 'x' }),
   ];
-  if (key === 'arcane_eclipse') out.push(ev('status_expire', { target: 1, key: 'empower', reason: 'reaction' }));
+  if (key === 'arcane_eclipse' && opts.purge !== false) out.push(ev('status_expire', { target: 1, key: 'empower', school: null, reason: 'reaction' }));
   out.push(ev('damage', { source: 0, target: 1, amount: 27, hp: 43, school: null, crit: false, reaction: key }));
   if (key === 'arcane_eclipse' && opts.heal !== false) out.push(ev('heal', { target: 0, amount: 6, hp: 80 }));
   if (key === 'wildfire') for (const t of [1, 2]) out.push(ev('status_add', { target: t, key: 'burn', turns: 2, stacks: 1, school: 'inferno' }));
   if (key === 'crystal_discharge' && opts.stun) out.push(ev('status_add', { target: 1, key: 'stun', turns: 1, stacks: 1, school: null }));
-  if (key === 'spacetime_rift' && opts.skew !== false) out.push(ev('status_tick', { target: 1, key: 'weaken', effect: 'modify_duration', side: 'debuff', delta: 1 }));
+  // Wie StatusEngine::modifyDuration: ein `status_tick` je Seite, nur wenn sich auf dieser Seite etwas verschob.
+  const skew = opts.skew ?? 'debuff';
+  if (key === 'spacetime_rift' && (skew === 'debuff' || skew === 'both')) out.push(ev('status_tick', { target: 1, effect: 'modify_duration', side: 'debuff', delta: 1, statuses: [{ key: 'weaken', turns: 3 }] }));
+  if (key === 'spacetime_rift' && (skew === 'buff' || skew === 'both')) out.push(ev('status_tick', { target: 1, effect: 'modify_duration', side: 'buff', delta: -1, statuses: [{ key: 'empower', turns: 1 }] }));
   return out;
 }
 
@@ -169,6 +173,10 @@ describe('Grund- und Zweitzauber, Reaktionen: Format und Vollständigkeit', () =
     expect(() => parseChoreography(doc({ kind: 'glyph', params: { sigil: 'skull' } }))).toThrow(/sigil/);
     expect(() => parseChoreography(doc({ kind: 'sprout', params: { mode: 'weave' } }))).toThrow(/mode/);
     expect(() => parseChoreography(doc({ kind: 'motes', params: { mode: 'fall' } }))).not.toThrow();
+    expect(() => parseChoreography(doc({ kind: 'skew_marks', params: { when: { event: 'status_tick', side: 'Buff' }, mode: 'buff' } }))).toThrow(/when\.side/);
+    expect(() => parseChoreography(doc({ kind: 'skew_marks', params: {} }))).toThrow(/mode/);
+    expect(() => parseChoreography(doc({ kind: 'eclipse', params: { mode: 'both' } }))).toThrow(/mode/);
+    expect(stepWhen(parseChoreography(doc({ kind: 'skew_marks', params: { mode: 'buff', when: { event: 'status_tick', side: 'buff' } } })).full[0]!)).toEqual({ event: 'status_tick', side: 'buff' });
   });
 });
 
@@ -290,15 +298,23 @@ describe('Elementarreaktionen: eigene Inszenierung je Reaktion', () => {
     expect(step('wildfire', 'hit_react')?.params.foes).toBe(true);
     expect(step('crystal_discharge', 'crystal_burst')).toBeDefined();
     expect(stepWhen(step('crystal_discharge', 'stun_stars')!)).toEqual({ event: 'status_add', key: 'stun' });
-    expect(step('arcane_eclipse', 'eclipse')).toBeDefined();
+    const all = (key: string, kind: StepKind) => R(key).full.filter((s) => s.kind === kind);
+    expect(all('arcane_eclipse', 'eclipse').map((s) => [s.params.mode, stepWhen(s)])).toEqual([['disc', null], ['purge', { event: 'status_expire', reason: 'reaction' }]]);
     expect(stepWhen(step('arcane_eclipse', 'siphon')!)).toEqual({ event: 'heal' });
     expect(step('spacetime_rift', 'spacetime_tear')).toBeDefined();
-    expect(stepWhen(step('spacetime_rift', 'skew_marks')!)).toEqual({ event: 'status_tick', effect: 'modify_duration' });
+    for (const v of ['full', 'short'] as const) {
+      expect(R('spacetime_rift')[v].filter((s) => s.kind === 'skew_marks').map((s) => [s.params.mode, stepWhen(s)]), v).toEqual([
+        ['debuff', { event: 'status_tick', effect: 'modify_duration', side: 'debuff' }],
+        ['buff', { event: 'status_tick', effect: 'modify_duration', side: 'buff' }],
+      ]);
+      // Reinigung ebenso in der kurzen Variante nur bedingt.
+      for (const s of R('arcane_eclipse')[v].filter((x) => x.kind === 'eclipse' && x.params.mode === 'purge')) expect(stepWhen(s), v).toEqual({ event: 'status_expire', reason: 'reaction' });
+    }
     for (const r of REACTIONS) expect(R(r.key).full.some((s) => s.kind === 'wait_for_event' && s.params.event === 'damage'), r.key).toBe(true);
   });
 
   it.each(REACTIONS.map((r) => r.key))('%s: Planung ab dem Ereignis `reaction` (eigene seq), Folgen erst nach dem Treffermoment, Reihenfolge der Ereignisse bleibt', (key) => {
-    const events = reactionTurn(key, { stun: true });
+    const events = reactionTurn(key, { stun: true, skew: 'both' });
     const reaction = events.find((e) => e.type === 'reaction')!;
     const plan = planPlayback(events, ctx());
     const staged = plan.filter((i) => !i.info && i.seq === reaction.seq);
@@ -322,8 +338,7 @@ describe('Elementarreaktionen: eigene Inszenierung je Reaktion', () => {
     expect(has(reactionTurn('crystal_discharge', { stun: false }), 'crystal_burst')).toBe(true);
     expect(has(reactionTurn('arcane_eclipse'), 'siphon')).toBe(true);
     expect(has(reactionTurn('arcane_eclipse', { heal: false }), 'siphon')).toBe(false);
-    expect(has(reactionTurn('spacetime_rift'), 'skew_marks')).toBe(true);
-    expect(has(reactionTurn('spacetime_rift', { skew: false }), 'skew_marks')).toBe(false);
+
     // Eine Betäubung aus dem Zauberabschnitt (vor der Reaktion) zählt nicht für die Reaktion.
     const events = reactionTurn('crystal_discharge');
     events.splice(3, 0, ev('status_add', { target: 1, key: 'stun', turns: 1, stacks: 1, school: null }));
@@ -331,6 +346,53 @@ describe('Elementarreaktionen: eigene Inszenierung je Reaktion', () => {
     events.forEach((e, i) => { e.seq = first + i; });
     expect(events[3]!.type).toBe('status_add');
     expect(has(events, 'stun_stars')).toBe(false);
+  });
+
+  it('Arkane Finsternis: Splitter (verschluckte Stärkungen) nur, wenn der Server entfernte Stärkungen meldet', () => {
+    for (const speed of [1, 'short'] as const) {
+      const modes = (events: CombatEvent[]) => planPlayback(events, ctx({ speed })).filter((i) => !i.info && i.kind === 'eclipse').map((i) => i.params.mode);
+      expect(modes(reactionTurn('arcane_eclipse')), String(speed)).toEqual(['disc', 'purge']);
+      expect(modes(reactionTurn('arcane_eclipse', { purge: false })), String(speed)).toEqual(['disc']);
+      // Ein Ablauf aus anderem Grund (Laufzeit) ist keine Reinigung.
+      const other = reactionTurn('arcane_eclipse', { purge: false });
+      other.push(ev('status_expire', { target: 1, key: 'empower', school: null, reason: 'duration' }));
+      expect(modes(other), String(speed)).toEqual(['disc']);
+    }
+  });
+
+  it.each([
+    ['debuff', ['debuff']],
+    ['buff', ['buff']],
+    ['both', ['debuff', 'buff']],
+    [false, []],
+  ] as const)('Raumzeitbruch: Dauerpfeile je gemeldeter Seite (%s)', (skew, expected) => {
+    for (const speed of [1, 'short'] as const) {
+      const plan = planPlayback(reactionTurn('spacetime_rift', { skew }), ctx({ speed }));
+      expect(plan.filter((i) => !i.info && i.kind === 'skew_marks').map((i) => i.params.mode), String(speed)).toEqual(expected);
+      expect(plan.some((i) => !i.info && i.kind === 'spacetime_tear'), String(speed)).toBe(true);
+    }
+  });
+
+  it('der Zeichner bekommt die Seite der Dauerpfeile und den Modus der Finsternis als mode', async () => {
+    const seen: string[] = [];
+    const host = new Proxy({} as StepHost, {
+      get: (_t, prop: string) => {
+        if (prop === 'slotPoint') return (slot: number) => ({ x: slot * 100, y: 200 });
+        if (prop === 'center') return () => ({ x: 0, y: 0 });
+        if (prop === 'summonPoint') return () => null;
+        if (prop === 'wait') return () => Promise.resolve();
+        if (prop === 'spellFx') return (kind: string, fx: { mode: string | null }) => seen.push(`${kind}:${fx.mode ?? '-'}`);
+        if (prop === 'then') return undefined;
+        return () => undefined;
+      },
+    });
+    for (const events of [reactionTurn('spacetime_rift', { skew: 'buff' }), reactionTurn('arcane_eclipse', { purge: false })]) {
+      const runner = new StepRunner(host, { cameraShake: true });
+      runner.setCasts(castsOf(events));
+      for (const it of planPlayback(events, ctx())) await runner.run(it);
+    }
+    expect(seen.filter((x) => x.startsWith('skew_marks'))).toEqual(['skew_marks:buff']);
+    expect(seen.filter((x) => x.startsWith('eclipse'))).toEqual(['eclipse:disc']);
   });
 
   it('ohne Reaktionsdatei bleibt es beim Banner (kein Rückfall auf _fallback)', () => {

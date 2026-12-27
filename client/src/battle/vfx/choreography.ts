@@ -90,6 +90,10 @@ export const STEP_VARIANTS: Partial<Record<StepKind, { field: string; values: re
   glyph: { field: 'sigil', values: GLYPH_SIGILS, required: true },
   sprout: { field: 'mode', values: ['leaves', 'vines'], required: true },
   motes: { field: 'mode', values: ['rise', 'fall'], required: true },
+  // Reaktionsfolgen getrennt nach dem, was der Server meldet: Scheibe immer, Splitter nur bei entfernten Stärkungen;
+  // Dauerpfeile je Seite nur bei der gemeldeten Verschiebung dieser Seite.
+  eclipse: { field: 'mode', values: ['disc', 'purge'], required: true },
+  skew_marks: { field: 'mode', values: ['debuff', 'buff'], required: true },
 };
 
 /**
@@ -108,7 +112,7 @@ export const REACTION_PREFIX = 'reaction.';
  * nächsten) ein Ereignis dieses Typs mit den genannten Payload-Werten vorkommt – z. B. Betäubungssterne nur, wenn die
  * Kristallentladung tatsächlich betäubt hat (Seed-Chance). Die Information selbst kommt weiter aus dem Ereignis.
  */
-export interface StepWhen { event: CombatEventType; key?: string; reason?: string; effect?: string }
+export interface StepWhen { event: CombatEventType; key?: string; reason?: string; effect?: string; side?: string }
 
 export interface Step {
   kind: StepKind;
@@ -184,7 +188,7 @@ function parseStep(raw: unknown, path: string, cap: number): Step {
   return step;
 }
 
-const WHEN_FIELDS = ['key', 'reason', 'effect'] as const;
+const WHEN_FIELDS = ['key', 'reason', 'effect', 'side'] as const;
 
 function parseWhen(raw: unknown, path: string): StepWhen {
   if (!isRecord(raw)) throw new ChoreographyError(path, 'muss ein Objekt sein');

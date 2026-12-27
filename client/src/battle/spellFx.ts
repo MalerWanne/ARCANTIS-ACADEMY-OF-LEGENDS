@@ -546,8 +546,8 @@ export class MinorSpellFx extends SigPart {
   }
 
   /**
-   * Arkane Finsternis: eine schwarze Sonne mit goldener Korona schiebt sich über das Ziel; goldene Splitter (seine
-   * Stärkungen) werden vom Körper gerissen und von ihr verschluckt.
+   * Arkane Finsternis. mode disc: eine schwarze Sonne mit goldener Korona schiebt sich über das Ziel. mode purge
+   * (nur wenn der Server entfernte Stärkungen meldet): goldene Splitter werden vom Körper gerissen und von ihr verschluckt.
    */
   private eclipse(fx: MinorFx): void {
     const scene = this.k.scene;
@@ -556,6 +556,18 @@ export class MinorSpellFx extends SigPart {
       // Die schwarze Sonne schiebt sich vor den Oberkörper des Ziels (nicht über Namensschild und LP).
       const R = Math.max(26 * this.s, Math.min(60 * this.s, (body.y - head.y) * 0.55)) * fx.size;
       const cx = body.x, cy = (body.y + head.y) / 2;
+      if (fx.mode === 'purge') {
+        const fly = Math.max(120, fx.dur * 0.7);
+        for (let i = 0; i < fx.count; i++) {
+          this.k.later(Math.min(i * 50, Math.max(0, fx.dur - fly)), () => {
+            const sx = body.x + ((i % 3) - 1) * 22 * this.s, sy = body.y + ((i % 2) - 0.5) * 30 * this.s;
+            const shard = this.over(scene.add.rectangle(sx, sy, 8 * this.s, 8 * this.s, GOLD, 1).setRotation(Math.PI / 4).setBlendMode(Phaser.BlendModes.ADD));
+            if (this.k.motion) this.tw({ targets: shard, x: cx, y: cy, scale: 0.2, rotation: Math.PI * 2, duration: fly, ease: 'Cubic.easeIn', onComplete: () => shard.destroy() });
+            else this.pulse(shard, fx.dur * 0.8);
+          });
+        }
+        continue;
+      }
       const corona = this.over(scene.add.circle(cx, cy, R * 1.45, GOLD, 0.55).setBlendMode(Phaser.BlendModes.ADD));
       const disc = this.over(scene.add.circle(cx, cy, R, SHADOW, 1));
       const rim = this.over(scene.add.graphics({ x: cx, y: cy })).setBlendMode(Phaser.BlendModes.ADD);
@@ -567,14 +579,6 @@ export class MinorSpellFx extends SigPart {
         this.tw({ targets: corona, scale: { from: 0.7, to: 1.1 }, duration: fx.dur * 0.5, yoyo: true });
       }
       for (const o of [corona, disc, rim] as Obj[]) this.pulse(o, fx.dur, o === corona ? 0.6 : 1, 0.15);
-      for (let i = 0; i < fx.count; i++) {
-        this.k.later(fx.dur * 0.25 + i * 50, () => {
-          const sx = body.x + ((i % 3) - 1) * 22 * this.s, sy = body.y + ((i % 2) - 0.5) * 30 * this.s;
-          const shard = this.over(scene.add.rectangle(sx, sy, 8 * this.s, 8 * this.s, GOLD, 1).setRotation(Math.PI / 4).setBlendMode(Phaser.BlendModes.ADD));
-          if (this.k.motion) this.tw({ targets: shard, x: cx, y: cy, scale: 0.2, rotation: Math.PI * 2, duration: Math.max(120, fx.dur * 0.35), ease: 'Cubic.easeIn', onComplete: () => shard.destroy() });
-          else this.pulse(shard, fx.dur * 0.4);
-        });
-      }
     }
   }
 
@@ -667,21 +671,23 @@ export class MinorSpellFx extends SigPart {
     }
   }
 
-  /** Dauerpfeile des Raumzeitbruchs: Schwächungen +1 (rote Pfeile steigen links), Stärkungen −1 (grüne sinken rechts). */
+  /**
+   * Dauerpfeile des Raumzeitbruchs, je Seite ein eigener Schritt (nur bei der vom Server gemeldeten Verschiebung):
+   * mode debuff = Schwächungen +1 (rote Pfeile steigen links), mode buff = Stärkungen −1 (grüne sinken rechts).
+   */
   private skewMarks(fx: MinorFx): void {
     const scene = this.k.scene;
+    const up = fx.mode !== 'buff';
+    const side = up ? -1 : 1;
     for (const head of fx.heads) {
       for (let i = 0; i < fx.count; i++) {
-        for (const side of [-1, 1] as const) {
-          const up = side < 0;
-          const g = this.over(scene.add.graphics({ x: head.x + side * 40 * this.s, y: head.y + (up ? 10 : -30) * this.s - i * 14 * this.s })).setBlendMode(Phaser.BlendModes.ADD);
-          const c = up ? 0xff8a7a : 0x9ff0b0, d = up ? -1 : 1;
-          g.lineStyle(3 * this.s, c, 1).strokePoints(V([{ x: -9 * this.s, y: -d * 5 * this.s }, { x: 0, y: d * 5 * this.s }, { x: 9 * this.s, y: -d * 5 * this.s }]));
-          const life = Math.max(160, fx.dur * 0.7);
-          if (this.k.motion) this.tw({ targets: g, y: g.y + d * 26 * this.s, duration: life, delay: i * 90, ease: 'Sine.easeOut' });
-          this.k.later(i * 90, () => this.pulse(g, life, 1, 0.2));
-          g.setAlpha(0);
-        }
+        const g = this.over(scene.add.graphics({ x: head.x + side * 40 * this.s, y: head.y + (up ? 10 : -30) * this.s - i * 14 * this.s })).setBlendMode(Phaser.BlendModes.ADD);
+        const c = up ? 0xff8a7a : 0x9ff0b0, d = up ? -1 : 1;
+        g.lineStyle(3 * this.s, c, 1).strokePoints(V([{ x: -9 * this.s, y: -d * 5 * this.s }, { x: 0, y: d * 5 * this.s }, { x: 9 * this.s, y: -d * 5 * this.s }]));
+        const life = Math.max(160, fx.dur * 0.7);
+        if (this.k.motion) this.tw({ targets: g, y: g.y + d * 26 * this.s, duration: life, delay: i * 90, ease: 'Sine.easeOut' });
+        this.k.later(i * 90, () => this.pulse(g, life, 1, 0.2));
+        g.setAlpha(0);
       }
     }
   }
