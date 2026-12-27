@@ -236,6 +236,18 @@ Painterly digital fantasy illustration, soft visible brushwork. Palette accents:
 Painterly digital fantasy illustration, soft visible brushwork. Palette accents: ice blue, pale cyan, white highlights. Original design. No text, no letters, no logo, no watermark, no frame, no border, no UI. Not in the style of any existing game, film or artist.
 ```
 
+**FX-Stilblock Himmlisch (Lichtfeder, M3-C Task 22; wörtlich):**
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork. Palette accents: burnished gold (#DDB66B), warm candlelight (#FFF1CF), white highlights. Original design. No text, no letters, no logo, no watermark, no frame, no border, no UI. Not in the style of any existing game, film or artist.
+```
+
+**FX-Stilblock Astral (Sternenfragment, M3-C Task 22; wörtlich):**
+
+```text
+Painterly digital fantasy illustration, soft visible brushwork. Palette accents: pale silver, soft lavender, white highlights. Original design. No text, no letters, no logo, no watermark, no frame, no border, no UI. Not in the style of any existing game, film or artist.
+```
+
 **Motive (wörtlich):**
 
 *arena_back* – Arena-Hintergrund
@@ -646,6 +658,52 @@ An ancient summoned nature guardian of living wood, facing right, tall and broad
 ```text
 A gigantic open hand made of swirling violet-black shadow smoke reaching upward, seen from the side, long elegant fingers slightly curled, glowing pale violet lines along the knuckles, the wrist dissolving into dark mist at the bottom, clearly separated palm, fingers and misty wrist, eerie but age 12 friendly, no pink, no magenta on the character.
 ```
+
+## Kampf-Serienassets Teil D – Signaturzauber Himmlisch, Astral, Chronos (Figma, `generate_image`) – M3-C Task 22
+
+Die Beschwörungen von „Ruf des Sonnenphönix“ (Sonnenphönix) und „Zerbrochene Ewigkeit“ (riesige magische Uhr) als gemalte, zerlegte Figuren, dazu zwei gemalte Effekte: Lichtfeder (Federwirbel und Sturzflug des Phönix) und Sternenfragment (Sternenfall der „Sternenkatastrophe“). „Sternenkatastrophe“ hat keine Beschwörung: Riss, Sternbild und Druckwellen zeichnet der Code (`client/src/battle/signatureAstral.ts`). Ausgeliefert unter `client/public/battle/summons/<Schlüssel>/<Teil>.webp` bzw. `client/public/battle/fx/<Name>.webp` mit Einträgen in `manifest.json`; Gelenke, Lage und Größe der Beschwörungen schreibt die Pipeline in `client/src/battle/battleArt.json`. Geladen wird alles nur in Kämpfen einer Figur der passenden Schule (Ruling 16: Beschwörungen über `SCHOOL_SUMMONS`, Effekte über `SCHOOL_FX` in `client/src/battle/assets.ts`). Fehlt ein Bild, malt `enemyPaint.ts` die Beschwörungsteile prozedural; ohne Effektbild zeichnen die Effekte einfache Formen (Ellipse bzw. Stern).
+
+- **Werkzeug:** Figma MCP `generate_image`, Modell gpt-image-2.5-flare, Datei „ARCANTIS – Kampf-Gate-Assets“ (privat, im Figma-Account des Projektinhabers). Erzeugt vom Controller der Paketausführung (Ruling 3), ein Versuch je Bild, 4 Aufrufe für diese Aufgabe (Figma-AI-Credits, keine ForgeGUI-Credits, kein anderer Generator). In Task 22 selbst wurde kein Generator aufgerufen. Geliefert 1024×1024, Beschwörungen auf flachem Magenta, Effekte auf Schwarz.
+- **Datum:** 26.12.2026 (Erzeugung), 27.12.2026 (Verarbeitung)
+- **Rohbilder:** `.superpowers/series-assets/raw/summons/<Schlüssel>.png` und `raw/fx/<Name>.png` (gitignored); Versuchsprotokoll und Prompts daneben (`attempts.md`, `prompts.json`, Schlüssel `summon_sun_phoenix`, `summon_giant_clock`, `fx_star_fragment`, `fx_light_feather`).
+- **Nachbearbeitung:** `node tools/assets/battle/build-battle-assets.mjs` (Einträge `sun_phoenix`, `giant_clock` in `rigs`, `fx:star_fragment`, `fx:light_feather` in `fx`, alle `"raw": "series"`). Beschwörungen: freigestellt (Toleranz-Key 60–120, Despill, Inseln, Kantenaufweichung), per Polygon in je 5 Teile zerlegt (Unterlappung 28 px, weiche Kante 8 px), auf 5 Ausgabepixel je Rig-Einheit verkleinert (Lanczos3), WebP q82/α90. Sonnenphönix zusätzlich mit „Rosa-Entmischung“ (`unmixPink`, wie beim Feuerwyrm: vom Generator in die halbtransparenten Flammenfedern gemaltes Magenta wird zu Transparenz). Uhr: `openKey` über das ganze Bild (Hintergrund auch in den von Zahnrädern umschlossenen Lücken, die nicht mit dem Rand verbunden sind, 8721 px) und `demagenta` neutral über das ganze Bild (dunkle Magentareste in den Zahnradlücken nach Grau gezogen, 2869 px; Ruling 13: kostenfreie Farbkorrektur der Pipeline); die beiden Zeiger sind freie Teile (ohne Naht, drehen sich um die Zifferblattmitte), und die neue Teiloption `fill` übermalt die Fläche unter Zeigern und Zeigerschatten im Zifferblatt per Diffusion aus den eigenen Nachbarpixeln des Zifferblatts (sonst stünden die Zeiger beim Drehen doppelt da). Das ist eine automatische Füllung aus dem Bild selbst, kein Malen und keine Neuerzeugung. Effekte: schwarzer Grund in Alpha umgerechnet (a = max(R, G, B), Farbe entmultipliert), zugeschnitten, Sternenfragment ≤ 384 px, Lichtfeder ≤ 256 px. Keine Retusche. Die übrigen Ausgaben der Pipeline sind dabei byte-gleich geblieben.
+- **Prompt-Aufbau:** Beschwörungen: Stilblock + Leerzeichen + Sprite-Block (beide wörtlich wie im Abschnitt „Kampf-Gate-Assets“) + Leerzeichen + Motiv. Effekte: FX-Stilblock Himmlisch bzw. Astral (wörtlich im Abschnitt „Kampf-Gate-Assets“ neben Feuer und Eis) + Leerzeichen + FX-Block + Leerzeichen + Motiv. Je Bild per Teilstring-Vergleich gegen `prompts.json` geprüft (27.12.2026).
+- **Prüfung (27.12.2026):** alle vier Bilder in voller Größe und als Kontaktbogen der Pipeline (zusammengesetzt, mit gedrehten Gelenken, Teile einzeln auf hellem und dunklem Grund) gesichtet: keine Schrift, keine Ziffern (die Uhr hat nur Zierrauten), kein Rahmen. Bekannte Restfarbe: in den Zahnradlücken der Uhr vereinzelt rötliche Schattentöne (Teil des Messings, nicht als Saum erkennbar); in der Zifferblattmitte bleibt ein schwacher Fleck der übermalten Zeigernabe.
+
+| Ausgabe (`client/public/battle/`) | Rohbild (`.superpowers/series-assets/raw/`) | Figma-Knoten | Versuche | Prompt | Verarbeitung |
+|---|---|---|---|---|---|
+| `summons/sun_phoenix/{head,wingFar,tail,wingNear,body}.webp` | summons/sun_phoenix.png | 5:13 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, `unmixPink`, in 5 Teile zerlegt, 5 px je Rig-Einheit |
+| `summons/giant_clock/{handMinute,handHour,pendant,dial,ring}.webp` | summons/giant_clock.png | 5:14 | 1 | Stilblock + Sprite-Block + Motiv | freigestellt, `openKey`, `demagenta` neutral, in 5 Teile zerlegt (Zeiger frei), `fill` im Zifferblatt, 5 px je Rig-Einheit |
+| `fx/star_fragment.webp` | fx/star_fragment.png | 5:15 | 1 | FX-Stilblock (Astral) + FX-Block + Motiv | Schwarz → Alpha, zugeschnitten, ≤ 384 px |
+| `fx/light_feather.webp` | fx/light_feather.png | 5:16 | 1 | FX-Stilblock (Himmlisch) + FX-Block + Motiv | Schwarz → Alpha, zugeschnitten, ≤ 256 px |
+
+**Motive (wörtlich; Beschwörungen nach Stilblock und Sprite-Block, Effekte nach FX-Stilblock und FX-Block):**
+
+*summon_sun_phoenix* – Sonnenphönix (Ruf des Sonnenphönix)
+
+```text
+A majestic golden sun phoenix, facing right, in profile with wings spread wide, body and long tail feathers of radiant white-gold flame, a slender graceful head with a small crest and bright golden eyes, clearly separated head, body, near wing, far wing and tail, heroic and warm, gold and white, no pink, no magenta on the character.
+```
+
+*summon_giant_clock* – Riesige magische Uhr (Zerbrochene Ewigkeit)
+
+```text
+A gigantic ornate floating magic clock face seen straight from the front, round dial of deep teal glass with gold filigree and no numbers and no symbols, two long golden clock hands, a ring of visible brass gears around the rim, clearly separated dial, clock hands and gear ring, magical not mechanical, teal and gold, no pink, no magenta on the object.
+```
+
+*fx_star_fragment* – Sternenfragment (Sternenkatastrophe)
+
+```text
+A falling star fragment: a small bright jagged crystal shard of starlight with a long tapering glowing trail of stardust behind it, diagonal from upper left.
+```
+
+*fx_light_feather* – Lichtfeder (Ruf des Sonnenphönix)
+
+```text
+A single glowing feather made of warm golden light, softly curved, with tiny sparkles along its edge.
+```
+
+**Klänge:** Schrei und Sturzflug des Phönix, Ticken und Glockenschlag der Uhr, himmlischer Chor, kosmischer Riss, Einschlag, Zeitstillstand und Zerspringen sind prozedural (WebAudio, `client/src/audio/cues.ts`, Ruling 14: keine Dateien, kein Generator).
 
 ## Eigene Grafiken (im Code erstellt)
 
