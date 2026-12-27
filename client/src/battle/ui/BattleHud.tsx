@@ -59,7 +59,7 @@ function ConnectionPill() {
   return (
     <p className={`bt-conn ${online ? 'is-back' : 'is-lost'}`} role="status" aria-live="polite" data-online={online}>
       <span className="bt-conn-dot" aria-hidden="true" />
-      {online ? 'Wieder verbunden – Kampfstand abgeglichen' : `Verbindung unterbrochen · neuer Versuch in ${retryIn} s`}
+      {online ? 'Wieder verbunden – Abgleich mit dem Server' : `Verbindung unterbrochen · neuer Versuch in ${retryIn} s`}
     </p>
   );
 }

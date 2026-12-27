@@ -164,6 +164,17 @@ for (const vp of VIEWPORTS) {
       expect(broom.alpha).toBeLessThan(1);
       expect(broom.label).toMatch(/erholt sich · \d+ s/);
       await page.screenshot({ path: `${SHOTS}/world-cooldown-${tag}.png` });
+      // Neben dem Besen (Task 26): Knopf zeigt die Erholung statt „Herausfordern“ und ist gesperrt, Taste E ebenso.
+      await walk(page, 16.5, 6.5);
+      const btn = page.locator('.hud-interact');
+      await expect(btn).toBeDisabled();
+      await expect(btn).toHaveAttribute('aria-label', /Verzauberter Besen erholt sich noch \d+ s/);
+      await expect(btn.locator('.hud-interact-verb')).toHaveText(/Erholt sich · \d+ s/);
+      let started = false;
+      page.on('request', (r) => { if (r.url().endsWith('/api/v1/combat/start')) started = true; });
+      await page.keyboard.press('e');
+      await page.waitForTimeout(400);
+      expect(started, 'Taste E startet keinen Kampf, solange der Gegner sich erholt').toBe(false);
 
       // Ausstehende Belohnung (E1): Kampf gegen die Puppe, Spielerin geht, der Nachhol-Lauf entscheidet ihn als Sieg.
       await walk(page, 7.5, 6.5);

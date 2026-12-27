@@ -58,6 +58,8 @@ async function syncOnce(): Promise<SyncOutcome> {
   if (!res.inCombat) { now.endOnServer(); return 'ended'; }
   if (res.invalid) { now.markInvalid(res.combatRef); return 'invalid'; }
   now.applyResponse(res);
+  // Eine Meldung von vor dem Abgleich (meist „Keine Verbindung …“) ist überholt: der Stand kommt jetzt vom Server.
+  useCombat.getState().clearError();
   return 'synced';
 }
 

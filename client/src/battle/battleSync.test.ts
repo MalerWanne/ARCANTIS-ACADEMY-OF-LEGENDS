@@ -25,7 +25,9 @@ describe('resyncCombat (Task 26: App-Wechsel, Wiederverbindung)', () => {
 
   it('holt mit since=lastSeq und reiht nur verpasste Ereignisse ein', async () => {
     const state = vi.spyOn(combatApi, 'state').mockResolvedValue(mk([ev(3), ev(4)], { round: 2 }));
+    useCombat.getState().failAction('Keine Verbindung zum Spielserver.');
     expect(await resyncCombat()).toBe('synced');
+    expect(useCombat.getState().error).toBeNull();
     expect(state).toHaveBeenCalledWith(2);
     expect(useCombat.getState().queue.map((e) => e.seq)).toEqual([3, 4]);
     expect(useCombat.getState().view?.round).toBe(2);

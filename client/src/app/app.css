@@ -19,7 +19,7 @@
 .modal { width: min(460px, 100%); max-height: 100%; display: flex; outline: none; animation: rise-in var(--m-med) var(--ease-out); }
 .modal--wide { width: min(720px, 100%); }
 .modal > .frame { width: 100%; max-height: calc(100dvh - 56px); display: flex; flex-direction: column; }
-.modal > .frame > .frame-body { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.modal > .frame > .frame-body { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-right: 4px; }
 .modal-close { position: absolute; top: -14px; right: -6px; width: var(--touch); height: var(--touch); display: grid; place-items: center; background: none; border: 0; color: var(--c-ink-dim); z-index: 2; }
 .modal-close svg { width: 20px; height: 20px; }
 .modal-close:hover { color: var(--c-light); }
