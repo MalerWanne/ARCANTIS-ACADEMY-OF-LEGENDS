@@ -13,7 +13,7 @@ describe('Siegbildschirm: Helfer (Task 25)', () => {
 
   it('Plan ohne und mit Stufenaufstieg', () => {
     expect(xpBarPlan(undefined)).toBeNull();
-    expect(xpBarPlan({ before: p(1, 0, 0, 100), after: p(1, 2, 0, 100) })).toEqual({ fromPct: 0, toPct: 2, levelUp: false, levelFrom: 1, levelTo: 1, inLevel: 2, needed: 100 });
+    expect(xpBarPlan({ before: p(1, 0, 0, 100), after: p(1, 2, 0, 100) })).toEqual({ fromPct: 0, toPct: 2, levelUp: false, levelFrom: 1, levelTo: 1, inLevel: 2, needed: 100, beforeIn: 0, beforeNeeded: 100 });
     const up = xpBarPlan({ before: p(1, 90, 0, 100), after: p(2, 115, 100, 250) })!;
     expect(up.levelUp).toBe(true);
     expect(up.fromPct).toBe(90);

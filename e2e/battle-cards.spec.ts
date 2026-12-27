@@ -272,7 +272,8 @@ test.describe('844×390 Kampfende', () => {
     // Ergebnis und Belohnung stammen aus der Serverantwort der letzten Aktion.
     expect(last.result).toBe('victory');
     expect(last.rewards).toBeDefined();
-    await expect(end).toContainText(`+${last.rewards!.xp} EP · +${last.rewards!.gold} Gold`);
+    await expect(end).toContainText(`+${last.rewards!.xp} EP`);
+    await expect(end).toContainText(`+${last.rewards!.gold} Gold`);
     expect((await serverState(api)).inCombat).toBe(false);
     await page.getByRole('button', { name: 'Zurück in die Welt' }).click();
     await expect(page.locator('.hud-top')).toBeVisible({ timeout: 15_000 });

@@ -594,7 +594,8 @@
 .br-xp-gain { color: var(--c-gold-bright); font-size: 1.05rem; }
 .br-xp-bar { height: 18px; }
 .br-xp-fill { transition-property: width; transition-timing-function: cubic-bezier(.3, .7, .3, 1); }
-.br-levelup { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 0 2px; }
+.br-levelup { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 0 2px; }
+.br-levelup > :not(.br-beam) { position: relative; z-index: 1; }
 .br-levelup-label { font-family: var(--f-display); font-size: 1.15rem; color: #fff4d6; letter-spacing: 0.06em; text-shadow: 0 0 12px rgba(255, 220, 140, 0.8); }
 .br-levelup-num {
   display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 50%;
@@ -603,15 +604,20 @@
 }
 .br-levelup-num.is-pop { animation: br-pop 700ms cubic-bezier(.2, 1.6, .4, 1) both; }
 .br-beam {
-  position: absolute; left: 50%; bottom: 0; width: 120px; height: 100vh; margin-left: -60px; pointer-events: none; z-index: -1;
-  background: linear-gradient(0deg, rgba(255, 236, 170, 0.75), rgba(255, 220, 140, 0.25) 40%, transparent 85%);
-  filter: blur(6px); transform-origin: 50% 100%; animation: br-beam 1.4s ease-out both;
+  /* Lichtstrahl: senkrechte Säule über der Stufenzahl, dazu ein Lichthof; liegt im Panel über dem Hintergrund. */
+  position: absolute; left: 50%; bottom: -10px; width: 150px; height: 340px; margin-left: -75px; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(50% 18% at 50% 92%, rgba(255, 244, 200, 0.95), rgba(255, 214, 120, 0.35) 60%, transparent 100%),
+    linear-gradient(0deg, rgba(255, 236, 170, 0.85), rgba(255, 220, 140, 0.35) 45%, transparent 95%);
+  mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+  mix-blend-mode: screen; transform-origin: 50% 100%; animation: br-beam 1.6s ease-out both;
 }
 .br-gold { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; color: #ffe08a; font-size: 1.05rem; }
 .br-coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff4c0, #e7b53e 55%, #8f6416); box-shadow: 0 0 6px rgba(255, 200, 80, 0.6); }
 .br-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .br-card { display: grid; justify-items: center; gap: 4px; }
-.br-card .sc { --cw: 92px; width: var(--cw); }
+.br-card-face { --cw: 92px; width: var(--cw); aspect-ratio: 0.72; }
+.br-card-face .sc { --cw: inherit; }
 .br-card-name { font-size: 0.8rem; color: var(--c-light); }
 .br-card.is-flying { animation: br-fly 600ms cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: calc(var(--i) * 140ms); }
 .br-milestones { list-style: none; margin: 0; padding: 0; color: var(--c-gold-bright); font-size: 0.88rem; }
@@ -626,24 +632,43 @@
 @keyframes br-rays { to { transform: rotate(360deg); } }
 @keyframes br-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes br-pop { 0% { transform: scale(0.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
-@keyframes br-beam { 0% { transform: scaleY(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: scaleY(1); opacity: 0.55; } }
+@keyframes br-beam { 0% { transform: scaleY(0); opacity: 0; } 25% { opacity: 1; } 60% { opacity: 0.9; } 100% { transform: scaleY(1); opacity: 0; } }
 @keyframes br-fly { from { opacity: 0; transform: translateY(40px) rotate(-8deg) scale(0.6); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .br-step, .br-title, .br-card, .br-levelup-num { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
   .br-banner-rays, .br-beam, .br-mist { display: none; }
 }
 @media (max-height: 430px) {
-  .br { padding: 0 14px 10px; gap: 6px; width: min(640px, 100%); }
-  .br-banner { padding: 8px 0 0; }
+  .br { padding: 0 14px 8px; gap: 4px; width: min(660px, 100%); }
+  .br-banner { padding: 6px 0 0; }
   .br-title { font-size: var(--t-xl); }
-  .br-body { gap: 6px; grid-template-columns: 1fr 1fr; align-items: start; }
-  .br-body > :first-child { grid-column: 1 / -1; }
-  .br-card .sc { --cw: 64px; }
-  .br-stats-grid { grid-template-columns: repeat(2, 1fr); gap: 3px; }
+  /* Querformat: EP oben über die ganze Breite, links Gold und Statistik, rechts die neuen Zauber. */
+  .br-body {
+    gap: 4px 14px; overflow: auto; align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "xp xp" "gold cards" "stats cards" "misc misc";
+  }
+  .br-body > [data-step="xp"] { grid-area: xp; }
+  .br-body > [data-step="gold"] { grid-area: gold; justify-self: start; }
+  .br-body > [data-step="unlocks"] { grid-area: cards; }
+  .br-body > [data-step="stats"] { grid-area: stats; }
+  .br-body > :not([data-step]) { grid-column: 1 / -1; }
+  .br--defeat .br-body, .br--pending .br-body { grid-template-columns: 1fr; grid-template-areas: none; }
+  .br--defeat .br-body > *, .br--pending .br-body > * { grid-area: auto; grid-column: 1; justify-self: stretch; }
+  .br-card-face { --cw: 60px; }
+  .br-card-name { font-size: 0.7rem; }
+  .br-stats-grid { grid-template-columns: repeat(3, 1fr); gap: 2px; }
   .br-stats-grid div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; padding: 1px 5px; }
-  .br-stats-grid dd { font-size: 0.82rem; }
-  .br-levelup { padding: 2px 0 0; }
-  .br-levelup-num { min-width: 34px; height: 34px; font-size: 1.15rem; }
-  .br-sub { margin-bottom: 3px; font-size: 0.74rem; }
-  .br-line { font-size: 0.84rem; }
+  .br-stats-grid dt { font-size: 0.62rem; }
+  .br-stats-grid dd { font-size: 0.8rem; }
+  .br-xp-bar { height: 15px; }
+  .br-levelup { padding: 0; }
+  .br-levelup-label { font-size: 0.95rem; }
+  .br-levelup-num { min-width: 30px; height: 30px; font-size: 1.05rem; }
+  .br-beam { height: 200px; }
+  .br-sub { margin-bottom: 2px; font-size: 0.7rem; }
+  .br-line { font-size: 0.82rem; }
+  .br-defeat-lead { font-size: 0.95rem; }
+  .br-actions { padding-top: 2px; }
+  .br-actions .bt-seal--wide { min-height: 40px; }
 }

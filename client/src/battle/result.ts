@@ -22,6 +22,9 @@ export interface XpBarPlan {
   /** Anzeige nach dem Sieg: EP innerhalb der Stufe / benötigt bis zur nächsten. */
   inLevel: number;
   needed: number;
+  /** Stand vor dem Sieg innerhalb der alten Stufe. */
+  beforeIn: number;
+  beforeNeeded: number;
 }
 
 export function xpBarPlan(progress: { before: XpProgress; after: XpProgress } | undefined): XpBarPlan | null {
@@ -35,6 +38,8 @@ export function xpBarPlan(progress: { before: XpProgress; after: XpProgress } | 
     levelTo: after.level,
     inLevel: Math.max(0, after.xp - after.xpLevelStart),
     needed: Math.max(0, after.xpNext - after.xpLevelStart),
+    beforeIn: Math.max(0, before.xp - before.xpLevelStart),
+    beforeNeeded: Math.max(0, before.xpNext - before.xpLevelStart),
   };
 }
 

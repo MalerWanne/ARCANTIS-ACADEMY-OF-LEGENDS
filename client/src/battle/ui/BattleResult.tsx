@@ -51,6 +51,10 @@ function XpBar({ reward, active, still, short }: { reward: RewardShown; active: 
   else width = plan.toPct;
   // Neue Stufe: Leiste springt ohne Übergang auf 0 („reset“) und läuft dann („to“) auf den neuen Stand.
   const level = stage === 'to' || stage === 'reset' ? plan.levelTo : plan.levelFrom;
+  // Zahlen passend zum gezeigten Stand: vorher, alte Stufe voll (Aufstieg) oder nachher.
+  let shownXp = plan.inLevel, shownNeed = plan.needed;
+  if (stage === 'from') { shownXp = plan.beforeIn; shownNeed = plan.beforeNeeded; }
+  else if (levelUp && (stage === 'fill' || stage === 'beam')) { shownXp = plan.beforeNeeded; shownNeed = plan.beforeNeeded; }
   const showUp = levelUp && stage !== 'from' && stage !== 'fill';
   const instant = still || stage === 'reset';
   return (
@@ -61,7 +65,7 @@ function XpBar({ reward, active, still, short }: { reward: RewardShown; active: 
         aria-valuemin={0} aria-valuemax={plan.needed} aria-valuenow={plan.inLevel}
       >
         <div className="rbar-fill br-xp-fill" style={{ width: `${width}%`, transitionDuration: instant ? '0ms' : `${short ? 300 : 850}ms` }} />
-        <span className="rbar-text">Stufe {level} · {plan.inLevel.toLocaleString('de-DE')} / {plan.needed.toLocaleString('de-DE')} EP</span>
+        <span className="rbar-text">Stufe {level} · {shownXp.toLocaleString('de-DE')} / {shownNeed.toLocaleString('de-DE')} EP</span>
       </div>
       {showUp && (
         <div className="br-levelup" role="status">
@@ -85,7 +89,7 @@ function Unlocks({ reward, shimmer, still }: { reward: RewardShown; shimmer: boo
           <li key={key} className={`br-card ${still ? '' : 'is-flying'}`} style={{ '--i': i } as CSSProperties}>
             {card ? (
               <>
-                <SpellCardFace card={card} blocked={null} compact shimmer={shimmer} />
+                <div className="br-card-face"><SpellCardFace card={card} blocked={null} compact shimmer={shimmer} /></div>
                 <span className="br-card-name">{card.name}</span>
               </>
             ) : <span className="br-card-name">{key}</span>}
@@ -173,7 +177,7 @@ export function DefeatScreen({ summary, reducedMotion, onLeave }: { summary: Com
         </header>
         <div className="br-body">
           <p id="br-defeat-text" className="br-line br-defeat-lead">Du wirst ohne Verlust in Sicherheit gebracht.</p>
-          <p className="br-line br-defeat-note">Keine Erfahrung, kein Gold und kein Fortschritt gehen verloren. Du kehrst mit vollen Lebenspunkten und vollem Mana an einen sicheren Ort zurück.</p>
+          <p className="br-line br-defeat-note">Keine Erfahrung, kein Gold und kein Fortschritt gehen verloren. Du kehrst an einen sicheren Ort der Akademie zurück.</p>
           <Stats summary={summary} />
         </div>
         <footer className="br-actions is-in">
