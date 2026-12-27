@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Api, ApiError, type NewsItem, type ServerStatus } from '../../net/api';
-import { useActiveGraphics, useSettings } from '../../state/settings';
+import { speedChoice, speedPatch, useActiveGraphics, useSettings, type BattleSpeedChoice } from '../../state/settings';
 import { PROFILE_HINTS, PROFILE_LABELS, SETTINGS_OPTIONS, type GraphicsSetting } from '../../state/graphicsProfile';
 import { Modal } from '../../ui/Modal';
 import { Button } from '../../ui/components';
@@ -93,6 +93,12 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
   );
 }
 
+const SPEED_HINTS: Record<BattleSpeedChoice, string> = {
+  '1': 'Volle Zauberanimationen in normaler Geschwindigkeit.',
+  '2': 'Volle Zauberanimationen, doppelt so schnell.',
+  short: 'Gekürzte Zauberanimationen – der Kampf läuft am schnellsten ab.',
+};
+
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const s = useSettings();
   const active = useActiveGraphics();
@@ -120,8 +126,19 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <h3>Komfort</h3>
           <Toggle label="Reduzierte Bewegung" hint="Schaltet Partikel, Kamerafahrten und intensive Effekte ab." checked={s.reducedMotion} onChange={(v) => s.update({ reducedMotion: v })} />
           <Toggle label="Energiesparmodus" hint="Erzwingt Niedrig und begrenzt die Welt auf 30 Bilder/s – schont den Akku." checked={s.powerSaver} onChange={(v) => s.update({ powerSaver: v })} />
-          <Toggle label="Verkürzte Zauberanimationen" hint="Kämpfe laufen schneller ab (ab Meilenstein M3 wirksam)." checked={s.shortAnimations} onChange={(v) => s.update({ shortAnimations: v })} />
           {canFullscreen && <Button variant="secondary" size="sm" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}>Vollbild umschalten</Button>}
+        </section>
+        <section>
+          <h3>Kampf</h3>
+          {/* 1×/2× spielen die vollen Choreografien in normaler bzw. doppelter Geschwindigkeit, „Kurz“ die gekürzten
+              Fassungen (≤ 1 s, Signaturzauber ≤ 2,5 s). Wirkt ab dem nächsten Zug, auch mitten im Kampf. Zahlen, Symbole
+              und Texte jedes Ereignisses bleiben in jeder Stufe erhalten. */}
+          <Segmented<BattleSpeedChoice>
+            label="Kampfgeschwindigkeit" value={speedChoice(s)} onChange={(v) => s.update(speedPatch(v))}
+            options={[['1', '1×'], ['2', '2×'], ['short', 'Kurz']]}
+          />
+          <p className="settings-hint">{SPEED_HINTS[speedChoice(s)]}</p>
+          <Toggle label="Kurze Animationen" hint="Gekürzte Zauber, kurzer Übergang in die Arena und schnellere Ergebnis-Enthüllung (entspricht „Kurz“)." checked={s.shortAnimations} onChange={(v) => s.update({ shortAnimations: v })} />
         </section>
       </div>
       <Button variant="ghost" size="sm" onClick={s.reset}>Auf Standard zurücksetzen</Button>

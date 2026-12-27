@@ -18,7 +18,8 @@ import { ArenaFx, FONT_BODY, FONT_DISPLAY } from './arenaFx';
 import { FeedbackMirror } from './feedback';
 import { createFighterFigure, type FighterFigure } from './participantView';
 import type { RigCue } from './playerBattleAnim';
-import { planDuration, planPlayback, spellNamesOf, STAGGER } from './eventPlayer';
+import { planDuration, planPlayback, spellNamesOf, STAGGER, type PlaybackSpeed } from './eventPlayer';
+import { playbackSpeed, useSettings } from '../state/settings';
 import { loadChoreographies } from './vfx/choreography';
 import { castShadows, coverToCanvas, DEFAULT_SHADOW } from './arenaThemes/common';
 import { shieldChangeOf, shieldSlotsOf } from './shieldState';
@@ -60,6 +61,12 @@ export interface BattleProbe {
   reactions: { seq: number; key: string; t: number }[];
   /** Kamera und Zeitlupe (Aufnahmen: zeigt, ob Beben und Zeitlupe gerade laufen). */
   camera: { shaking: boolean; zoom: number; timeScale: number };
+  /**
+   * Robustheit (Task 26): Objekte in der Überlagerung (Zahlen, Banner, Blitze – nach dem Abspielen 0, auch nach einer
+   * Größenänderung mitten in der Wiedergabe), laufende Wiedergabe, Geschwindigkeit der letzten Wiedergabe und wie oft
+   * eine Choreografie wegen App-Wechsel oder Abgleich übersprungen wurde.
+   */
+  overlay: number; playing: boolean; speed: PlaybackSpeed | null; skipped: number;
   /** Bosskampf (Task 24): angezeigter Bossstand und was die Bossbühne gerade zeigt; null = kein Bosskampf. */
   boss: { slot: number; phase: number; phaseName: string | null; shieldSchool: string | null; judgmentIn: number | null; crystals: number[]; defeated: boolean; fx: BossFxProbe } | null;
 }
@@ -128,6 +135,14 @@ export class BattleScene extends Phaser.Scene {
   private bossSlot: number | null = null;
   /** Das Erwachen des Bosses steht noch aus: seine Figur bleibt bis dahin verborgen. */
   private introPending = false;
+  /** Wiedergabe-Generation: catchUp() zählt hoch, geplante Schritte und das Ende älterer Wiedergaben verfallen. */
+  private playGen = 0;
+  /** Anzahl der Ereignisse der laufenden Wiedergabe (für das vorzeitige Ende in catchUp). */
+  private playingCount = 0;
+  /** Übergang oder Erwachen läuft noch, als abgeglichen wurde: die Startereignisse danach nicht mehr abspielen. */
+  private skipStart = false;
+  private lastSpeed: PlaybackSpeed | null = null;
+  private skipCount = 0;
 
   constructor() {
     super({ key: BATTLE_SCENE_KEY });
@@ -142,6 +157,11 @@ export class BattleScene extends Phaser.Scene {
     this.missing = [];
     this.bannerText = null;
     this.playing = false;
+    this.playGen = 0;
+    this.playingCount = 0;
+    this.skipStart = false;
+    this.lastSpeed = null;
+    this.skipCount = 0;
     this.shields = shieldSlotsOf(useCombat.getState().shown?.participants ?? data.view.participants);
     this.bossSlot = bossParticipant(data.view)?.slot ?? null;
     this.introPending = this.bossSlot !== null && !data.resume && data.view.result === undefined;
@@ -199,6 +219,7 @@ export class BattleScene extends Phaser.Scene {
       camera: { shaking: this.cameras.main.shakeEffect.isRunning, zoom: this.cameras.main.zoom, timeScale: this.tweens.timeScale },
       participants: this.fighters.map((f) => ({ slot: f.p.slot, team: f.p.team, name: f.p.name, x: f.node.x, y: f.node.y, visible: f.node.visible && f.node.alpha > 0.5 && this.stage.alpha > 0.5 })),
       boss: this.bossProbe(),
+      overlay: this.overlay?.length ?? 0, playing: this.playing, speed: this.lastSpeed, skipped: this.skipCount,
     };
   }
 
@@ -445,16 +466,62 @@ export class BattleScene extends Phaser.Scene {
     this.dim.setSize(w, h);
     this.shade.setSize(w, h);
     // Einfach und robust: Arena neu aufbauen, Figuren direkt an ihren Plätzen (kein erneutes Gleiten). Laufende
-    // Rückmeldungen und Effekte verlieren mit den Tweens ihr Ende – sie werden abgeräumt statt stehen zu bleiben.
+    // Rückmeldungen und Effekte verlieren mit den Tweens ihr Ende – sie werden abgeräumt statt stehen zu bleiben:
+    // auch, was nicht über ArenaFx/BossFx läuft (Rundenbanner, Übergangsrunen), sonst blieben Zahlen und Banner
+    // eingefroren stehen (Befund Task 9, Task 26).
     this.tweens.killAll();
     this.effects.clear();
     this.bossFx?.clear();
+    this.clearOverlay();
     for (const f of this.fighters) f.figure?.destroy();
     this.fighters = [];
     this.stage.removeAll(true);
     this.built = false;
     this.build();
     this.stage.setAlpha(1);
+  }
+
+  /** Überlagerung und Übergangsebene leeren (Zahlen, Banner, Blitze, Runen); ihre Tweens zuerst. */
+  private clearOverlay(): void {
+    for (const layer of [this.overlay, this.fx]) {
+      for (const o of [...layer.list]) this.tweens.killTweensOf(o);
+      layer.removeAll(true);
+    }
+    this.bannerText = null;
+  }
+
+  /**
+   * App-Wechsel oder Abgleich nach Unterbrechung (Task 26, Review Focus 2): laufende Choreografie abbrechen und den Stand
+   * zeigen, den der Server zuletzt geliefert hat (`view`), statt den Rest nachzuspielen. Noch nicht abgespielte
+   * Ereignisse werden übersprungen (Klänge und Zahlen fallen mit), LP, Status, Schilde und Bossstand folgen CombatView.
+   * Läuft Übergang oder Erwachen noch, entfallen nur die Startereignisse danach. Eine eigene Anfrage (`confirming`)
+   * bleibt unberührt – ihre Antwort kommt über den normalen Weg.
+   */
+  catchUp(): void {
+    if (!this.sys.isActive()) return;
+    const wasPlaying = this.playing;
+    this.playGen++;
+    if (wasPlaying) {
+      this.playing = false;
+      this.skipCount++;
+      this.effects.clear();
+      this.bossFx?.clear();
+      this.clearOverlay();
+      for (const f of this.fighters) f.node.setAlpha(this.hidden(f) ? 0 : 1);
+    }
+    if (!this.ready && !wasPlaying) { this.skipStart = true; return; }
+    const s = useCombat.getState();
+    if (s.ui === 'confirming' || s.ui === 'idle' || s.ui === 'leaving') { this.ready = true; return; }
+    if (!wasPlaying && s.queue.length > 0) this.skipCount++;
+    this.ready = true;
+    s.playbackDone(wasPlaying ? Math.max(this.playingCount, s.queue.length) : s.queue.length);
+    if (useCombat.getState().ui === 'result') resultAudio(useCombat.getState().view);
+    this.refreshFighters();
+  }
+
+  /** Geschwindigkeit der Wiedergabe laut Einstellungen, live gelesen (1× / 2× / „Kurz“; Task 26). */
+  private get speed(): PlaybackSpeed {
+    return playbackSpeed(useSettings.getState());
   }
 
   /* ------------------------------------------------------------ Übergang */
@@ -603,7 +670,8 @@ export class BattleScene extends Phaser.Scene {
 
   /** Ereignisse der Startantwort (round_start, essence_gain, draw …) abspielen, dann ist der Spieler am Zug. */
   private playStartEvents(): void {
-    if (this.cfg.resume) {
+    if (this.cfg.resume || this.skipStart) {
+      this.skipStart = false;
       // Wiedereinstieg: alte Ereignisse nicht noch einmal abspielen.
       useCombat.getState().playbackDone(useCombat.getState().queue.length);
       this.ready = true;
@@ -630,23 +698,29 @@ export class BattleScene extends Phaser.Scene {
     const store = useCombat.getState();
     const queue = store.queue;
     this.playing = true;
+    this.playingCount = queue.length;
+    const gen = ++this.playGen;
+    const speed = this.speed;
+    this.lastSpeed = speed;
+    const short = speed === 'short';
     const finish = () => {
-      if (!this.sys.isActive()) return;
+      if (!this.sys.isActive() || gen !== this.playGen) return;
       this.playing = false;
       this.ready = true;
       useCombat.getState().playbackDone(queue.length);
       if (useCombat.getState().ui === 'result') resultAudio(useCombat.getState().view);
       this.refreshFighters();
-      // Während des Abspielens eingetroffene Ereignisse (z. B. verpasste Runden) folgen direkt.
+      // Während des Abspielens eingetroffene Ereignisse (z. B. verpasste Runden per `since`) folgen direkt – auch
+      // während der Eröffnung (`entering`): sonst bliebe die Oberfläche ohne Hand und Aktionen stehen (Befund Task 10).
       const after = useCombat.getState();
-      if (after.queue.length > 0 && after.ui === 'choosing') after.setUi('resolving');
+      if (after.queue.length > 0 && (after.ui === 'choosing' || after.ui === 'entering')) after.setUi('resolving');
       this.maybePlay();
     };
     if (queue.length === 0) { finish(); return; }
     const youSlot = store.view?.you?.slot ?? null;
     const bySeq = new Map<number, CombatEvent>(queue.map((e) => [e.seq, e]));
     const plan = planPlayback(queue, {
-      speed: this.cfg.short ? 'short' : 1, profile: this.cfg.profile, reducedMotion: this.cfg.reducedMotion,
+      speed, profile: this.cfg.profile, reducedMotion: this.cfg.reducedMotion,
       choreos: loadChoreographies(reportChoreography), spellNames: spellNamesOf(store.view), youSlot,
       boss: this.bossFx ? store.boss : null,
     }).filter((it) => {
@@ -664,6 +738,7 @@ export class BattleScene extends Phaser.Scene {
     const heard = new Set<number>();
     for (const it of plan) {
       this.later(it.at, () => {
+        if (gen !== this.playGen) return;
         if (it.info && !heard.has(it.seq)) { heard.add(it.seq); for (const key of cues.get(it.seq) ?? []) combatAudio.playCue(key); }
         const ev = bySeq.get(it.seq);
         if (ev?.type === 'cast' && !this.castLog.some((c) => c.seq === it.seq)) {
@@ -683,8 +758,8 @@ export class BattleScene extends Phaser.Scene {
         const cue = it.info ? (it.params.boss as BossCue | undefined) : undefined;
         if (cue) {
           // Zeit bis zum nächsten Element: mit Haltezeit (Zwischenspiel, Beschwörung …) Abstand + Haltezeit, sonst die eigene Dauer.
-          const hold = bossHold(cue, this.cfg.short);
-          this.playBossCue(cue, hold > 0 ? hold + STAGGER[this.cfg.short ? 'short' : 'full'] : it.dur);
+          const hold = bossHold(cue, short);
+          this.playBossCue(cue, hold > 0 ? hold + STAGGER[short ? 'short' : 'full'] : it.dur);
         }
         // Schildblase folgt den Schild-Ereignissen (an, gebrochen, abgelaufen).
         const shield = shieldChangeOf(it);
